@@ -151,7 +151,7 @@ pub enum TxBits<'a> {
 /// KISS-14 (decision 516): the bytes of frames one key-up carries at most, with a 2-byte length ahead of each
 /// ([`burst_bits`]): the longest frame, or four of 146 bytes (an AX.25 window of 4 at PACLEN 128), about 4.3 s at
 /// 1200 Bd with bit stuffing at worst, after the TX delay.
-pub const BURST_MAX: usize = 256;
+pub const BURST_MAX: usize = 600;
 
 /// The flags between two frames of a burst (HDLC needs one; a receiver that lost the frame before finds the next).
 pub const BURST_GAP_FLAGS: u16 = 2;

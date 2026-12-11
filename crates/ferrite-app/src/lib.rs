@@ -1540,7 +1540,9 @@ impl App {
             self.pages_unread = self.pages_unread.saturating_sub(unread); // DEC-22: the mail badge's pages
             // local build (Dec 1, 2026): C's card counts the pages kept, as ▲▼ number them; once a minute from the
             // log, between minutes each page heard or deleted
-            self.pages_boot = kept - old;
+           if !first {
+    self.pages_boot = kept - old;
+}
         }
         if ttl == 0 {
             return;
