@@ -438,8 +438,12 @@ fn aprs_card(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, s: u8, y: i32
         }
         // DEC-20.1: the pager card is drawn as KISS's: its line, no stations or beacon fate
         let kiss = matches!(k.holder, Holder::Kiss | Holder::Pager);
-        // KISS its frames; Tracker its interval and position source (APRS-29.2: no stations, it decodes nothing)
-        let first = if kiss || tracker { k.line.as_bytes() } else { app.nothing_heard(data).as_bytes() };
+       // KISS its frames; Tracker its interval and position source (APRS-29.2: no stations, it decodes nothing)
+let first = if kiss || tracker {
+    k.line.as_bytes()
+} else {
+    app.nothing_heard(data).as_bytes()
+};
         if app.dirty(R_INFO + p, Mix::new().any(&k.rows[..2]).h(&k.rows_n.min(2)).h(&mt).h(&first).get()) {
             canvas::banded(lcd, 14, y + 52, 212, 34, SURFACE, |lcd| {
                 if k.rows_n == 0 || kiss || tracker {
