@@ -111,8 +111,40 @@ pub const AGC_MAX: u8 = 10;
 /// 0 1 3's choices: Off, then every 1 to 5 s (the priority check's period, SCAN).
 pub const SCAN_PRIOS: u8 = 6;
 pub const UNITS: [&str; 3] = ["Metric", "Imperial", "Nautical"];
-pub const LAYOUTS: [&str; 3] = ["Watch", "Single + scope", "Watch + activity"];
-pub const THEMES: [&str; 5] = ["Dark", "Daylight", "Night red", "Cyberpunk", "Colour"];
+pub const LAYOUTS: [&str; 4] = ["Watch", "Single + scope", "Watch + activity", "Single + meter"];
+
+pub const TX_VIEWS: [&str; 3] = ["Full", "Mic", "Classic"];
+
+pub const METER_STYLES: [&str; 12] = [
+    "Cream",
+    "Black",
+    "Blue bars",
+    "Yellow",
+    "Theme",
+    "Theme bars",
+    "VU white",
+    "VU blue",
+    "VU black",
+    "Bar light",
+    "Bar dark",
+    "CB LED",
+];
+
+pub const THEMES: [&str; 13] = [
+    "Dark",
+    "Daylight",
+    "Marine",
+    "Cyberpunk",
+    "Yaesu",
+    "Kenwood",
+    "Yellow/black",
+    "Orange",
+    "Green LCD",
+    "Orange LCD",
+    "Sky LCD",
+    "Graphite",
+    "Emerald"
+];
 const _: () = assert!(THEMES.len() as u8 == ferrite_ui::theme::COLOR + 1);
 /// 0 7 1 2's choices (DISP-18.2): the Colour theme's colours, in [`ferrite_ui::theme::COLORS`]' order.
 pub const COLORS: [&str; 10] = ["Phosphor", "Amber", "Aurora", "Ice", "Plasma", "Neon", "Xenon", "Sodium", "Radium", "Ultraviolet"];
@@ -133,6 +165,8 @@ pub const KISS_PORTS: [&str; 3] = ["Off", "Cable", "Bluetooth"];
 /// for an app, on 0 5 8's port).
 /// 0 4 2 5 (DEC-23): the speeds the chip's modem receives.
 pub const PAGER_SPEEDS: [&str; 3] = ["1200", "2400", "512"];
+pub const PAGE_TTLS: [&str; 5] = ["Off", "1 min", "5 min", "15 min", "30 min"];
+pub const PAGE_TTL_MIN: [u32; 5] = [0, 1, 5, 15, 30];
 pub const APRS_MODES: [&str; 5] = ["Off", "Tracker", "On", "KISS", "Pager"];
 /// DEC-20: 0 5 3's values as Pager's toast names what it turned off.
 pub const APRS_WAS: [&str; 5] = ["", "Tracker", "APRS", "KISS", ""];
@@ -361,6 +395,13 @@ pub struct Settings {
     /// VOX-15.1 (decision 436): the record was written by 0.9.6 or later. False after loading an older one, whose
     /// Mic gain at the old default (5) then goes to the new one (8): those radios were the quiet ones.
     pub mic_v2: bool,
+pub smeter_mix: bool,
+pub iss_auto: bool,
+pub popup_s: u8,
+pub auto_sat: u32,
+pub auto_sstv: bool,
+pub meter_style: u8,
+pub tx_view: u8,
     /// ACARS-3 (on trial): the ACARS frequency, an index into [`crate::acars::FREQS`] (◀▶ on the ACARS screen), or
     /// [`crate::acars::SLOT`] for the active slot's frequency (ACARS-3.1), or one of your own (ACARS-3.2: from
     /// [`crate::acars::OWN_BASE`], the store's list). Stored at the record's end: an older record reads the default,
@@ -427,6 +468,8 @@ pub struct Settings {
     pub preemph: bool,
     pub rx_hpf: bool,
     pub deemph: bool,
+    pub page_ttl: u8,
+pub pager_name: bool,
 }
 
 /// 0 9 1 4 (KEY-7.7): what PTT B does. Only these two for now; a tool or quick setting may join them later.
@@ -475,6 +518,7 @@ pub const WAKE_ON: [&str; 3] = ["Keys", "Keys and RX", "Keys, RX and TX"];
 /// The daylight theme's index in [`THEMES`] (HOME-17: the quick menu's PTT B steps to it after night red).
 pub const DAYLIGHT: u8 = 1;
 /// The night red theme's index in [`THEMES`] (DISP-23: its own brightness).
+/// THM-4 (local build): Marine is in night red's place: the quick menu's PTT B and the own brightness go to it.
 pub const NIGHT_RED: u8 = 2;
 /// 0 7 4 5's values.
 /// 0 6 1 (GPS-1): the stored values. Off and On are the old on/off byte's 0 and 1 (GPS-1.4: a radio keeps its
@@ -676,6 +720,13 @@ impl Settings {
         mcu_fixed: false,
         sq_soft: false,
         mic_v2: true,
+        smeter_mix: false,
+iss_auto: false,
+popup_s: 5,
+auto_sat: 25544,
+auto_sstv: false,
+meter_style: 0,
+tx_view: 0,
         acars_freq: 0,
         acars_text: false,
         pocsag_named: false,
@@ -689,6 +740,8 @@ impl Settings {
         tracker: false,
         kiss_via: 2,
         resume_tool: 0,
+        page_ttl: 4,
+pager_name: true,
         theme_color: 0,
         air_freq: false,
         email_more: Text::EMPTY,

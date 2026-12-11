@@ -1,0 +1,27 @@
+diff a/crates/ferrite-core/src/acars.rs b/crates/ferrite-core/src/acars.rs	(rejected hunks)
+@@ -854,6 +870,25 @@ mod tests {
+         assert!(l.get(2).is_none());
+     }
+ 
++    /// Local build: one message deleted, the others kept in their order (newest first); then new ones on top.
++    #[test]
++    fn log_removes_one_in_order() {
++        let mut l = L::new();
++        for (k, r) in [b"C-AAAA", b"C-BBBB", b"C-CCCC", b"C-DDDD"].into_iter().enumerate() {
++            push(&mut l, &Fields { reg: r, text: b"T", ..DOWN }, 10 + k as u32 * 100);
++        }
++        let v = l.version;
++        assert!(l.remove(1));
++        assert!(!l.remove(3), "past the end");
++        assert_ne!(l.version, v);
++        let regs: Vec<_> = (0..l.len()).map(|i| l.get(i).unwrap().0.reg().to_vec()).collect();
++        assert_eq!(regs, [b"C-DDDD".to_vec(), b"C-BBBB".to_vec(), b"C-AAAA".to_vec()]);
++        push(&mut l, &Fields { reg: b"C-EEEE", text: b"T", ..DOWN }, 900);
++        assert_eq!(l.get(0).unwrap().0.reg(), b"C-EEEE");
++        assert_eq!(l.get(3).unwrap().0.reg(), b"C-AAAA");
++        assert_eq!(l.len(), 4);
++    }
++
+     /// ACARS-4.3: data reports: H1 with a #-sub-label (named or not, after "- " too), and ADS-C, CPDLC and MIAM
+     /// whatever their text; a plain H1 is words. The flag is set as the message is kept. The two #DFB texts are
+     /// ACMS reports the black radio heard near Vancouver (Nov 25, 2026); the others are made up in their shape.

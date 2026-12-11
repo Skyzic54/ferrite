@@ -314,10 +314,12 @@ impl Radio {
             sq[n as usize] = open;
             heard[n as usize] = true;
             // TSRCH-12: while the tone hint probes, the detectors scan: their reading, not a match, so the audio
-            // stays shut this tick.
+            // stays shut this tick. TONE-ID: an open slot's audio never waited on them, and stays open (the tail
+            // bit means nothing while they scan).
             let probing = self.hints[s as usize].probing();
-            let matched = self.slots[s as usize].toned(open, &st);
-            toned[n as usize] = !probing && self.tone_hold[n as usize].step(matched, open, dt); // SQL-18.8
+            let open_probe = probing && self.slots[s as usize].rx_tone == 0;
+            let matched = if open_probe { open } else { self.slots[s as usize].toned(open, &st) };
+            toned[n as usize] = (!probing || open_probe) && self.tone_hold[n as usize].step(matched, open, dt); // SQL-18.8
             let sl = &mut self.live.slots[s as usize];
             // SQL-12.4: home's and the watch's meters show the level while the squelch is open or the slot is
             // monitored, else empty (as stock); the squelch screen reads `rssi_raw`, the level as read (SQL-12.1).
@@ -566,7 +568,10 @@ impl Radio {
         let Some((s, _)) = self.tuned[n as usize].filter(|&(s, _)| (s as usize) < SLOTS) else { return };
         let i = s as usize;
         let sl = self.slots[i];
-        let eligible = audio == Some(s) && !self.scans[i].running() && self.monitor & 1 << s == 0;
+        // TONE-ID: an open slot's scan stopped on a carrier (the group watch's, a channel scan's) is measured too
+        let scan_ok = !self.scans[i].running() || self.scans[i].on_hit() && sl.rx_tone == 0;
+        let eligible = audio == Some(s) && scan_ok && self.monitor & 1 << s == 0;
+        self.hints[i].set_ident(self.tone_id && !sl.am); // TONE-ID: FM only (no sub-tones on airband)
         match self.hints[i].tick(now, sl.freq, sl.rx_tone, sq[n as usize], toned[n as usize], eligible) {
             HintAct::Start => radio_chip::tone_probe(&mut self.chip(n)),
             HintAct::Restore => radio_chip::subtone(&mut self.chip(n), sl.rx_tone, sl.rx_tail),

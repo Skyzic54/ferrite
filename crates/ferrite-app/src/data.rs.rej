@@ -1,0 +1,20 @@
+diff a/crates/ferrite-app/src/data.rs b/crates/ferrite-app/src/data.rs	(rejected hunks)
+@@ -377,6 +384,14 @@ pub enum Op {
+     Read(u16),
+Read(u16),
+ReadAll,
+ClearLog,
+DeleteEvent(u32),
+ClearSrc(Src),
+ClearSrcOlder(Src, u32),
++    /// POCSAG (the owner, Nov 25, 2026): one event gone, by its sequence number ([`Data::event_seq`], so a page
++    /// logged meanwhile does not shift it); every event of one source gone. The record stays in flash, marked
++    /// (bits cleared, nothing erased); the ring's turn erases it as any other.
++    DeleteEvent(u32),
++    ClearSrc(Src),
++    /// Local build (0 4 2 6): every event of one source at least this many seconds old gone (an age unknown, from
++    /// a start without the time, counts as old).
++    ClearSrcOlder(Src, u32),
+     /// APRS-46: every message to us read (and its log entry, INBOX-7.1); every message gone, both ways.
+     MessagesReadAll,
+     ClearMessages,

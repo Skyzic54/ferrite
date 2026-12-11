@@ -204,6 +204,13 @@ impl Aprs {
                 crate::chan::TERM_WAKE.signal(());
             }
             let rx = extra.aprs.receive(f, now_s, me.as_bytes(), &extra.cfg());
+            // SAT-APRS: on the pass page each frame heard is a toast (0 4 4's time) and a log entry
+            if sat_aprs {
+                if let Some((call, text)) = ferrite_app::aprs_live::frame_text(f) {
+                    app.notify_decode(call.as_bytes(), text.as_bytes());
+                    store.log(&log_event(app.sat_down(), call.as_bytes(), text.as_bytes()));
+                }
+            }
             if let Some(n) = fx {
                 extra.aprs.note_fx25(f, n);
             }

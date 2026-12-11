@@ -473,17 +473,46 @@ let first = if kiss || tracker {
         // APRS-17.2.1, APRS-17.2.5: the beacon row, "no fix" in amber left of the power without a position.
         let bc = if k.bottom_warn { AMBER } else { SUB };
         if app.dirty(R_SUB + p, Mix::new().h(&ft).h(&fc).any(&row3).h(&k.bottom).h(&bc).h(&k.fix_note).h(&k.power).get()) {
-            canvas::banded(lcd, 14, y + 86, 212, 34, SURFACE, |lcd| {
+
+        let (y0, h) = (y + 86, 34);
+        canvas::banded(lcd, 14, y0, 212, h, SURFACE, |lcd| {
                 match &row3 {
-                    Some(r) => station_row(lcd, y + 86, r, false),
-                    None => {
-                        w::field(lcd, 15, 211, y + 86, y + 103, y + 99, w::fit(ft, &UI_12, 211), &w::st(&UI_12, fc, SURFACE, Align::Left));
-                    }
-                }
+    Some(r) => station_row(lcd, y + 86, r, false),
+    None => {
+        w::field(lcd, 15, 211, y + 86, y + 103, y + 99, w::fit(ft, &UI_12, 211), &w::st(&UI_12, fc, SURFACE, Align::Left));
+    }
+}
                 bottom_row(lcd, y + 103, k.bottom.as_bytes(), bc, k.fix_note, k.power);
             });
         }
+    } else if k.holder == Holder::Pager && app.page_show_at.is_some_and(|t| app.now.wrapping_sub(t) < crate::PAGE_SHOW_MS) {
+        // local build (the owner, Nov 27 and Dec 1, 2026): a new page, or one picked with ▲▼, over the card for
+        // 5 min, in place of the frequency: its capcode and its place among the pages kept, then its text on two
+        // lines
+        let mut head = Buf::<32>::new();
+        let (cap, i, n) = app.page_pick;
+        let _ = uwrite!(head, "Capcode {}", cap);
+        if n > 0 {
+            let _ = uwrite!(head, "  {}/{}", i + 1, n);
+        }
+        let txt = app.page_text;
+        if app.dirty(R_FREQ + p, Mix::new().h(&2u8).h(&head).h(&txt).get()) {
+            canvas::banded(lcd, 14, y + 24, 212, 42, SURFACE, |lcd| {
+                w::field(lcd, 15, 211, y + 24, y + 38, y + 35, head.as_bytes(), const { &w::st(&UI_12B, VIOLET, SURFACE, Align::Left) });
+                w::wrap(lcd, 15, 211, y + 38, y + 66, y + 50, 14, txt.as_bytes(), &UI_12, TEXT, SURFACE);
+            });
+            app.drawn.hash[R_SUB + p] = 0;
+            app.page_shown = true;
+        }
+        app.dirty(R_SUB + p, 2);
     } else {
+        if app.page_shown {
+            // the page gone: its box cleared, the card drawn again whole
+            app.page_shown = false;
+            canvas::banded(lcd, 14, y + 24, 212, 42, SURFACE, |_| {});
+            app.drawn.hash[R_FREQ + p] = 0;
+            app.drawn.hash[R_SUB + p] = 0;
+        }
         let rc = if k.right_warn { AMBER } else if k.countdown { VIOLET } else { TEXT };
         let lc = if k.line_warn { AMBER } else { SUB };
         // APRS-17.2.1: with automatic beacons beside APRS mode or KISS, the small card's bottom right is the beacon's
@@ -501,9 +530,15 @@ let first = if kiss || tracker {
         let pw = pwb.as_bytes();
         let pw_w = text4_width(pw, &UI_12);
         let pc = if next_here { if k.next_warn { AMBER } else { VIOLET } } else { SUB };
-        if let Some(clear) = app.dirty_shape(R_FREQ + p, Mix::new().h(&f).h(&k.right).h(&k.countdown).h(&rc).h(&1u8).get(), true) {
+        // local build (the owner, Nov 27, 2026): in Pager mode, "POCSAG" in the frequency's place (V/M swaps)
+        let named = k.holder == Holder::Pager && app.set.pager_name;
+        if let Some(clear) = app.dirty_shape(R_FREQ + p, Mix::new().h(&f).h(&k.right).h(&k.countdown).h(&rc).h(&1u8).h(&named).get(), true) {
             redraw_box!(clear, lcd, (15, y + 24, 211, 26, SURFACE), {
-                w::freq(lcd, 15, 130, y + 45, f, &DIG_26, &DIG_17, TEXT, SUB, SURFACE);
+                if named {
+                    w::field(lcd, 15, 115, y + 24, y + 50, y + 45, b"POCSAG", const { &w::st(&UI_15B, TEXT, SURFACE, Align::Left) });
+                } else {
+                    w::freq(lcd, 15, 130, y + 45, f, &DIG_26, &DIG_17, TEXT, SUB, SURFACE);
+                }
                 if k.countdown {
                     // Two lines: a small "Beacon in" over the countdown, bold, in C's colour.
                     w::field(lcd, 150, 76, y + 24, y + 34, y + 33, b"Beacon in", const { &w::st(&UI_12, SUB, SURFACE, Align::Right) });
@@ -616,6 +651,13 @@ impl View for Home {
                 // the shortcuts that don't touch the slot (scope, watch) still run, and power, which is the APRS
                 // power there (APRS-19.1)
                 (Key::Digit(1 | 2 | 4), Long) => {}
+                // local build (the owner, Nov 27, 2026): V/M on C in Pager mode: "POCSAG" or the frequency
+                (Key::VfoMem, Short) if app.aprs_holder() == Some(crate::aprs::Holder::Pager) => {
+                    app.set.pager_name = !app.set.pager_name;
+                    let shown: &[u8] = if app.set.pager_name { b"Shows POCSAG" } else { b"Shows the frequency" };
+                    app.show_toast(b"Slot C", shown, false);
+                    return;
+                }
                 // MENU-34: hold ABC on the APRS slot opens its quick page, whatever holds C
                 (Key::Slot, Long) => return app.open_screen(super::qgrid::Page::Aprs.screen()),
                 // APRS-17.8: hold V/M on the APRS slot sends a beacon (a hold, so a bump never transmits)
@@ -639,6 +681,12 @@ impl View for Home {
             }
         }
         match (e.key, e.press) {
+            // GRP-1 (local build): SIDE2 + 4 (hold 4 is watch) starts or stops the group watch; SIDE2 is used, so its
+            // own tap (scan) and hold (the counter) don't follow.
+            (Key::Digit(4), Short) if big => {
+                app.keys.used(Key::Side(2));
+                crate::groupwatch::toggle(app, store);
+            }
             (Key::Up | Key::Down, Short | Repeat) if app.keys.is_held(Key::Side(1)) => {
                 super::squelch::step(app, if e.key == Key::Up { 1 } else { -1 })
             }
@@ -805,6 +853,7 @@ fn render(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>) {
         crate::lpm::HOME_LOW_POWER => return super::lowpower::render(app, lcd, cx), // PWR-24.7
         1 => return super::layouts::single(app, lcd, cx),
         2 => return super::layouts::activity(app, lcd, cx),
+        3 => return super::meterhome::render(app, lcd, cx), // LAY-1 (local build)
         _ => {}
     }
     // The large card moved (SLOT): the gaps between cards moved too, so clear them and draw every card again;
@@ -1281,11 +1330,25 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
             card_tone(&cfg, &mut cols[1]);
             shift_text(&cfg, false, &mut cols[2]); // "TX 146.520" for a split
         }
-        if app.dirty(R_SUB + p, Mix::new().h(&lv.scanning).h(&cols).get()) {
+        // TONE-ID: the code heard, in a box at the line's right end (also in the group watch and scans)
+        let hc = super::shared::heard_chip(&lv);
+        if app.dirty(R_SUB + p, Mix::new().h(&lv.scanning).h(&cols).h(&hc).get()) {
             // Off-screen, sent once (DISP-25).
             canvas::banded(lcd, 15, y + 51, 211, 15, SURFACE, |b| {
                 let xs: [(i32, i32); 3] = if lv.scanning { [(15, 36), (51, 175), (226, 0)] } else { [(15, 36), (51, 56), (107, 119)] };
+                // right after the mode when the tone's column is free (as the big card's), else at the right end
+                let beside = !lv.scanning && cols[1].is_empty();
+                let end = match &hc {
+                    Some((h, c)) if beside => {
+                        let bw = text4_width(h.as_bytes(), &UI_12) + 8;
+                        super::shared::heard_box(b, 51 + bw, y + 51, h.as_bytes(), *c, SURFACE);
+                        226
+                    }
+                    Some((h, c)) => super::shared::heard_box(b, 226, y + 51, h.as_bytes(), *c, SURFACE) - 3,
+                    None => 226,
+                };
                 for (c, (x, wd)) in cols.iter().zip(xs) {
+                    let wd = wd.min(end - x);
                     if wd > 0 && !c.is_empty() {
                         w::field(b, x, wd, y + 51, y + 65, y + 61, c.as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
                     }

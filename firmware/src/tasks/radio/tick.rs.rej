@@ -1,0 +1,34 @@
+diff a/firmware/src/tasks/radio/tick.rs b/firmware/src/tasks/radio/tick.rs	(rejected hunks)
+@@ -310,6 +312,7 @@ impl Radio {
+         }
+         // SAME on a weather channel's chip (DEC-19), then DTMF on the others (DEC-6).
+         self.same_tick(now);
++        self.sonde_tick();
+         self.pager_tick(now); // DEC-23
+         self.dtmf_tick(now, &sq);
+         // 2. Scans step while their slot has a chip, on the answer from that chip. Before the watch turn, so the
+@@ -320,6 +323,15 @@ impl Radio {
+             if !self.scans[i].running() || !self.tuned.iter().any(|t| t.is_some_and(|(s, _)| s as usize == i)) {
+                 continue;
+             }
++            // GRP-3 (local build): in the group watch A and B scan on two chips with one receive path: a scan
++            // steps only while its slot is the one heard, its chip past the reacquire; meanwhile its step holds.
++            if self.keep_first {
++                let heard = listening.is_some_and(|n| self.tuned[n as usize].is_some_and(|(s, _)| s as usize == i));
++                if !heard || self.hop.held_ms(now) < watch::REACQUIRE_MS {
++                    self.scans[i].hold(now);
++                    continue;
++                }
++            }
+             let o = if self.chans.is_on(i) {
+                 self.chans.tick(i, &mut self.scans[i], now, scan_open[i])
+             } else {
+@@ -349,7 +361,7 @@ impl Radio {
+         }
+         // 3. The watch turn, on the frequencies the scans just stepped to.
+         let asleep = if self.save.asleep() { !self.kept() } else { 0 };
+-        let cfg = watch::Cfg { set: self.watch_set, active: self.active, freq: self.slots.map(|s| s.freq), muted: self.user_mute, off: self.bcast_off() | asleep | self.user_off, held: self.monitor, prio: self.kept(), aprs: self.aprs_slots, scan: self.range_scans(), first: watch::aprs_first(), swap: self.swap };
++        let cfg = watch::Cfg { set: self.watch_set, active: self.active, freq: self.slots.map(|s| s.freq), muted: self.user_mute, off: self.bcast_off() | asleep | self.user_off, held: self.monitor, prio: self.kept(), aprs: self.aprs_slots, scan: self.range_scans(), first: watch::aprs_first(), swap: self.swap, keep_first: self.keep_first };
+         let keyed = self.path.keyed().is_some();
+         // WATCH-17.5: a chip whose own squelch bit reads open with stock's count running keeps its turn
+         self.watcher.rising(rise);

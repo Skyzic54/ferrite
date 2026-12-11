@@ -33,6 +33,7 @@ wired [3, 5]: None
 wired [3, 6]: None 
 wired [3, 7]: None 
 wired [3, 8]: None 
+wired [3, 9]: None
 wired [4, 1]: None 
 wired [4, 2]: Some(false) Off
 wired [4, 2, 1]: Some(false) 
@@ -327,6 +328,7 @@ All settings are at their defaults.
 :_ :get 0 3 6_ 0 3 6 Satellites: a page on the radio, not a setting
 :_ :get 0 3 7_ 0 3 7 SSTV: a page on the radio, not a setting
 :_ :get 0 3 8_ 0 3 8 ACARS: a page on the radio, not a setting
+:_ :get 0 3 9_ 0 3 9 Sondes: a page on the radio, not a setting
 :_ :get 0 4 1_ 0 4 1 Event log: a page on the radio, not a setting
 :_ :get 0 4 2_ a menu number from MENU, e.g. 0 7 1 (Theme)
 :_ :get 0 4 2 1_ 0 4 2 1 Pages: a page on the radio, not a setting
@@ -1855,13 +1857,20 @@ A  VFO                   145.50000   NFM               idle       active  B  VFO
 :_ :set 0 4 3 2_ DTMF decode: one of Off, On
 :_ :set 0 4 3 10_ DTMF decode: one of Off, On
 :_ :set 0 4 3 none_ DTMF decode: one of Off, On
-:_ :set 0 4 4 xyzzy_ Popups: one of On, Off
-:_ :set 0 4 4 on_ 0 4 4 Popups: On
-:_ :set 0 4 4 off_ 0 4 4 Popups: Off
-:_ :set 0 4 4 1_ Popups: one of Off, On
-:_ :set 0 4 4 2_ Popups: one of Off, On
-:_ :set 0 4 4 10_ Popups: one of Off, On
-:_ :set 0 4 4 none_ Popups: one of Off, On
+:_ :set 0 4 4 1 xyzzy_ Popups: one of On, Off
+:_ :set 0 4 4 1 on_ 0 4 4 1 Popups: On
+:_ :set 0 4 4 1 off_ 0 4 4 1 Popups: Off
+:_ :set 0 4 4 1 1_ Popups: one of Off, On
+:_ :set 0 4 4 1 2_ Popups: one of Off, On
+:_ :set 0 4 4 1 10_ Popups: one of Off, On
+:_ :set 0 4 4 1 none_ Popups: one of Off, On
+:_ :set 0 4 4 2 xyzzy_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 on_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 off_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 1_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 2_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 10_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 none_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
 :_ :set 0 4 5 1 xyzzy_ SAME: US/CA only
 :_ :set 0 4 5 1 on_ SAME: US/CA only
 :_ :set 0 4 5 1 off_ SAME: US/CA only
@@ -1870,8 +1879,8 @@ A  VFO                   145.50000   NFM               idle       active  B  VFO
 :_ :set 0 4 5 1 10_ SAME: US/CA only
 :_ :set 0 4 5 1 none_ SAME: US/CA only
 :_ :set 0 5 3 xyzzy_ APRS mode: one of Off, Tracker, On, KISS, Pager
-:_ :set 0 5 3 on_  C  APRS                  144.64000                     idle 0 5 3 APRS mode: On
-:_ :set 0 5 3 off_  C  VFO                   118.95000   AM                idle 0 5 3 APRS mode: Off
+:_ :set 0 5 3 on_ 0 5 3 APRS mode: On
+:_ :set 0 5 3 off_ 0 5 3 APRS mode: Off
 :_ :set 0 5 3 1_ APRS mode: one of Off, Tracker, On, KISS, Pager
 :_ :set 0 5 3 2_ APRS mode: one of Off, Tracker, On, KISS, Pager
 :_ :set 0 5 3 10_ APRS mode: one of Off, Tracker, On, KISS, Pager
@@ -2855,6 +2864,7 @@ Ferrite 0.9.12   N0CALL   RT-950 Pro     cable 115200                   14:32   
 :_ :get 0 3 6_ 0 3 6 Satellites: a page on the radio, not a setting
 :_ :get 0 3 7_ 0 3 7 SSTV: a page on the radio, not a setting
 :_ :get 0 3 8_ 0 3 8 ACARS: a page on the radio, not a setting
+:_ :get 0 3 9_ 0 3 9 Sondes: a page on the radio, not a setting
 :_ :get 0 4 1_ 0 4 1 Event log: a page on the radio, not a setting
 :_ :get 0 4 2_ a menu number from MENU, e.g. 0 7 1 (Theme)
 :_ :get 0 4 2 1_ 0 4 2 1 Pages: a page on the radio, not a setting
@@ -4342,8 +4352,8 @@ A  VFO                   145.50000   NFM               idle       active  B  VFO
 :_ :set 0 3 1 5 10_ Waterfall row: one of Off, On
 :_ :set 0 3 1 5 none_ Waterfall row: one of Off, On
 :_ :set 0 4 2 2 xyzzy_ Decode: one of Off, On
-:_ :set 0 4 2 2 on_  C  APRS                  439.98750                     idle 0 4 2 2 Decode: On
-:_ :set 0 4 2 2 off_  C  VFO                   118.95000   AM                idle 0 4 2 2 Decode: Off
+:_ :set 0 4 2 2 on_ 0 4 2 2 Decode: On
+:_ :set 0 4 2 2 off_ 0 4 2 2 Decode: Off
 :_ :set 0 4 2 2 1_ Decode: one of Off, On
 :_ :set 0 4 2 2 2_ Decode: one of Off, On
 :_ :set 0 4 2 2 10_ Decode: one of Off, On
@@ -4383,13 +4393,20 @@ A  VFO                   145.50000   NFM               idle       active  B  VFO
 :_ :set 0 4 3 2_ DTMF decode: one of Off, On
 :_ :set 0 4 3 10_ DTMF decode: one of Off, On
 :_ :set 0 4 3 none_ DTMF decode: one of Off, On
-:_ :set 0 4 4 xyzzy_ Popups: one of On, Off
-:_ :set 0 4 4 on_ 0 4 4 Popups: On
-:_ :set 0 4 4 off_ 0 4 4 Popups: Off
-:_ :set 0 4 4 1_ Popups: one of Off, On
-:_ :set 0 4 4 2_ Popups: one of Off, On
-:_ :set 0 4 4 10_ Popups: one of Off, On
-:_ :set 0 4 4 none_ Popups: one of Off, On
+:_ :set 0 4 4 1 xyzzy_ Popups: one of On, Off
+:_ :set 0 4 4 1 on_ 0 4 4 1 Popups: On
+:_ :set 0 4 4 1 off_ 0 4 4 1 Popups: Off
+:_ :set 0 4 4 1 1_ Popups: one of Off, On
+:_ :set 0 4 4 1 2_ Popups: one of Off, On
+:_ :set 0 4 4 1 10_ Popups: one of Off, On
+:_ :set 0 4 4 1 none_ Popups: one of Off, On
+:_ :set 0 4 4 2 xyzzy_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 on_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 off_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 1_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 2_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 10_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 none_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
 :_ :set 0 4 5 1 xyzzy_ SAME: US/CA only
 :_ :set 0 4 5 1 on_ SAME: US/CA only
 :_ :set 0 4 5 1 off_ SAME: US/CA only
@@ -4789,7 +4806,7 @@ A  VFO                   145.50000   NFM               idle       active  B  VFO
 :_ :set 0 7 7 1 2_  Battery 7.9 V   GPS off   Bluetooth off   Battery Save 2 0 7 7 1 Battery Save: Level 2
 :_ :set 0 7 7 1 10_ Battery Save: one of Level 2, Level 3, Off, Level 1
 :_ :set 0 7 7 1 none_ Battery Save: one of Level 2, Level 3, Off, Level 1
-:_ :set 0 7 7 2 xyzzy_ Low Power Mode: one of Auto, On, Off
+:_ :set 0 7 7 2 xyzzy_ Low Power Mode: one of On, Auto: on, Off, On, Auto: on, Off, On, Auto: on, Off,
 :_ :set 0 7 7 2 on_ 0 7 7 2 Low Power Mode: On
 :_ :set 0 7 7 2 off_ 0 7 7 2 Low Power Mode: Off
 :_ :set 0 7 7 2 1_ Low Power Mode: one of Off, Auto, On
@@ -5028,6 +5045,7 @@ wired [3, 5]: None
 wired [3, 6]: None 
 wired [3, 7]: None 
 wired [3, 8]: None 
+wired [3, 9]: None
 wired [4, 1]: None 
 wired [4, 2]: Some(false) Off
 wired [4, 2, 1]: Some(false) 
@@ -5355,6 +5373,7 @@ set 0 9 2 3 Link                  # Cable port
 :_ :get 0 3 6_ 0 3 6 Satellites: a page on the radio, not a setting
 :_ :get 0 3 7_ 0 3 7 SSTV: a page on the radio, not a setting
 :_ :get 0 3 8_ 0 3 8 ACARS: a page on the radio, not a setting
+:_ :get 0 3 9_ 0 3 9 Sondes: a page on the radio, not a setting
 :_ :get 0 4 1_ 0 4 1 Event log: a page on the radio, not a setting
 :_ :get 0 4 2_ a menu number from MENU, e.g. 0 7 1 (Theme)
 :_ :get 0 4 2 1_ 0 4 2 1 Pages: a page on the radio, not a setting
@@ -6883,13 +6902,20 @@ A  VFO                   145.50000   NFM               idle       active  B  VFO
 :_ :set 0 4 3 2_ DTMF decode: one of Off, On
 :_ :set 0 4 3 10_ DTMF decode: one of Off, On
 :_ :set 0 4 3 none_ DTMF decode: one of Off, On
-:_ :set 0 4 4 xyzzy_ Popups: one of On, Off
-:_ :set 0 4 4 on_ 0 4 4 Popups: On
-:_ :set 0 4 4 off_ 0 4 4 Popups: Off
-:_ :set 0 4 4 1_ Popups: one of Off, On
-:_ :set 0 4 4 2_ Popups: one of Off, On
-:_ :set 0 4 4 10_ Popups: one of Off, On
-:_ :set 0 4 4 none_ Popups: one of Off, On
+:_ :set 0 4 4 1 xyzzy_ Popups: one of On, Off
+:_ :set 0 4 4 1 on_ 0 4 4 1 Popups: On
+:_ :set 0 4 4 1 off_ 0 4 4 1 Popups: Off
+:_ :set 0 4 4 1 1_ Popups: one of Off, On
+:_ :set 0 4 4 1 2_ Popups: one of Off, On
+:_ :set 0 4 4 1 10_ Popups: one of Off, On
+:_ :set 0 4 4 1 none_ Popups: one of Off, On
+:_ :set 0 4 4 2 xyzzy_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 on_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 off_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 1_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 2_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 10_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
+:_ :set 0 4 4 2 none_ Duration: one of 8 s, 7 s, 6 s, 5 s, 4 s, 3 s
 :_ :set 0 4 5 1 xyzzy_ SAME: US/CA only
 :_ :set 0 4 5 1 on_ SAME: US/CA only
 :_ :set 0 4 5 1 off_ SAME: US/CA only

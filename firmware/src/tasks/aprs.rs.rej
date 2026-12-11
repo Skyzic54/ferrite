@@ -1,0 +1,12 @@
+diff a/firmware/src/tasks/aprs.rs b/firmware/src/tasks/aprs.rs	(rejected hunks)
+@@ -121,8 +121,9 @@ impl Aprs {
+         let kiss_on = app.kiss_on(); // PWR-24: none in Low Power Mode. KISS-9: C is the APRS slot meanwhile (`App::aprs_c`)
+         let on = app.aprs_on();
+         let send = app.aprs_sending();
++        let sat_aprs = app.sat_aprs_wanted(); // SAT-APRS (local build): the ISS's APRS on the pass page
+         let paused = app.auto_tx_paused(); // TX-51: HF mode, the scope, the counter, tone search, the satellite screen
+-        let decode = on || kiss_on || app.aprs_flag_decode(); // APRS-22
++        let decode = on || kiss_on || app.aprs_flag_decode() || sat_aprs; // APRS-22
+         // KISS-13: a client's frame doesn't outlive KISS (nor wait in Low Power Mode, PWR-24).
+         if !kiss_on {
+             self.kiss_q = None;

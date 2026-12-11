@@ -208,7 +208,7 @@
   ! a menu number from MENU, e.g. 0 7 1 (Theme)
 > set 0 7 2 10
   writes true
-  ! Layout: one of Watch, Single + scope, Watch + activity
+  ! Layout: one of Watch, Single + scope, Watch + activity, Single + meter
 > set 0 1 1 Off
   writes true
   = 0 1 1 Watch: Off
@@ -827,7 +827,7 @@
   ! sat del N: N as sat lists it, 1-32
 > sat frob
   writes true
-  ! sat lists them; sat add pastes a TLE or OMM CSV; sat del N deletes one
+  ! sat lists them; sat add pastes a TLE or OMM CSV; sat del N; sat down N MHZ adds a downlink
 > clear
   writes true
   ! clear channels N: deletes every channel

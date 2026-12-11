@@ -1,0 +1,14 @@
+diff a/crates/ferrite-app/src/screens/mod.rs b/crates/ferrite-app/src/screens/mod.rs	(rejected hunks)
+@@ -435,9 +440,10 @@ impl App {
+     }
+ 
+     fn render_all(&mut self, lcd: &mut impl Panel, live: &LiveAll, dev: &Device, store: &impl ChannelStore) {
+-        if ferrite_ui::theme::get() != self.set.theme {
+-            // 0 7 1 changed (or the settings were loaded): everything again, in the new colours.
++        if ferrite_ui::theme::get() != self.set.theme || ferrite_ui::theme::mix() != self.set.smeter_mix {
++            // 0 7 1 or 0 7 3 4 changed (or the settings were loaded): everything again, in the new colours.
+             ferrite_ui::theme::set(self.set.theme);
++            ferrite_ui::theme::set_mix(self.set.smeter_mix);
+             self.drawn.screen = None;
+             self.drawn.sbar = None;
+         }

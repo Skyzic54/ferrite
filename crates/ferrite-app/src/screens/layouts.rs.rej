@@ -1,0 +1,33 @@
+diff a/crates/ferrite-app/src/screens/layouts.rs b/crates/ferrite-app/src/screens/layouts.rs	(rejected hunks)
+@@ -358,11 +372,28 @@ pub fn activity(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>)
+             card_tone(&cfg, &mut cols[1]);
+             cols[2].set(super::transmit::power_name(app, s).as_bytes());
+         }
+-        if app.dirty(R_SUB + p, Mix::new().h(&cols).get()) {
++        // TONE-ID: the code heard, in a box at the line's right end, in the power's place while it shows
++        let hc = super::shared::heard_chip(&lv);
++        if app.dirty(R_SUB + p, Mix::new().h(&cols).h(&hc).get()) {
+             canvas::banded(lcd, 15, y + 46, 211, 15, SURFACE, |b| {
++                // right after the mode when the tone's column is free, else at the right end in the power's place
++                let beside = cols[1].is_empty();
++                let end = match &hc {
++                    Some((h, c)) if beside => {
++                        let bw = text4_width(h.as_bytes(), &UI_12) + 8;
++                        super::shared::heard_box(b, 51 + bw, y + 46, h.as_bytes(), *c, SURFACE);
++                        226
++                    }
++                    Some((h, c)) => super::shared::heard_box(b, 226, y + 46, h.as_bytes(), *c, SURFACE) - 3,
++                    None => 226,
++                };
+                 w::field(b, 15, 36, y + 46, y + 61, y + 58, cols[0].as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+-                w::field(b, 51, 120, y + 46, y + 61, y + 58, cols[1].as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+-                w::field(b, 156, 70, y + 46, y + 61, y + 58, cols[2].as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Right) });
++                if !(beside && hc.is_some()) {
++                    w::field(b, 51, 120.min(end - 51), y + 46, y + 61, y + 58, cols[1].as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
++                }
++                if hc.is_none() || beside {
++                    w::field(b, 156, 70, y + 46, y + 61, y + 58, cols[2].as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Right) });
++                }
+             });
+         }
+         // The last minute: a bar per 1.2 s bucket heard, newest at the right, on a dotted baseline.

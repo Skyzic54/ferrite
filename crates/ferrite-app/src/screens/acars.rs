@@ -39,11 +39,14 @@ pub struct Acars {
     pub line: u8,
     /// The airline table's rows ([`UNCHECKED`] until the first draw; 0: none).
     pub air: u16,
+    /// Local build (the owner, Nov 27, 2026): # pressed once on a message (1) or * held once on the list (2): the
+    /// same again deletes it, or every message.
+    pub armed: u8,
 }
 
 /// ACARS-1: the list, on the newest message.
 pub fn open(_app: &mut App) -> Screen {
-    Screen::Acars(Acars { cur: Cursor::default(), detail: false, strip: false, line: 0, air: UNCHECKED })
+    Screen::Acars(Acars { cur: Cursor::default(), detail: false, strip: false, line: 0, air: UNCHECKED, armed: 0 })
 }
 
 fn count(st: &impl ChannelStore) -> u16 {
@@ -272,6 +275,7 @@ impl Acars {
     /// ACARS-7: one message.
     fn render_detail(self, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         let st = cx.store;
+
         // the text read where the log keeps it (up to 1760 characters, ACARS-2.4: no copy on the stack), made safe to
         // draw as it was kept (line feeds kept, other control characters as spaces)
         let log = st.data().acars().map(|a| a.log());
@@ -456,6 +460,7 @@ impl View for Acars {
         use Press::*;
         let n = count(st);
         let keep = kept(st, app.set.acars_text);
+        let me = self;
         match (e.key, e.press, self.detail) {
             (Key::Up | Key::Down, Short | Repeat, _) => self.knob(app, if e.key == Key::Up { -1 } else { 1 }, st),
             // ACARS-3: ◀▶ step through the frequencies, your own (ACARS-3.2), then the active slot's (ACARS-3.1); the
@@ -473,17 +478,16 @@ impl View for Acars {
             (Key::Left | Key::Right, Short | Repeat, true) if n > 0 => {
                 let d = if e.key == Key::Left { -1 } else { 1 };
                 let cur = self.cur.step(d, n, self.rows(), &keep);
-                app.screen = Screen::Acars(Acars { cur, line: 0, ..self });
+                app.screen = Screen::Acars(Acars { cur, line: 0, ..me });
             }
-            (Key::Menu, Short, false) if self.cur.sel < n && keep(self.cur.sel) => app.screen = Screen::Acars(Acars { detail: true, line: 0, ..self }),
-            (Key::Hash, Short, false) => app.screen = Screen::Acars(Acars { strip: !self.strip, cur: self.cur.shown(n, if self.strip { ROWS2C } else { ROWS2C - 1 }, &keep), ..self }),
-            // ACARS-4.2: * shows only the messages with text, or all again (kept in the settings)
+            (Key::Menu, Short, false) if self.cur.sel < n && keep(self.cur.sel) => app.screen = Screen::Acars(Acars { detail: true, line: 0, ..me }),
+                // ACARS-4.2: * shows only the messages with text, or all again (kept in the settings)
             (Key::Star, Short, false) => {
                 app.set.acars_text = !app.set.acars_text;
                 let cur = Cursor::first(n, &kept(st, app.set.acars_text));
-                app.screen = Screen::Acars(Acars { cur, ..self });
+                app.screen = Screen::Acars(Acars { cur, ..me });
             }
-            (Key::Exit, Short, true) => app.screen = Screen::Acars(Acars { detail: false, ..self }),
+            (Key::Exit, Short, true) => app.screen = Screen::Acars(Acars { detail: false, ..me }),
             (Key::Exit, Short, false) => app.back(),
             _ => {}
         }
@@ -492,10 +496,10 @@ impl View for Acars {
     fn knob(self, app: &mut App, d: i32, st: &impl ChannelStore) {
         if self.detail {
             // ACARS-7: the text scrolls a line a click (held at its end when drawn)
-            app.screen = Screen::Acars(Acars { line: (self.line as i32 + d).clamp(0, 255) as u8, ..self });
+            app.screen = Screen::Acars(Acars { line: (self.line as i32 + d).clamp(0, 255) as u8, armed: 0, ..self });
         } else {
             let cur = self.cur.step(d, count(st), self.rows(), &kept(st, app.set.acars_text));
-            app.screen = Screen::Acars(Acars { cur, ..self });
+            app.screen = Screen::Acars(Acars { cur, armed: 0, ..self });
         }
     }
 

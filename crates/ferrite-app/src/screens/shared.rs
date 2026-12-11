@@ -385,7 +385,10 @@ impl App {
             return;
         }
         if self.lpm_home() {
-            return; // PWR-24.7: Low Power Mode's home draws its own band
+            // PWR-24.7: Low Power Mode's home draws its own band over the toast's place: the same toast again must
+            // draw again (monkey seed 3002, Nov 27, 2026: "Locked" shown twice, the band's hints left under it)
+            self.drawn.hash[R_HINT] = 0;
+            return;
         }
         let h = self.screen.hints(self);
         if self.dirty(R_HINT, Mix::new().h(&0u8).any(&h.as_slice()).get()) {
@@ -473,6 +476,8 @@ impl App {
                 crate::aprs::Holder::Beacon => b"APRS Tracker",
                 crate::aprs::Holder::Pager => b"Pager", // DEC-20.1
             });
+        } else if lv.scanning && self.group_watch.is_some() && s < 2 {
+            b.push(b"GROUP"); // GRP-1, with the zone it watches
         } else if lv.scanning {
             b.push(b"SCAN");
         } else if sl.on_channel() {
@@ -482,7 +487,8 @@ impl App {
         }
         b.push(" \u{b7} ".as_bytes());
         // CHAN-34: a slot on Local names Local, where ◀▶ go on from
-        let zone = sl.ch.filter(|_| sl.on_channel() && !lv.scanning && !self.aprs_slot(s)).and_then(|c| if sl.zone == crate::local::LOCAL { Some(crate::chan::Name::from(b"Local".as_slice())) } else { store.zone_name(c.zone) });
+        let group = lv.scanning && self.group_watch.is_some() && s < 2;
+        let zone = sl.ch.filter(|_| sl.on_channel() && (!lv.scanning || group) && !self.aprs_slot(s)).and_then(|c| if sl.zone == crate::local::LOCAL { Some(crate::chan::Name::from(b"Local".as_slice())) } else { store.zone_name(c.zone) });
         if self.in_bcast_band(s) && !lv.scanning {
             // BCR-21: a slot in the broadcast band says so where the band goes; BCR-26.8: the programme type there
             // while it plays a station that sends one
@@ -517,9 +523,11 @@ impl App {
     /// frequency as a VFO is shown.
     pub(crate) fn card_name(&self, s: u8, live: &LiveAll, store: &impl ChannelStore) -> Buf<16> {
         let lv = &live.slots[s as usize];
-        let scanned = if lv.scanning { self.scanned(s, lv.chan, store) } else { None };
-        let name = if lv.scanning { scanned.map_or_else(Buf::new, |c| Buf::from(c.name())) } else { self.chan_name(s, live) };
         let sl = &self.slots[s as usize];
+        // GRP-1: the group watch's card holds still: the last channel heard, or the one it started from
+      let held = None;
+        let scanned = if held.is_some() { held } else if lv.scanning { self.scanned(s, lv.chan, store) } else { None };
+        let name = if lv.scanning { scanned.map_or_else(Buf::new, |c| Buf::from(c.name())) } else { self.chan_name(s, live) };
         match self.set.ch_display {
             1 if !name.is_empty() || sl.on_channel() && !lv.scanning && !self.aprs_slot(s) => {
                 let num = if lv.scanning { scanned.map_or(0, |c| c.num) } else { sl.ch.map_or(0, |c| c.num) };
@@ -607,10 +615,14 @@ impl App {
             ("off", DIM)
         } else if !lv.dtmf.is_empty() {
             ("DTMF", GREEN) // DEC-6.1: the card shows "DTMF 101#" ([`wide_state`])
-        } else if lv.heard_tone != 0 {
-            ("heard", AMBER) // TSRCH-13: the card shows "Heard 88.5" ([`heard_text`])
+        } else if lv.heard_tone != 0 && self.slots[s as usize].cfg().rx_tone != 0 {
+            // TSRCH-13: the card shows "Heard 88.5" ([`heard_text`]); TONE-ID: an open slot's code is in the box
+            // beside its mode ([`heard_chip`]), its state stays RX
+            ("heard", AMBER)
         } else if lv.squelch_open {
             ("RX", GREEN)
+        } else if lv.scanning && self.group_watch.is_some() && s < 2 {
+            ("watch", SUB) // GRP-1: the group watch, not a scan to look at
         } else if lv.scanning {
             ("scanning", SUB)
         } else if self.paused_until.is_some() && s != self.active && !(s == crate::aprs::APRS_SLOT && self.aprs_c()) {
@@ -639,6 +651,28 @@ pub(crate) fn wide_state(state: &str, lv: &ferrite_core::msg::SlotLive, own: u16
         _ => return false,
     }
     true
+}
+
+/// TONE-ID (local build): the code heard on a slot for the small box beside its mode ("88.5", "D023N"), green while
+/// the carrier lasts, grey after (the Radio task keeps it 30 s); None when nothing was heard.
+pub(crate) fn heard_chip(lv: &ferrite_core::msg::SlotLive) -> Option<(Buf<16>, u16)> {
+    if lv.heard_tone == 0 {
+        return None;
+    }
+    let mut t = Buf::<16>::new();
+    crate::slot::tone_text(lv.heard_tone, &mut t);
+    let b = Buf::<16>::from(t.as_bytes().strip_prefix(b"T ").unwrap_or(t.as_bytes()));
+    Some((b, if lv.squelch_open { GREEN } else { SUB }))
+}
+
+/// TONE-ID: the box itself on a card's value line (`y`..`y`+15), right-aligned at `right`; its left edge.
+pub(crate) fn heard_box(lcd: &mut impl Panel, right: i32, y: i32, t: &[u8], c: u16, bg: u16) -> i32 {
+    let bw = ferrite_ui::gfx::text4_width(t, &ferrite_ui::assets::UI_12) + 8;
+    let x = right - bw;
+    lcd.fill(x, y, bw, 15, bg);
+    w::field(lcd, x + 1, bw - 2, y + 1, y + 14, y + 11, t, &w::st(&ferrite_ui::assets::UI_12, c, bg, Align::Center));
+    lcd.frame_r(x, y, bw, 15, 1, c);
+    x
 }
 
 pub(crate) fn heard_text(t: u16, own: u16, b: &mut Buf<24>) {

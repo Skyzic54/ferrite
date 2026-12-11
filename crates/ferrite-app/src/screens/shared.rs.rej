@@ -1,0 +1,27 @@
+diff a/crates/ferrite-app/src/screens/shared.rs b/crates/ferrite-app/src/screens/shared.rs	(rejected hunks)
+@@ -541,10 +549,23 @@ impl App {
+         if self.tuned_cfg(s).step == crate::slot::STEP_833 { ferrite_core::freq::shown_833(f) } else { f }
+     }
+ 
+-    /// The slot's frequency, or the scan's current step while it scans.
++    /// The slot's frequency, or the scan's current step while it scans; in the group watch with nothing heard, the
++    /// last frequency heard or the channel it started from (GRP-1: the card doesn't run through the zone).
+     pub(crate) fn shown_freq(&self, s: u8, live: &LiveAll) -> u32 {
+         let lv = &live.slots[s as usize];
+-        if lv.scanning { lv.freq } else { self.tuned_freq(s) }
++        if self.held_still(s, live) {
++            if lv.hits > 0 { lv.last_hit } else { self.tuned_freq(s) }
++        } else if lv.scanning {
++            lv.freq
++        } else {
++            self.tuned_freq(s)
++        }
++    }
++
++    /// GRP-1: A or B scanning for the group watch with its squelch closed: its card shows no scan steps.
++    pub(crate) fn held_still(&self, s: u8, live: &LiveAll) -> bool {
++        let lv = &live.slots[s as usize];
++        self.group_watch.is_some() && s < 2 && lv.scanning && !lv.squelch_open
+     }
+ 
+     /// The slot's state word and colour on a card: TX (a data key-up, HOME-18), Off (turned off with \*, HOME-15.1),

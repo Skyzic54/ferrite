@@ -1,0 +1,92 @@
+diff a/crates/ferrite-ui/src/theme.rs b/crates/ferrite-ui/src/theme.rs	(rejected hunks)
+@@ -18,8 +18,28 @@ use crate::gfx::*;
+ 
+ pub const DARK: u8 = 0;
+ pub const DAYLIGHT: u8 = 1;
+-pub const NIGHT_RED: u8 = 2;
++/// THM-4 (local build, Nov 23, 2026): Marine, white and bright colours on a mid navy, in night red's place (2):
++/// the owner's ask. Night red's palette stays below, no longer in the list (its number moved out of it).
++pub const MARINE: u8 = 2;
++/// (31: out of the list's numbers, which the local themes took from 6 on.)
++pub const NIGHT_RED: u8 = 31;
+ pub const CYBERPUNK: u8 = 3;
++/// THM-1 (local build): Yaesu-like, white and light blue on black (in the place of the first, amber, theme).
++pub const YAESU: u8 = 4;
++/// THM-2 (local build): white on navy with an amber frequency, after Kenwood's blue displays.
++pub const KENWOOD: u8 = 5;
++/// THM-5 (local build, the owner, Nov 25, 2026): marked themes that stay readable: yellow on black, orange on
++/// black, and two backlit LCDs, black on a yellow-green screen (the IC-706MKIIG's kind) and black on orange (the
++/// FT-920's).
++pub const YELLOW: u8 = 6;
++pub const ORANGE: u8 = 7;
++pub const LCD_GREEN: u8 = 8;
++pub const LCD_ORANGE: u8 = 9;
++/// THM-6 (local build, the owner, Nov 25, 2026): a backlit LCD in sky blue with navy ink (the AOR AR-DV10's look).
++pub const LCD_SKY: u8 = 10;
++/// THM-7 (local build, the owner, Nov 27, 2026): Graphite and Emerald.
++pub const GRAPHITE: u8 = 11;
++pub const EMERALD: u8 = 12;
+ 
+ // The radio: one global, set and read by the UI task only (never from interrupts). On the PC, one per thread, so
+ // parallel tests and simulators can't change each other's theme.
+@@ -30,6 +50,29 @@ std::thread_local! {
+     static THEME: core::cell::Cell<u8> = const { core::cell::Cell::new(DARK) };
+ }
+ 
++// THM-3: the S-meter in Mix colours (0 7 3 4), beside the theme: same storage rules.
++#[cfg(not(any(test, feature = "std")))]
++static MIX: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
++#[cfg(any(test, feature = "std"))]
++std::thread_local! {
++    static MIX: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
++}
++
++/// THM-3: the S-meter in green, yellow and red (Mix) or in the theme's colour.
++pub fn set_mix(on: bool) {
++    #[cfg(not(any(test, feature = "std")))]
++    MIX.store(on, core::sync::atomic::Ordering::Relaxed);
++    #[cfg(any(test, feature = "std"))]
++    MIX.with(|c| c.set(on));
++}
++
++pub fn mix() -> bool {
++    #[cfg(not(any(test, feature = "std")))]
++    return MIX.load(core::sync::atomic::Ordering::Relaxed);
++    #[cfg(any(test, feature = "std"))]
++    MIX.with(|c| c.get())
++}
++
+ /// The theme every following draw uses.
+ pub fn set(t: u8) {
+     #[cfg(not(any(test, feature = "std")))]
+@@ -52,6 +95,16 @@ pub fn map(c: u16) -> u16 {
+         CYBERPUNK => cyber(c),
+         DAYLIGHT => day(base(c)),
+         NIGHT_RED => night(base(c)),
++        YAESU => yaesu(c),
++        MARINE => marine(c),
++        KENWOOD => kenwood(c),
++        YELLOW => yellow(c),
++        ORANGE => orange(c),
++        LCD_GREEN => lcd_green(c),
++        LCD_ORANGE => lcd_orange(c),
++        LCD_SKY => lcd_sky(c),
++        GRAPHITE => graphite(c),
++        EMERALD => emerald(c),
+         _ => base(c),
+     }
+ }
+@@ -260,6 +624,13 @@ mod tests {
+             assert!(contrast(day(f), day(g)) >= 4.5, "daylight: {f:04x} on {g:04x} is {:.2}", contrast(day(f), day(g)));
+             assert!(contrast(cyber(f), cyber(g)) >= 4.5, "cyberpunk: {f:04x} on {g:04x} is {:.2}", contrast(cyber(f), cyber(g)));
+         }
++        for (name, t) in [("yaesu", yaesu as fn(u16) -> u16), ("kenwood", kenwood), ("marine", marine)] {
++            for (f, g) in pairs.iter().copied().chain([(TEXT, FOCUS), (SUB, SURFACE), (FREQ, SURFACE), (TEXT, ALERT_BG), (TEXT, PASS_FILL)]) {
++                let (f, g) = (t(f), t(g));
++                assert!(contrast(f, g) >= 4.5, "{name}: {f:04x} on {g:04x} is {:.2}", contrast(f, g));
++            }
++            assert!(contrast(t(ALERT_TONE), t(ALERT_BG)) >= 3.0, "{name}: the alert's tone");
++        }
+         for (f, g) in [(FREQ, SURFACE), (KEYS, BG), (VIOLET, SURFACE), (TEXT, FOCUS)] {
+             assert!(contrast(cyber(f), cyber(g)) >= 4.5, "cyberpunk: {f:04x} on {g:04x} is {:.2}", contrast(cyber(f), cyber(g)));
+         }

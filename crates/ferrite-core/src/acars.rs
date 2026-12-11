@@ -610,6 +610,22 @@ impl<const N: usize, const POOL: usize> Log<N, POOL> {
         Some((m, &self.pool[m.at as usize..(m.at + m.len) as usize]))
     }
 
+    /// Local build (the owner, Nov 27, 2026): message `i` (0 the newest) deleted; the older ones move up a place,
+    /// in their order (the pool's text stays until it is written over, as an old message's does).
+    pub fn remove(&mut self, i: u16) -> bool {
+        if i >= self.count as u16 {
+            return false;
+        }
+        let at = |k: usize| (self.head as usize + N - 1 - k) % N;
+        for k in i as usize..self.count as usize - 1 {
+            self.msgs[at(k)] = self.msgs[at(k + 1)];
+        }
+        // the newest stays at head - 1; the oldest's old place drops out of the count
+        self.count -= 1;
+        self.version = self.version.wrapping_add(1);
+        true
+    }
+
     pub fn clear(&mut self) {
         let v = self.version;
         *self = Self::new();

@@ -1,0 +1,53 @@
+   Compiling ferrite-core v0.9.12 (/workspaces/ferrite/crates/ferrite-core)
+    Checking upocsag v0.1.0 (/workspaces/ferrite/digimodes/upocsag)
+   Compiling ferrite-app v0.9.12 (/workspaces/ferrite/crates/ferrite-app)
+error[E0023]: this pattern has 2 fields, but the corresponding tuple variant has 1 field
+   --> crates/ferrite-core/src/scan.rs:277:21
+    |
+168 |     Hit(Option<u32>),
+    |         ----------- tuple variant has 1 field
+...
+277 |             St::Hit(t0, dropped) => St::Hit(t0, dropped.map(|_| now)),
+    |                     ^^  ^^^^^^^ expected 1 field, found 2
+
+error[E0061]: this enum variant takes 1 argument but 2 arguments were supplied
+   --> crates/ferrite-core/src/scan.rs:277:37
+    |
+277 |             St::Hit(t0, dropped) => St::Hit(t0, dropped.map(|_| now)),
+    |                                     ^^^^^^^     -------------------- unexpected argument #2
+    |
+note: tuple variant defined here
+   --> crates/ferrite-core/src/scan.rs:168:5
+    |
+168 |     Hit(Option<u32>),
+    |     ^^^
+help: remove the extra argument
+    |
+277 -             St::Hit(t0, dropped) => St::Hit(t0, dropped.map(|_| now)),
+277 +             St::Hit(t0, dropped) => St::Hit(t0),
+    |
+
+error[E0004]: non-exhaustive patterns: `&mut decoders::Decoder::Sonde(_)` not covered
+   --> crates/ferrite-core/src/decoders.rs:136:15
+    |
+136 |         match self {
+    |               ^^^^ pattern `&mut decoders::Decoder::Sonde(_)` not covered
+    |
+note: `decoders::Decoder` defined here
+   --> crates/ferrite-core/src/decoders.rs:16:10
+    |
+ 16 | pub enum Decoder {
+    |          ^^^^^^^
+...
+ 27 |     Sonde(crate::sonde::Audio),
+    |     ----- not covered
+    = note: the matched value is of type `&mut decoders::Decoder`
+help: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown
+    |
+141 ~             Decoder::Acars(d) => push_acars(d, block, &mut found),
+142 ~             &mut decoders::Decoder::Sonde(_) => todo!(),
+    |
+
+Some errors have detailed explanations: E0004, E0023, E0061.
+For more information about an error, try `rustc --explain E0004`.
+error: could not compile `ferrite-core` (lib) due to 3 previous errors

@@ -1,0 +1,64 @@
+diff a/crates/ferrite-app/src/screens/home.rs b/crates/ferrite-app/src/screens/home.rs	(rejected hunks)
+@@ -259,7 +259,25 @@ fn aprs_card(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, s: u8, y: i32
+         let kiss = matches!(k.holder, Holder::Kiss | Holder::Pager);
+         // KISS its frames; Tracker its interval and position source (APRS-29.2: no stations, it decodes nothing)
+         let first = if kiss || tracker { k.line.as_bytes() } else { app.nothing_heard(data).as_bytes() };
+-        if app.dirty(R_INFO + p, Mix::new().any(&k.rows[..2]).h(&k.rows_n.min(2)).h(&mt).h(&first).get()) {
++        // local build (Dec 1, 2026): a page picked with ▲▼ on the large card: its line wrapped on the two rows
++        let browsing = k.holder == Holder::Pager && app.page_pick.2 > 0 && app.page_show_at.is_some_and(|t| app.now.wrapping_sub(t) < crate::PAGE_SHOW_MS);
++        let mut bhead = Buf::<32>::new();
++        if browsing {
++            let (cap, i, n) = app.page_pick;
++            let _ = uwrite!(bhead, "Capcode {}  {}/{}", cap, i + 1, n);
++        }
++        let btext = app.page_text;
++        if browsing && app.dirty(R_INFO + p, Mix::new().h(&3u8).h(&bhead).h(&btext).get()) {
++            // its capcode and place in violet, then its whole text on the two rows below (the third free on the
++            // pager card)
++            app.drawn.hash[R_SUB + p] = 0;
++            canvas::banded(lcd, 14, y + 52, 212, 51, SURFACE, |lcd| {
++                w::field(lcd, 15, 211, y + 52, y + 69, y + 65, bhead.as_bytes(), const { &w::st(&UI_12B, VIOLET, SURFACE, Align::Left) });
++                w::wrap(lcd, 15, 211, y + 69, y + 103, y + 82, 17, btext.as_bytes(), &UI_12, TEXT, SURFACE);
++            });
++        }
++        if !browsing && app.dirty(R_INFO + p, Mix::new().any(&k.rows[..2]).h(&k.rows_n.min(2)).h(&mt).h(&first).get()) {
++            app.drawn.hash[R_SUB + p] = 0;
+             canvas::banded(lcd, 14, y + 52, 212, 34, SURFACE, |lcd| {
+                 if k.rows_n == 0 || kiss || tracker {
+                     w::field(lcd, 15, 211, y + 52, y + 69, y + 65, first, const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+@@ -431,6 +491,14 @@ impl View for Home {
+                     app.show_toast(b"Hold V/M", b"to send a beacon", false);
+                     return;
+                 }
++                // local build (the owner, Dec 1, 2026): in Pager mode ▼ an older page over C's card, ▲ a newer one,
++                // ▶ the newest, ◀ twice deletes the one shown
++                (Key::Down | Key::Up, Short | Repeat) if app.pager_on() => return app.page_step(store.data(), e.key == Key::Down),
++                (Key::Right, Short) if app.pager_on() => {
++                    app.page_show_at = None;
++                    return app.page_step(store.data(), false);
++                }
++                (Key::Left, Short) if app.pager_on() => return app.page_delete(store.data()),
+                 (Key::Up | Key::Down | Key::Left | Key::Right, Short | Repeat)
+                 | (Key::Digit(_), Long)
+                 | (Key::VfoMem | Key::Side(2) | Key::Digit(_), Short) => {
+@@ -990,11 +1065,17 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>,
+         shift_chip(&cfg, &mut o);
+         pw.set(super::transmit::power_name(app, s).as_bytes()); // HOME-4.2: "No TX" where PTT can't transmit
+         let pc = if super::transmit::tx_block(app, s).is_some() { AMBER } else { TEXT };
+-        if app.dirty(R_INFO + p, Mix::new().h(&m).h(&t).h(&o).h(&pw).h(&pc).get()) {
++        // TONE-ID: the code heard, in a box beside the mode: the tone's slot when it is free, else the shift's
++        let hc = super::shared::heard_chip(&lv);
++        if app.dirty(R_INFO + p, Mix::new().h(&m).h(&t).h(&o).h(&pw).h(&pc).h(&hc).get()) {
+             let cy = y + CHIP_Y;
++            let (mut tc, mut oc) = ((t, TEXT, LINE), (o, TEXT, LINE));
++            if let Some((h, c)) = hc {
++                if tc.0.is_empty() { tc = (h, c, c) } else { oc = (h, c, c) }
++            }
+             w::chip_slot(lcd, w::SLOT_MODE, cy, m.as_bytes(), TEXT, LINE, SURFACE);
+-            w::chip_slot(lcd, w::SLOT_TONE, cy, t.as_bytes(), TEXT, LINE, SURFACE);
+-            w::chip_slot(lcd, w::SLOT_SHIFT, cy, o.as_bytes(), TEXT, LINE, SURFACE);
++            w::chip_slot(lcd, w::SLOT_TONE, cy, tc.0.as_bytes(), tc.1, tc.2, SURFACE);
++            w::chip_slot(lcd, w::SLOT_SHIFT, cy, oc.0.as_bytes(), oc.1, oc.2, SURFACE);
+             w::chip_slot(lcd, w::SLOT_POWER, cy, pw.as_bytes(), pc, LINE, SURFACE);
+         }
+         // SQL-12.3: 0 7 3 1 dBm shows the level as a number where the bars are.

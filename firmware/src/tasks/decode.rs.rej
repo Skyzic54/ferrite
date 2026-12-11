@@ -1,0 +1,43 @@
+diff a/firmware/src/tasks/decode.rs b/firmware/src/tasks/decode.rs	(rejected hunks)
+@@ -44,6 +58,41 @@ impl Decode {
+         if self.pager != Some(pager) && RADIO.try_send(RadioCmd::Pager(pager)).is_ok() {
+             self.pager = Some(pager);
+         }
++        let tone_id = app.tone_id_wanted(); // TONE-ID (local build)
++        if self.tone_id != Some(tone_id) && RADIO.try_send(RadioCmd::ToneId(tone_id)).is_ok() {
++            self.tone_id = Some(tone_id);
++        }
++        // SONDE-1 (local build): the RS41 modem while the Sondes page is up, and its frames
++        let sonde = app.sonde_cmd();
++        // SONDE-7: the squelch open while the page is up, whatever sonde type is chosen (the owner, Nov 25, 2026: on
++        // M10 the beeps stopped, the squelch shut as RS41's decoder let it go)
++        let page = app.page_monitor_wanted(); // the Sondes page, and the POCSAG page (POCSAG-SQL)
++        if self.sonde_page != Some(page) && RADIO.try_send(app.sonde_monitor(page)).is_ok() {
++            self.sonde_page = Some(page);
++        }
++        if self.sonde != Some(sonde) && RADIO.free_capacity() >= 3 {
++            // SONDE-5: the counts from zero with each set-up
++            crate::chan::SONDE_SYNCS.store(0, core::sync::atomic::Ordering::Relaxed);
++            crate::chan::SONDE_DONES.store(0, core::sync::atomic::Ordering::Relaxed);
++            crate::chan::SONDE_AUDIO.store(0, core::sync::atomic::Ordering::Relaxed);
++            let _ = RADIO.try_send(RadioCmd::Sonde(sonde));
++            let _ = RADIO.try_send(RadioCmd::Watch(app.watch_mask())); // paused on the page, back after it
++            self.sonde = Some(sonde);
++        }
++        // SONDE-7: the audio decoder on the page too (its own record of what the DSP task was told)
++        if self.sonde_dsp != Some(sonde != 0) && DSP.try_send(DspCmd::Sonde(sonde != 0)).is_ok() {
++            self.sonde_dsp = Some(sonde != 0);
++        }
++        if sonde != 0 {
++            use core::sync::atomic::Ordering::Relaxed;
++            app.sonde_counts(crate::chan::SONDE_SYNCS.load(Relaxed), crate::chan::SONDE_DONES.load(Relaxed));
++            app.sonde_audio(crate::chan::SONDE_AUDIO.load(Relaxed));
++        }
++        while let Ok(r) = crate::chan::SONDES.try_receive() {
++            if let Some(e) = app.sonde_raw(&r) {
++                store.log(&e); // SONDE-4: kept in the event log, its position with it
++            }
++        }
+         while let Ok(p) = PAGES.try_receive() {
+             if let Some(e) = app.pager_hit(&p, live) {
+                 store.log(&e);

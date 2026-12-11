@@ -116,6 +116,8 @@ pub enum Dest {
     Sstv,
     /// B26: ACARS messages (MENU 0 3 8; on trial).
     Acars,
+    /// DEC-20 (local build): the Sondes screen, RS41 radiosondes (MENU 0 3 9).
+    Decode,
     /// B15: frequency counter (MENU 0 3 2).
     Counter,
     /// B17: an alert (SAME, DSC distress).
@@ -242,6 +244,7 @@ impl Dest {
             Satellites => ("Satellites", "28a", "B22"),
             Sstv => ("SSTV", "27a", "B25"),
             Acars => ("ACARS", "27b", "B26"),
+            Decode => ("Sondes", "27", "B26s"),
             Counter => ("Frequency counter", "22", "B15"),
             Alert => ("Alert", "23", "B17"),
             Crossband => ("Crossband repeater", "19", "B18"),
@@ -336,7 +339,7 @@ pub const ALL: [Dest; 74] = {
 
 /// MENU 0 paths that open a screen or a third-level list (manual Appendix A). Every other path
 /// is a plain value, edited in its group's list.
-pub const MENU0: [(&[u8], Dest); 60] = [
+pub const MENU0: [(&[u8], Dest); 62] = [
     (&[1, 6], Dest::Sub(1, 6)),
     (&[1, 4], Dest::RangePresets),
     (&[1, 5], Dest::SkipList),
@@ -353,9 +356,11 @@ pub const MENU0: [(&[u8], Dest); 60] = [
     (&[3, 6], Dest::Satellites), // SAT-1
     (&[3, 7], Dest::Sstv), // SSTV-1
     (&[3, 8], Dest::Acars), // ACARS-1
+    (&[3, 9], Dest::Decode), // DEC-20 (local build): Sondes
     (&[4, 1], Dest::EventLog),
     (&[4, 2], Dest::Sub(4, 2)),
     (&[4, 2, 1], Dest::Pages), // DEC-22
+    (&[4, 4], Dest::Sub(4, 4)),
     (&[4, 5], Dest::Sub(4, 5)),
     (&[4, 5, 2], Dest::LocationCodes),
     (&[5, 9, 9], Dest::AutoReply),
@@ -496,6 +501,7 @@ pub fn enter(dest: Dest, app: &mut App) -> Screen {
         Dest::Satellites => sat::open(app),
         Dest::Sstv => super::sstv::open(app),
         Dest::Acars => super::acars::open(app),
+        Dest::Decode => Screen::Decode(Default::default()),
         Dest::Alert => Screen::Alert(super::alert::Alert { silenced: false }),
         // Every destination has its own screen now; a new one shows the placeholder until it is built.
         #[allow(unreachable_patterns)]
@@ -539,8 +545,9 @@ pub fn shortcut(app: &mut App, d: u8, store: &impl ChannelStore) {
         },
         3 => app.open(Dest::Value(Item::Squelch)),
         4 => {
-            // WATCH-7: off, or back on as the set it was (A+B or A+B+C)
-            let v = if app.watch == 0 { app.watch_on.clamp(1, 2) } else { 0 };
+            // WATCH-7 (local build, the owner's Nov 25, 2026): hold 4 walks off, A+B (double watch), A+B+C (triple
+            // watch), off again
+            let v = (app.watch + 1) % 3;
             app.change(Item::Watch, v as i32 - app.watch as i32);
             app.show_toast(b"Watch", [b"off" as &[u8], b"A+B", b"A+B+C"][v as usize], false);
         }

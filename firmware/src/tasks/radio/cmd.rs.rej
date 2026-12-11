@@ -1,0 +1,18 @@
+diff a/firmware/src/tasks/radio/cmd.rs b/firmware/src/tasks/radio/cmd.rs	(rejected hunks)
+@@ -215,6 +224,16 @@ impl Radio {
+             RadioCmd::Same(on) => self.same_on = on,
+             RadioCmd::Pager(baud) => self.pager.baud = baud, // DEC-23
+             RadioCmd::DtmfRx(on) => self.dtmf_on = on,
++            RadioCmd::ToneId(on) => self.tone_id = on,
++            RadioCmd::Sonde(v) => {
++                // SONDE-7: the active slot's receive set-up changes with it (the data one: no 300 Hz high-pass, no
++                // de-emphasis, for the audio decoder), so it retunes
++                let was = self.sonde_on;
++                (self.sonde_on, self.sonde_variant) = (v != 0, v.saturating_sub(1));
++                if was != self.sonde_on && self.path.keyed().is_none() {
++                    self.retune(self.active);
++                }
++            }
+             RadioCmd::Beep { hz, ms } => self.beep(hz, ms).await,
+             RadioCmd::Chime { sound, level } => self.chime(sound, level).await,
+             RadioCmd::BootSound { at } => self.boot_sound(at).await,

@@ -10,11 +10,11 @@
 //!   event log, the inbox and, with popups on, a toast (DEC-4, DEC-7).
 
 use super::dsp::PAGES;
-use crate::chan::RADIO;
+use crate::chan::{DSP, RADIO};
 use crate::store::Store;
 use ferrite_app::data::{Event, Src};
 use ferrite_app::App;
-use ferrite_core::msg::{LiveAll, RadioCmd, SameDecoded};
+use ferrite_core::msg::{DspCmd, LiveAll, RadioCmd, SameDecoded};
 use ferrite_ui::text::Buf;
 
 pub struct Decode {
@@ -22,15 +22,29 @@ pub struct Decode {
     same: Option<bool>,
     pager: Option<u16>,
     dtmf: Option<bool>,
+    tone_id: Option<bool>,
+    sonde: Option<u8>,
+    sonde_dsp: Option<bool>,
+    /// SONDE-7: what the Radio task was told of the Sondes page (its squelch held open).
+    sonde_page: Option<bool>,
+    /// SAT-SEED: the built-in satellites added (or nothing left to add), and the last step's time.
+    seeded: bool,
+    seed_at: u32,
 }
 
 impl Decode {
     pub const fn new() -> Self {
-        Decode { same: None, pager: None, dtmf: None }
+        Decode { same: None, pager: None, dtmf: None, tone_id: None, sonde: None, sonde_dsp: None, sonde_page: None, seeded: false, seed_at: 0 }
     }
 
     /// One turn of the UI task's loop.
     pub fn poll(&mut self, app: &mut App, store: &Store, live: &LiveAll) {
+        // SAT-SEED (local build): the satellites this build adds (UMKA-1), a step every 2 s until done
+        let now = embassy_time::Instant::now().as_millis() as u32;
+        if !self.seeded && now.wrapping_sub(self.seed_at) >= 2000 {
+            self.seed_at = now;
+            self.seeded = ferrite_app::sat::seed_sats(store);
+        }
         let same = app.same_wanted(); // PWR-24: off in Low Power Mode
         if self.same != Some(same) && RADIO.try_send(RadioCmd::Same(same)).is_ok() {
             self.same = Some(same);

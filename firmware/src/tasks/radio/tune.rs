@@ -320,7 +320,8 @@ impl Radio {
     /// The kept slots that are listened to (decision 111): their chip stays awake beside the hop's, and through
     /// Battery Save's sleep.
     pub(super) fn kept(&self) -> u8 {
-        self.keep & (self.watch_set | 1 << self.active) & !self.bcast_off()
+        // SONDE-1: the Sondes page's slot awake (its modem listens)
+        (self.keep | (self.sonde_on as u8) << self.active) & (self.watch_set | 1 << self.active) & !self.bcast_off()
     }
 
     /// SCAN-21: the soonest end of a fast scan step on a slot with a chip (`now_ms` time), for the main loop to
@@ -376,7 +377,7 @@ impl Radio {
         let xb = xb || self.fsk.is_some();
         // APRS-56.5: the APRS slot's squelch read every tick (10 ms), not every poll (50 ms): a packet's flags may last
         // only 100 ms
-        set.count_ones() > 1 || self.aprs_slots != 0 || self.scans.iter().any(|s| s.running()) || self.path.keyed().is_some() || self.counter.is_some() || self.scope.is_some() || self.seek.is_some() || xb
+        set.count_ones() > 1 || self.aprs_slots != 0 || self.sonde.chip.is_some() || self.scans.iter().any(|s| s.running()) || self.path.keyed().is_some() || self.counter.is_some() || self.scope.is_some() || self.seek.is_some() || xb
     }
 
     /// A slot's setting from the UI; the chip it is on retunes on the next tick.
