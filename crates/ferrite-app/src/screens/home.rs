@@ -513,6 +513,11 @@ let first = if kiss || tracker {
                 }
             });
         }
+        if app.page_show_at.is_some_and(|t| app.now.wrapping_sub(t) < crate::PAGE_SHOW_MS) {
+    app.page_shown = true;
+} else {
+    app.page_shown = false;
+}
         if app.dirty(R_SUB + p, Mix::new().h(&k.line).h(&lc).h(&pw).h(&pc).get()) {
             ferrite_ui::canvas::banded(lcd, 15, y + 51, 211, 15, SURFACE, |lcd| {
                 let lw = 211 - pw_w - 8;
