@@ -253,7 +253,8 @@ impl Outbox {
         self.q.pop()
     }
 }
-
+/// A new page, or one picked with ▲▼, stays on C's card for 5 minutes.
+pub const PAGE_SHOW_MS: u32 = 300_000;
 /// What is on the screen now, so render can skip what hasn't changed.
 #[derive(Clone, Copy)]
 pub(crate) struct Drawn {

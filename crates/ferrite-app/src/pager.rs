@@ -166,6 +166,10 @@ impl App {
         self.pages_boot = self.pages_boot.saturating_add(1); // DEC-20.1: the card's count and newest page
         self.last_page = (p.capcode, self.now);
         self.last_page_name = name.unwrap_or_default();
+        self.page_text = Buf::from(text);
+        self.page_show_at = Some(self.now);
+        self.page_pick = (p.capcode, 0, 0);
+        self.page_del_armed = false;
         // DEC-7.1 (ferrite#433): a page shown plays the message sound, as a message to you does (APRS-6.1); from
         // DAC1, so the slot's quick mute (HOME-15, the received audio only) doesn't silence it
         if self.aprs.sound != 0 {
@@ -189,7 +193,56 @@ impl App {
         false
     }
 }
+/// The `i`-th page kept (0: newest), plus the total count.
+fn page_at(d: &dyn crate::data::Data, i: u16) -> (Option<(u16, Event)>, u16) {
+    let mut k = 0u16;
+    let mut hit = None;
 
+    for j in 0..d.events() {
+        if let Some(e) = d.event(j).filter(|e| e.src == Src::Pocsag) {
+            if k == i {
+                hit = Some((j, e));
+            }
+            k += 1;
+        }
+    }
+
+    (hit, k)
+}
+
+impl App {
+    /// ▼ older page, ▲ newer page.
+    pub fn page_step(&mut self, d: &dyn crate::data::Data, older: bool) {
+        let shown =
+            self.page_show_at.is_some_and(|t| self.now.wrapping_sub(t) < crate::PAGE_SHOW_MS);
+
+        let i = if !shown {
+            0
+        } else if older {
+            self.page_pick.1.saturating_add(1)
+        } else {
+            self.page_pick.1.saturating_sub(1)
+        };
+
+        let (hit, n) = page_at(d, i);
+
+        let (hit, i) = match hit {
+            Some(h) => (Some(h), i),
+            None if n > 0 => (page_at(d, n - 1).0, n - 1),
+            None => (None, 0),
+        };
+
+        let Some((_, e)) = hit else {
+            self.show_toast(b"Pages", b"none kept", false);
+            return;
+        };
+
+        self.page_text = e.text;
+        self.page_pick = (e.id, i, n);
+        self.page_show_at = Some(self.now);
+        self.page_del_armed = false;
+    }
+}
 #[cfg(test)]
 mod tests {
     use crate::App;
