@@ -616,6 +616,10 @@ impl View for Home {
                     app.show_toast(b"Hold V/M", b"to send a beacon", false);
                     return;
                 }
+                // Pager navigation
+                (Key::Down | Key::Up, Short | Repeat) if app.pager_on() => {
+                     return app.page_step(store.data(), e.key == Key::Down);
+                 }
                 (Key::Up | Key::Down | Key::Left | Key::Right, Short | Repeat)
                 | (Key::Digit(_), Long)
                 | (Key::VfoMem | Key::Side(2) | Key::Digit(_), Short) => {
