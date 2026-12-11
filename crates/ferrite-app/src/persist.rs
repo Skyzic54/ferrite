@@ -442,7 +442,7 @@ mod tests {
         b.load(&mut SliceSource(&v.0));
         assert_eq!((b.tracker, b.kiss_via, b.aprs_select()), (true, 1, 1));
         let mut old = Settings::DEFAULT;
-        old.load(&mut SliceSource(&v.0[..v.0.len() - 8 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES])); // 0.9.5's: no Tracker, KISS port, 0.9.6 mark, 0 4 2 5, ACARS frequency, tool, colour, airband display, e-mail's rest or talk permit
+      old.load(&mut SliceSource(&v.0[..v.0.len() - 8 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES]));
         assert_eq!((old.tracker, old.kiss_via, old.aprs_select()), (false, 2, 0));
     }
 
@@ -510,7 +510,7 @@ mod tests {
         b.load(&mut SliceSource(&v.0));
         assert!(b.air_freq, "saved and loaded");
         let mut old = Settings::DEFAULT;
-        old.load(&mut SliceSource(&v.0[..v.0.len() - 1 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES])); // before 0 7 3 4's byte
+        old.load(&mut SliceSource(&v.0[..v.0.len() - 3- EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES])); // before 0 7 3 4's byte
         assert!(!old.air_freq, "an older record shows the channel names");
         assert_eq!(old.theme_color, 2, "the settings before it load as saved");
     }
@@ -538,8 +538,9 @@ mod tests {
 
     /// VOX-15.1 (decision 436): a record from before 0.9.6 (no `mic_v2`, its last byte then; ACARS-3's byte is after it) with Mic gain at the old
     /// default 5 loads with the new default 8; another choice stays; a 0.9.6 record keeps a 5 chosen since.
-    #[test]
-    fn an_old_records_default_mic_gain_goes_to_9() {
+
+  #[test]
+  fn an_old_records_default_mic_gain_goes_to_9() {
         for (stored, want) in [(5, 8), (7, 7), (1, 1)] {
             let mut a = Settings::DEFAULT;
             a.mic_gain = stored;
@@ -547,7 +548,7 @@ mod tests {
             a.save(&mut v);
             let mut b = Settings::DEFAULT;
             b.mic_v2 = false; // as the store's loader sets it
-            b.load(&mut SliceSource(&v.0[..v.0.len() - 6 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES])); // before `mic_v2`, 0 4 2 5's speed, the ACARS frequency, the resumed tool, the colour, the airband display, the e-mail's rest and the talk permit or talk permit
+           b.load(&mut SliceSource(&v.0[..v.0.len() - 6 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES]));
             b.mic_upgrade();
             assert_eq!((b.mic_gain, b.mic_v2), (want, true), "old record at {stored}");
         }
