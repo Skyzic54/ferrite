@@ -330,6 +330,16 @@ pub struct App {
     /// (RAM: the small card is drawn every frame and never reads the store, PWR-26.13).
     pub(crate) pages_boot: u16,
     pub(crate) last_page: (u32, u32),
+    /// The newest page's text, shown on C's card.
+    pub(crate) page_text: Buf<64>,
+    /// The page is over C's card as drawn.
+    pub(crate) page_shown: bool,
+    /// When the page card popup was shown.
+    pub(crate) page_show_at: Option<u32>,
+    /// (capcode, index, total pages)
+    pub(crate) page_pick: (u32, u16, u16),
+    /// ◀ pressed once, waiting for a second ◀ to delete.
+    pub(crate) page_del_armed: bool,
     /// DEC-24.1: the newest page's capcode's name as it came in (empty: none), for the card (13 bytes, RAM: the card
     /// never reads the store).
     pub(crate) last_page_name: Buf<{ crate::pager::NAME_MAX }>,
@@ -554,6 +564,11 @@ impl App {
             msg_pages: (u32::MAX, 0, 0),
             pages_boot: 0,
             last_page: (0, 0),
+            page_text: Buf::new(),
+            page_shown: false,
+            page_show_at: None,
+            page_pick: (0, 0, 0),
+            page_del_armed: false,
             last_page_name: Buf::new(),
             page_seen: ([0; crate::pager::SEEN], [0; crate::pager::SEEN]),
             pages_hidden: 0,
