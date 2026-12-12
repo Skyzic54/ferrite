@@ -37,11 +37,20 @@ fn rx_and_tx() {
     let mut t = lpm();
     let a = t.app.active as usize;
     let f = t.app.slot(a as u8).freq();
-    t.live.slots[a] = ferrite_core::msg::SlotLive { freq: f, squelch_open: true, carrier: true, rssi: -70, ..Default::default() };
+    t.live.slots[a] = ferrite_core::msg::SlotLive {
+        freq: f,
+        squelch_open: true,
+        carrier: true,
+        rssi: -70,
+        ..Default::default()
+    };
     t.wait(200);
     t.shows("RX");
     t.shows("S9");
-    assert!(t.px(228, 260, ferrite_ui::gfx::rgb565(0x4C, 0xFF, 0x8F)) > 100, "the blocks lit green");
+    assert!(
+        t.px(228, 260, ferrite_ui::gfx::rgb565(0x4C, 0xFF, 0x8F)) > 100,
+        "the blocks lit green"
+    );
     t.live.slots[a].squelch_open = false;
     t.wait(200);
     t.ptt(true);
@@ -59,7 +68,13 @@ fn last_heard_line() {
     let mut t = lpm();
     let a = t.app.active as usize;
     let f = t.app.slot(a as u8).freq();
-    t.live.slots[a] = ferrite_core::msg::SlotLive { freq: f, squelch_open: true, carrier: true, rssi: -70, ..Default::default() };
+    t.live.slots[a] = ferrite_core::msg::SlotLive {
+        freq: f,
+        squelch_open: true,
+        carrier: true,
+        rssi: -70,
+        ..Default::default()
+    };
     t.wait(500);
     t.live.slots[a].squelch_open = false;
     t.wait(3000);

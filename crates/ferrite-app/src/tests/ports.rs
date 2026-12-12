@@ -3,13 +3,13 @@
 //! (TERM-25, LINK-7, LINK-30).
 #![cfg_attr(not(feature = "line-cmds"), allow(unused))] // helpers for the tests gated on the line commands
 
-use crate::link;
 use crate::chan::ChannelStore;
-use ferrite_core::link::what;
+use crate::link;
 use crate::ports::{Port, Ports, To, BT_IDLE_MS};
 use crate::sample::Sample;
 use crate::term::Sink;
 use crate::{App, Screen};
+use ferrite_core::link::what;
 use ferrite_core::link::{self as wire, msg, Status, MAX_WIRE};
 use ferrite_core::msg::{Device, LiveAll};
 use std::vec::Vec;
@@ -40,7 +40,14 @@ impl Rig {
         let mut app = App::new(crate::tests::set(), crate::tests::alert());
         while app.pop_cmd().is_some() {}
         app.set.bt = true;
-        Rig { app, st: Sample::new(), p: Ports::new(), now: 1000, cable: Out::default(), bt: Out::default() }
+        Rig {
+            app,
+            st: Sample::new(),
+            p: Ports::new(),
+            now: 1000,
+            cable: Out::default(),
+            bt: Out::default(),
+        }
     }
 
     /// Bytes from a port, each routed and fed; then a few polls. What each byte was routed to.
@@ -49,7 +56,15 @@ impl Rig {
         for &b in bytes {
             let t = self.p.route(&self.app, port, b, self.now);
             to.push(t);
-            self.p.feed(&mut self.app, &self.st, &Default::default(), &Default::default(), t, b, self.now);
+            self.p.feed(
+                &mut self.app,
+                &self.st,
+                &Default::default(),
+                &Default::default(),
+                t,
+                b,
+                self.now,
+            );
             while let Some(w) = self.app.pop_write() {
                 self.st.apply(w);
             }
@@ -63,7 +78,15 @@ impl Rig {
 
     fn poll(&mut self) {
         self.now = self.now.wrapping_add(10); // the firmware's count wraps (fuzz_ports_recover starts anywhere in it)
-        self.p.poll(&mut self.app, &self.st, &Device::default(), &LiveAll::default(), self.now, &mut self.cable, &mut self.bt);
+        self.p.poll(
+            &mut self.app,
+            &self.st,
+            &Device::default(),
+            &LiveAll::default(),
+            self.now,
+            &mut self.cable,
+            &mut self.bt,
+        );
         while let Some(w) = self.app.pop_write() {
             self.st.apply(w);
         }
@@ -76,18 +99,30 @@ impl Rig {
 
     /// One link request from `port`: its answer's status and the rest of the payload; nothing reaches the other port.
     fn ask_full(&mut self, port: Port, ty: u8, payload: &[u8]) -> (u8, Vec<u8>) {
-        let before = if port == Port::Bt { self.cable.0.len() } else { self.bt.0.len() };
+        let before = if port == Port::Bt {
+            self.cable.0.len()
+        } else {
+            self.bt.0.len()
+        };
         let mut w = [0u8; MAX_WIRE];
         let n = wire::build(ty, 1, payload, &mut w).unwrap();
         let mut f = std::vec![0u8];
         f.extend_from_slice(&w[..n]);
         self.send(port, &f);
-        let out = if port == Port::Bt { &mut self.bt } else { &mut self.cable };
+        let out = if port == Port::Bt {
+            &mut self.bt
+        } else {
+            &mut self.cable
+        };
         let mut a = core::mem::take(&mut out.0);
         assert_eq!(a.last(), Some(&0), "one delimited answer");
         let k = a.len() - 1;
         let p = wire::parse(&mut a[..k]).unwrap().payload.to_vec();
-        let after = if port == Port::Bt { self.cable.0.len() } else { self.bt.0.len() };
+        let after = if port == Port::Bt {
+            self.cable.0.len()
+        } else {
+            self.bt.0.len()
+        };
         assert_eq!(before, after, "the answer went to the asking port only");
         (p[0], p[1..].to_vec())
     }
@@ -102,12 +137,24 @@ fn bluetooth_terminal_without_pin() {
     r.send(Port::Bt, b"\r");
     assert_eq!(r.p.owner(), Port::Bt);
     assert!(r.p.term.on());
-    assert!(!r.bt.0.is_empty() && r.cable.0.is_empty(), "drawn on Bluetooth only");
+    assert!(
+        !r.bt.0.is_empty() && r.cable.0.is_empty(),
+        "drawn on Bluetooth only"
+    );
     r.send(Port::Bt, b":home 3\r");
     assert_eq!(r.app.set.home_ch, Some(2), "written, no approval");
-    assert!(!matches!(r.app.screen(), Screen::Link(_)), "no prompt on the radio");
-    assert!(crate::term::cmd::writes(b"home 3") && !crate::term::cmd::writes(b"get 0 9 2 1") && !crate::term::cmd::writes(b"ch 12"));
-    assert!(crate::term::cmd::writes(b"bk 0 30 0") && crate::term::cmd::writes(b"ch 12 \"X\" 146.52"));
+    assert!(
+        !matches!(r.app.screen(), Screen::Link(_)),
+        "no prompt on the radio"
+    );
+    assert!(
+        crate::term::cmd::writes(b"home 3")
+            && !crate::term::cmd::writes(b"get 0 9 2 1")
+            && !crate::term::cmd::writes(b"ch 12")
+    );
+    assert!(
+        crate::term::cmd::writes(b"bk 0 30 0") && crate::term::cmd::writes(b"ch 12 \"X\" 146.52")
+    );
 }
 
 /// LINK-30, LINK-31: with the PIN lock on, a Bluetooth terminal asks for the radio's PIN before anything else
@@ -124,7 +171,10 @@ fn bluetooth_terminal_asks_for_the_pin() {
     let home = r.app.set.home_ch;
     r.send(Port::Bt, b":home 3\r");
     assert_eq!(r.app.set.home_ch, home, "nothing runs before the PIN");
-    assert_eq!(r.app.set.pin_misses, 1, "only its digit was read, as a wrong PIN");
+    assert_eq!(
+        r.app.set.pin_misses, 1,
+        "only its digit was read, as a wrong PIN"
+    );
     r.send(Port::Bt, b"1111\r");
     assert_eq!(r.app.set.pin_misses, 2, "a wrong PIN counts on the radio");
     r.bt.0.clear();
@@ -169,7 +219,10 @@ fn kiss_beside_the_terminal() {
     r.send(Port::Cable, b"\r");
     assert!(r.p.term.on());
     assert_eq!(r.send(Port::Bt, &[0xC0, 0x00, 0x82]), [To::Kiss; 3]);
-    assert!(r.p.term.on() && r.p.owner() == Port::Cable, "the cable's terminal stays");
+    assert!(
+        r.p.term.on() && r.p.owner() == Port::Cable,
+        "the cable's terminal stays"
+    );
     r.app.set.kiss_port = 1;
     assert_eq!(r.send(Port::Cable, &[0xC0]), [To::Kiss]);
 }
@@ -183,7 +236,11 @@ fn kiss_over_bluetooth_in_ble_writes() {
     use crate::aprs_live::{kiss_frame, uaprs::kiss};
     // APRS-ish UI frame: dest, source, one digi, control, PID, and information with both bytes KISS escapes
     let mut ax = Vec::new();
-    for (call, ssid, last) in [(&b"APRS  "[..], 0u8, false), (b"VE7XYZ", 9, false), (b"WIDE1 ", 1, true)] {
+    for (call, ssid, last) in [
+        (&b"APRS  "[..], 0u8, false),
+        (b"VE7XYZ", 9, false),
+        (b"WIDE1 ", 1, true),
+    ] {
         ax.extend(call.iter().map(|c| c << 1));
         ax.push(0x60 | ssid << 1 | last as u8);
     }
@@ -203,7 +260,13 @@ fn kiss_over_bluetooth_in_ble_writes() {
         r.app.set.bt = true;
         r.app.set.kiss_port = if cable { 1 } else { 2 };
         let port = if cable { Port::Cable } else { Port::Bt };
-        let (mut dec, mut params) = (kiss::Decoder::<330>::new(), kiss::Params { tx_delay: 50, ..Default::default() });
+        let (mut dec, mut params) = (
+            kiss::Decoder::<330>::new(),
+            kiss::Params {
+                tx_delay: 50,
+                ..Default::default()
+            },
+        );
         let mut frames = Vec::new();
         // BLE writes of 20 bytes, one ending on the FESC so its escaped byte comes in the next write
         let mut cuts: Vec<usize> = (20..wire.len()).step_by(20).collect();
@@ -215,16 +278,26 @@ fn kiss_over_bluetooth_in_ble_writes() {
             at = at.max(end);
             for (b, to) in chunk.iter().zip(r.send(port, chunk)) {
                 assert_eq!(to, To::Kiss, "cable {cable}: every byte is KISS's");
-                if let Some(d) = dec.push(*b).and_then(|f| kiss_frame(&f, &mut params).map(<[u8]>::to_vec)) {
+                if let Some(d) = dec
+                    .push(*b)
+                    .and_then(|f| kiss_frame(&f, &mut params).map(<[u8]>::to_vec))
+                {
                     frames.push(d);
                 }
             }
             r.now += 30; // the module's flush gap
         }
-        assert_eq!(frames, [ax.clone()], "cable {cable}: one frame to key, byte for byte");
+        assert_eq!(
+            frames,
+            [ax.clone()],
+            "cable {cable}: one frame to key, byte for byte"
+        );
         assert_eq!(params.tx_delay, 30, "the client's TXDELAY");
         let back = if cable { &r.cable.0 } else { &r.bt.0 };
-        assert!(back.is_empty(), "cable {cable}: nothing written back into the client's KISS stream: {back:?}");
+        assert!(
+            back.is_empty(),
+            "cable {cable}: nothing written back into the client's KISS stream: {back:?}"
+        );
     }
 }
 
@@ -234,17 +307,44 @@ fn kiss_over_bluetooth_in_ble_writes() {
 #[test]
 fn bluetooth_goes_quiet() {
     let mut r = Rig::new();
-    assert_eq!(crate::ports::BT_BAUD, 9_600, "the module's resting rate (LINK-25)");
-    for rate in ferrite_core::link::RATES.into_iter().filter(|&x| x != 115_200) {
-        assert_eq!(r.ask(Port::Bt, msg::BAUD, &rate.to_le_bytes()), Status::Refused as u8, "{rate}: not a module rate");
+    assert_eq!(
+        crate::ports::BT_BAUD,
+        9_600,
+        "the module's resting rate (LINK-25)"
+    );
+    for rate in ferrite_core::link::RATES
+        .into_iter()
+        .filter(|&x| x != 115_200)
+    {
+        assert_eq!(
+            r.ask(Port::Bt, msg::BAUD, &rate.to_le_bytes()),
+            Status::Refused as u8,
+            "{rate}: not a module rate"
+        );
     }
-    assert_eq!(r.ask(Port::Bt, msg::BAUD, &115_200u32.to_le_bytes()), 0, "the unlocked rate");
-    assert_eq!((r.p.take_bt_baud(), r.p.take_baud()), (Some(115_200), None), "Bluetooth's alone");
-    assert_eq!(r.ask(Port::Bt, msg::BAUD, &9_600u32.to_le_bytes()), 0, "back to the resting rate");
+    assert_eq!(
+        r.ask(Port::Bt, msg::BAUD, &115_200u32.to_le_bytes()),
+        0,
+        "the unlocked rate"
+    );
+    assert_eq!(
+        (r.p.take_bt_baud(), r.p.take_baud()),
+        (Some(115_200), None),
+        "Bluetooth's alone"
+    );
+    assert_eq!(
+        r.ask(Port::Bt, msg::BAUD, &9_600u32.to_le_bytes()),
+        0,
+        "back to the resting rate"
+    );
     assert_eq!(r.p.take_bt_baud(), Some(9_600));
     let h = r.p.bt_hellos();
     assert_eq!(r.ask(Port::Bt, msg::HELLO, &[2, 0, 0, 0, 0, 0, 0, 0, 0]), 0);
-    assert_eq!(r.p.bt_hellos(), h.wrapping_add(1), "the proof a new rate holds");
+    assert_eq!(
+        r.p.bt_hellos(),
+        h.wrapping_add(1),
+        "the proof a new rate holds"
+    );
     (r.app.set.pin, r.app.set.pin_len, r.app.set.pin_mode) = (2468, 4, 1);
     assert_eq!(r.ask(Port::Bt, msg::AUTH, b"2468"), 0);
     assert_eq!(r.ask(Port::Bt, msg::INFO, &[]), 0, "past the PIN");
@@ -254,7 +354,11 @@ fn bluetooth_goes_quiet() {
     r.poll();
     assert_eq!(r.p.owner(), Port::Cable);
     assert!(!r.p.term.on() && !r.p.bt_connected(&r.app, r.now));
-    assert_eq!(r.ask(Port::Bt, msg::INFO, &[]), Status::NotAuthorised as u8, "a new connection gives the PIN again");
+    assert_eq!(
+        r.ask(Port::Bt, msg::INFO, &[]),
+        Status::NotAuthorised as u8,
+        "a new connection gives the PIN again"
+    );
     (r.app.set.pin, r.app.set.pin_len, r.app.set.pin_mode) = (0, 0, 0);
     // Bluetooth off ends it at once
     r.send(Port::Bt, b"\r");
@@ -280,7 +384,10 @@ fn a_session_on_each_port() {
     let hello = [ferrite_core::link::PROTOCOL];
     assert_eq!(r.ask(Port::Cable, msg::HELLO, &hello), 0);
     assert_eq!(r.ask(Port::Bt, msg::HELLO, &hello), 0);
-    assert!(r.p.link_on(Port::Cable, r.now) && r.p.link_on(Port::Bt, r.now), "both running");
+    assert!(
+        r.p.link_on(Port::Cable, r.now) && r.p.link_on(Port::Bt, r.now),
+        "both running"
+    );
     assert_eq!(r.ask(Port::Cable, msg::INFO, &[]), 0);
     assert_eq!(r.ask(Port::Bt, msg::INFO, &[]), 0);
     // the cable's terminal open: Bluetooth's link goes on
@@ -288,18 +395,32 @@ fn a_session_on_each_port() {
     c.app.set.cable_port = 2; // Terminal: the cable's bytes are the terminal's
     c.send(Port::Cable, b"\r");
     assert!(c.p.term.on() && c.p.owner() == Port::Cable);
-    assert_eq!(c.ask(Port::Bt, msg::HELLO, &hello), 0, "Bluetooth's session beside the cable's terminal");
-    assert!(c.p.term.on() && c.p.owner() == Port::Cable, "the terminal stays the cable's");
+    assert_eq!(
+        c.ask(Port::Bt, msg::HELLO, &hello),
+        0,
+        "Bluetooth's session beside the cable's terminal"
+    );
+    assert!(
+        c.p.term.on() && c.p.owner() == Port::Cable,
+        "the terminal stays the cable's"
+    );
     // a Bluetooth terminal stays open through the cable's link frames
     let mut b = Rig::new();
     b.send(Port::Bt, b"\r");
     assert!(b.p.term.on() && b.p.owner() == Port::Bt);
     assert_eq!(b.ask(Port::Cable, msg::HELLO, &hello), 0);
-    assert!(b.p.term.on() && b.p.owner() == Port::Bt, "the cable's session took nothing");
+    assert!(
+        b.p.term.on() && b.p.owner() == Port::Bt,
+        "the cable's session took nothing"
+    );
     // a CMD on each, at once: each gets its own output
     let (s, a) = b.ask_full(Port::Cable, msg::CMD, b"get 0 9 2 1");
     assert_eq!(s, 0);
-    assert!(std::string::String::from_utf8_lossy(&a).contains("Bluetooth"), "{:?}", a);
+    assert!(
+        std::string::String::from_utf8_lossy(&a).contains("Bluetooth"),
+        "{:?}",
+        a
+    );
 }
 
 /// LINK-28: writes go one port at a time. While the cable's write session runs (BEGIN .. END), or a record is half
@@ -311,19 +432,41 @@ fn writes_one_port_at_a_time() {
     assert_eq!(r.ask(Port::Cable, msg::HELLO, &hello), 0);
     assert_eq!(r.ask(Port::Bt, msg::HELLO, &hello), 0);
     assert_eq!(r.ask(Port::Cable, msg::BEGIN, &1u16.to_le_bytes()), 0);
-    assert_eq!(r.ask(Port::Bt, msg::BEGIN, &1u16.to_le_bytes()), Status::Busy as u8);
-    assert_eq!(r.ask(Port::Bt, msg::DELETE, &[ferrite_core::link::what::CHANNEL, 0, 0]), Status::Busy as u8);
+    assert_eq!(
+        r.ask(Port::Bt, msg::BEGIN, &1u16.to_le_bytes()),
+        Status::Busy as u8
+    );
+    assert_eq!(
+        r.ask(
+            Port::Bt,
+            msg::DELETE,
+            &[ferrite_core::link::what::CHANNEL, 0, 0]
+        ),
+        Status::Busy as u8
+    );
     let read = [ferrite_core::link::what::SETTINGS, 0, 0, 0, 0, 100];
     assert_eq!(r.ask(Port::Bt, msg::READ, &read), 0, "reads go on");
     assert_eq!(r.ask(Port::Cable, msg::END, &[]), 0);
-    assert_eq!(r.ask(Port::Bt, msg::BEGIN, &1u16.to_le_bytes()), 0, "free again");
-    assert_eq!(r.ask(Port::Cable, msg::BEGIN, &1u16.to_le_bytes()), Status::Busy as u8, "and the other way");
+    assert_eq!(
+        r.ask(Port::Bt, msg::BEGIN, &1u16.to_le_bytes()),
+        0,
+        "free again"
+    );
+    assert_eq!(
+        r.ask(Port::Cable, msg::BEGIN, &1u16.to_le_bytes()),
+        Status::Busy as u8,
+        "and the other way"
+    );
     assert_eq!(r.ask(Port::Bt, msg::END, &[]), 0);
     // a record half written counts too
     let mut w = std::vec![ferrite_core::link::what::SETTINGS, 0, 0, 0, 0];
     w.extend_from_slice(&300u16.to_le_bytes());
     w.extend_from_slice(&[0u8; 100]);
-    assert_eq!(r.ask(Port::Cable, msg::WRITE, &w), 0, "the first part of three");
+    assert_eq!(
+        r.ask(Port::Cable, msg::WRITE, &w),
+        0,
+        "the first part of three"
+    );
     assert_eq!(r.ask(Port::Bt, msg::WRITE, &w), Status::Busy as u8);
 }
 
@@ -335,7 +478,8 @@ fn one_remote_keyer() {
     use ferrite_core::link::{key, Ptt};
     let mut r = Rig::new();
     r.app.radio.tx_built = true;
-    r.app.set_region(Some(ferrite_core::txplan::Region::Us), false);
+    r.app
+        .set_region(Some(ferrite_core::txplan::Region::Us), false);
     while r.app.pop_cmd().is_some() {}
     let ptt = |p: Ptt| {
         let mut b = [0u8; 3];
@@ -345,10 +489,20 @@ fn one_remote_keyer() {
     assert_eq!(r.ask(Port::Cable, msg::KEY, &ptt(Ptt::On(key::ACTIVE))), 0);
     assert!(r.app.remote_keyed());
     let (s, a) = r.ask_full(Port::Bt, msg::KEY, &ptt(Ptt::On(key::ACTIVE)));
-    assert_eq!((s, a.as_slice()), (Status::Invalid as u8, crate::remote::OTHER_PORT.as_bytes()));
+    assert_eq!(
+        (s, a.as_slice()),
+        (Status::Invalid as u8, crate::remote::OTHER_PORT.as_bytes())
+    );
     let (s, a) = r.ask_full(Port::Bt, msg::KEY, &ptt(Ptt::Alive));
-    assert_eq!((s, a.as_slice()), (Status::Invalid as u8, crate::remote::OTHER_PORT.as_bytes()));
-    assert_eq!(r.ask(Port::Cable, msg::KEY, &ptt(Ptt::Alive)), 0, "the keyer's own keepalive");
+    assert_eq!(
+        (s, a.as_slice()),
+        (Status::Invalid as u8, crate::remote::OTHER_PORT.as_bytes())
+    );
+    assert_eq!(
+        r.ask(Port::Cable, msg::KEY, &ptt(Ptt::Alive)),
+        0,
+        "the keyer's own keepalive"
+    );
     // Bluetooth's connection ends: the cable's transmission goes on
     r.app.set.bt = false;
     r.poll();
@@ -360,7 +514,10 @@ fn one_remote_keyer() {
         let _ = r.ask(Port::Bt, msg::KEY, &ptt(Ptt::Alive));
         r.app.tick(r.now, &LiveAll::default(), &r.st);
     }
-    assert!(!r.app.remote_keyed(), "the cable's keepalives stopped: unkeyed");
+    assert!(
+        !r.app.remote_keyed(),
+        "the cable's keepalives stopped: unkeyed"
+    );
     // KEY off from either port unkeys
     assert_eq!(r.ask(Port::Cable, msg::KEY, &ptt(Ptt::On(key::ACTIVE))), 0);
     assert_eq!(r.ask(Port::Bt, msg::KEY, &ptt(Ptt::Off)), 0);
@@ -385,7 +542,10 @@ fn live_for_the_clock() {
     r.now += 6_000;
     assert_eq!(r.ask(Port::Cable, msg::HELLO, &[]), Status::Ok as u8);
     r.now += 6_000;
-    assert!(r.p.live(&r.app, r.now), "a link frame 6 s ago: the session still active");
+    assert!(
+        r.p.live(&r.app, r.now),
+        "a link frame 6 s ago: the session still active"
+    );
     r.now += crate::link::ACTIVE_MS;
     assert!(!r.p.live(&r.app, r.now), "the session over");
 }
@@ -400,7 +560,12 @@ struct Pc {
 
 impl Pc {
     fn new() -> Self {
-        Pc { up: ferrite_core::linkz::LzEnc::new(), down: ferrite_core::linkz::LzDec::new(), up_n: 0, down_n: 0 }
+        Pc {
+            up: ferrite_core::linkz::LzEnc::new(),
+            down: ferrite_core::linkz::LzDec::new(),
+            up_n: 0,
+            down_n: 0,
+        }
     }
 
     /// A request's wire bytes (coded when shorter).
@@ -455,9 +620,15 @@ fn compression_first_come_first_served() {
     hello.extend_from_slice(b"test");
     let (s, a) = r.ask_full(Port::Cable, msg::HELLO, &hello);
     assert_eq!(s, 0);
-    assert!(a.iter().rev().nth(6).is_some_and(|c| c & caps::LZ != 0), "granted: {a:?}");
+    assert!(
+        a.iter().rev().nth(6).is_some_and(|c| c & caps::LZ != 0),
+        "granted: {a:?}"
+    );
     let (_, b) = r.ask_full(Port::Bt, msg::HELLO, &hello);
-    assert!(b.iter().rev().nth(6).is_some_and(|c| c & caps::LZ == 0), "taken: Bluetooth runs plain");
+    assert!(
+        b.iter().rev().nth(6).is_some_and(|c| c & caps::LZ == 0),
+        "taken: Bluetooth runs plain"
+    );
     // the cable's session, compressed
     let mut pc = Pc::new();
     let mut got = Vec::new();
@@ -470,7 +641,10 @@ fn compression_first_come_first_served() {
     assert!(got.iter().all(|g| g.is_some()), "every count in step");
     assert!(got.iter().flatten().any(|g| g.2), "some answers coded");
     let plain: Vec<_> = got.iter().flatten().map(|g| g.1.clone()).collect();
-    assert!(plain.windows(2).all(|w| w[0] == w[1]), "the same readback each time, decoded");
+    assert!(
+        plain.windows(2).all(|w| w[0] == w[1]),
+        "the same readback each time, decoded"
+    );
     // a coded request: channels written and deleted in one WRITE_MANY each
     let base = r.st.free_num(700).unwrap();
     let mut body = std::vec![what::CHANNEL];
@@ -481,11 +655,18 @@ fn compression_first_come_first_served() {
         body.extend_from_slice(&rec);
     }
     let req = pc.request(msg::WRITE_MANY, 20, &body);
-    assert_eq!(wire::parse(&mut req[1..req.len() - 1].to_vec()).unwrap().ty, link::z::Z, "the write went coded");
+    assert_eq!(
+        wire::parse(&mut req[1..req.len() - 1].to_vec()).unwrap().ty,
+        link::z::Z,
+        "the write went coded"
+    );
     r.send(Port::Cable, &req);
     let mut out = core::mem::take(&mut r.cable.0);
     let a = pc.frames(&mut out);
-    assert_eq!(a[0].as_ref().map(|g| (g.0, g.1.clone())), Some((msg::WRITE_MANY | wire::ANSWER, std::vec![0, 4])));
+    assert_eq!(
+        a[0].as_ref().map(|g| (g.0, g.1.clone())),
+        Some((msg::WRITE_MANY | wire::ANSWER, std::vec![0, 4]))
+    );
     assert!(r.st.get(base + 3).is_some());
     let mut del = std::vec![what::CHANNEL];
     for k in 0..4u16 {
@@ -494,13 +675,21 @@ fn compression_first_come_first_served() {
     }
     r.send(Port::Cable, &pc.request(msg::WRITE_MANY, 21, &del));
     let mut out = core::mem::take(&mut r.cable.0);
-    assert!(pc.frames(&mut out)[0].as_ref().is_some_and(|g| g.1 == [0, 4]));
-    assert!((0..4).all(|k| r.st.get(base + k).is_none()), "LINK-41.2: deleted in one request");
+    assert!(pc.frames(&mut out)[0]
+        .as_ref()
+        .is_some_and(|g| g.1 == [0, 4]));
+    assert!(
+        (0..4).all(|k| r.st.get(base + k).is_none()),
+        "LINK-41.2: deleted in one request"
+    );
     // a frame lost on the way: the next coded one's count doesn't match and it is dropped (no answer); plain frames
     // carry no count, so the next coded frame is where it shows
     pc.up_n = pc.up_n.wrapping_add(1);
     let req = pc.request(msg::WRITE_MANY, 22, &body);
-    assert_eq!(wire::parse(&mut req[1..req.len() - 1].to_vec()).unwrap().ty, link::z::Z);
+    assert_eq!(
+        wire::parse(&mut req[1..req.len() - 1].to_vec()).unwrap().ty,
+        link::z::Z
+    );
     r.send(Port::Cable, &req);
     assert!(r.cable.0.is_empty(), "dropped");
     // a new HELLO starts both over
@@ -517,7 +706,10 @@ fn compression_first_come_first_served() {
     r.poll();
     hello[1] = 1;
     let (_, b) = r.ask_full(Port::Bt, msg::HELLO, &hello);
-    assert!(b.iter().rev().nth(6).is_some_and(|c| c & caps::LZ != 0), "Bluetooth gets it now");
+    assert!(
+        b.iter().rev().nth(6).is_some_and(|c| c & caps::LZ != 0),
+        "Bluetooth gets it now"
+    );
 }
 
 /// LINK-13.4, LINK-13.5: receive audio to the PC: the cable only, never on by itself; while the cable's session
@@ -530,14 +722,25 @@ fn receive_audio_cable_only_and_opt_in() {
     assert_eq!(r.ask(Port::Cable, msg::HELLO, &[wire::PROTOCOL, 0]), 0);
     assert_eq!(r.p.audio_wanted(r.now), 0, "off until asked");
     assert_eq!(r.ask(Port::Bt, msg::HELLO, &[wire::PROTOCOL, 0]), 0);
-    assert_eq!(r.ask(Port::Bt, msg::AUDIO, &[1]), Status::Refused as u8, "Bluetooth can't carry it");
+    assert_eq!(
+        r.ask(Port::Bt, msg::AUDIO, &[1]),
+        Status::Refused as u8,
+        "Bluetooth can't carry it"
+    );
     let (s, rest) = r.ask_full(Port::Cable, msg::AUDIO, &[1]);
-    assert_eq!((s, rest), (0, std::vec![0xE0, 0x2E, 192, 0]), "12000 Hz, 192 samples a block (decision 330)");
+    assert_eq!(
+        (s, rest),
+        (0, std::vec![0xE0, 0x2E, 192, 0]),
+        "12000 Hz, 192 samples a block (decision 330)"
+    );
     assert_eq!(r.p.audio_wanted(r.now), 1);
     let blk: Block = core::array::from_fn(|i| i as u8);
     let frames = |o: &mut Out| -> Vec<Vec<u8>> {
         let mut v = Vec::new();
-        for raw in core::mem::take(&mut o.0).split(|&b| b == 0).filter(|f| !f.is_empty()) {
+        for raw in core::mem::take(&mut o.0)
+            .split(|&b| b == 0)
+            .filter(|f| !f.is_empty())
+        {
             let mut raw = raw.to_vec();
             let f = wire::parse(&mut raw).unwrap();
             assert_eq!(f.ty, msg::AUDIO_DATA);
@@ -550,16 +753,27 @@ fn receive_audio_cable_only_and_opt_in() {
     r.p.audio(&blk, &live, r.now + 2100, &mut r.cable); // and not again within the second
     let k = frames(&mut r.cable);
     assert_eq!(k.len(), 1);
-    assert_eq!(rxaudio::get(&k[0]).map(|(_, slot, fl, codes)| (slot, fl, codes.len())), Some((NO_SLOT, 0, 0)));
+    assert_eq!(
+        rxaudio::get(&k[0]).map(|(_, slot, fl, codes)| (slot, fl, codes.len())),
+        Some((NO_SLOT, 0, 0))
+    );
     live.slots[1].squelch_open = true;
     r.p.audio(&blk, &live, r.now + 2132, &mut r.cable);
     let b = frames(&mut r.cable);
     let (seq, slot, fl, codes) = rxaudio::get(&b[0]).unwrap();
-    assert_eq!((seq, slot, fl, codes), (1, 1, SQ_OPEN, &blk[..]), "the block, slot B heard");
+    assert_eq!(
+        (seq, slot, fl, codes),
+        (1, 1, SQ_OPEN, &blk[..]),
+        "the block, slot B heard"
+    );
     assert_eq!(r.ask(Port::Cable, msg::HELLO, &[wire::PROTOCOL, 0]), 0);
     assert_eq!(r.p.audio_wanted(r.now), 0, "a HELLO ends it");
     assert_eq!(r.ask(Port::Cable, msg::AUDIO, &[1]), 0);
-    assert_eq!(r.p.audio_wanted(r.now + link::ACTIVE_MS + 10), 0, "a quiet session ends it");
+    assert_eq!(
+        r.p.audio_wanted(r.now + link::ACTIVE_MS + 10),
+        0,
+        "a quiet session ends it"
+    );
 }
 
 /// LINK-13.9: the raw stream (`AUDIO` 2, 12 kHz; 3, 16 kHz) is a bench build's only: a user build refuses it and
@@ -577,7 +791,12 @@ fn raw_audio_bench_only() {
             want.extend_from_slice(&(BLOCK as u16).to_le_bytes());
             assert_eq!((s, rest), (0, want));
             assert_eq!(r.p.audio_wanted(r.now), m);
-            r.p.audio(&[0; ferrite_core::rxaudio::BLOCK], &LiveAll::default(), r.now + 2000, &mut r.cable);
+            r.p.audio(
+                &[0; ferrite_core::rxaudio::BLOCK],
+                &LiveAll::default(),
+                r.now + 2000,
+                &mut r.cable,
+            );
             assert!(r.cable.0.is_empty(), "no µ-law keep-alive in a raw mode");
         } else {
             assert_eq!(s, Status::Refused as u8);
@@ -596,7 +815,11 @@ impl Rig {
         let mut f = std::vec![0u8];
         f.extend_from_slice(&w[..n]);
         self.send(port, &f);
-        let out = if port == Port::Bt { &mut self.bt } else { &mut self.cable };
+        let out = if port == Port::Bt {
+            &mut self.bt
+        } else {
+            &mut self.cable
+        };
         let all = core::mem::take(&mut out.0);
         for raw in all.split(|&b| b == 0).filter(|f| !f.is_empty()) {
             let mut raw = raw.to_vec();
@@ -606,7 +829,10 @@ impl Rig {
                 }
             }
         }
-        panic!("no answer to {ty} on {port:?}: {:?}", &all[all.len().saturating_sub(60)..]);
+        panic!(
+            "no answer to {ty} on {port:?}: {:?}",
+            &all[all.len().saturating_sub(60)..]
+        );
     }
 }
 
@@ -646,7 +872,11 @@ fn debug_requests_one_at_a_time() {
         let mut data = [0u8; GGA_MAX];
         let g = b"$GPGGA,1,4525.2950,N,07541.8600,W,1,09,0.9,71.2,M,-34.0,M,,*00";
         data[..g.len()].copy_from_slice(g);
-        DebugAns::Gga { data, n: g.len() as u8, age_s: 4 }
+        DebugAns::Gga {
+            data,
+            n: g.len() as u8,
+            age_s: 4,
+        }
     };
     let mut r = Rig::new();
     r.send(Port::Cable, b"\r\r:gps\r");
@@ -657,18 +887,29 @@ fn debug_requests_one_at_a_time() {
     for _ in 0..4 {
         r.poll();
     }
-    assert!(std::string::String::from_utf8_lossy(&r.cable.0).contains("GGA, 4 s ago"), "to the terminal");
+    assert!(
+        std::string::String::from_utf8_lossy(&r.cable.0).contains("GGA, 4 s ago"),
+        "to the terminal"
+    );
     r.p.debug_answer(gga()); // nobody asking: dropped
     r.send(Port::Cable, b"\r\x03"); // the terminal closes
     assert_eq!(r.ask_any(Port::Bt, msg::CMD, b"gps").0, 0);
-    assert_eq!(r.p.debug_req(), Some(DebugReq::Gga), "Bluetooth's session's");
+    assert_eq!(
+        r.p.debug_req(),
+        Some(DebugReq::Gga),
+        "Bluetooth's session's"
+    );
     r.p.debug_answer(gga());
     let (_, a) = r.ask_any(Port::Bt, msg::MORE, &[]);
     assert!(std::string::String::from_utf8_lossy(&a).contains("GGA, 4 s ago"));
     r.now += 3000;
     r.cable.0.clear(); // the closed terminal's last words
     assert_eq!(r.ask_any(Port::Cable, msg::CMD, b"gps").0, 0);
-    assert_eq!(r.p.debug_req(), Some(DebugReq::Gga), "the cable's session's");
+    assert_eq!(
+        r.p.debug_req(),
+        Some(DebugReq::Gga),
+        "the cable's session's"
+    );
 }
 
 /// LINK-24, BACKUP-7, LINK-9, LINK-15.1: what the ports hand the caller: a reboot asked on either port (once), the
@@ -695,7 +936,10 @@ fn cable_baud_within_the_uart() {
     let mut r = Rig::new();
     r.p.set_cable_max_baud(230_400);
     r.p.set_bt_fast(true);
-    assert_eq!(r.ask(Port::Cable, msg::BAUD, &460_800u32.to_le_bytes()), Status::Refused as u8);
+    assert_eq!(
+        r.ask(Port::Cable, msg::BAUD, &460_800u32.to_le_bytes()),
+        Status::Refused as u8
+    );
     assert_eq!(r.ask(Port::Cable, msg::BAUD, &230_400u32.to_le_bytes()), 0);
     assert_eq!(r.p.take_baud(), Some(230_400));
 }
@@ -709,7 +953,15 @@ fn a_waiting_frame_holds_its_port() {
     let n = wire::build(msg::INFO, 1, &[], &mut w).unwrap();
     for &b in [&[0u8][..], &w[..n]].concat().iter() {
         let t = r.p.route(&r.app, Port::Bt, b, r.now);
-        r.p.feed(&mut r.app, &r.st, &Default::default(), &Default::default(), t, b, r.now);
+        r.p.feed(
+            &mut r.app,
+            &r.st,
+            &Default::default(),
+            &Default::default(),
+            t,
+            b,
+            r.now,
+        );
     }
     assert!(!r.p.ready_for(Port::Bt));
     assert!(r.p.ready_for(Port::Cable));
@@ -733,7 +985,10 @@ fn cable_port_kiss_drops_to_kiss() {
 fn live_view_moves_to_the_newest_subscriber() {
     use ferrite_core::link::event as ev;
     let mut r = Rig::new();
-    assert_eq!(r.ask_any(Port::Cable, msg::SUBSCRIBE, &[ev::SUB_UI, 5]).0, 0);
+    assert_eq!(
+        r.ask_any(Port::Cable, msg::SUBSCRIBE, &[ev::SUB_UI, 5]).0,
+        0
+    );
     for _ in 0..5 {
         r.poll();
     }
@@ -777,104 +1032,142 @@ fn fuzz_ports_recover() {
             assert!(turns < 50, "{port:?} takes no byte after 50 turns: stuck");
         }
         let t = r.p.route(&r.app, port, b, r.now);
-        r.p.feed(&mut r.app, &r.st, &Device::default(), &LiveAll::default(), t, b, r.now);
+        r.p.feed(
+            &mut r.app,
+            &r.st,
+            &Device::default(),
+            &LiveAll::default(),
+            t,
+            b,
+            r.now,
+        );
         while let Some(w) = r.app.pop_write() {
             r.st.apply(w);
         }
     }
-    let answered = |out: &mut Vec<u8>, seq: u8| out.split_mut(|&b| b == 0).any(|f| wire::parse(f).is_ok_and(|a| a.seq == seq && a.payload.first() == Some(&0)));
-    Fuzz::new("ports_recover", 0x9047, 1_500).slow_ms(5_000).run(
-        |r: &mut Rng| {
-            let mut v = Vec::new();
-            for _ in 0..r.range(1, 30) {
-                v.push(r.byte()); // what: the port, a clock step or a poll
-                let chunk: Vec<u8> = match r.below(5) {
-                    0 => {
-                        let n = r.len(64);
-                        r.bytes(n)
-                    }
-                    1 => {
-                        let mut f = hello(r.byte());
-                        if r.one_in(2) {
-                            let cut = r.range(1, f.len());
-                            f.truncate(cut);
+    let answered = |out: &mut Vec<u8>, seq: u8| {
+        out.split_mut(|&b| b == 0)
+            .any(|f| wire::parse(f).is_ok_and(|a| a.seq == seq && a.payload.first() == Some(&0)))
+    };
+    Fuzz::new("ports_recover", 0x9047, 1_500)
+        .slow_ms(5_000)
+        .run(
+            |r: &mut Rng| {
+                let mut v = Vec::new();
+                for _ in 0..r.range(1, 30) {
+                    v.push(r.byte()); // what: the port, a clock step or a poll
+                    let chunk: Vec<u8> = match r.below(5) {
+                        0 => {
+                            let n = r.len(64);
+                            r.bytes(n)
                         }
-                        f
-                    }
-                    2 => {
-                        let mut w = [0u8; MAX_WIRE];
-                        let n = r.len(40);
-                        let p = r.bytes(n);
-                        let n = wire::build(r.byte(), r.byte(), &p, &mut w).unwrap_or(0);
-                        let mut f = std::vec![0u8];
-                        f.extend_from_slice(&w[..n]);
-                        if r.one_in(3) && n > 2 {
-                            let i = r.range(1, n);
-                            f[i] ^= r.byte() | 1;
+                        1 => {
+                            let mut f = hello(r.byte());
+                            if r.one_in(2) {
+                                let cut = r.range(1, f.len());
+                                f.truncate(cut);
+                            }
+                            f
                         }
-                        f
-                    }
-                    3 => r.pick(&[&b"\r"[..], b"\x1b", b":", b"\x1b[A", b"+++", b"\xc0\x00\x01\xc0"]).to_vec(),
-                    _ => r.bytes(4),
-                };
-                v.push(chunk.len() as u8);
-                v.extend(chunk);
-            }
-            v
-        },
-        |d| {
-            let mut r = Rig::new();
-            r.now = d.first().map_or(1000, |&b| (b as u32).wrapping_mul(16_843_009)); // anywhere in the count
-            let mut rest = d;
-            while let [what, n, tail @ ..] = rest {
-                let n = (*n as usize).min(tail.len());
-                let (chunk, more) = tail.split_at(n);
-                rest = more;
-                match what & 3 {
-                    0 | 1 => {
-                        let port = if what & 1 == 0 { Port::Cable } else { Port::Bt };
-                        for &b in chunk {
-                            put(&mut r, port, b);
+                        2 => {
+                            let mut w = [0u8; MAX_WIRE];
+                            let n = r.len(40);
+                            let p = r.bytes(n);
+                            let n = wire::build(r.byte(), r.byte(), &p, &mut w).unwrap_or(0);
+                            let mut f = std::vec![0u8];
+                            f.extend_from_slice(&w[..n]);
+                            if r.one_in(3) && n > 2 {
+                                let i = r.range(1, n);
+                                f[i] ^= r.byte() | 1;
+                            }
+                            f
+                        }
+                        3 => r
+                            .pick(&[
+                                &b"\r"[..],
+                                b"\x1b",
+                                b":",
+                                b"\x1b[A",
+                                b"+++",
+                                b"\xc0\x00\x01\xc0",
+                            ])
+                            .to_vec(),
+                        _ => r.bytes(4),
+                    };
+                    v.push(chunk.len() as u8);
+                    v.extend(chunk);
+                }
+                v
+            },
+            |d| {
+                let mut r = Rig::new();
+                r.now = d
+                    .first()
+                    .map_or(1000, |&b| (b as u32).wrapping_mul(16_843_009)); // anywhere in the count
+                let mut rest = d;
+                while let [what, n, tail @ ..] = rest {
+                    let n = (*n as usize).min(tail.len());
+                    let (chunk, more) = tail.split_at(n);
+                    rest = more;
+                    match what & 3 {
+                        0 | 1 => {
+                            let port = if what & 1 == 0 { Port::Cable } else { Port::Bt };
+                            for &b in chunk {
+                                put(&mut r, port, b);
+                            }
+                        }
+                        2 => {
+                            let v = u32::from_le_bytes([
+                                chunk.first().copied().unwrap_or(0),
+                                chunk.get(1).copied().unwrap_or(0),
+                                0,
+                                0,
+                            ]);
+                            r.now = r.now.wrapping_add(match what >> 6 {
+                                0 => v % 1000,
+                                1 => v * 1000,
+                                2 => v.wrapping_mul(65_537),
+                                _ => BT_IDLE_MS,
+                            });
+                        }
+                        _ => {
+                            if let Some(_q) = r.p.debug_req() {
+                                // the firmware's answer may never come (the asker gives up): sometimes none
+                            }
+                            r.poll();
                         }
                     }
-                    2 => {
-                        let v = u32::from_le_bytes([chunk.first().copied().unwrap_or(0), chunk.get(1).copied().unwrap_or(0), 0, 0]);
-                        r.now = r.now.wrapping_add(match what >> 6 {
-                            0 => v % 1000,
-                            1 => v * 1000,
-                            2 => v.wrapping_mul(65_537),
-                            _ => BT_IDLE_MS,
-                        });
+                    while r.app.pop_cmd().is_some() {}
+                }
+                // quiet: Bluetooth's connection ends, every session's frame, terminal or block times out
+                r.now = r.now.wrapping_add(BT_IDLE_MS + 1000);
+                r.poll();
+                r.app.set.cable_port = 0;
+                r.app.set.bt = true;
+                for (port, seq) in [(Port::Cable, 0xA5u8), (Port::Bt, 0x5A)] {
+                    r.cable.0.clear();
+                    r.bt.0.clear();
+                    for &b in &hello(seq) {
+                        put(&mut r, port, b);
                     }
-                    _ => {
-                        if let Some(_q) = r.p.debug_req() {
-                            // the firmware's answer may never come (the asker gives up): sometimes none
-                        }
+                    for _ in 0..3 {
                         r.poll();
                     }
+                    let out = if port == Port::Cable {
+                        &mut r.cable.0
+                    } else {
+                        &mut r.bt.0
+                    };
+                    let dbg = ferrite_fuzzkit::hex(out);
+                    assert!(
+                        answered(out, seq),
+                        "{port:?}: HELLO not answered after the noise: {dbg} term {} owner {:?}",
+                        r.p.term.on(),
+                        r.p.owner()
+                    );
                 }
-                while r.app.pop_cmd().is_some() {}
-            }
-            // quiet: Bluetooth's connection ends, every session's frame, terminal or block times out
-            r.now = r.now.wrapping_add(BT_IDLE_MS + 1000);
-            r.poll();
-            r.app.set.cable_port = 0;
-            r.app.set.bt = true;
-            for (port, seq) in [(Port::Cable, 0xA5u8), (Port::Bt, 0x5A)] {
-                r.cable.0.clear();
-                r.bt.0.clear();
-                for &b in &hello(seq) {
-                    put(&mut r, port, b);
-                }
-                for _ in 0..3 {
-                    r.poll();
-                }
-                let out = if port == Port::Cable { &mut r.cable.0 } else { &mut r.bt.0 };
-                let dbg = ferrite_fuzzkit::hex(out);
-                assert!(answered(out, seq), "{port:?}: HELLO not answered after the noise: {dbg} term {} owner {:?}", r.p.term.on(), r.p.owner());
-            }
-        },
-    );
+            },
+        );
 }
 
 /// KISS-6.2 (decision 517): a port KISS has is binary, as one a link session holds: the link task sends no
@@ -883,9 +1176,18 @@ fn fuzz_ports_recover() {
 fn kiss_port_is_binary() {
     let r = Rig::new();
     r.app.set.bt = true;
-    assert!(!r.p.binary(&r.app, Port::Cable, r.now) && !r.p.binary(&r.app, Port::Bt, r.now), "terminals");
+    assert!(
+        !r.p.binary(&r.app, Port::Cable, r.now) && !r.p.binary(&r.app, Port::Bt, r.now),
+        "terminals"
+    );
     r.app.set.kiss_port = 1;
-    assert!(r.p.binary(&r.app, Port::Cable, r.now) && !r.p.binary(&r.app, Port::Bt, r.now), "KISS on the cable");
+    assert!(
+        r.p.binary(&r.app, Port::Cable, r.now) && !r.p.binary(&r.app, Port::Bt, r.now),
+        "KISS on the cable"
+    );
     r.app.set.kiss_port = 2;
-    assert!(!r.p.binary(&r.app, Port::Cable, r.now) && r.p.binary(&r.app, Port::Bt, r.now), "KISS on Bluetooth");
+    assert!(
+        !r.p.binary(&r.app, Port::Cable, r.now) && r.p.binary(&r.app, Port::Bt, r.now),
+        "KISS on Bluetooth"
+    );
 }

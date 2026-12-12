@@ -32,17 +32,23 @@ pub type Step = (u16, u16);
 
 /// A step's pitch as it plays: 0 (silence) for anything outside the voice band.
 pub const fn pitch(hz: u16) -> u16 {
-    if hz >= HZ_MIN && hz <= HZ_MAX { hz } else { 0 }
+    if hz >= HZ_MIN && hz <= HZ_MAX {
+        hz
+    } else {
+        0
+    }
 }
 
 /// The steps that play (TONE-21): up to the first 0 ms, pitches outside the band as silences, cut at [`MAX_MS`].
 pub fn steps(raw: &[Step; SLOTS]) -> impl Iterator<Item = Step> + '_ {
     let mut left = MAX_MS;
-    raw.iter().take_while(|s| s.1 != 0).map_while(move |&(hz, ms)| {
-        let ms = ms.min(left);
-        left -= ms;
-        (ms != 0).then_some((pitch(hz), ms))
-    })
+    raw.iter()
+        .take_while(|s| s.1 != 0)
+        .map_while(move |&(hz, ms)| {
+            let ms = ms.min(left);
+            left -= ms;
+            (ms != 0).then_some((pitch(hz), ms))
+        })
 }
 
 /// How long the sequence plays, ms (at most [`MAX_MS`]).
@@ -62,8 +68,18 @@ mod tests {
     /// TONE-21: the first 0 ms ends the sequence; later steps never play.
     #[test]
     fn zero_ms_ends_it() {
-        let raw = [(1200, 60), (0, 30), (1600, 80), (900, 0), (2000, 100), (2000, 100)];
-        assert_eq!(steps(&raw).collect::<std::vec::Vec<_>>(), [(1200, 60), (0, 30), (1600, 80)]);
+        let raw = [
+            (1200, 60),
+            (0, 30),
+            (1600, 80),
+            (900, 0),
+            (2000, 100),
+            (2000, 100),
+        ];
+        assert_eq!(
+            steps(&raw).collect::<std::vec::Vec<_>>(),
+            [(1200, 60), (0, 30), (1600, 80)]
+        );
         assert_eq!(total_ms(&raw), 170);
         assert!(!any(&[(1200, 0); SLOTS]), "a first step of 0 ms: nothing");
     }
@@ -71,8 +87,18 @@ mod tests {
     /// TONE-21: the whole sequence stops at 500 ms; the step that crosses it is shortened, the rest dropped.
     #[test]
     fn capped_at_500_ms() {
-        let raw = [(1000, 200), (1100, 200), (1200, 200), (1300, 200), (1400, 200), (1500, 200)];
-        assert_eq!(steps(&raw).collect::<std::vec::Vec<_>>(), [(1000, 200), (1100, 200), (1200, 100)]);
+        let raw = [
+            (1000, 200),
+            (1100, 200),
+            (1200, 200),
+            (1300, 200),
+            (1400, 200),
+            (1500, 200),
+        ];
+        assert_eq!(
+            steps(&raw).collect::<std::vec::Vec<_>>(),
+            [(1000, 200), (1100, 200), (1200, 100)]
+        );
         assert_eq!(total_ms(&raw), MAX_MS);
         let long = [(1000, 900), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0)];
         assert_eq!(total_ms(&long), MAX_MS);
@@ -82,6 +108,9 @@ mod tests {
     #[test]
     fn pitches_stay_in_the_voice_band() {
         let raw = [(50, 40), (4000, 40), (300, 40), (3000, 40), (0, 40), (0, 0)];
-        assert_eq!(steps(&raw).map(|s| s.0).collect::<std::vec::Vec<_>>(), [0, 0, 300, 3000, 0]);
+        assert_eq!(
+            steps(&raw).map(|s| s.0).collect::<std::vec::Vec<_>>(),
+            [0, 0, 300, 3000, 0]
+        );
     }
 }

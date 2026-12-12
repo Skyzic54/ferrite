@@ -67,7 +67,15 @@ impl KeyTracker {
             return; // the PC's auto-repeat, or a bounce: one press
         }
         if let Some(slot) = self.held.iter_mut().find(|h| h.is_none()) {
-            *slot = Some(Held { key, since: now, fired: false, long: false, next: now.wrapping_add(REPEAT_AFTER_MS), dead: false, mark: 0 });
+            *slot = Some(Held {
+                key,
+                since: now,
+                fired: false,
+                long: false,
+                next: now.wrapping_add(REPEAT_AFTER_MS),
+                dead: false,
+                mark: 0,
+            });
         }
     }
 
@@ -78,15 +86,24 @@ impl KeyTracker {
 
     /// The short press, or [`Press::LongUp`] after a long press (a modifier's release gives neither).
     pub fn release(&mut self, key: Key, now: u32) -> Option<KeyEvent> {
-        let slot = self.held.iter_mut().find(|h| h.is_some_and(|h| h.key == key))?;
+        let slot = self
+            .held
+            .iter_mut()
+            .find(|h| h.is_some_and(|h| h.key == key))?;
         let h = slot.take()?;
         if h.dead {
             return None;
         }
         if h.fired {
-            (h.long && !repeats(key)).then_some(KeyEvent { key, press: Press::LongUp })
+            (h.long && !repeats(key)).then_some(KeyEvent {
+                key,
+                press: Press::LongUp,
+            })
         } else {
-            (now.wrapping_sub(h.since) < SHORT_MS).then_some(KeyEvent { key, press: Press::Short })
+            (now.wrapping_sub(h.since) < SHORT_MS).then_some(KeyEvent {
+                key,
+                press: Press::Short,
+            })
         }
     }
 
@@ -100,12 +117,18 @@ impl KeyTracker {
                 while now.wrapping_sub(h.next) as i32 >= 0 {
                     h.fired = true;
                     h.next = h.next.wrapping_add(REPEAT_MS);
-                    out(KeyEvent { key: h.key, press: Press::Repeat });
+                    out(KeyEvent {
+                        key: h.key,
+                        press: Press::Repeat,
+                    });
                 }
             } else if !h.fired && now.wrapping_sub(h.since) >= LONG_MS {
                 h.fired = true;
                 h.long = true;
-                out(KeyEvent { key: h.key, press: Press::Long });
+                out(KeyEvent {
+                    key: h.key,
+                    press: Press::Long,
+                });
             }
         }
     }
@@ -131,7 +154,11 @@ impl KeyTracker {
 
     /// The screen's note on the held key's hold (0 when it has none, or the key isn't held).
     pub fn mark(&self, key: Key) -> u8 {
-        self.held.iter().flatten().find(|h| h.key == key).map_or(0, |h| h.mark)
+        self.held
+            .iter()
+            .flatten()
+            .find(|h| h.key == key)
+            .map_or(0, |h| h.mark)
     }
 
     /// Notes `m` on the held key's hold; the next press of it starts at 0.
@@ -170,10 +197,20 @@ mod tests {
         let mut t = KeyTracker::new();
         t.down(Key::Menu, 0);
         assert!(run(&mut t, 0, 690).is_empty(), "nothing while held");
-        assert_eq!(t.up(Key::Menu, 699), Some(KeyEvent { key: Key::Menu, press: Press::Short }));
+        assert_eq!(
+            t.up(Key::Menu, 699),
+            Some(KeyEvent {
+                key: Key::Menu,
+                press: Press::Short
+            })
+        );
         t.down(Key::Menu, 1000);
         run(&mut t, 1000, 1700);
-        assert_eq!(t.up(Key::Menu, 1700), None, "700 ms is a long press, not short");
+        assert_eq!(
+            t.up(Key::Menu, 1700),
+            None,
+            "700 ms is a long press, not short"
+        );
     }
 
     #[test]
@@ -181,9 +218,19 @@ mod tests {
         let mut t = KeyTracker::new();
         t.down(Key::Slot, 0);
         assert!(run(&mut t, 0, 690).is_empty());
-        assert_eq!(run(&mut t, 700, 700), [KeyEvent { key: Key::Slot, press: Press::Long }]);
+        assert_eq!(
+            run(&mut t, 700, 700),
+            [KeyEvent {
+                key: Key::Slot,
+                press: Press::Long
+            }]
+        );
         assert!(run(&mut t, 710, 3000).is_empty(), "once");
-        assert_eq!(t.up(Key::Slot, 3000), None, "the release after a long press does nothing");
+        assert_eq!(
+            t.up(Key::Slot, 3000),
+            None,
+            "the release after a long press does nothing"
+        );
     }
 
     #[test]
@@ -191,10 +238,20 @@ mod tests {
         let mut t = KeyTracker::new();
         t.down(Key::Digit(5), 0);
         run(&mut t, 0, 800);
-        assert_eq!(t.release(Key::Digit(5), 800), Some(KeyEvent { key: Key::Digit(5), press: Press::LongUp }));
+        assert_eq!(
+            t.release(Key::Digit(5), 800),
+            Some(KeyEvent {
+                key: Key::Digit(5),
+                press: Press::LongUp
+            })
+        );
         t.down(Key::Side(2), 1000);
         t.used(Key::Side(2));
-        assert_eq!(t.release(Key::Side(2), 1100), None, "a modifier's release is nothing");
+        assert_eq!(
+            t.release(Key::Side(2), 1100),
+            None,
+            "a modifier's release is nothing"
+        );
         t.down(Key::Up, 2000);
         run(&mut t, 2000, 2600);
         assert_eq!(t.release(Key::Up, 2600), None, "nor after repeats");
@@ -202,7 +259,11 @@ mod tests {
         t.down(Key::Side(2), 3000);
         run(&mut t, 3000, 3800);
         t.used(Key::Side(2));
-        assert_eq!(t.release(Key::Side(2), 3900), None, "a modifier after its long press");
+        assert_eq!(
+            t.release(Key::Side(2), 3900),
+            None,
+            "a modifier after its long press"
+        );
     }
 
     #[test]
@@ -210,9 +271,22 @@ mod tests {
         let mut t = KeyTracker::new();
         t.down(Key::Hash, 0);
         assert!(run(&mut t, 0, 600).is_empty());
-        assert_eq!(t.up(Key::Hash, 600), Some(KeyEvent { key: Key::Hash, press: Press::Short }), "600 ms is short");
+        assert_eq!(
+            t.up(Key::Hash, 600),
+            Some(KeyEvent {
+                key: Key::Hash,
+                press: Press::Short
+            }),
+            "600 ms is short"
+        );
         t.down(Key::Hash, 1000);
-        assert_eq!(run(&mut t, 1000, 1700), [KeyEvent { key: Key::Hash, press: Press::Long }]);
+        assert_eq!(
+            run(&mut t, 1000, 1700),
+            [KeyEvent {
+                key: Key::Hash,
+                press: Press::Long
+            }]
+        );
     }
 
     #[test]
@@ -222,10 +296,18 @@ mod tests {
         assert!(run(&mut t, 0, 390).is_empty());
         let v = run(&mut t, 400, 1390);
         assert_eq!(v.len(), 10, "400..1390 ms: 10 repeats");
-        assert!(v.iter().all(|e| e.press == Press::Repeat && e.key == Key::Up));
+        assert!(v
+            .iter()
+            .all(|e| e.press == Press::Repeat && e.key == Key::Up));
         assert_eq!(t.up(Key::Up, 1400), None, "no extra step on release");
         t.down(Key::Down, 2000);
-        assert_eq!(t.up(Key::Down, 2100), Some(KeyEvent { key: Key::Down, press: Press::Short }));
+        assert_eq!(
+            t.up(Key::Down, 2100),
+            Some(KeyEvent {
+                key: Key::Down,
+                press: Press::Short
+            })
+        );
     }
 
     /// HOME-17: a key taken by the quick menu gives nothing more: no long press, no repeat, nothing at its release.
@@ -235,11 +317,22 @@ mod tests {
         t.down(Key::Up, 0);
         t.down(Key::Star, 0);
         t.kill(Some(Key::Up));
-        assert_eq!(run(&mut t, 0, 1000), [KeyEvent { key: Key::Star, press: Press::Long }], "no repeats for UP");
+        assert_eq!(
+            run(&mut t, 0, 1000),
+            [KeyEvent {
+                key: Key::Star,
+                press: Press::Long
+            }],
+            "no repeats for UP"
+        );
         assert!(t.is_held(Key::Up));
         assert_eq!(t.release(Key::Up, 1000), None);
         t.kill(None);
-        assert_eq!(t.release(Key::Star, 1100), None, "not even the release after a long press");
+        assert_eq!(
+            t.release(Key::Star, 1100),
+            None,
+            "not even the release after a long press"
+        );
         t.down(Key::Ptt(0), 2000);
         t.kill(Some(Key::Ptt(0)));
         assert_eq!(t.release(Key::Ptt(0), 2100), None, "no short press");
@@ -254,6 +347,12 @@ mod tests {
         assert!(t.is_held(Key::Side(2)));
         assert_eq!(t.up(Key::Up, 100).map(|e| e.key), Some(Key::Up));
         assert!(!t.is_held(Key::Up));
-        assert_eq!(run(&mut t, 700, 700), [KeyEvent { key: Key::Side(2), press: Press::Long }]);
+        assert_eq!(
+            run(&mut t, 700, 700),
+            [KeyEvent {
+                key: Key::Side(2),
+                press: Press::Long
+            }]
+        );
     }
 }

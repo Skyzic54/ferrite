@@ -120,24 +120,60 @@ pub mod int {
 /// Stock's register settings at start-up, in its order (two halves around a read-modify-write of REG_40). REG_00 0x8000 then 0
 /// is a soft reset; REG_10-14 the AGC table; REG_3F the interrupts stock uses.
 const INIT_A: &[(u8, u16)] = &[
-    (0x00, 0x8000), (0x00, 0x0000), (0x37, 0x9D1F), (0x13, 0x03DF), (0x12, 0x03DB), (0x11, 0x033A), (0x10, 0x0318),
-    (0x14, 0x0210), (0x49, 0x2AB2), (0x7B, 0x73DC), (0x1C, 0x07C0), (0x1D, 0xE555), (0x1E, 0x4C58), (0x1F, 0x865A),
-    (0x3E, 0x94C6), (0x3F, 0x07FE), (0x25, 0xC1BA), (0x3A, 0x9A7C), (0x19, 0x1041), (0x28, 0x0B40), (0x29, 0xAA00),
-    (0x2A, 0x6600), (0x2C, 0x0022), (0x2F, 0x9890), (0x53, 0x2028), (0x7E, 0x303E), (0x46, 0x6050), (0x4A, 0x5430),
-    (0x48, 0xB3BF), (0x49, 0x2AB2), (0x4A, 0x5430), (0x4D, 0xA004), (0x4E, 0x3815), (0x4F, 0x3F3B), (0x77, 0xCCEF),
+    (0x00, 0x8000),
+    (0x00, 0x0000),
+    (0x37, 0x9D1F),
+    (0x13, 0x03DF),
+    (0x12, 0x03DB),
+    (0x11, 0x033A),
+    (0x10, 0x0318),
+    (0x14, 0x0210),
+    (0x49, 0x2AB2),
+    (0x7B, 0x73DC),
+    (0x1C, 0x07C0),
+    (0x1D, 0xE555),
+    (0x1E, 0x4C58),
+    (0x1F, 0x865A),
+    (0x3E, 0x94C6),
+    (0x3F, 0x07FE),
+    (0x25, 0xC1BA),
+    (0x3A, 0x9A7C),
+    (0x19, 0x1041),
+    (0x28, 0x0B40),
+    (0x29, 0xAA00),
+    (0x2A, 0x6600),
+    (0x2C, 0x0022),
+    (0x2F, 0x9890),
+    (0x53, 0x2028),
+    (0x7E, 0x303E),
+    (0x46, 0x6050),
+    (0x4A, 0x5430),
+    (0x48, 0xB3BF),
+    (0x49, 0x2AB2),
+    (0x4A, 0x5430),
+    (0x4D, 0xA004),
+    (0x4E, 0x3815),
+    (0x4F, 0x3F3B),
+    (0x77, 0xCCEF),
     (0x7E, 0x303E),
 ];
 /// REG_40 keeps bits 15:12 and takes this deviation.
 const INIT_DEVIATION: u16 = 0x4D2;
 const INIT_B: &[(u8, u16)] = &[
-    (0x7D, 0xE912), (0x48, 0xB3FF), (0x74, 0xDF22), (0x44, 0x91C1), (0x45, 0x3040), (0x75, 0xE61C), (0x54, 0x91C1),
+    (0x7D, 0xE912),
+    (0x48, 0xB3FF),
+    (0x74, 0xDF22),
+    (0x44, 0x91C1),
+    (0x45, 0x3040),
+    (0x75, 0xE61C),
+    (0x54, 0x91C1),
     (0x55, 0x3040),
 ];
 
 /// Stock's register settings for the DTMF detector coefficients (REG_09, index in bits 15:12).
 const DTMF_COEFS: [u16; 16] = [
-    0x006F, 0x106B, 0x2067, 0x3062, 0x4050, 0x5047, 0x603A, 0x702C, 0x8041, 0x9037, 0xA025, 0xB017, 0xC0E4, 0xD0CB,
-    0xE0B5, 0xF09F,
+    0x006F, 0x106B, 0x2067, 0x3062, 0x4050, 0x5047, 0x603A, 0x702C, 0x8041, 0x9037, 0xA025, 0xB017,
+    0xC0E4, 0xD0CB, 0xE0B5, 0xF09F,
 ];
 
 /// REG_30 values stock uses: receive (VCO calibration, receive chain, AF DAC, PLL, receive DSP).
@@ -406,7 +442,14 @@ impl<B: Bus> Bk4829<B> {
     }
 
     pub fn bandwidth(&mut self, bw: Bandwidth) {
-        self.write(reg::RF_FILTER, if bw == Bandwidth::Wide { 0x3028 } else { 0x4008 });
+        self.write(
+            reg::RF_FILTER,
+            if bw == Bandwidth::Wide {
+                0x3028
+            } else {
+                0x4008
+            },
+        );
     }
 
     pub fn af_out(&mut self, out: AfOut) {
@@ -424,7 +467,11 @@ impl<B: Bus> Bk4829<B> {
 
     /// Receive audio level: `gain2` 0-63 (-28 to +3.5 dB, 0.5 dB steps), `dac` 0-15 (about 2 dB steps).
     pub fn af_gain(&mut self, gain2: u8, dac: u8) {
-        self.modify(reg::AF_GAIN, 0x03FF, ((gain2 as u16 & 63) << 4) | (dac as u16 & 15));
+        self.modify(
+            reg::AF_GAIN,
+            0x03FF,
+            ((gain2 as u16 & 63) << 4) | (dac as u16 & 15),
+        );
     }
 
     /// The AF filters: receive high-pass 300 Hz, low-pass 3 kHz, de-emphasis (off for data modes, which want flat
@@ -435,8 +482,14 @@ impl<B: Bus> Bk4829<B> {
     }
 
     pub fn squelch(&mut self, sq: &Squelch) {
-        self.write(reg::SQ_RSSI, (sq.rssi_open as u16) << 8 | sq.rssi_close as u16);
-        self.write(reg::SQ_NOISE, (sq.noise_close as u16 & 0x7F) << 8 | (sq.noise_open as u16 & 0x7F));
+        self.write(
+            reg::SQ_RSSI,
+            (sq.rssi_open as u16) << 8 | sq.rssi_close as u16,
+        );
+        self.write(
+            reg::SQ_NOISE,
+            (sq.noise_close as u16 & 0x7F) << 8 | (sq.noise_open as u16 & 0x7F),
+        );
         self.modify(reg::SQ_GLITCH_CLOSE, 0x00FF, sq.glitch_close as u16);
         self.modify(reg::SQ_GLITCH_OPEN, 0x00FF, sq.glitch_open as u16);
     }
@@ -517,7 +570,14 @@ impl<B: Bus> Bk4829<B> {
     /// bit 14 ([`Status::cdcss_pos`]) and an inverted one in bit 15 ([`Status::cdcss_neg`]); the caller opens on
     /// the channel's polarity only, as stock's 0x0801EAC4 (TONE-20, decision 142).
     pub fn dcs_rx(&mut self, code: u16, inverted: bool) {
-        self.write(reg::SUBTONE, if inverted { DCS_RX_INVERTED } else { DCS_RX_NORMAL });
+        self.write(
+            reg::SUBTONE,
+            if inverted {
+                DCS_RX_INVERTED
+            } else {
+                DCS_RX_NORMAL
+            },
+        );
         self.cdcss_word(dcs_codeword(code, false));
     }
 
@@ -598,7 +658,10 @@ impl<B: Bus> Bk4829<B> {
     }
 
     fn fsk_ctrl(&self, f: &Fsk) -> u16 {
-        (f.scramble as u16) << 13 | (f.rx_invert as u16) << 10 | ((f.preamble.clamp(1, 16) - 1) as u16) << 4 | (f.sync4 as u16) << 3
+        (f.scramble as u16) << 13
+            | (f.rx_invert as u16) << 10
+            | ((f.preamble.clamp(1, 16) - 1) as u16) << 4
+            | (f.sync4 as u16) << 3
     }
 
     /// Receive packets: FIFO cleared, receive on, the receive interrupts enabled (sync, FIFO almost full, done).
@@ -606,7 +669,11 @@ impl<B: Bus> Bk4829<B> {
         let c = self.fsk_ctrl(f);
         self.write(reg::FSK_CTRL, c | 1 << 14);
         self.write(reg::FSK_CTRL, c | 1 << 12);
-        self.modify(reg::INT_EN, int::FSK_ALL, int::FSK_RX_DONE | int::FSK_FIFO_FULL | int::FSK_SYNC);
+        self.modify(
+            reg::INT_EN,
+            int::FSK_ALL,
+            int::FSK_RX_DONE | int::FSK_FIFO_FULL | int::FSK_SYNC,
+        );
     }
 
     /// The receive FIFO emptied, receive staying on (REG_59 bit 14 with bit 12).
@@ -642,7 +709,10 @@ impl<B: Bus> Bk4829<B> {
     /// The frequency scan (frequency counter): on, it measures the strongest carrier the chip's front end hears
     /// over 0.8 s; off, it stops. Receive must be on.
     pub fn freq_scan(&mut self, on: bool) {
-        self.write(reg::FREQ_SCAN, if on { FREQ_SCAN_ON } else { FREQ_SCAN_OFF });
+        self.write(
+            reg::FREQ_SCAN,
+            if on { FREQ_SCAN_ON } else { FREQ_SCAN_OFF },
+        );
     }
 
     /// The scan's reading, Hz: None while it is still measuring (REG_0D bit 15), as stock reads it (0x0801DEB0:

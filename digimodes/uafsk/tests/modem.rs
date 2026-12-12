@@ -31,7 +31,12 @@ fn frame(rng: &mut Rng, len: usize) -> Vec<u8> {
 
 /// Audio for frames, each with its own preamble, plus `space_db` of twist (space louder) and noise of `noise_rms`.
 fn audio(frames: &[Vec<u8>], rate: u32, space_db: f64, noise_rms: f64, rng: &mut Rng) -> Vec<i16> {
-    let cfg = TxConfig { rate_hz: rate, preamble: 20, postamble: 2, amp: 10000 };
+    let cfg = TxConfig {
+        rate_hz: rate,
+        preamble: 20,
+        postamble: 2,
+        amp: 10000,
+    };
     let mut out = Vec::new();
     for f in frames {
         let s: Vec<f64> = Modulator::new(f, cfg).map(|v| v as f64).collect();
@@ -80,14 +85,24 @@ fn clean_round_trip_at_several_rates() {
 fn noise_and_twist() {
     let mut rng = Rng(5);
     let frames: Vec<Vec<u8>> = (0..40).map(|_| frame(&mut rng, 40)).collect();
-    println!("decoded of {} frames at 9600/s (1 slicer, 3 slicers):", frames.len());
+    println!(
+        "decoded of {} frames at 9600/s (1 slicer, 3 slicers):",
+        frames.len()
+    );
     for twist in [-6.0, 0.0, 6.0] {
         for noise in [1000.0, 2500.0, 4000.0] {
             let a = audio(&frames, 9600, twist, noise, &mut rng);
             let (one, three) = (decode(&a, 9600, 1), decode(&a, 9600, 3));
             let ok = |g: &Vec<Vec<u8>>| frames.iter().filter(|f| g.contains(f)).count();
-            assert!(g_subset(&one, &frames) && g_subset(&three, &frames), "decoded a frame that was not sent");
-            println!("  twist {twist:+} dB, noise {noise}: {} / {}", ok(&one), ok(&three));
+            assert!(
+                g_subset(&one, &frames) && g_subset(&three, &frames),
+                "decoded a frame that was not sent"
+            );
+            println!(
+                "  twist {twist:+} dB, noise {noise}: {} / {}",
+                ok(&one),
+                ok(&three)
+            );
             if noise <= 1000.0 {
                 assert_eq!(ok(&three), frames.len(), "twist {twist}");
             }
@@ -111,8 +126,15 @@ fn steady_tone_silence_and_long_ones_find_nothing() {
         let mut n = 0;
         for i in 0..rate as usize * 3 {
             // 1200 Hz for a second, then silence, then 2200 Hz.
-            let f = if i < rate as usize { 1200.0 } else if i < 2 * rate as usize { 0.0 } else { 2200.0 };
-            let x = (10000.0 * (2.0 * std::f64::consts::PI * f * i as f64 / rate as f64).sin()) as i16;
+            let f = if i < rate as usize {
+                1200.0
+            } else if i < 2 * rate as usize {
+                0.0
+            } else {
+                2200.0
+            };
+            let x =
+                (10000.0 * (2.0 * std::f64::consts::PI * f * i as f64 / rate as f64).sin()) as i16;
             rx.push(x, |_| n += 1);
         }
         assert_eq!(n, 0);
@@ -144,7 +166,10 @@ fn deframer_limits() {
     assert!(run(&vec![0x7Eu8; MAX_FRAME - 1], &[]).is_empty());
     // Bits before the first flag, at any alignment, do not matter.
     for k in 0..8 {
-        assert_eq!(run(&ok_short, &[1, 0, 1, 1, 0, 0, 1][..k.min(7)]), vec![ok_short.clone()]);
+        assert_eq!(
+            run(&ok_short, &[1, 0, 1, 1, 0, 0, 1][..k.min(7)]),
+            vec![ok_short.clone()]
+        );
     }
 }
 
@@ -156,7 +181,15 @@ fn carrier_detect_follows_the_packet() {
     let quiet = rate as usize; // a second of noise either side
     let mut audio: Vec<i16> = (0..quiet).map(|_| (2000.0 * rng.gauss()) as i16).collect();
     let start = audio.len();
-    audio.extend(Modulator::new(&f, TxConfig { rate_hz: rate, preamble: 20, postamble: 2, amp: 10000 }));
+    audio.extend(Modulator::new(
+        &f,
+        TxConfig {
+            rate_hz: rate,
+            preamble: 20,
+            postamble: 2,
+            amp: 10000,
+        },
+    ));
     let end = audio.len();
     audio.extend((0..quiet).map(|_| (2000.0 * rng.gauss()) as i16));
     let mut d: Demodulator = Demodulator::new(Config::new(rate));
@@ -173,8 +206,14 @@ fn carrier_detect_follows_the_packet() {
     assert!(!busy[..start].iter().any(|&b| b), "busy on noise before");
     let first_ms = busy[start..].iter().position(|&b| b).unwrap() * 1000 / rate as usize;
     assert!(first_ms <= 110, "busy only after {first_ms} ms");
-    assert!(busy[start + preamble..end - 20].iter().all(|&b| b), "not busy during the packet");
-    assert!(!busy[end + rate as usize / 10..].iter().any(|&b| b), "busy on noise after");
+    assert!(
+        busy[start + preamble..end - 20].iter().all(|&b| b),
+        "not busy during the packet"
+    );
+    assert!(
+        !busy[end + rate as usize / 10..].iter().any(|&b| b),
+        "busy on noise after"
+    );
 }
 
 /// Tones (true = the lower) for a frame: flags, the stuffed frame with its FCS, NRZI (a 0 changes the tone).
@@ -223,10 +262,29 @@ fn repair_flips_the_least_confident_tone() {
         // Off: the frame is lost (or, rarely, the error broke the framing).
         assert!(deframe(&t, 0, |_| 1000).iter().all(|(g, _)| *g != f));
         // The wrong tone least confident, two decoys a little less sure than the rest.
-        let got = deframe(&t, 3, |i| if i == p { 10 } else if i == p / 2 || i == p / 3 { 50 } else { 1000 });
+        let got = deframe(&t, 3, |i| {
+            if i == p {
+                10
+            } else if i == p / 2 || i == p / 3 {
+                50
+            } else {
+                1000
+            }
+        });
         // Confident about the wrong tone, unsure about three right ones: nothing to repair.
-        let not = deframe(&t, 3, |i| if i == p { 1000 } else if i % 50 == 0 { 10 } else { 1000 });
-        assert!(not.iter().all(|(g, _)| *g != f), "repaired a confident error at {p}");
+        let not = deframe(&t, 3, |i| {
+            if i == p {
+                1000
+            } else if i % 50 == 0 {
+                10
+            } else {
+                1000
+            }
+        });
+        assert!(
+            not.iter().all(|(g, _)| *g != f),
+            "repaired a confident error at {p}"
+        );
         tried += 1;
         if got == vec![(f.clone(), true)] {
             fixed += 1;
@@ -276,7 +334,14 @@ fn fx25_run(audio: &[i16], rate: u32, deferred: bool) -> Fx25Run {
     (plain, fx, dups)
 }
 
-fn fx25_audio(rng: &mut Rng, f: &[u8], check: usize, wrong: usize, noise: f64, rate: u32) -> Vec<i16> {
+fn fx25_audio(
+    rng: &mut Rng,
+    f: &[u8],
+    check: usize,
+    wrong: usize,
+    noise: f64,
+    rate: u32,
+) -> Vec<i16> {
     let mut enc = uafsk::ufx25::Encoder::new(f, check).unwrap();
     let n = enc.block().len();
     let mut hit = vec![false; n];
@@ -289,10 +354,20 @@ fn fx25_audio(rng: &mut Rng, f: &[u8], check: usize, wrong: usize, noise: f64, r
             left -= 1;
         }
     }
-    let cfg = TxConfig { rate_hz: rate, preamble: 20, postamble: 3, amp: 10000 };
-    let mut audio: Vec<i16> = (0..rate as usize / 4).map(|_| (noise * rng.gauss()) as i16).collect();
+    let cfg = TxConfig {
+        rate_hz: rate,
+        preamble: 20,
+        postamble: 3,
+        amp: 10000,
+    };
+    let mut audio: Vec<i16> = (0..rate as usize / 4)
+        .map(|_| (noise * rng.gauss()) as i16)
+        .collect();
     let tx: Vec<i16> = Modulator::from_bits(enc.bits(cfg.preamble, cfg.postamble), cfg).collect();
-    audio.extend(tx.iter().map(|&x| (x as f64 + noise * rng.gauss()).clamp(-32768.0, 32767.0) as i16));
+    audio.extend(
+        tx.iter()
+            .map(|&x| (x as f64 + noise * rng.gauss()).clamp(-32768.0, 32767.0) as i16),
+    );
     audio.extend((0..rate as usize / 4).map(|_| (noise * rng.gauss()) as i16));
     audio
 }
@@ -311,7 +386,11 @@ fn fx25_round_trip() {
                 // Clean: the plain deframer gets it, the FX.25 copy is a duplicate.
                 let a = fx25_audio(&mut rng, &f, check, 0, 300.0, rate);
                 let (plain, fx, dups) = fx25_run(&a, rate, deferred);
-                assert_eq!((plain, fx.len(), dups), (vec![f.clone()], 0, deferred as usize), "clean {check} {len}");
+                assert_eq!(
+                    (plain, fx.len(), dups),
+                    (vec![f.clone()], 0, deferred as usize),
+                    "clean {check} {len}"
+                );
                 // Wrong bytes up to the code's limit (some inside the AX.25 frame): only FX.25 gets it, once.
                 let t = check / 2;
                 let a = fx25_audio(&mut rng, &f, check, t, 300.0, rate);
@@ -337,12 +416,18 @@ fn fx25_in_heavy_noise_beats_plain() {
     for _ in 0..40 {
         let a = fx25_audio(&mut rng, &f, 32, 0, 5000.0, rate);
         let (plain, fx, dups) = fx25_run(&a, rate, true);
-        assert!(plain.iter().chain(fx.iter().map(|(g, _)| g)).all(|g| *g == f));
+        assert!(plain
+            .iter()
+            .chain(fx.iter().map(|(g, _)| g))
+            .all(|g| *g == f));
         plain_n += plain.len();
         fx_n += plain.len().max(fx.len() + dups);
     }
     println!("40 frames in noise: plain {plain_n}, with FX.25 {fx_n}");
-    assert!(plain_n < 30 && fx_n >= plain_n + 15, "plain {plain_n}, with FX.25 {fx_n}");
+    assert!(
+        plain_n < 30 && fx_n >= plain_n + 15,
+        "plain {plain_n}, with FX.25 {fx_n}"
+    );
 }
 
 #[test]
@@ -351,7 +436,10 @@ fn fx25_off_finds_only_plain() {
     let rate = 9600;
     let f = frame(&mut rng, 40);
     let a = fx25_audio(&mut rng, &f, 16, 0, 200.0, rate);
-    let mut d: Demodulator = Demodulator::new(Config { fx25: false, ..Config::new(rate) });
+    let mut d: Demodulator = Demodulator::new(Config {
+        fx25: false,
+        ..Config::new(rate)
+    });
     let mut n = 0;
     for &x in &a {
         d.push(x, |_| n += 1);
@@ -397,7 +485,10 @@ fn fx25_block_held_until_released() {
 }
 
 /// Each slicer's tone decisions from `Fsk::push`, NRZI-decoded into its own deframer.
-fn fsk_frames<const S: usize, const C: usize>(fsk: &mut uafsk::fsk::Fsk<S, C>, audio: &[i16]) -> Vec<(usize, Vec<u8>)> {
+fn fsk_frames<const S: usize, const C: usize>(
+    fsk: &mut uafsk::fsk::Fsk<S, C>,
+    audio: &[i16],
+) -> Vec<(usize, Vec<u8>)> {
     use uafsk::hdlc::Deframer;
     let mut d: Vec<Deframer> = (0..S * C).map(|_| Deframer::default()).collect();
     let mut prev = vec![false; S * C];
@@ -422,7 +513,14 @@ fn every_slicer_and_chain_decodes() {
     let mut rng = Rng(5);
     let f = frame(&mut rng, 40);
     let rate = 9600;
-    let mut audio: Vec<i16> = Modulator::new(&f, TxConfig { rate_hz: rate, ..TxConfig::default() }).collect();
+    let mut audio: Vec<i16> = Modulator::new(
+        &f,
+        TxConfig {
+            rate_hz: rate,
+            ..TxConfig::default()
+        },
+    )
+    .collect();
     audio.extend([0i16; 960]);
     let mut fsk = Fsk::<4, 2>::new(uafsk::fsk::Config::new(rate), BELL202);
     let got = fsk_frames(&mut fsk, &audio);
@@ -437,14 +535,27 @@ fn loud_audio_at_48000() {
     // Near full scale at 48000 samples/s: the tone levels outgrow the 32-bit fast path of the normaliser.
     let mut rng = Rng(9);
     let f = frame(&mut rng, 30);
-    let audio: Vec<i16> = Modulator::new(&f, TxConfig { rate_hz: 48_000, preamble: 20, postamble: 2, amp: 32000 }).chain([0; 4800]).collect();
+    let audio: Vec<i16> = Modulator::new(
+        &f,
+        TxConfig {
+            rate_hz: 48_000,
+            preamble: 20,
+            postamble: 2,
+            amp: 32000,
+        },
+    )
+    .chain([0; 4800])
+    .collect();
     assert_eq!(decode(&audio, 48_000, 3), vec![f]);
 }
 
 #[test]
 fn defaults() {
     let t = TxConfig::default();
-    assert_eq!((t.rate_hz, t.preamble, t.postamble, t.amp), (9600, 30, 3, 16000));
+    assert_eq!(
+        (t.rate_hz, t.preamble, t.postamble, t.amp),
+        (9600, 30, 3, 16000)
+    );
     // A demodulator with no block in hand: releasing is a no-op, nothing to take.
     let mut d: Demodulator = Demodulator::new(Config::new(9600));
     d.release_fx25();
@@ -476,7 +587,9 @@ fn ax25_address_field_checks() {
     // One address only, cut short, a lower-case callsign, or an extension bit inside a callsign: not AX.25.
     assert!(!ax25_addresses_ok(&addr(b"N0CALL", true)));
     assert!(!ax25_addresses_ok(&two[..10]));
-    assert!(!ax25_addresses_ok(&[addr(b"aprs  ", false), addr(b"N0CALL", true)].concat()));
+    assert!(!ax25_addresses_ok(
+        &[addr(b"aprs  ", false), addr(b"N0CALL", true)].concat()
+    ));
     let mut odd = two.clone();
     odd[2] |= 1;
     assert!(!ax25_addresses_ok(&odd));
@@ -506,7 +619,12 @@ fn fx25_block_accessors() {
     assert_eq!(b.mode(), Some(enc.mode()));
     assert_eq!(b.tag_errors(), 0);
     assert_eq!(b.block().len(), enc.block().len());
-    let wrong = b.block().iter().zip(enc.block()).filter(|(x, y)| x != y).count();
+    let wrong = b
+        .block()
+        .iter()
+        .zip(enc.block())
+        .filter(|(x, y)| x != y)
+        .count();
     assert_eq!(wrong, 5);
     let fr = b.decode().unwrap();
     assert_eq!((fr.frame, fr.corrected, fr.check), (&f[..], 5, 32));
@@ -519,7 +637,10 @@ fn fx25_block_accessors() {
 fn decode_misses(samples: &[i16], rate: u32) -> (Vec<Vec<u8>>, Vec<uafsk::Miss>) {
     let (mut got, mut miss) = (Vec::new(), Vec::new());
     let mut d = Box::new(Demodulator::<3>::new(Config::new(rate)));
-    for &x in samples.iter().chain(std::iter::repeat_n(&0, rate as usize / 10)) {
+    for &x in samples
+        .iter()
+        .chain(std::iter::repeat_n(&0, rate as usize / 10))
+    {
         d.push(x, |f| got.push(f.to_vec()));
         miss.extend(d.take_miss());
     }
@@ -529,16 +650,23 @@ fn decode_misses(samples: &[i16], rate: u32) -> (Vec<Vec<u8>>, Vec<uafsk::Miss>)
 /// Audio for `f` with three data bits flipped (each a 1 made 0) in its information field, all A's there: A's bits
 /// never run to five ones, so the stuffing and the frame's length stay and only the FCS fails.
 fn damaged(f: &[u8], rate: u32) -> Vec<i16> {
-    let cfg = TxConfig { rate_hz: rate, preamble: 20, postamble: 2, amp: 10000 };
+    let cfg = TxConfig {
+        rate_hz: rate,
+        preamble: 20,
+        postamble: 2,
+        amp: 10000,
+    };
     let start = 20 * 8 + 24 * 8; // the preamble, then into the A's
     let mut ones = 0;
-    let bits = uafsk::hdlc::Framer::new(f, 20, 2).enumerate().map(|(i, b)| {
-        if i >= start && b == 1 && ones < 3 && (i - start) % 40 < 8 {
-            ones += 1;
-            return 0;
-        }
-        b
-    });
+    let bits = uafsk::hdlc::Framer::new(f, 20, 2)
+        .enumerate()
+        .map(|(i, b)| {
+            if i >= start && b == 1 && ones < 3 && (i - start) % 40 < 8 {
+                ones += 1;
+                return 0;
+            }
+            b
+        });
     Modulator::from_bits(bits, cfg).collect()
 }
 
@@ -560,7 +688,12 @@ fn a_frame() -> Vec<u8> {
 fn a_bad_fcs_is_one_miss() {
     let f = a_frame();
     let rate = 24000;
-    let cfg = TxConfig { rate_hz: rate, preamble: 20, postamble: 2, amp: 10000 };
+    let cfg = TxConfig {
+        rate_hz: rate,
+        preamble: 20,
+        postamble: 2,
+        amp: 10000,
+    };
     let clean: Vec<i16> = Modulator::new(&f, cfg).collect();
     let (got, miss) = decode_misses(&clean, rate);
     assert_eq!((got, miss.len()), (vec![f.clone()], 0));
@@ -569,7 +702,10 @@ fn a_bad_fcs_is_one_miss() {
     assert!(got.is_empty(), "the damage must fail the FCS");
     assert_eq!(miss.len(), 1, "{miss:?}");
     let m = miss[0];
-    assert_eq!((m.len as usize, m.addresses, m.fx25), (f.len() + 2, true, false));
+    assert_eq!(
+        (m.len as usize, m.addresses, m.fx25),
+        (f.len() + 2, true, false)
+    );
     let mut h = Vec::new();
     m.header(|c| h.push(c));
     assert_eq!(String::from_utf8(h).unwrap(), "N0CALL-9>APRS,WIDE1-1");
@@ -580,7 +716,9 @@ fn a_bad_fcs_is_one_miss() {
 fn noise_makes_no_packet_misses() {
     let mut rng = Rng(7);
     let rate = 24000;
-    let a: Vec<i16> = (0..rate * 20).map(|_| (3000.0 * rng.gauss()) as i16).collect();
+    let a: Vec<i16> = (0..rate * 20)
+        .map(|_| (3000.0 * rng.gauss()) as i16)
+        .collect();
     let (got, miss) = decode_misses(&a, rate);
     assert!(got.is_empty());
     assert!(miss.iter().all(|m| !m.addresses), "{miss:?}");

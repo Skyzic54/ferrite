@@ -77,13 +77,13 @@ static MODEL_TAG_BOOT: [u8; 16] = *b"RT-950      \0\0\0\0";
 const IRQ_RADIO: u16 = 56;
 const IRQ_DSP: u16 = 57;
 const IRQ_INPUT: u16 = 59; // DMA2 channels 4 and 5, never clocked
-// NVIC priorities (lower is more urgent): UART receive 3 (hal::uart), time driver 4, then the executors. The
-// input sampler has its own, above the Radio task: a scan keeps the Radio task busy most of the time (each
-// BK4829 register write is about 250 us at stock's bus speed), and on the radio that starved the keys (Oct 12, 2026).
-// The DSP task above the Radio task (APRS-56.4, decision 357): a capture half was 2 ms (8 ms since decision 358), and the Radio task's runs
-// (a tick's register reads, a retune: up to 8 ms) lost audio under it, about 4 halves a second while capturing,
-// enough to break one packet in six on the bench (Nov 4, 2026). The DSP's own work is under 1 ms a half; the bus
-// is the MCU's clock, so a stretched edge is harmless.
+                           // NVIC priorities (lower is more urgent): UART receive 3 (hal::uart), time driver 4, then the executors. The
+                           // input sampler has its own, above the Radio task: a scan keeps the Radio task busy most of the time (each
+                           // BK4829 register write is about 250 us at stock's bus speed), and on the radio that starved the keys (Oct 12, 2026).
+                           // The DSP task above the Radio task (APRS-56.4, decision 357): a capture half was 2 ms (8 ms since decision 358), and the Radio task's runs
+                           // (a tick's register reads, a retune: up to 8 ms) lost audio under it, about 4 halves a second while capturing,
+                           // enough to break one packet in six on the bench (Nov 4, 2026). The DSP's own work is under 1 ms a half; the bus
+                           // is the MCU's clock, so a stretched edge is harmless.
 const PRIO_TIME: u8 = 4;
 const PRIO_INPUT: u8 = 5;
 const PRIO_DSP: u8 = 6;
@@ -185,20 +185,32 @@ static DSP_RUN_MAX_US: AtomicU32 = AtomicU32::new(0);
 
 extern "C" fn radio_irq() {
     let was = restart::mark_irq(ferrite_core::hangmark::irq::RADIO); // SAFE-8.4
-    // SAFETY: the executor's own interrupt handler, the only place it is polled.
-    counted(|| unsafe { RADIO_EXECUTOR.on_interrupt() }, &RADIO_RUN_MAX_US, &RADIO_CYCLES);
+                                                                     // SAFETY: the executor's own interrupt handler, the only place it is polled.
+    counted(
+        || unsafe { RADIO_EXECUTOR.on_interrupt() },
+        &RADIO_RUN_MAX_US,
+        &RADIO_CYCLES,
+    );
     restart::mark_irq(was);
 }
 extern "C" fn dsp_irq() {
     let was = restart::mark_irq(ferrite_core::hangmark::irq::DSP); // SAFE-8.4
-    // SAFETY: as above.
-    counted(|| unsafe { DSP_EXECUTOR.on_interrupt() }, &DSP_RUN_MAX_US, &DSP_CYCLES);
+                                                                   // SAFETY: as above.
+    counted(
+        || unsafe { DSP_EXECUTOR.on_interrupt() },
+        &DSP_RUN_MAX_US,
+        &DSP_CYCLES,
+    );
     restart::mark_irq(was);
 }
 extern "C" fn input_irq() {
     let was = restart::mark_irq(ferrite_core::hangmark::irq::INPUT); // SAFE-8.4
-    // SAFETY: as above.
-    counted(|| unsafe { INPUT_EXECUTOR.on_interrupt() }, &INPUT_RUN_MAX_US, &INPUT_CYCLES);
+                                                                     // SAFETY: as above.
+    counted(
+        || unsafe { INPUT_EXECUTOR.on_interrupt() },
+        &INPUT_RUN_MAX_US,
+        &INPUT_CYCLES,
+    );
     restart::mark_irq(was);
 }
 
@@ -238,10 +250,14 @@ fn main() -> ! {
     hal::irq::set_priority(IRQ_RADIO, PRIO_RADIO);
     hal::irq::set_priority(IRQ_DSP, PRIO_DSP);
     hal::irq::set_priority(IRQ_INPUT, PRIO_INPUT);
-    RADIO_EXECUTOR.start(Irq(IRQ_RADIO)).spawn(tasks::radio::task().unwrap());
+    RADIO_EXECUTOR
+        .start(Irq(IRQ_RADIO))
+        .spawn(tasks::radio::task().unwrap());
     let dsp = DSP_EXECUTOR.start(Irq(IRQ_DSP));
     dsp.spawn(tasks::dsp::task().unwrap());
-    INPUT_EXECUTOR.start(Irq(IRQ_INPUT)).spawn(tasks::input::task().unwrap());
+    INPUT_EXECUTOR
+        .start(Irq(IRQ_INPUT))
+        .spawn(tasks::input::task().unwrap());
     // SAFETY: start-up is done; interrupts may run from here.
     unsafe { cortex_m::interrupt::enable() };
     run_thread_executor(|s| {

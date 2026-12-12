@@ -80,10 +80,19 @@ fn skip_list() {
     t.open(Dest::SkipList);
     assert!(t.s.skips() > 1);
     t.knob(1);
-    assert!(matches!(t.screen(), Screen::ScanLists(ScanLists { page: Page::Skips, .. })));
+    assert!(matches!(
+        t.screen(),
+        Screen::ScanLists(ScanLists {
+            page: Page::Skips,
+            ..
+        })
+    ));
     let s = t.texts();
     assert!(s.contains("this scan only"), "{s}");
-    assert!(s.contains("North hill"), "a skip on a channel names it: {s}");
+    assert!(
+        s.contains("North hill"),
+        "a skip on a channel names it: {s}"
+    );
     // A store with one skip and no channels: the band instead.
     let st = OneSkip;
     let s = t.texts_in(&st);

@@ -28,7 +28,12 @@ pub enum Class {
 /// What the command is for the queue.
 pub fn class(c: &RadioCmd) -> Class {
     match c {
-        RadioCmd::Activity | RadioCmd::Lease | RadioCmd::SweepHold | RadioCmd::Beep { .. } | RadioCmd::Chime { .. } | RadioCmd::BootSound { .. } => Class::Drop,
+        RadioCmd::Activity
+        | RadioCmd::Lease
+        | RadioCmd::SweepHold
+        | RadioCmd::Beep { .. }
+        | RadioCmd::Chime { .. }
+        | RadioCmd::BootSound { .. } => Class::Drop,
         _ if key(c).is_some() => Class::State,
         _ => Class::Keep,
     }
@@ -78,7 +83,10 @@ impl<const N: usize> Default for CmdRing<N> {
 
 impl<const N: usize> CmdRing<N> {
     pub const fn new() -> Self {
-        CmdRing { q: [None; N], len: 0 }
+        CmdRing {
+            q: [None; N],
+            len: 0,
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -158,19 +166,38 @@ mod tests {
         r.push(RadioCmd::Active(1));
         r.push(RadioCmd::TuneSlot { slot: 1, freq: 300 });
         r.push(RadioCmd::TuneSlot { slot: 0, freq: 200 });
-        assert_eq!(drain(&mut r), [RadioCmd::Active(1), RadioCmd::TuneSlot { slot: 1, freq: 300 }, RadioCmd::TuneSlot { slot: 0, freq: 200 }]);
+        assert_eq!(
+            drain(&mut r),
+            [
+                RadioCmd::Active(1),
+                RadioCmd::TuneSlot { slot: 1, freq: 300 },
+                RadioCmd::TuneSlot { slot: 0, freq: 200 }
+            ]
+        );
     }
 
     /// MODE-6.1, MODE-6.2: a setting never merges across a transmit command: the key-up keeps the power it was planned with.
     #[test]
     fn no_merge_across_transmit() {
         let mut r = CmdRing::<8>::new();
-        let p = |v| RadioCmd::SlotParam { slot: 0, param: Param::Power, value: v };
+        let p = |v| RadioCmd::SlotParam {
+            slot: 0,
+            param: Param::Power,
+            value: v,
+        };
         r.push(p(2));
         r.push(RadioCmd::Transmit { slot: 0, on: true });
         r.push(p(0));
         r.push(RadioCmd::Transmit { slot: 0, on: false });
-        assert_eq!(drain(&mut r), [p(2), RadioCmd::Transmit { slot: 0, on: true }, p(0), RadioCmd::Transmit { slot: 0, on: false }]);
+        assert_eq!(
+            drain(&mut r),
+            [
+                p(2),
+                RadioCmd::Transmit { slot: 0, on: true },
+                p(0),
+                RadioCmd::Transmit { slot: 0, on: false }
+            ]
+        );
     }
 
     /// MODE-6.3: full, the signs of life go first, then settings; transmit, unkey and power off stay, in order.
@@ -182,10 +209,18 @@ mod tests {
         r.push(RadioCmd::Watch(3));
         r.push(RadioCmd::Transmit { slot: 0, on: false });
         assert_eq!(r.push(RadioCmd::Shutdown), Some(RadioCmd::Activity));
-        assert_eq!(r.push(RadioCmd::TxCut { slot: 0 }), Some(RadioCmd::Watch(3)));
+        assert_eq!(
+            r.push(RadioCmd::TxCut { slot: 0 }),
+            Some(RadioCmd::Watch(3))
+        );
         assert_eq!(
             drain(&mut r),
-            [RadioCmd::Transmit { slot: 0, on: true }, RadioCmd::Transmit { slot: 0, on: false }, RadioCmd::Shutdown, RadioCmd::TxCut { slot: 0 }]
+            [
+                RadioCmd::Transmit { slot: 0, on: true },
+                RadioCmd::Transmit { slot: 0, on: false },
+                RadioCmd::Shutdown,
+                RadioCmd::TxCut { slot: 0 }
+            ]
         );
     }
 
@@ -200,9 +235,28 @@ mod tests {
         assert_eq!(r.len(), 2);
         assert_eq!(class(&RadioCmd::HfSeek { up: true }), Class::Keep);
         assert_eq!(class(&RadioCmd::Shutdown), Class::Keep);
-        assert_eq!(class(&RadioCmd::TxPlan { tx: 0, region: 0, extend: false, confirmed: false }), Class::Keep);
+        assert_eq!(
+            class(&RadioCmd::TxPlan {
+                tx: 0,
+                region: 0,
+                extend: false,
+                confirmed: false
+            }),
+            Class::Keep
+        );
         assert_eq!(class(&RadioCmd::Beep { hz: 1, ms: 1 }), Class::Drop);
-        assert_ne!(key(&RadioCmd::SlotParam { slot: 2, param: Param::Mode, value: 0 }), key(&RadioCmd::SlotParam { slot: 1, param: Param::Mode, value: 0 }));
+        assert_ne!(
+            key(&RadioCmd::SlotParam {
+                slot: 2,
+                param: Param::Mode,
+                value: 0
+            }),
+            key(&RadioCmd::SlotParam {
+                slot: 1,
+                param: Param::Mode,
+                value: 0
+            })
+        );
     }
 
     /// MODE-6.2: every kind of setting has its own key, so only a newer one of the same kind replaces it.
@@ -219,20 +273,39 @@ mod tests {
             RadioCmd::BeepVol(1),
             RadioCmd::Mute(1),
             RadioCmd::BcastSlot(Some(1)),
-            RadioCmd::ScopeCfg { bars: 1, dwell: 1, strip: true },
+            RadioCmd::ScopeCfg {
+                bars: 1,
+                dwell: 1,
+                strip: true,
+            },
             RadioCmd::Same(true),
             RadioCmd::AprsSlot(1),
             RadioCmd::DtmfRx(true),
             RadioCmd::Pager(1200),
             RadioCmd::TuneSlot { slot: 1, freq: 1 },
-            RadioCmd::SlotParam { slot: 1, param: Param::Power, value: 1 },
+            RadioCmd::SlotParam {
+                slot: 1,
+                param: Param::Power,
+                value: 1,
+            },
         ];
         let keys: Vec<u16> = settings.iter().map(|c| key(c).unwrap()).collect();
         for (i, k) in keys.iter().enumerate() {
-            assert!(!keys[i + 1..].contains(k), "{:?} shares its key", settings[i]);
+            assert!(
+                !keys[i + 1..].contains(k),
+                "{:?} shares its key",
+                settings[i]
+            );
             assert_eq!(class(&settings[i]), Class::State);
         }
-        assert_eq!((key(&RadioCmd::Activity), key(&RadioCmd::SweepHold), key(&RadioCmd::Lease)), (Some(4), Some(13), Some(14)));
+        assert_eq!(
+            (
+                key(&RadioCmd::Activity),
+                key(&RadioCmd::SweepHold),
+                key(&RadioCmd::Lease)
+            ),
+            (Some(4), Some(13), Some(14))
+        );
         assert_eq!(class(&RadioCmd::SweepHold), Class::Drop);
         assert_eq!(class(&RadioCmd::Chime { sound: 0, level: 0 }), Class::Drop);
         assert_eq!(class(&RadioCmd::BootSound { at: 0 }), Class::Drop);
@@ -242,7 +315,11 @@ mod tests {
             assert_eq!(r.push(c), None);
         }
         assert_eq!(r.len(), 17);
-        assert_eq!(r.push(RadioCmd::Squelch(5)), None, "replaced its own kind, so room was made");
+        assert_eq!(
+            r.push(RadioCmd::Squelch(5)),
+            None,
+            "replaced its own kind, so room was made"
+        );
         assert_eq!(r.len(), 17);
         assert_eq!(drain(&mut r).last(), Some(&RadioCmd::Squelch(5)));
     }
@@ -256,8 +333,17 @@ mod tests {
         r.push(RadioCmd::Shutdown);
         r.push(RadioCmd::Transmit { slot: 0, on: true });
         assert!(!r.is_empty());
-        assert_eq!(r.push(RadioCmd::Transmit { slot: 0, on: false }), Some(RadioCmd::Shutdown));
-        assert_eq!(drain(&mut r), [RadioCmd::Transmit { slot: 0, on: true }, RadioCmd::Transmit { slot: 0, on: false }]);
+        assert_eq!(
+            r.push(RadioCmd::Transmit { slot: 0, on: false }),
+            Some(RadioCmd::Shutdown)
+        );
+        assert_eq!(
+            drain(&mut r),
+            [
+                RadioCmd::Transmit { slot: 0, on: true },
+                RadioCmd::Transmit { slot: 0, on: false }
+            ]
+        );
         assert!(r.is_empty());
     }
 }

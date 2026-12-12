@@ -49,7 +49,14 @@ pub fn hex(b: &mut Buf<96>, v: u32) {
 /// the slow flash (memory.x), which is only slower to read.
 pub fn fault(pc: Option<u32>, restarting: bool) {
     let uart = crate::report::UART_CPS;
-    crate::hal::uart::write(uart, if restarting { &b"\r\n*** FAULT: safe state, red LED, restarting"[..] } else { b"\r\n*** FAULT: safe state, red LED, stopped (restarted 3 times in a row)" });
+    crate::hal::uart::write(
+        uart,
+        if restarting {
+            &b"\r\n*** FAULT: safe state, red LED, restarting"[..]
+        } else {
+            b"\r\n*** FAULT: safe state, red LED, stopped (restarted 3 times in a row)"
+        },
+    );
     if let Some(pc) = pc {
         let mut h = *b"; pc 0x00000000";
         for i in 0..8 {

@@ -78,7 +78,12 @@ impl Cell {
 /// Changes the active slot's channel (keeping undo), moves the slot with it and saves it (EDIT-4, EDIT-5).
 pub(crate) fn edit(app: &mut App, f: impl FnOnce(&mut Channel)) {
     let a = app.active;
-    let Some(old) = app.slots[a as usize].ch.filter(|_| app.slots[a as usize].on_channel()) else { return };
+    let Some(old) = app.slots[a as usize]
+        .ch
+        .filter(|_| app.slots[a as usize].on_channel())
+    else {
+        return;
+    };
     app.keep_undo();
     let mut c = old;
     f(&mut c);
@@ -99,16 +104,29 @@ pub(crate) fn edit(app: &mut App, f: impl FnOnce(&mut Channel)) {
 /// A field's change through its rules ([`crate::chfield`]): kept and saved (EDIT-4), Home set (CHAN-18), or the
 /// refusal as a toast.
 fn apply(app: &mut App, store: &impl ChannelStore, f: ChField, op: Op) {
-    let Some(mut c) = app.slots[app.active as usize].ch else { return };
+    let Some(mut c) = app.slots[app.active as usize].ch else {
+        return;
+    };
     let mut home = app.set.home_ch;
     let num = c.num;
-    if let Err(r) = f.change(&mut c, &mut home, op, Ctx { zones: store.zones(), region: app.set.region(), room: &|z| store.zone_room(z, num) }) {
+    if let Err(r) = f.change(
+        &mut c,
+        &mut home,
+        op,
+        Ctx {
+            zones: store.zones(),
+            region: app.set.region(),
+            room: &|z| store.zone_room(z, num),
+        },
+    ) {
         return app.refusal_toast(r);
     }
     if home != app.set.home_ch {
         set_home(app, home.is_some());
     }
-    let moved = app.slots[app.active as usize].ch.is_some_and(|o| o.zone != c.zone);
+    let moved = app.slots[app.active as usize]
+        .ch
+        .is_some_and(|o| o.zone != c.zone);
     edit(app, |x| *x = c);
     if moved {
         place(app, store);
@@ -119,7 +137,10 @@ fn apply(app: &mut App, store: &impl ChannelStore, f: ChField, op: Op) {
 fn place(app: &mut App, store: &impl ChannelStore) {
     let a = app.active as usize;
     if let Some(c) = app.slots[a].ch {
-        let pos = (0..store.zone_len(c.zone)).filter_map(|i| store.zone_at(c.zone, i)).filter(|o| o.num < c.num).count();
+        let pos = (0..store.zone_len(c.zone))
+            .filter_map(|i| store.zone_at(c.zone, i))
+            .filter(|o| o.num < c.num)
+            .count();
         app.slots[a].pos = pos as u16;
     }
 }
@@ -153,7 +174,11 @@ impl View for ChEdit {
         }
         let cell = self.cell;
         let to = |c: u8| Screen::ChEdit(ChEdit { cell: c });
-        let (r, col) = if cell >= GRID0 { ((cell - GRID0) / 3, (cell - GRID0) % 3) } else { (0, 0) };
+        let (r, col) = if cell >= GRID0 {
+            ((cell - GRID0) / 3, (cell - GRID0) % 3)
+        } else {
+            (0, 0)
+        };
         match (e.key, e.press) {
             (Key::Up, Short | Repeat) => {
                 app.screen = to(match cell {
@@ -173,7 +198,9 @@ impl View for ChEdit {
             }
             (Key::Left, Short | Repeat) if cell >= GRID0 && col > 0 => app.screen = to(cell - 1),
             (Key::Right, Short | Repeat) if cell >= GRID0 && col < 2 => app.screen = to(cell + 1),
-            (Key::Left | Key::Right, Short | Repeat) if cell < GRID0 => self.knob(app, if e.key == Key::Right { 1 } else { -1 }, store),
+            (Key::Left | Key::Right, Short | Repeat) if cell < GRID0 => {
+                self.knob(app, if e.key == Key::Right { 1 } else { -1 }, store)
+            }
             (Key::Exit | Key::Slot, Short) => app.back(), // EDIT-6: leaves the edit, one level back
             (Key::Star, Short) => {
                 app.do_undo();
@@ -204,14 +231,18 @@ impl View for ChEdit {
     }
 
     fn knob(self, app: &mut App, d: i32, store: &impl ChannelStore) {
-        let Some(ch) = app.slots[app.active as usize].ch else { return };
+        let Some(ch) = app.slots[app.active as usize].ch else {
+            return;
+        };
         match self.at() {
             Some(Cell::F(ChField::It(i))) => app.change(i, d), // the slot's setting, through the channel's rules
             Some(Cell::F(f)) => apply(app, store, f, Op::Step(d)),
             Some(Cell::Number) => {
                 // The next free number that way (EDIT-5: renumbering moves the channel).
                 let free = (1..MAX_CHANNELS as i32)
-                    .map(|k| (ch.num as i32 + d.signum() * k).rem_euclid(MAX_CHANNELS as i32) as u16)
+                    .map(|k| {
+                        (ch.num as i32 + d.signum() * k).rem_euclid(MAX_CHANNELS as i32) as u16
+                    })
                     .find(|&n| store.get(n).is_none());
                 if let Some(n) = free {
                     edit(app, |c| c.num = n);
@@ -224,12 +255,22 @@ impl View for ChEdit {
 
     fn render(self, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         let a = app.active;
-        let Some(ch) = app.slots[a as usize].ch else { return };
+        let Some(ch) = app.slots[a as usize].ch else {
+            return;
+        };
         let cell = self.cell;
         // Top line: letter, number, the zone box, EDIT.
         let zone = cx.store.zone_label(ch.zone, b"None", b"?");
         let zone = zone.as_bytes();
-        if app.dirty(R_TOP, Mix::new().h(&a).h(&ch.num).h(&zone).h(&(cell == ZONE)).get()) {
+        if app.dirty(
+            R_TOP,
+            Mix::new()
+                .h(&a)
+                .h(&ch.num)
+                .h(&zone)
+                .h(&(cell == ZONE))
+                .get(),
+        ) {
             w::badge(lcd, 7, 26, a, true, BG);
             let mut l = Buf::<32>::new();
             chan_label(ch.num, &mut l);
@@ -237,9 +278,37 @@ impl View for ChEdit {
             // covers its last digit
             let lw = text4_width(l.as_bytes(), &UI_12);
             let zx = 27 + lw + 5;
-            w::field(lcd, 21, 6, 24, 41, 38, b"", const { &w::st(&UI_12, TEXT, BG, Align::Left) });
-            w::field(lcd, 27, zx - 27, 24, 41, 38, l.as_bytes(), const { &w::st(&UI_12, TEXT, BG, Align::Left) });
-            field_box(lcd, zx, 23, 190 - zx, 20, b"Zone", zone, cell == ZONE, false);
+            w::field(
+                lcd,
+                21,
+                6,
+                24,
+                41,
+                38,
+                b"",
+                const { &w::st(&UI_12, TEXT, BG, Align::Left) },
+            );
+            w::field(
+                lcd,
+                27,
+                zx - 27,
+                24,
+                41,
+                38,
+                l.as_bytes(),
+                const { &w::st(&UI_12, TEXT, BG, Align::Left) },
+            );
+            field_box(
+                lcd,
+                zx,
+                23,
+                190 - zx,
+                20,
+                b"Zone",
+                zone,
+                cell == ZONE,
+                false,
+            );
             lcd.fill(190, 23, 2, 20, BG);
             w::tag(lcd, 232, 25, b"EDIT", BLUE, BG);
         }
@@ -269,7 +338,18 @@ impl View for ChEdit {
                 }
             }
             let (x, y) = (GX + (i as i32 % 3) * 77, GY + (i as i32 / 3) * 34);
-            app.grid_cell(lcd, i, x, y, 72, 29, c.label().as_bytes(), v.as_bytes(), cell == GRID0 + i as u8, grey);
+            app.grid_cell(
+                lcd,
+                i,
+                x,
+                y,
+                72,
+                29,
+                c.label().as_bytes(),
+                v.as_bytes(),
+                cell == GRID0 + i as u8,
+                grey,
+            );
         }
         // The note: why the focused cell is greyed (EDIT-7), or what the focused field does. One line of 226 px:
         // 32 characters.
@@ -290,7 +370,16 @@ impl View for ChEdit {
             _ => {}
         }
         if app.dirty(R_HELP, Mix::new().h(&note).h(&col).get()) {
-            w::field(lcd, 7, 226, 242, 259, 255, note.as_bytes(), &w::st(&UI_12, col, BG, Align::Left));
+            w::field(
+                lcd,
+                7,
+                226,
+                242,
+                259,
+                255,
+                note.as_bytes(),
+                &w::st(&UI_12, col, BG, Align::Left),
+            );
         }
         other_slots(app, lcd, cx.live);
     }
@@ -320,7 +409,9 @@ impl ChEdit {
 
 /// Home on or off for the active slot's channel: one home channel per radio (CHAN-17, CHAN-18).
 fn set_home(app: &mut App, on: bool) {
-    let Some(ch) = app.slots[app.active as usize].ch else { return };
+    let Some(ch) = app.slots[app.active as usize].ch else {
+        return;
+    };
     let is = app.set.home_ch == Some(ch.num);
     if on != is {
         app.keep_undo();

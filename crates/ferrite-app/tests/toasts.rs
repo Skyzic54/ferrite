@@ -37,7 +37,9 @@ fn literals(arg: &str) -> Vec<String> {
                         b'n' => s.push('\n'),
                         b't' => s.push('\t'),
                         b'x' if i + 2 < b.len() => {
-                            s.push(u8::from_str_radix(&arg[i + 1..i + 3], 16).unwrap_or(b'?') as char);
+                            s.push(
+                                u8::from_str_radix(&arg[i + 1..i + 3], 16).unwrap_or(b'?') as char
+                            );
                             i += 2;
                         }
                         c => s.push(c as char),
@@ -120,7 +122,11 @@ fn scan(dir: &Path, calls: &mut Vec<Call>) {
             continue;
         }
         let text = std::fs::read_to_string(&p).unwrap();
-        for (name, popup, fixed_icon) in [("show_toast(", false, None), ("show_popup(", true, Some(false)), ("notify(", false, Some(true))] {
+        for (name, popup, fixed_icon) in [
+            ("show_toast(", false, None),
+            ("show_popup(", true, Some(false)),
+            ("notify(", false, Some(true)),
+        ] {
             let mut from = 0;
             while let Some(k) = text[from..].find(name) {
                 let at = from + k;
@@ -137,11 +143,19 @@ fn scan(dir: &Path, calls: &mut Vec<Call>) {
                 let icon = fixed_icon.unwrap_or_else(|| a.get(2).is_none_or(|v| v != "false"));
                 let line = text[..at].matches('\n').count() + 1;
                 calls.push(Call {
-                    file: p.strip_prefix(env!("CARGO_MANIFEST_DIR")).unwrap().display().to_string(),
+                    file: p
+                        .strip_prefix(env!("CARGO_MANIFEST_DIR"))
+                        .unwrap()
+                        .display()
+                        .to_string(),
                     line,
                     popup,
                     heads: literals(&a[0]),
-                    bodies: if a[1].trim() == "b\"\"" { vec![String::new()] } else { literals(&a[1]) },
+                    bodies: if a[1].trim() == "b\"\"" {
+                        vec![String::new()]
+                    } else {
+                        literals(&a[1])
+                    },
                     icon,
                 });
             }
@@ -153,19 +167,34 @@ fn scan(dir: &Path, calls: &mut Vec<Call>) {
 #[test]
 fn every_toast_fits_one_line() {
     let mut calls = Vec::new();
-    scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut calls);
-    assert!(calls.len() > 100, "found only {} toast calls: is the scan still finding them?", calls.len());
+    scan(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut calls,
+    );
+    assert!(
+        calls.len() > 100,
+        "found only {} toast calls: is the scan still finding them?",
+        calls.len()
+    );
     let mut bad = Vec::new();
     let mut checked = 0;
     for c in &calls {
         if c.heads.is_empty() {
             continue; // a head built at run time
         }
-        let bodies: Vec<&str> = if c.bodies.is_empty() { vec![""] } else { c.bodies.iter().map(|s| s.as_str()).collect() };
+        let bodies: Vec<&str> = if c.bodies.is_empty() {
+            vec![""]
+        } else {
+            c.bodies.iter().map(|s| s.as_str()).collect()
+        };
         for h in &c.heads {
             for b in &bodies {
                 checked += 1;
-                let fits = if c.popup { popup_fits(h.as_bytes(), b.as_bytes()) } else { toast_fits(h.as_bytes(), b.as_bytes(), c.icon) };
+                let fits = if c.popup {
+                    popup_fits(h.as_bytes(), b.as_bytes())
+                } else {
+                    toast_fits(h.as_bytes(), b.as_bytes(), c.icon)
+                };
                 if !fits || h.len() > HEAD_MAX || b.len() > BODY_MAX {
                     bad.push(format!("{}:{}: \"{}\" / \"{}\"", c.file, c.line, h, b));
                 }
@@ -173,14 +202,23 @@ fn every_toast_fits_one_line() {
         }
     }
     assert!(checked > 100, "only {checked} toast texts checked");
-    assert!(bad.is_empty(), "{} toasts don't fit one line (HOME-9) or their buffer:\n{}", bad.len(), bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "{} toasts don't fit one line (HOME-9) or their buffer:\n{}",
+        bad.len(),
+        bad.join("\n")
+    );
 }
 
 /// The measuring itself: the sample toast fits, a long one doesn't, and the envelope costs room.
 #[test]
 fn toast_measure() {
     assert!(toast_fits(b"VE3KPW-9", b"On my way", true));
-    assert!(!toast_fits(b"Channel-only mode", b"hold # to leave it, then PIN", false));
+    assert!(!toast_fits(
+        b"Channel-only mode",
+        b"hold # to leave it, then PIN",
+        false
+    ));
     let long = b"Squelch level 9 now set";
     assert!(toast_fits(long, b"", false) || !toast_fits(long, b"", true));
 }
@@ -190,11 +228,17 @@ fn toast_measure() {
 /// "Too long" a transmit timeout can give, fit one line and their buffers.
 #[test]
 fn sstv_toasts_fit_for_every_mode() {
-    use ferrite_app::sstv::{end_toast, mode_secs, sent_toast, too_long_body, FORCE_MODES, SEND_MODES};
+    use ferrite_app::sstv::{
+        end_toast, mode_secs, sent_toast, too_long_body, FORCE_MODES, SEND_MODES,
+    };
     let mut bad = Vec::new();
     let mut check = |h: &[u8], b: &[u8]| {
         if !toast_fits(h, b, false) || h.len() > HEAD_MAX || b.len() > BODY_MAX || b.is_empty() {
-            bad.push(format!("\"{}\" / \"{}\"", String::from_utf8_lossy(h), String::from_utf8_lossy(b)));
+            bad.push(format!(
+                "\"{}\" / \"{}\"",
+                String::from_utf8_lossy(h),
+                String::from_utf8_lossy(b)
+            ));
         }
     };
     for &vis in FORCE_MODES.iter().chain(&SEND_MODES) {
@@ -218,5 +262,9 @@ fn sstv_toasts_fit_for_every_mode() {
             }
         }
     }
-    assert!(bad.is_empty(), "SSTV toasts that don't fit one line (HOME-9):\n{}", bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "SSTV toasts that don't fit one line (HOME-9):\n{}",
+        bad.join("\n")
+    );
 }

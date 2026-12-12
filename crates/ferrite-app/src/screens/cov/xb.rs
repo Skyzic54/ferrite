@@ -70,7 +70,16 @@ fn checks_squelch_and_shift() {
 fn running_ready() {
     let mut strip = [0i8; ferrite_core::msg::XB_COLS];
     (strip[3], strip[7]) = (12, -20);
-    let mut t = running(XbLive { state: 0, run_s: 2 * 3600 + 5 * 60, last_dir: 2, idle_s: 90, passes: 3, busy_s: 130, strip, ..Default::default() });
+    let mut t = running(XbLive {
+        state: 0,
+        run_s: 2 * 3600 + 5 * 60,
+        last_dir: 2,
+        idle_s: 90,
+        passes: 3,
+        busy_s: 130,
+        strip,
+        ..Default::default()
+    });
     assert_eq!(t.screen().mockup(), Some("XbStart.png"));
     t.shows("READY");
     t.shows("listening both");
@@ -82,16 +91,25 @@ fn running_ready() {
     t.reads("hints \"Any key\" \"Stop\" \"SIDE1\" \"Listen\"");
     let f = t.app.set.xb.timeout_10s;
     t.knob(1);
-    assert_eq!(t.app.set.xb.timeout_10s, f, "the knob changes nothing while it runs");
+    assert_eq!(
+        t.app.set.xb.timeout_10s, f,
+        "the knob changes nothing while it runs"
+    );
 }
 
 /// XB-17: hang and timed out name themselves; no passes yet says so.
 #[test]
 fn running_hang_and_timed_out() {
-    let mut t = running(XbLive { state: 3, ..Default::default() });
+    let mut t = running(XbLive {
+        state: 3,
+        ..Default::default()
+    });
     t.shows("hang");
     t.shows("No passes yet");
-    t.live.mode = ModeLive::Xb(XbLive { state: 4, ..Default::default() });
+    t.live.mode = ModeLive::Xb(XbLive {
+        state: 4,
+        ..Default::default()
+    });
     t.wait(100);
     t.shows("timed out");
 }
@@ -117,7 +135,13 @@ fn running_tone_gate() {
 /// TX-12, XB-16: passing with the output cut back says "Power reduced", in amber.
 #[test]
 fn running_power_reduced() {
-    let mut t = running(XbLive { state: 1, pass_s: 20, reduced: true, rssi: -70, ..Default::default() });
+    let mut t = running(XbLive {
+        state: 1,
+        pass_s: 20,
+        reduced: true,
+        rssi: -70,
+        ..Default::default()
+    });
     t.shows("PASSING");
     t.shows("Power reduced");
     t.shows("IN");
@@ -133,12 +157,54 @@ fn log_words() {
         l.text(&mut b);
         String::from_utf8_lossy(b.as_bytes()).into_owned()
     };
-    assert_eq!(text(XbLog { on: true, by: 0x11, why: 0 }), "started by keys:bt");
-    assert_eq!(text(XbLog { on: false, by: 0x12, why: xb::XB_KEY }), "stopped by keys:term: a key");
-    assert_eq!(text(XbLog { on: false, by: 0x22, why: xb::XB_CMD }), "stopped by cmd:term: xb stop");
-    assert_eq!(text(XbLog { on: false, by: 0, why: xb::XB_SCREEN }), "stopped by radio: its screen closed");
-    assert_eq!(text(XbLog { on: false, by: 0x10 | xb::LISTEN, why: xb::XB_REFUSED | 2 }), "stopped by keys:cable: Both sides on one chip");
-    assert_eq!(text(XbLog { on: false, by: 0x21, why: xb::XB_REFUSED | 9 }), "stopped by cmd:bt: refused");
+    assert_eq!(
+        text(XbLog {
+            on: true,
+            by: 0x11,
+            why: 0
+        }),
+        "started by keys:bt"
+    );
+    assert_eq!(
+        text(XbLog {
+            on: false,
+            by: 0x12,
+            why: xb::XB_KEY
+        }),
+        "stopped by keys:term: a key"
+    );
+    assert_eq!(
+        text(XbLog {
+            on: false,
+            by: 0x22,
+            why: xb::XB_CMD
+        }),
+        "stopped by cmd:term: xb stop"
+    );
+    assert_eq!(
+        text(XbLog {
+            on: false,
+            by: 0,
+            why: xb::XB_SCREEN
+        }),
+        "stopped by radio: its screen closed"
+    );
+    assert_eq!(
+        text(XbLog {
+            on: false,
+            by: 0x10 | xb::LISTEN,
+            why: xb::XB_REFUSED | 2
+        }),
+        "stopped by keys:cable: Both sides on one chip"
+    );
+    assert_eq!(
+        text(XbLog {
+            on: false,
+            by: 0x21,
+            why: xb::XB_REFUSED | 9
+        }),
+        "stopped by cmd:bt: refused"
+    );
     assert_eq!(xb::by_word(0x20), "cmd:cable");
 }
 
@@ -147,7 +213,10 @@ fn log_words() {
 fn radio_refusals_fit() {
     for c in 1..=4 {
         let why = ferrite_core::xb::Stop::from_code(c).unwrap();
-        let mut t = running(XbLive { stopped: c, ..Default::default() });
+        let mut t = running(XbLive {
+            stopped: c,
+            ..Default::default()
+        });
         assert!(!xb::running(&t.app), "{c}");
         assert_eq!(t.toast(), std::format!(" / {}", why.text()));
         t.draw();

@@ -101,7 +101,11 @@ pub const STARTUP: &[Step] = &[
 /// [`St7789::modes`] sends them again (DISP-32): a panel that lost one (an upset on its flex, a lone stray command)
 /// shows every colour inverted, mirrored or garbled until they are set again. Six bytes, no waits, nothing on the
 /// screen changes when they already hold.
-pub const MODES: &[Step] = &[Step::Command(COLMOD, &[0x55]), Step::Command(MADCTL, &[MADCTL_RT950]), Step::Command(INVON, &[])];
+pub const MODES: &[Step] = &[
+    Step::Command(COLMOD, &[0x55]),
+    Step::Command(MADCTL, &[MADCTL_RT950]),
+    Step::Command(INVON, &[]),
+];
 
 /// The panel.
 pub struct St7789<B: Bus8080> {
@@ -166,9 +170,11 @@ impl<B: Bus8080> St7789<B> {
         }
         let (x1, y1) = ((x + w).min(self.width) - 1, (y + h).min(self.height) - 1);
         self.bus.command(CASET);
-        self.bus.data(&[(x >> 8) as u8, x as u8, (x1 >> 8) as u8, x1 as u8]);
+        self.bus
+            .data(&[(x >> 8) as u8, x as u8, (x1 >> 8) as u8, x1 as u8]);
         self.bus.command(RASET);
-        self.bus.data(&[(y >> 8) as u8, y as u8, (y1 >> 8) as u8, y1 as u8]);
+        self.bus
+            .data(&[(y >> 8) as u8, y as u8, (y1 >> 8) as u8, y1 as u8]);
         self.bus.command(RAMWR);
         (x1 - x + 1) as u32 * (y1 - y + 1) as u32
     }
@@ -202,7 +208,14 @@ impl<B: Bus8080> St7789<B> {
     pub fn scroll_area(&mut self, top: u16, bottom: u16) {
         let scroll = self.height.saturating_sub(top + bottom);
         self.bus.command(VSCRDEF);
-        self.bus.data(&[(top >> 8) as u8, top as u8, (scroll >> 8) as u8, scroll as u8, (bottom >> 8) as u8, bottom as u8]);
+        self.bus.data(&[
+            (top >> 8) as u8,
+            top as u8,
+            (scroll >> 8) as u8,
+            scroll as u8,
+            (bottom >> 8) as u8,
+            bottom as u8,
+        ]);
     }
 
     /// The first memory line shown at the top of the scrolling area.
@@ -235,7 +248,8 @@ impl<B: Bus8080> St7789<B> {
         match rows {
             Some((a, b)) => {
                 self.bus.command(PTLAR);
-                self.bus.data(&[(a >> 8) as u8, a as u8, (b >> 8) as u8, b as u8]);
+                self.bus
+                    .data(&[(a >> 8) as u8, a as u8, (b >> 8) as u8, b as u8]);
                 self.bus.command(PTLON);
             }
             None => self.bus.command(NORON),

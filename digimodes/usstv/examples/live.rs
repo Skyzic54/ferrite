@@ -33,7 +33,11 @@ impl Out {
         let tmp = format!("{}.tmp", self.path);
         std::fs::write(&tmp, &b).unwrap();
         std::fs::rename(&tmp, &self.path).unwrap();
-        std::fs::write(format!("{}.txt", self.path), format!("{} {} line {}\n", self.mode, self.state, self.line)).unwrap();
+        std::fs::write(
+            format!("{}.txt", self.path),
+            format!("{} {} line {}\n", self.mode, self.state, self.line),
+        )
+        .unwrap();
     }
 }
 
@@ -61,7 +65,13 @@ impl Sink for Out {
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let rate: u32 = a[1].parse().unwrap();
-    let mut out = Out { path: a[2].clone(), px: vec![0x8410; 320 * 256], mode: "waiting", line: 0, state: "" };
+    let mut out = Out {
+        path: a[2].clone(),
+        px: vec![0x8410; 320 * 256],
+        mode: "waiting",
+        line: 0,
+        state: "",
+    };
     out.write();
     let mut d = Decoder::new(rate);
     if let Some(v) = a.get(3) {
@@ -74,7 +84,10 @@ fn main() {
         if n == 0 {
             break;
         }
-        let s: Vec<i16> = buf[..n & !1].chunks(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
+        let s: Vec<i16> = buf[..n & !1]
+            .chunks(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]))
+            .collect();
         d.feed(&s, &mut out);
     }
     std::io::stderr().flush().ok();

@@ -5,10 +5,10 @@
 //! settings, the help box names the page. BACK returns. Screens without options answer hold MENU with a toast
 //! ([`crate::screens::View::options`]).
 
+use super::contacts::Sel;
 use super::nav::Dest;
 use super::{Cx, Hints, View};
 use crate::chan::ChannelStore;
-use super::contacts::Sel;
 use crate::data::Op;
 use crate::keys::{KeyEvent, Press};
 use crate::{App, Screen, MENU_TIMEOUT_MS};
@@ -45,7 +45,11 @@ pub enum Of {
 
 impl Of {
     pub fn screen(self) -> Screen {
-        Screen::Options(Options { of: self, row: 0, confirm: false })
+        Screen::Options(Options {
+            of: self,
+            row: 0,
+            confirm: false,
+        })
     }
 }
 
@@ -103,26 +107,74 @@ pub(crate) type Opt = (&'static str, Act, crate::text::Txt);
 
 /// The rows: label, action, help line.
 const LOG: [Opt; 3] = [
-    ("Mark all read", Act::Do(Simple::ReadAll), txt!("Clears the log's new count")),
-    ("Clear the log", Act::Confirm(Simple::ClearLog), txt!("All events, unread ones too")),
-    ("Decoder settings", Act::Open(Dest::Group(4)), txt!("Pagers, DTMF, popups, weather")),
+    (
+        "Mark all read",
+        Act::Do(Simple::ReadAll),
+        txt!("Clears the log's new count"),
+    ),
+    (
+        "Clear the log",
+        Act::Confirm(Simple::ClearLog),
+        txt!("All events, unread ones too"),
+    ),
+    (
+        "Decoder settings",
+        Act::Open(Dest::Group(4)),
+        txt!("Pagers, DTMF, popups, weather"),
+    ),
 ];
 const MESSAGES: [Opt; 7] = [
-    ("Write a message", Act::Open(Dest::Compose), txt!("Recipient, then the text")),
-    ("Quick messages", Act::Open(Dest::QuickMessages), txt!("The nine shown on an empty message")),
-    ("Contacts", Act::Open(Dest::Contacts), txt!("Saved stations and their names")),
-    ("Mark all read", Act::Do(Simple::MessagesReadAll), txt!("Clears the unread count")), // APRS-46
-    ("Delete all messages", Act::Confirm(Simple::ClearMessages), txt!("Inbox and sent, unread too")), // APRS-46
-    ("APRS settings", Act::Open(Dest::Group(5)), txt!("Ringer, path, beacons")),
+    (
+        "Write a message",
+        Act::Open(Dest::Compose),
+        txt!("Recipient, then the text"),
+    ),
+    (
+        "Quick messages",
+        Act::Open(Dest::QuickMessages),
+        txt!("The nine shown on an empty message"),
+    ),
+    (
+        "Contacts",
+        Act::Open(Dest::Contacts),
+        txt!("Saved stations and their names"),
+    ),
+    (
+        "Mark all read",
+        Act::Do(Simple::MessagesReadAll),
+        txt!("Clears the unread count"),
+    ), // APRS-46
+    (
+        "Delete all messages",
+        Act::Confirm(Simple::ClearMessages),
+        txt!("Inbox and sent, unread too"),
+    ), // APRS-46
+    (
+        "APRS settings",
+        Act::Open(Dest::Group(5)),
+        txt!("Ringer, path, beacons"),
+    ),
     // APRS-13.6: last, so the message pages' rows (MESSAGES[0..=5]) keep their digits
-    ("Message retries", Act::Retries, txt!("Tries after the first, until an ack")),
+    (
+        "Message retries",
+        Act::Retries,
+        txt!("Tries after the first, until an ack"),
+    ),
 ];
 /// APRS-46.1: deletes the message under the page.
-const MSG_DELETE: Opt = ("Delete message", Act::MsgDelete, txt!("This one only, either way"));
+const MSG_DELETE: Opt = (
+    "Delete message",
+    Act::MsgDelete,
+    txt!("This one only, either way"),
+);
 /// APRS-13.1, APRS-13.2, APRS-46.1: the messages' rows under one of ours that is being tried, or ended without an
 /// ack, or under any other message.
 const MSG_SENDING: [Opt; 8] = [
-    ("Stop sending", Act::MsgStop, txt!("No more tries; it stays, cancelled")),
+    (
+        "Stop sending",
+        Act::MsgStop,
+        txt!("No more tries; it stays, cancelled"),
+    ),
     MSG_DELETE,
     MESSAGES[0],
     MESSAGES[1],
@@ -132,7 +184,11 @@ const MSG_SENDING: [Opt; 8] = [
     MESSAGES[5],
 ];
 const MSG_ENDED: [Opt; 8] = [
-    ("Send again", Act::MsgResend, txt!("As a new message, tried afresh")),
+    (
+        "Send again",
+        Act::MsgResend,
+        txt!("As a new message, tried afresh"),
+    ),
     MSG_DELETE,
     MESSAGES[0],
     MESSAGES[1],
@@ -141,54 +197,178 @@ const MSG_ENDED: [Opt; 8] = [
     MESSAGES[4],
     MESSAGES[5],
 ];
-const MSG: [Opt; 7] = [MSG_DELETE, MESSAGES[0], MESSAGES[1], MESSAGES[2], MESSAGES[3], MESSAGES[4], MESSAGES[5]];
-const GPS: [Opt; 3] = [
-    ("Mark here", Act::Do(Simple::MarkHere), txt!("A waypoint at this fix")),
-    ("Waypoints", Act::Open(Dest::Waypoints), txt!("Distance and bearing to each")),
-    ("GPS settings", Act::Open(Dest::Group(6)), txt!("On or off, format, units, time zone")),
+const MSG: [Opt; 7] = [
+    MSG_DELETE,
+    MESSAGES[0],
+    MESSAGES[1],
+    MESSAGES[2],
+    MESSAGES[3],
+    MESSAGES[4],
+    MESSAGES[5],
 ];
-const SCOPE: [Opt; 1] = [("Scope settings", Act::Open(Dest::Sub(3, 1)), txt!("Bars, step, speed, trigger, waterfall"))];
+const GPS: [Opt; 3] = [
+    (
+        "Mark here",
+        Act::Do(Simple::MarkHere),
+        txt!("A waypoint at this fix"),
+    ),
+    (
+        "Waypoints",
+        Act::Open(Dest::Waypoints),
+        txt!("Distance and bearing to each"),
+    ),
+    (
+        "GPS settings",
+        Act::Open(Dest::Group(6)),
+        txt!("On or off, format, units, time zone"),
+    ),
+];
+const SCOPE: [Opt; 1] = [(
+    "Scope settings",
+    Act::Open(Dest::Sub(3, 1)),
+    txt!("Bars, step, speed, trigger, waterfall"),
+)];
 /// APRS-17.7 (decision 257): the one APRS list, the same from the APRS slot (OK or hold MENU on home) and from the
 /// heard list (hold MENU). OK on the APRS slot opens it on its "Heard" row (APRS mode, KISS) or its "Beacon now"
 /// row (beacons alone hold C); a digit opens a row that opens a screen (MENU-25), so OK 1 reads the messages.
 pub(crate) const APRS_ROW_HEARD: u8 = 1;
 pub(crate) const APRS_ROW_BEACON_NOW: u8 = 3;
 const APRS: [Opt; 8] = [
-    ("Messages", Act::Open(Dest::AprsMessages), txt!("Inbox, sent and compose")),
-    ("Heard", Act::Open(Dest::AprsHeard), txt!("Stations heard, newest first")),
-    ("Sent", Act::Open(Dest::AprsSent), txt!("Your beacons and who repeated them")),
-    ("Beacon now", Act::Do(Simple::BeaconNow), txt!("Sends your position once (needs a callsign)")),
-    ("Event log", Act::Open(Dest::EventLog), txt!("Everything decoded and logged")),
-    ("Clear the heard list", Act::Confirm(Simple::ClearHeard), txt!("Stations return when heard")),
-    ("APRS settings", Act::Open(Dest::Group(5)), txt!("Beacon, path, symbol, frequency")),
+    (
+        "Messages",
+        Act::Open(Dest::AprsMessages),
+        txt!("Inbox, sent and compose"),
+    ),
+    (
+        "Heard",
+        Act::Open(Dest::AprsHeard),
+        txt!("Stations heard, newest first"),
+    ),
+    (
+        "Sent",
+        Act::Open(Dest::AprsSent),
+        txt!("Your beacons and who repeated them"),
+    ),
+    (
+        "Beacon now",
+        Act::Do(Simple::BeaconNow),
+        txt!("Sends your position once (needs a callsign)"),
+    ),
+    (
+        "Event log",
+        Act::Open(Dest::EventLog),
+        txt!("Everything decoded and logged"),
+    ),
+    (
+        "Clear the heard list",
+        Act::Confirm(Simple::ClearHeard),
+        txt!("Stations return when heard"),
+    ),
+    (
+        "APRS settings",
+        Act::Open(Dest::Group(5)),
+        txt!("Beacon, path, symbol, frequency"),
+    ),
     // APRS-59: at the end, so the rows before keep their numbers (MENU-6.1)
-    ("Traffic", Act::Open(Dest::AprsTraffic), txt!("Every packet heard lately, newest first")),
+    (
+        "Traffic",
+        Act::Open(Dest::AprsTraffic),
+        txt!("Every packet heard lately, newest first"),
+    ),
 ];
 /// DEC-21: the pager list, from C's pager card (OK or hold MENU), opened on Pages.
 const PAGER: [Opt; 4] = [
-    ("Pages", Act::Open(Dest::Pages), txt!("Pages heard, newest first")),
-    ("Event log", Act::Open(Dest::EventLog), txt!("Everything decoded and logged")),
-    ("Capcode filter", Act::Open(Dest::Text(super::text::TextFor::Capcode)), txt!("Only this capcode; # in it clears")),
-    ("Pager settings", Act::Open(Dest::Sub(4, 2)), txt!("Decode, frequency, capcode")),
+    (
+        "Pages",
+        Act::Open(Dest::Pages),
+        txt!("Pages heard, newest first"),
+    ),
+    (
+        "Event log",
+        Act::Open(Dest::EventLog),
+        txt!("Everything decoded and logged"),
+    ),
+    (
+        "Capcode filter",
+        Act::Open(Dest::Text(super::text::TextFor::Capcode)),
+        txt!("Only this capcode; # in it clears"),
+    ),
+    (
+        "Pager settings",
+        Act::Open(Dest::Sub(4, 2)),
+        txt!("Decode, frequency, capcode"),
+    ),
 ];
-const CHANNELS: [Opt; 1] = [("Show hidden channels", Act::ShowHidden, txt!("Hidden channels stay reachable by number"))];
+const CHANNELS: [Opt; 1] = [(
+    "Show hidden channels",
+    Act::ShowHidden,
+    txt!("Hidden channels stay reachable by number"),
+)];
 const WAYPOINTS: [Opt; 6] = [
-    ("Mark here", Act::Do(Simple::MarkHere), txt!("A waypoint at this fix")),
-    ("Add a grid square", Act::Grid, txt!("A waypoint at a square's centre: FN31pr")),
-    ("Arrival alarm", Act::Arrival, txt!("Off, 50 m to 1 km from the one you go to")),
-    ("Use as fixed position", Act::Sel(Sel::Fixed, false), txt!("This waypoint, used when there's no fix")),
-    ("GPS position", Act::Open(Dest::GpsPosition), txt!("Fix, satellites, grid square")),
-    ("Delete", Act::Sel(Sel::Delete, true), txt!("This waypoint only; the rest move up")), // GPS-10.2
+    (
+        "Mark here",
+        Act::Do(Simple::MarkHere),
+        txt!("A waypoint at this fix"),
+    ),
+    (
+        "Add a grid square",
+        Act::Grid,
+        txt!("A waypoint at a square's centre: FN31pr"),
+    ),
+    (
+        "Arrival alarm",
+        Act::Arrival,
+        txt!("Off, 50 m to 1 km from the one you go to"),
+    ),
+    (
+        "Use as fixed position",
+        Act::Sel(Sel::Fixed, false),
+        txt!("This waypoint, used when there's no fix"),
+    ),
+    (
+        "GPS position",
+        Act::Open(Dest::GpsPosition),
+        txt!("Fix, satellites, grid square"),
+    ),
+    (
+        "Delete",
+        Act::Sel(Sel::Delete, true),
+        txt!("This waypoint only; the rest move up"),
+    ), // GPS-10.2
 ];
 const STATION: [Opt; 3] = [
-    ("Message", Act::Sel(Sel::Message, false), txt!("Write this station a message")),
-    ("Save contact", Act::Sel(Sel::Name, false), txt!("Its callsign and a name; renames a saved one")),
-    ("Save waypoint", Act::Sel(Sel::Waypoint, false), txt!("Its last position, named with its callsign")),
+    (
+        "Message",
+        Act::Sel(Sel::Message, false),
+        txt!("Write this station a message"),
+    ),
+    (
+        "Save contact",
+        Act::Sel(Sel::Name, false),
+        txt!("Its callsign and a name; renames a saved one"),
+    ),
+    (
+        "Save waypoint",
+        Act::Sel(Sel::Waypoint, false),
+        txt!("Its last position, named with its callsign"),
+    ),
 ];
 const CONTACTS: [Opt; 3] = [
-    ("Edit name", Act::Sel(Sel::Name, false), txt!("Up to 12 characters")),
-    ("Delete", Act::Sel(Sel::Delete, true), txt!("Contact goes; messages stay")),
-    ("Station", Act::Sel(Sel::Station, false), txt!("Its page, when it is in the heard list")),
+    (
+        "Edit name",
+        Act::Sel(Sel::Name, false),
+        txt!("Up to 12 characters"),
+    ),
+    (
+        "Delete",
+        Act::Sel(Sel::Delete, true),
+        txt!("Contact goes; messages stay"),
+    ),
+    (
+        "Station",
+        Act::Sel(Sel::Station, false),
+        txt!("Its page, when it is in the heard list"),
+    ),
 ];
 
 pub(crate) fn rows(of: Of) -> &'static [Opt] {
@@ -248,7 +428,9 @@ impl View for Options {
         let all = rows(self.of);
         let (label, act, _) = all[self.row as usize % all.len()];
         match (e.key, e.press) {
-            (Key::Up | Key::Down, Short | Repeat) if !self.confirm => self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store),
+            (Key::Up | Key::Down, Short | Repeat) if !self.confirm => {
+                self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store)
+            }
             // MENU-25: 0 the full menu; as in the menus (MENU-5) a digit picks its row and opens a row that opens a
             // screen; a row that does something waits for OK.
             (Key::Digit(0), Short) if !self.confirm => app.open(Dest::Advanced),
@@ -256,11 +438,23 @@ impl View for Options {
                 let o = Options { row: d - 1, ..self };
                 app.screen = Screen::Options(o);
                 if matches!(all[d as usize - 1].1, Act::Open(_)) {
-                    o.key(app, KeyEvent { key: Key::Menu, press: Short }, store);
+                    o.key(
+                        app,
+                        KeyEvent {
+                            key: Key::Menu,
+                            press: Short,
+                        },
+                        store,
+                    );
                 }
             }
             (Key::Menu, Short) => match act {
-                Act::Confirm(_) | Act::Sel(_, true) | Act::MsgDelete if !self.confirm => app.screen = Screen::Options(Options { confirm: true, ..self }),
+                Act::Confirm(_) | Act::Sel(_, true) | Act::MsgDelete if !self.confirm => {
+                    app.screen = Screen::Options(Options {
+                        confirm: true,
+                        ..self
+                    })
+                }
                 Act::Sel(s, _) => {
                     app.back();
                     super::contacts::sel(app, s, store);
@@ -282,9 +476,13 @@ impl View for Options {
                     if matches!(op, Op::BeaconNow | Op::Send) && app.remote_tx_refused() {
                         return; // LINK-19: a beacon or message now is a transmission
                     }
-                    if let Some(why) = app.kiss_holds_aprs().filter(|_| matches!(op, Op::BeaconNow | Op::Send)) {
+                    if let Some(why) = app
+                        .kiss_holds_aprs()
+                        .filter(|_| matches!(op, Op::BeaconNow | Op::Send))
+                    {
                         app.back();
-                        return app.show_toast(b"Not sent", why.as_bytes(), false); // KISS-10
+                        return app.show_toast(b"Not sent", why.as_bytes(), false);
+                        // KISS-10
                     }
                     app.back();
                     if store.data().request(op) {
@@ -297,14 +495,19 @@ impl View for Options {
                             }
                             // INBOX-3.2: each message read takes its log entry with it (INBOX-7.1), as one read does
                             // DEC-22: and the pages among them
-                            Op::MessagesReadAll => (app.log_unread, app.inbox, app.pages_unread) = (app.log_unread.saturating_sub(app.badge()), 0, 0),
+                            Op::MessagesReadAll => {
+                                (app.log_unread, app.inbox, app.pages_unread) =
+                                    (app.log_unread.saturating_sub(app.badge()), 0, 0)
+                            }
                             Op::ClearMessages => app.inbox = 0, // APRS-46
                             _ => {}
                         }
                         app.show_toast(label.as_bytes(), b"done", false);
                     } else {
                         let why: &[u8] = match op {
-                            Op::BeaconNow if !app.set.callsign.as_bytes().is_empty() => b"callsign over 6", // SETUP-13.1
+                            Op::BeaconNow if !app.set.callsign.as_bytes().is_empty() => {
+                                b"callsign over 6"
+                            } // SETUP-13.1
                             Op::BeaconNow => b"set a callsign first", // APRS-8
                             Op::MarkHere => b"needs a GPS fix",
                             _ => b"not possible now",
@@ -315,7 +518,9 @@ impl View for Options {
                 Act::Open(d) => {
                     app.back();
                     // the heard list's own row from the heard list: back to it, not a second one over it
-                    if !(d == Dest::AprsHeard && matches!(app.screen, Screen::Aprs(a) if !a.station)) {
+                    if !(d == Dest::AprsHeard
+                        && matches!(app.screen, Screen::Aprs(a) if !a.station))
+                    {
                         app.open(d);
                     }
                 }
@@ -340,7 +545,8 @@ impl View for Options {
                 }
                 Act::Retries => {
                     let c = app.aprs_cfg();
-                    let n = (c.retries.min(crate::aprs::RETRIES_DEFAULT) + 1) % (crate::aprs::RETRIES_DEFAULT + 1);
+                    let n = (c.retries.min(crate::aprs::RETRIES_DEFAULT) + 1)
+                        % (crate::aprs::RETRIES_DEFAULT + 1);
                     app.edit_aprs(n as i32, |c, v| c.retries = v as u8);
                     app.back();
                     app.show_toast(b"Message retries", retries_text(n).as_bytes(), false);
@@ -348,11 +554,20 @@ impl View for Options {
                 Act::ShowHidden => {
                     app.set.show_hidden = !app.set.show_hidden;
                     app.back();
-                    let on: &[u8] = if app.set.show_hidden { b"shown" } else { b"left out" };
+                    let on: &[u8] = if app.set.show_hidden {
+                        b"shown"
+                    } else {
+                        b"left out"
+                    };
                     app.show_toast(b"Hidden channels", on, false);
                 }
             },
-            (Key::Exit, Short) if self.confirm => app.screen = Screen::Options(Options { confirm: false, ..self }),
+            (Key::Exit, Short) if self.confirm => {
+                app.screen = Screen::Options(Options {
+                    confirm: false,
+                    ..self
+                })
+            }
             (Key::Exit, Short) => app.back(),
             _ => {}
         }
@@ -361,7 +576,10 @@ impl View for Options {
     fn knob(self, app: &mut App, d: i32, _: &impl ChannelStore) {
         if !self.confirm {
             let n = rows(self.of).len() as i32;
-            app.screen = Screen::Options(Options { row: (self.row as i32 + d).rem_euclid(n) as u8, ..self });
+            app.screen = Screen::Options(Options {
+                row: (self.row as i32 + d).rem_euclid(n) as u8,
+                ..self
+            });
         }
     }
 
@@ -369,8 +587,8 @@ impl View for Options {
         let all = rows(self.of);
         app.page(lcd, (self.of, self.confirm));
         let retries = retries_text(app.aprs_cfg().retries); // APRS-13.6: the row shows its value
-        // APRS-59.10: the APRS list's Traffic row counts the packets dropped as malformed, its help says the last
-        // one's reason
+                                                            // APRS-59.10: the APRS list's Traffic row counts the packets dropped as malformed, its help says the last
+                                                            // one's reason
         let bad = malformed(self.of, cx.store.data());
         let right = |a: &Act| -> &[u8] {
             match a {
@@ -380,7 +598,12 @@ impl View for Options {
                 _ => b"",
             }
         };
-        options_page(app, lcd, all.iter().map(|(l, a, _)| (l.as_bytes(), right(a))), self.row);
+        options_page(
+            app,
+            lcd,
+            all.iter().map(|(l, a, _)| (l.as_bytes(), right(a))),
+            self.row,
+        );
         let (label, _, help) = all[self.row as usize % all.len()];
         if self.confirm {
             let mut q = Buf::<32>::new();
@@ -395,7 +618,14 @@ impl View for Options {
             let y = opts_help_y(all.len());
             match all[self.row as usize % all.len()].1 {
                 Act::Open(Dest::AprsTraffic) if bad.0 > 0 => {
-                    if app.dirty(crate::screens::shared::R_HELP, crate::screens::shared::Mix::new().h(&3u8).h(&bad.2).h(&p).get()) {
+                    if app.dirty(
+                        crate::screens::shared::R_HELP,
+                        crate::screens::shared::Mix::new()
+                            .h(&3u8)
+                            .h(&bad.2)
+                            .h(&p)
+                            .get(),
+                    ) {
                         ferrite_ui::widgets::help_box(lcd, y, 46, bad.2.as_bytes(), p.as_bytes());
                     }
                 }
@@ -416,7 +646,11 @@ impl View for Options {
 /// APRS-59.10: on the APRS list, the packets dropped as malformed since power-on: the count, the Traffic row's
 /// value ("3 malformed") and its help ("3 malformed since power-on, the last: bad Mic-E"); a count of 0 elsewhere.
 pub(crate) fn malformed(of: Of, d: &dyn crate::data::Data) -> (u16, Buf<16>, Buf<64>) {
-    let (n, why) = if matches!(of, Of::Heard | Of::AprsCard) { d.aprs_malformed() } else { (0, "") };
+    let (n, why) = if matches!(of, Of::Heard | Of::AprsCard) {
+        d.aprs_malformed()
+    } else {
+        (0, "")
+    };
     let (mut row, mut help) = (Buf::<16>::new(), Buf::<64>::new());
     if n > 0 {
         let _ = ufmt::uwrite!(row, "{} malformed", n);
@@ -448,14 +682,33 @@ pub(crate) fn opts_help_y(rows: usize) -> i32 {
 
 /// An options page's rows, the one style (MENU-25): numbered 1-n with their values, the selected one
 /// highlighted, then "0 Full menu".
-pub(crate) fn options_page<'a>(app: &mut App, lcd: &mut impl Panel, rows: impl Iterator<Item = (&'a [u8], &'a [u8])>, sel: u8) {
+pub(crate) fn options_page<'a>(
+    app: &mut App,
+    lcd: &mut impl Panel,
+    rows: impl Iterator<Item = (&'a [u8], &'a [u8])>,
+    sel: u8,
+) {
     let mut n = 0;
     for (i, (name, value)) in rows.enumerate() {
-        let r = Row { num: Some(i as u8 + 1), name, value, dot: false, selected: i as u8 == sel, grey: false };
+        let r = Row {
+            num: Some(i as u8 + 1),
+            name,
+            value,
+            dot: false,
+            selected: i as u8 == sel,
+            grey: false,
+        };
         app.menu_row(lcd, i, 23 + OPTS_ROW_H * i as i32, OPTS_ROW_H, &r);
         n = i + 1;
     }
-    let r = Row { num: Some(0), name: b"Full menu", value: b">", dot: false, selected: false, grey: false };
+    let r = Row {
+        num: Some(0),
+        name: b"Full menu",
+        value: b">",
+        dot: false,
+        selected: false,
+        grey: false,
+    };
     app.menu_row(lcd, n, 23 + OPTS_ROW_H * n as i32, OPTS_ROW_H, &r);
 }
 
@@ -472,7 +725,10 @@ pub(crate) fn beacon_now(app: &mut App, store: &impl ChannelStore) {
 
 /// A beacon now (APRS-17.8), from the radio's keys or the link's `BEACON` (LINK-69): asked of the APRS task and
 /// "Beacon now / done" shown, or refused with the toast's two lines and nothing asked.
-pub(crate) fn send_beacon(app: &mut App, store: &impl ChannelStore) -> Result<(), (&'static str, &'static str)> {
+pub(crate) fn send_beacon(
+    app: &mut App,
+    store: &impl ChannelStore,
+) -> Result<(), (&'static str, &'static str)> {
     if let Some(why) = app.kiss_holds_aprs() {
         return Err(("Not sent", why));
     }
@@ -482,7 +738,14 @@ pub(crate) fn send_beacon(app: &mut App, store: &impl ChannelStore) -> Result<()
         return Err(("Not sent", "APRS and beacons off"));
     }
     if !store.data().request(Op::BeaconNow) {
-        return Err(("Beacon now", if app.set.callsign.as_bytes().is_empty() { "set a callsign first" } else { "callsign over 6" }));
+        return Err((
+            "Beacon now",
+            if app.set.callsign.as_bytes().is_empty() {
+                "set a callsign first"
+            } else {
+                "callsign over 6"
+            },
+        ));
     }
     app.show_toast(b"Beacon now", b"done", false);
     Ok(())

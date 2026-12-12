@@ -24,7 +24,11 @@ fn new_app() -> App {
 }
 
 fn dev() -> Device {
-    Device { battery_mv: 7900, clock_min: Some(14 * 60 + 32), ..Default::default() }
+    Device {
+        battery_mv: 7900,
+        clock_min: Some(14 * 60 + 32),
+        ..Default::default()
+    }
 }
 
 /// What the radio keeps, as its dump says it (TERM-13).
@@ -41,13 +45,61 @@ fn kept<S: ChannelStore>(app: &App, st: &S, dev: &Device) -> Vec<u8> {
 
 /// Commands from the tests (`term/tests.rs`, `tests_line.rs`), beside the dump's own lines.
 const LINES: &[&str] = &[
-    "ch 12 pos none", "ch 12 pos=-33.8688197,151.2092955", "ch 12 power high", "ch 12 tone=D023I", "ch 300 delete", "ch 310 offset=+5",
-    "ch 330 priority", "ch 330 skip off", "ch 999 rx=145.495 name=\"Fuzz\" tx=146.52", "get 0 5 1", "get 0 5 5 7", "get 0 6 9", "get", "gps",
-    "help", "?", "quick 1", "quick 3 factory", "set 0 1 1 off", "set 0 2 6 1 200 kHz", "set 0 4 2 2 439.9875", "set 0 4 2 3 none",
-    "set 0 5 4 145.495", "set 0 5 5 7 en route", "set 0 5 9 2 WIDE1-1,WIDE2-1,WIDE3-1", "set 0 6 9 45.4215,-75.6972", "set 0 6 9 FN31",
-    "set 0 7 1 night red", "set 0 7 4 1 10 s", "set 0 8 8 5 On", "set 0 9 5 software", "slot", "slot 1", "ui", "ui keys", "ui status",
-    "ui radio", "key MENU short", "key 5 long", "key ptt down", "knob 3", "knob -128", "xb", "zone 1 name=\"Air\" dwell=radio pri=none",
-    "preset 1", "home", "dump", "sat", "sat add", "sat del 1", "clear", "bk settle", "mem 20000000 100", "gpio", "lcd bl 30",
+    "ch 12 pos none",
+    "ch 12 pos=-33.8688197,151.2092955",
+    "ch 12 power high",
+    "ch 12 tone=D023I",
+    "ch 300 delete",
+    "ch 310 offset=+5",
+    "ch 330 priority",
+    "ch 330 skip off",
+    "ch 999 rx=145.495 name=\"Fuzz\" tx=146.52",
+    "get 0 5 1",
+    "get 0 5 5 7",
+    "get 0 6 9",
+    "get",
+    "gps",
+    "help",
+    "?",
+    "quick 1",
+    "quick 3 factory",
+    "set 0 1 1 off",
+    "set 0 2 6 1 200 kHz",
+    "set 0 4 2 2 439.9875",
+    "set 0 4 2 3 none",
+    "set 0 5 4 145.495",
+    "set 0 5 5 7 en route",
+    "set 0 5 9 2 WIDE1-1,WIDE2-1,WIDE3-1",
+    "set 0 6 9 45.4215,-75.6972",
+    "set 0 6 9 FN31",
+    "set 0 7 1 night red",
+    "set 0 7 4 1 10 s",
+    "set 0 8 8 5 On",
+    "set 0 9 5 software",
+    "slot",
+    "slot 1",
+    "ui",
+    "ui keys",
+    "ui status",
+    "ui radio",
+    "key MENU short",
+    "key 5 long",
+    "key ptt down",
+    "knob 3",
+    "knob -128",
+    "xb",
+    "zone 1 name=\"Air\" dwell=radio pri=none",
+    "preset 1",
+    "home",
+    "dump",
+    "sat",
+    "sat add",
+    "sat del 1",
+    "clear",
+    "bk settle",
+    "mem 20000000 100",
+    "gpio",
+    "lcd bl 30",
 ];
 
 fn corpus() -> &'static Vec<Vec<u8>> {
@@ -56,7 +108,11 @@ fn corpus() -> &'static Vec<Vec<u8>> {
         let app = new_app();
         let st = Sample::new();
         let dump = kept(&app, &st, &dev());
-        let mut v: Vec<Vec<u8>> = dump.split(|&c| c == b'\n').filter(|l| !l.is_empty() && l[0] != b'#').map(|l| l.to_vec()).collect();
+        let mut v: Vec<Vec<u8>> = dump
+            .split(|&c| c == b'\n')
+            .filter(|l| !l.is_empty() && l[0] != b'#')
+            .map(|l| l.to_vec())
+            .collect();
         v.extend(LINES.iter().map(|l| l.as_bytes().to_vec()));
         v
     })
@@ -66,7 +122,16 @@ fn corpus() -> &'static Vec<Vec<u8>> {
 fn words() -> &'static Vec<String> {
     static W: OnceLock<Vec<String>> = OnceLock::new();
     W.get_or_init(|| {
-        let mut w: Vec<String> = corpus().iter().flat_map(|l| String::from_utf8_lossy(l).split([' ', '=', ',']).map(String::from).collect::<Vec<_>>()).filter(|s| !s.is_empty()).collect();
+        let mut w: Vec<String> = corpus()
+            .iter()
+            .flat_map(|l| {
+                String::from_utf8_lossy(l)
+                    .split([' ', '=', ','])
+                    .map(String::from)
+                    .collect::<Vec<_>>()
+            })
+            .filter(|s| !s.is_empty())
+            .collect();
         w.sort();
         w.dedup();
         w
@@ -94,7 +159,10 @@ fn line(r: &mut Rng) -> Vec<u8> {
                 toks.insert(i, t);
             }
             3 => toks.insert(i, r.edge(4).to_string().into_bytes()),
-            4 => toks[i] = format!("{}={}", String::from_utf8_lossy(&toks[i]), r.pick(words())).into_bytes(),
+            4 => {
+                toks[i] = format!("{}={}", String::from_utf8_lossy(&toks[i]), r.pick(words()))
+                    .into_bytes()
+            }
             _ => toks.push(r.pick(words()).as_bytes().to_vec()),
         }
     }
@@ -119,7 +187,9 @@ fn lines(r: &mut Rng) -> Vec<u8> {
 }
 
 fn run_lines(input: &[u8]) {
-    let Some((&mode, rest)) = input.split_first() else { return };
+    let Some((&mode, rest)) = input.split_first() else {
+        return;
+    };
     let loading = mode == 1;
     let mut app = new_app();
     let st = Sample::new();
@@ -135,7 +205,11 @@ fn run_lines(input: &[u8]) {
         match res {
             Err(_) => {
                 let after = kept(&app, &st, &dev);
-                assert!(after == before, "a refused line ({}) changed what the radio keeps (writes: {writes})", String::from_utf8_lossy(l));
+                assert!(
+                    after == before,
+                    "a refused line ({}) changed what the radio keeps (writes: {writes})",
+                    String::from_utf8_lossy(l)
+                );
             }
             Ok(cmd::Done::List(list)) => {
                 let mut out = cmd::Line::new();
@@ -150,7 +224,12 @@ fn run_lines(input: &[u8]) {
             }
             Ok(cmd::Done::SatPaste) => {
                 let mut p = cmd::SatPaste::default();
-                for t in ["ISS (ZARYA)", "1 25544U 98067A   26327.50000000  .00016717  00000-0  10270-3 0  9005", "2 25544  51.6400 208.9163 0006317  69.9862  25.2906 15.49560532 12345", "end"] {
+                for t in [
+                    "ISS (ZARYA)",
+                    "1 25544U 98067A   26327.50000000  .00016717  00000-0  10270-3 0  9005",
+                    "2 25544  51.6400 208.9163 0006317  69.9862  25.2906 15.49560532 12345",
+                    "end",
+                ] {
                     let _ = cmd::sat_line(&st, &mut p, t.as_bytes());
                 }
             }
@@ -186,7 +265,24 @@ fn keys(r: &mut Rng) -> Vec<u8> {
     let mut v = std::vec![r.byte()]; // the sink's room and whether the pages are there
     for _ in 0..r.range(1, 24) {
         match r.below(9) {
-            0 => v.extend_from_slice(r.pick(&[&b"\x1b[A"[..], b"\x1b[B", b"\x1b[C", b"\x1b[D", b"\x1b[5~", b"\x1b[6~", b"\x1b[H", b"\x1b[F", b"\x1b[2~", b"\x1b[3~", b"\x1bOP", b"\x1b[24;80R", b"\x1b[999;999R", b"\x1b[0;0R", b"\x1b[", b"\x1b"])),
+            0 => v.extend_from_slice(r.pick(&[
+                &b"\x1b[A"[..],
+                b"\x1b[B",
+                b"\x1b[C",
+                b"\x1b[D",
+                b"\x1b[5~",
+                b"\x1b[6~",
+                b"\x1b[H",
+                b"\x1b[F",
+                b"\x1b[2~",
+                b"\x1b[3~",
+                b"\x1bOP",
+                b"\x1b[24;80R",
+                b"\x1b[999;999R",
+                b"\x1b[0;0R",
+                b"\x1b[",
+                b"\x1b",
+            ])),
             1 => v.push(*r.pick(b"\r\n\x08\x7f\x03\x04\x09\x15\x17\x1a ")),
             2 | 3 => {
                 v.push(b':');
@@ -201,7 +297,18 @@ fn keys(r: &mut Rng) -> Vec<u8> {
                 let n = r.range(1, 8);
                 v.extend(r.bytes(n));
             }
-            6 => v.extend_from_slice(r.pick(&[&b"\r\r"[..], b"q", b"?", b"s", b"c", b"z", b"1", b"2", b"3", b"0"])),
+            6 => v.extend_from_slice(r.pick(&[
+                &b"\r\r"[..],
+                b"q",
+                b"?",
+                b"s",
+                b"c",
+                b"z",
+                b"1",
+                b"2",
+                b"3",
+                b"0",
+            ])),
             _ => v.extend_from_slice(b"\x1b[24;80R\r"),
         }
     }
@@ -209,7 +316,9 @@ fn keys(r: &mut Rng) -> Vec<u8> {
 }
 
 fn run_keys(input: &[u8]) {
-    let Some((&k, typed)) = input.split_first() else { return };
+    let Some((&k, typed)) = input.split_first() else {
+        return;
+    };
     NO_VT.with(|v| v.set(k & 1 != 0));
     let mut app = new_app();
     let st = Sample::new();
@@ -217,7 +326,10 @@ fn run_keys(input: &[u8]) {
     let live = LiveAll::default();
     let mut term = Term::new();
     term.set_bluetooth(k & 2 != 0);
-    let mut out = Out { n: 0, room: [64, 256, 1024, 1 << 20][(k >> 2 & 3) as usize] };
+    let mut out = Out {
+        n: 0,
+        room: [64, 256, 1024, 1 << 20][(k >> 2 & 3) as usize],
+    };
     let mut now = 1000u32;
     let poll = |term: &mut Term, app: &mut App, out: &mut Out, now: &mut u32| {
         *now += 100;
@@ -251,5 +363,7 @@ fn run_keys(input: &[u8]) {
 
 #[test]
 fn fuzz_term_keys() {
-    Fuzz::new("term_keys", 0x7E32, 1_000).slow_ms(5_000).run(keys, run_keys);
+    Fuzz::new("term_keys", 0x7E32, 1_000)
+        .slow_ms(5_000)
+        .run(keys, run_keys);
 }

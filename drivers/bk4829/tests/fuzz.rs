@@ -14,7 +14,12 @@ struct Regs<'a> {
 impl Bus for Regs<'_> {
     fn write(&mut self, _reg: u8, _value: u16) {}
     fn read(&mut self, _reg: u8) -> u16 {
-        let b = |i: usize| self.data.get(i % self.data.len().max(1)).copied().unwrap_or(0);
+        let b = |i: usize| {
+            self.data
+                .get(i % self.data.len().max(1))
+                .copied()
+                .unwrap_or(0)
+        };
         let v = u16::from_le_bytes([b(self.at), b(self.at + 1)]);
         self.at += 2;
         v
@@ -42,7 +47,13 @@ fn fuzz_bk4829_readings() {
                 assert!(bk.rssi() <= 0x1FF);
                 assert!((-160..=95).contains(&bk.rssi_dbm()));
                 assert!(bk.noise() <= 0x7F);
-                let _ = (bk.glitch(), bk.status(), bk.interrupts(), bk.freq(), bk.id());
+                let _ = (
+                    bk.glitch(),
+                    bk.status(),
+                    bk.interrupts(),
+                    bk.freq(),
+                    bk.id(),
+                );
                 if let (Some(dhz), _) = bk.subtone_scan() {
                     assert!(dhz <= scan_dhz(0x1FFF));
                 }

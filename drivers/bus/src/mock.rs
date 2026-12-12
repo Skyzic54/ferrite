@@ -18,7 +18,11 @@ pub struct MockSpi<F: FnMut(&[u8], u8) -> u8> {
 
 impl<F: FnMut(&[u8], u8) -> u8> MockSpi<F> {
     pub fn new(device: F) -> Self {
-        MockSpi { txns: Vec::new(), selected: false, device }
+        MockSpi {
+            txns: Vec::new(),
+            selected: false,
+            device,
+        }
     }
 }
 
@@ -56,7 +60,10 @@ pub struct MockI2c<F: FnMut(&[I2cTxn], &mut [u8]) -> Result<(), Nack>> {
 
 impl<F: FnMut(&[I2cTxn], &mut [u8]) -> Result<(), Nack>> MockI2c<F> {
     pub fn new(device: F) -> Self {
-        MockI2c { txns: Vec::new(), device }
+        MockI2c {
+            txns: Vec::new(),
+            device,
+        }
     }
 }
 

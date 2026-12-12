@@ -26,7 +26,12 @@ const DIGITS: u8 = 6;
 
 impl SameCodes {
     pub fn new() -> Self {
-        SameCodes { cur: 0, edit: false, buf: [0; 3], n: 0 }
+        SameCodes {
+            cur: 0,
+            edit: false,
+            buf: [0; 3],
+            n: 0,
+        }
     }
 
     fn digit(self, i: u8) -> u8 {
@@ -87,7 +92,9 @@ impl View for SameCodes {
                 let _ = uwrite!(b, "{}", Zero(s.value(), 6));
                 app.show_toast(b"Location code", b.as_bytes(), false);
             }
-            (Key::Menu, Short, true) => app.show_toast(b"Bad code", b"six digits, not all 0", false),
+            (Key::Menu, Short, true) => {
+                app.show_toast(b"Bad code", b"six digits, not all 0", false)
+            }
             (Key::Exit, Short, true) if s.n > 0 => s.n -= 1,
             (Key::Exit, Short, true) => s.edit = false,
             _ => return,
@@ -105,7 +112,11 @@ impl View for SameCodes {
         let used = app.set.same_codes.iter().filter(|&&c| c != 0).count();
         let mut r = Buf::<16>::new();
         let _ = uwrite!(r, "{} of {}", used, SAME_CODES);
-        let left: &[u8] = if app.set.region == 2 { b"CLC codes" } else { b"FIPS codes" };
+        let left: &[u8] = if app.set.region == 2 {
+            b"CLC codes"
+        } else {
+            b"FIPS codes"
+        };
         app.list_head(lcd, left, r.as_bytes());
         for k in 0..SAME_CODES {
             let mut name = Buf::<8>::new();
@@ -114,7 +125,11 @@ impl View for SameCodes {
             let sel = k == self.cur as usize;
             if sel && self.edit {
                 for j in 0..DIGITS {
-                    v.push(&[if j < self.n { b'0' + self.digit(j) } else { b'_' }]);
+                    v.push(&[if j < self.n {
+                        b'0' + self.digit(j)
+                    } else {
+                        b'_'
+                    }]);
                 }
             } else {
                 match app.set.same_codes[k] {

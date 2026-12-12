@@ -2,7 +2,9 @@
 //! does, through every kind of channel write; each zone's count reaches its record once writes are quiet and is put
 //! right at mount; a zone takes 256 channels and refuses the 257th (CHAN-35); and what building a list costs.
 
-use ferrite_app::chan::{channel, ChanWrite, Channel, ChannelStore, ZoneId, MAX_CHANNELS, NO_ZONE, ZONE_CAP};
+use ferrite_app::chan::{
+    channel, ChanWrite, Channel, ChannelStore, ZoneId, MAX_CHANNELS, NO_ZONE, ZONE_CAP,
+};
 use ferrite_app::data::{Data, NoData, Op, ZoneCfg};
 use ferrite_app::screens::alert::AlertInfo;
 use ferrite_app::settings::Settings;
@@ -38,13 +40,21 @@ fn ch(num: u16, zone: ZoneId) -> Channel {
 
 fn zones(s: &Store, n: u16) {
     for _ in 0..n {
-        assert!(s.add_zone(b"Z", &ZoneCfg { shown: true, ..ZoneCfg::default() }));
+        assert!(s.add_zone(
+            b"Z",
+            &ZoneCfg {
+                shown: true,
+                ..ZoneCfg::default()
+            }
+        ));
     }
 }
 
 /// What a zone holds, by reading every record (no list, no count).
 fn truth(s: &Store, z: ZoneId) -> Vec<u16> {
-    (0..MAX_CHANNELS).filter(|&n| s.get(n).is_some_and(|c| c.zone == z)).collect()
+    (0..MAX_CHANNELS)
+        .filter(|&n| s.get(n).is_some_and(|c| c.zone == z))
+        .collect()
 }
 
 /// Every zone (and no zone) answers as the records say: its length, each channel by position, each channel's
@@ -52,21 +62,41 @@ fn truth(s: &Store, z: ZoneId) -> Vec<u16> {
 fn agrees(s: &Store, what: &str) {
     for z in (0..s.zones()).chain([NO_ZONE]) {
         let want = truth(s, z);
-        assert_eq!(s.zone_len(z), want.len() as u16, "{what}: zone {z}'s length");
+        assert_eq!(
+            s.zone_len(z),
+            want.len() as u16,
+            "{what}: zone {z}'s length"
+        );
         for (i, &n) in want.iter().enumerate() {
-            assert_eq!(s.zone_at(z, i as u16).map(|c| c.num), Some(n), "{what}: zone {z} at {i}");
-            assert_eq!(s.by_num(n).map(|x| x.1), Some(i as u16), "{what}: channel {n}'s position");
+            assert_eq!(
+                s.zone_at(z, i as u16).map(|c| c.num),
+                Some(n),
+                "{what}: zone {z} at {i}"
+            );
+            assert_eq!(
+                s.by_num(n).map(|x| x.1),
+                Some(i as u16),
+                "{what}: channel {n}'s position"
+            );
         }
         assert!(s.zone_at(z, want.len() as u16).is_none());
         // and backwards, as ▲ steps (the cursor walks down)
         for (i, &n) in want.iter().enumerate().rev() {
-            assert_eq!(s.zone_at(z, i as u16).map(|c| c.num), Some(n), "{what}: zone {z} at {i}, going down");
+            assert_eq!(
+                s.zone_at(z, i as u16).map(|c| c.num),
+                Some(n),
+                "{what}: zone {z} at {i}, going down"
+            );
         }
     }
     let all: Vec<u16> = (0..MAX_CHANNELS).filter(|&n| s.get(n).is_some()).collect();
     assert_eq!(s.count(), all.len() as u16, "{what}: count");
     for (i, &n) in all.iter().enumerate() {
-        assert_eq!(s.by_number(i as u16).map(|c| c.num), Some(n), "{what}: all at {i}");
+        assert_eq!(
+            s.by_number(i as u16).map(|c| c.num),
+            Some(n),
+            "{what}: all at {i}"
+        );
     }
 }
 
@@ -80,7 +110,13 @@ fn member_lists_agree_with_flash() {
     let mut r = Rng(0x5EED_0333);
     for n in 0..300u16 {
         let z = r.below(7) as u16;
-        assert!(s.apply(ChanWrite::Put { ch: ch(r.below(MAX_CHANNELS as u64) as u16, if z == 6 { NO_ZONE } else { z }), from: None }));
+        assert!(s.apply(ChanWrite::Put {
+            ch: ch(
+                r.below(MAX_CHANNELS as u64) as u16,
+                if z == 6 { NO_ZONE } else { z }
+            ),
+            from: None
+        }));
         let _ = n;
     }
     let mut slots = [0, 1, NO_ZONE];
@@ -131,8 +167,15 @@ fn member_lists_agree_with_flash() {
     assert!(!s.counts_pending(), "every count written");
     let lens: Vec<u16> = (0..s.zones()).map(|z| s.zone_len(z)).collect();
     let s = Store::mount(s.into_parts().0, NoData);
-    assert!(!s.counts_pending(), "the mount finds every record's count right");
-    assert_eq!((0..s.zones()).map(|z| s.zone_len(z)).collect::<Vec<_>>(), lens, "from the records alone");
+    assert!(
+        !s.counts_pending(),
+        "the mount finds every record's count right"
+    );
+    assert_eq!(
+        (0..s.zones()).map(|z| s.zone_len(z)).collect::<Vec<_>>(),
+        lens,
+        "from the records alone"
+    );
     agrees(&s, "after a mount, no lists");
     // all erased: every zone's count is 0, written a sector at a time
     assert!(s.apply(ChanWrite::EraseAll));
@@ -148,7 +191,10 @@ fn a_wrong_count_is_put_right_at_mount() {
     let s = Store::mount(SimFlash::new(), NoData);
     zones(&s, 2);
     for n in 0..10 {
-        assert!(s.apply(ChanWrite::Put { ch: ch(n, 1), from: None }));
+        assert!(s.apply(ChanWrite::Put {
+            ch: ch(n, 1),
+            from: None
+        }));
     }
     let a = app();
     s.autosave(5000, &a);
@@ -176,24 +222,72 @@ fn a_zone_takes_256_channels() {
     let s = Store::mount(SimFlash::new(), NoData);
     zones(&s, 2);
     for n in 0..ZONE_CAP {
-        assert!(s.apply(ChanWrite::Put { ch: ch(n, 0), from: None }), "channel {n}");
+        assert!(
+            s.apply(ChanWrite::Put {
+                ch: ch(n, 0),
+                from: None
+            }),
+            "channel {n}"
+        );
     }
     assert_eq!(s.zone_len(0), ZONE_CAP);
-    assert!(!s.zone_room(0, 300) && s.zone_room(0, 5) && s.zone_room(1, 300) && s.zone_room(NO_ZONE, 300));
-    assert!(!s.apply(ChanWrite::Put { ch: ch(300, 0), from: None }), "a 257th refused");
+    assert!(
+        !s.zone_room(0, 300)
+            && s.zone_room(0, 5)
+            && s.zone_room(1, 300)
+            && s.zone_room(NO_ZONE, 300)
+    );
+    assert!(
+        !s.apply(ChanWrite::Put {
+            ch: ch(300, 0),
+            from: None
+        }),
+        "a 257th refused"
+    );
     assert!(s.get(300).is_none());
-    assert!(s.apply(ChanWrite::Put { ch: ch(301, 1), from: None }));
-    assert!(!s.request(Op::Move(301, 0)), "a move into the full zone refused");
+    assert!(s.apply(ChanWrite::Put {
+        ch: ch(301, 1),
+        from: None
+    }));
+    assert!(
+        !s.request(Op::Move(301, 0)),
+        "a move into the full zone refused"
+    );
     assert_eq!(s.get(301).map(|c| c.zone), Some(1));
-    assert!(s.apply(ChanWrite::Put { ch: Channel { rx: 14_600_000, ..ch(5, 0) }, from: None }), "an edit of one inside");
-    assert!(s.request(Op::Renumber(5, 900)), "a renumber within the zone");
-    assert_eq!((s.zone_len(0), s.get(900).map(|c| c.zone)), (ZONE_CAP, Some(0)));
-    assert!(s.request(Op::Move(900, 1)) && s.request(Op::Move(301, 0)), "one out, then one in");
+    assert!(
+        s.apply(ChanWrite::Put {
+            ch: Channel {
+                rx: 14_600_000,
+                ..ch(5, 0)
+            },
+            from: None
+        }),
+        "an edit of one inside"
+    );
+    assert!(
+        s.request(Op::Renumber(5, 900)),
+        "a renumber within the zone"
+    );
+    assert_eq!(
+        (s.zone_len(0), s.get(900).map(|c| c.zone)),
+        (ZONE_CAP, Some(0))
+    );
+    assert!(
+        s.request(Op::Move(900, 1)) && s.request(Op::Move(301, 0)),
+        "one out, then one in"
+    );
     for n in 400..700 {
-        assert!(s.apply(ChanWrite::Put { ch: ch(n, NO_ZONE), from: None }));
+        assert!(s.apply(ChanWrite::Put {
+            ch: ch(n, NO_ZONE),
+            from: None
+        }));
     }
     s.slot_zones([NO_ZONE, 0, 1]);
-    assert_eq!(s.zone_len(NO_ZONE), 300, "no zone: more than a list holds, paged from flash");
+    assert_eq!(
+        s.zone_len(NO_ZONE),
+        300,
+        "no zone: more than a list holds, paged from flash"
+    );
     assert_eq!(s.zone_at(NO_ZONE, 299).map(|c| c.num), Some(699));
     assert_eq!(s.by_num(450).map(|x| x.1), Some(50));
 }
@@ -206,8 +300,20 @@ fn building_a_list_costs() {
     zones(&s, 18);
     // every number used: a full zone of 256 among them, the rest spread over 17 others (under 256 each) and no zone
     for n in 0..MAX_CHANNELS {
-        let z = if n % 4 == 0 && n / 4 < ZONE_CAP { 0 } else { [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, NO_ZONE][n as usize % 18] };
-        assert!(s.apply(ChanWrite::Put { ch: ch(n, z), from: None }), "channel {n}");
+        let z = if n % 4 == 0 && n / 4 < ZONE_CAP {
+            0
+        } else {
+            [
+                1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, NO_ZONE,
+            ][n as usize % 18]
+        };
+        assert!(
+            s.apply(ChanWrite::Put {
+                ch: ch(n, z),
+                from: None
+            }),
+            "channel {n}"
+        );
     }
     assert_eq!(s.zone_len(0), ZONE_CAP.min(MAX_CHANNELS.div_ceil(4)));
     let r0 = s.nor().reads;
@@ -229,7 +335,10 @@ fn an_empty_middle_zone_record_needs_no_count() {
     let s = Store::mount(SimFlash::new(), NoData);
     zones(&s, 3);
     for n in 0..6 {
-        assert!(s.apply(ChanWrite::Put { ch: ch(n, if n % 2 == 0 { 0 } else { 2 }), from: None }));
+        assert!(s.apply(ChanWrite::Put {
+            ch: ch(n, if n % 2 == 0 { 0 } else { 2 }),
+            from: None
+        }));
     }
     let a = app();
     s.autosave(5000, &a);
@@ -251,19 +360,31 @@ fn queued_writes_count_against_a_zone() {
     let s = Store::mount(SimFlash::new(), NoData);
     zones(&s, 1);
     for n in 0..ZONE_CAP - 1 {
-        assert!(s.apply(ChanWrite::Put { ch: ch(n, 0), from: None }));
+        assert!(s.apply(ChanWrite::Put {
+            ch: ch(n, 0),
+            from: None
+        }));
     }
     assert_eq!(s.zone_len(0), ZONE_CAP - 1);
     s.set_deferred(true); // as on the radio: queued, not yet written
     assert!(s.zone_room(0, 300));
-    assert!(s.apply(ChanWrite::Put { ch: ch(300, 0), from: None }));
+    assert!(s.apply(ChanWrite::Put {
+        ch: ch(300, 0),
+        from: None
+    }));
     assert!(!s.zone_room(0, 301), "the queued one fills it");
     assert!(s.zone_room(0, 300), "its own write is no extra");
     assert!(s.apply(ChanWrite::Delete(5)));
     assert!(s.zone_room(0, 301), "a queued delete makes room");
     // written past the check (in one sector, so they'd merge): the zone stops at 256
-    assert!(s.apply(ChanWrite::Put { ch: ch(301, 0), from: None }));
-    assert!(s.apply(ChanWrite::Put { ch: ch(302, 0), from: None }));
+    assert!(s.apply(ChanWrite::Put {
+        ch: ch(301, 0),
+        from: None
+    }));
+    assert!(s.apply(ChanWrite::Put {
+        ch: ch(302, 0),
+        from: None
+    }));
     while let Some(j) = s.next_job() {
         ferrite_store::block(s.run(j));
     }
@@ -279,7 +400,12 @@ fn no_zone_has_no_cap() {
     s.set_deferred(true);
     for n in 0..300 {
         assert!(s.zone_room(NO_ZONE, n));
-        assert!(s.apply(ChanWrite::Put { ch: ch(n, NO_ZONE), from: None }) || s.next_job().is_some_and(|j| ferrite_store::block(s.run(j))));
+        assert!(
+            s.apply(ChanWrite::Put {
+                ch: ch(n, NO_ZONE),
+                from: None
+            }) || s.next_job().is_some_and(|j| ferrite_store::block(s.run(j)))
+        );
     }
     assert!(s.zone_room(NO_ZONE, 3000));
 }
@@ -290,12 +416,18 @@ fn a_full_zones_own_channel_is_rewritten() {
     let s = Store::mount(SimFlash::new(), NoData);
     zones(&s, 1);
     for n in 0..ZONE_CAP {
-        assert!(s.apply(ChanWrite::Put { ch: ch(n, 0), from: None }));
+        assert!(s.apply(ChanWrite::Put {
+            ch: ch(n, 0),
+            from: None
+        }));
     }
     assert!(!s.zone_room(0, 999), "full");
     assert!(s.zone_room(0, 10), "its own");
     s.set_deferred(true);
-    assert!(s.apply(ChanWrite::Put { ch: channel(10, 0, 14_600_000, "Renamed", DEFAULT_CFG), from: None }));
+    assert!(s.apply(ChanWrite::Put {
+        ch: channel(10, 0, 14_600_000, "Renamed", DEFAULT_CFG),
+        from: None
+    }));
     assert!(s.zone_room(0, 11), "a rewrite queued adds none");
 }
 
@@ -305,11 +437,17 @@ fn a_queued_move_out_makes_room() {
     let s = Store::mount(SimFlash::new(), NoData);
     zones(&s, 2);
     for n in 0..ZONE_CAP {
-        assert!(s.apply(ChanWrite::Put { ch: ch(n, 0), from: None }));
+        assert!(s.apply(ChanWrite::Put {
+            ch: ch(n, 0),
+            from: None
+        }));
     }
     s.set_deferred(true);
     assert!(!s.zone_room(0, 999));
-    assert!(s.apply(ChanWrite::Put { ch: ch(7, 1), from: None }));
+    assert!(s.apply(ChanWrite::Put {
+        ch: ch(7, 1),
+        from: None
+    }));
     assert!(s.zone_room(0, 999), "7 leaves zone 0");
 }
 
@@ -319,7 +457,10 @@ fn deleting_an_empty_number_frees_nothing() {
     let s = Store::mount(SimFlash::new(), NoData);
     zones(&s, 1);
     for n in 0..ZONE_CAP {
-        assert!(s.apply(ChanWrite::Put { ch: ch(n, 0), from: None }));
+        assert!(s.apply(ChanWrite::Put {
+            ch: ch(n, 0),
+            from: None
+        }));
     }
     s.set_deferred(true);
     assert!(s.apply(ChanWrite::Delete(2000)));

@@ -54,7 +54,11 @@ pub mod build {
 
     /// The byte as sent: [`UNOFFICIAL`] added unless `official` (SELF-5.1; the radio passes [`crate::OFFICIAL`]).
     pub const fn sent(b: u8, official: bool) -> u8 {
-        if official { b } else { b | UNOFFICIAL }
+        if official {
+            b
+        } else {
+            b | UNOFFICIAL
+        }
     }
 
     /// Whether a build byte is an official release's (SELF-5.1).
@@ -272,7 +276,9 @@ pub mod data {
     /// none of them calibration's.
     pub fn allowed(addr: u32, len: u32) -> bool {
         let end = addr as u64 + len as u64;
-        len > 0 && end <= DATA.end as u64 && (end <= CALIBRATION.start as u64 || addr >= CALIBRATION.end)
+        len > 0
+            && end <= DATA.end as u64
+            && (end <= CALIBRATION.start as u64 || addr >= CALIBRATION.end)
     }
 }
 
@@ -721,7 +727,11 @@ pub fn crc16(data: &[u8]) -> u16 {
     for &b in data {
         crc ^= (b as u16) << 8;
         for _ in 0..8 {
-            crc = if crc & 0x8000 != 0 { crc << 1 ^ 0x1021 } else { crc << 1 };
+            crc = if crc & 0x8000 != 0 {
+                crc << 1 ^ 0x1021
+            } else {
+                crc << 1
+            };
         }
     }
     crc
@@ -791,7 +801,10 @@ pub fn parse(wire: &mut [u8]) -> Result<Frame<'_>, FrameError> {
     let echo = FrameError { ty: 0, seq: 0 };
     let n = cobs_decode(wire).ok_or(echo)?;
     let body = &wire[..n];
-    let echo = FrameError { ty: body.first().copied().unwrap_or(0), seq: body.get(1).copied().unwrap_or(0) };
+    let echo = FrameError {
+        ty: body.first().copied().unwrap_or(0),
+        seq: body.get(1).copied().unwrap_or(0),
+    };
     if !(4..=MAX_BODY).contains(&n) {
         return Err(echo);
     }
@@ -799,7 +812,11 @@ pub fn parse(wire: &mut [u8]) -> Result<Frame<'_>, FrameError> {
     if crc16(&body[..n - 2]) != crc {
         return Err(echo);
     }
-    Ok(Frame { ty: body[0], seq: body[1], payload: &wire[2..n - 2] })
+    Ok(Frame {
+        ty: body[0],
+        seq: body[1],
+        payload: &wire[2..n - 2],
+    })
 }
 
 /// A frame on the wire into `out` (COBS and the 0x00 delimiter); the length, or None if it doesn't fit or the
@@ -843,7 +860,11 @@ pub const BT_RATES: [u32; 2] = [BT_BAUD, BT_FAST];
 /// LINK-25.2: the other Bluetooth rate, after a framing error says the module talks it (the radio restarted without
 /// the module losing power, or a module powered off and on behind the radio's back, or an unlock that didn't take).
 pub const fn bt_other_rate(rate: u32) -> u32 {
-    if rate == BT_FAST { BT_BAUD } else { BT_FAST }
+    if rate == BT_FAST {
+        BT_BAUD
+    } else {
+        BT_FAST
+    }
 }
 
 /// Bluetooth transmit pacing (LINK-36, decision 156): bursts of `burst` bytes to the BT513, each followed by
@@ -862,19 +883,28 @@ impl BtPace {
     /// One notification's worth, then a 50 ms gap: about 280 B/s at 9600 (a burst is on the wire 21 ms). The BT513
     /// sends what piled up only after its UART has been quiet for between 30 and 40 ms, and then only the last
     /// notification's worth: 30 ms lost every UI readback on the bench, 40 ms lost none (LINK-36).
-    pub const DEFAULT: BtPace = BtPace { burst: 20, gap_ms: 50 };
+    pub const DEFAULT: BtPace = BtPace {
+        burst: 20,
+        gap_ms: 50,
+    };
     /// At [`BT_FAST`] (LINK-36.1): 160-byte bursts, 100 ms apart (about 1.6 KB/s). The module takes bursts of about
     /// 160 bytes at 115200 but passes on only about 1.6 KB/s on average to a Mac (6-8 notifications every ~30 ms
     /// interval, some intervals missed), and still forwards only after its UART has been quiet: 160 B every 50 ms
     /// lost about 1 reply in 3, and a steady trickle of 20-byte pieces at 1.6 KB/s lost 7 of 10; 80 B / 50 ms and
     /// 160 B / 100 ms passed 10 of 10 (bench, Oct 24, 2026).
-    pub const FAST: BtPace = BtPace { burst: 160, gap_ms: 100 };
+    pub const FAST: BtPace = BtPace {
+        burst: 160,
+        gap_ms: 100,
+    };
     /// The longest gap `bt pace` takes.
     pub const MAX_GAP_MS: u16 = 1_000;
 
     /// From `bt pace B G`: B 0 (no pacing) to 255 bytes, G 0 to [`Self::MAX_GAP_MS`]; None outside.
     pub fn new(burst: u32, gap_ms: u32) -> Option<BtPace> {
-        (burst <= 255 && gap_ms <= Self::MAX_GAP_MS as u32).then_some(BtPace { burst: burst as u8, gap_ms: gap_ms as u16 })
+        (burst <= 255 && gap_ms <= Self::MAX_GAP_MS as u32).then_some(BtPace {
+            burst: burst as u8,
+            gap_ms: gap_ms as u16,
+        })
     }
 
     /// Packed for one atomic word (the Link task reads it each turn).
@@ -883,7 +913,10 @@ impl BtPace {
     }
 
     pub const fn unpack(w: u32) -> BtPace {
-        BtPace { burst: (w >> 16) as u8, gap_ms: w as u16 }
+        BtPace {
+            burst: (w >> 16) as u8,
+            gap_ms: w as u16,
+        }
     }
 
     /// Bytes a second it lets through at `baud` (8N1: 10 bits a byte), rounded down.
@@ -949,10 +982,28 @@ mod tests {
     #[test]
     fn raw_data_ranges() {
         use super::data::allowed;
-        assert!(allowed(0, 4096) && allowed(0xE000, 0x1000) && allowed(0x1_0000, 232) && allowed(0x2F_F000, 4096));
-        assert!(!allowed(0xF000, 1) && !allowed(0xEFFF, 2) && !allowed(0xFFFF, 1) && !allowed(0xE000, 0x2000));
-        assert!(!allowed(0x30_0000, 1) && !allowed(0x2F_FFFF, 2) && !allowed(u32::MAX, 2) && !allowed(0, 0));
-        assert!(allowed(0, 0xF000) && allowed(0x1_0000, 0x2F_0000), "a CRC over each side of calibration");
+        assert!(
+            allowed(0, 4096)
+                && allowed(0xE000, 0x1000)
+                && allowed(0x1_0000, 232)
+                && allowed(0x2F_F000, 4096)
+        );
+        assert!(
+            !allowed(0xF000, 1)
+                && !allowed(0xEFFF, 2)
+                && !allowed(0xFFFF, 1)
+                && !allowed(0xE000, 0x2000)
+        );
+        assert!(
+            !allowed(0x30_0000, 1)
+                && !allowed(0x2F_FFFF, 2)
+                && !allowed(u32::MAX, 2)
+                && !allowed(0, 0)
+        );
+        assert!(
+            allowed(0, 0xF000) && allowed(0x1_0000, 0x2F_0000),
+            "a CRC over each side of calibration"
+        );
     }
 
     /// LINK-13.6 (decision 331): while the cable's session listens its events slow down, so the audio, the events
@@ -965,10 +1016,14 @@ mod tests {
         assert_eq!(event::rate(false, false, true), event::RATE_BT);
         // a 16 ms block's whole frame on the wire, 62.5 a second
         let mut w = [0u8; MAX_WIRE];
-        let k = crate::rxaudio::frame(0, 0, 0, Some(&[0x55; crate::rxaudio::BLOCK]), &mut w).unwrap();
+        let k =
+            crate::rxaudio::frame(0, 0, 0, Some(&[0x55; crate::rxaudio::BLOCK]), &mut w).unwrap();
         let audio = k as u32 * crate::rxaudio::RATE_HZ / crate::rxaudio::BLOCK as u32;
         let line = 230_400 / 10;
-        assert!(audio + event::RATE_CABLE_LISTEN + 5_000 <= line, "audio {audio} B/s");
+        assert!(
+            audio + event::RATE_CABLE_LISTEN + 5_000 <= line,
+            "audio {audio} B/s"
+        );
     }
 
     /// LINK-36: bursts of B bytes, then G ms of quiet from the last byte; a short burst is topped up only after a
@@ -1016,26 +1071,53 @@ mod tests {
         let p = BtPace::FAST;
         assert_eq!((p.burst, p.gap_ms), (160, 100));
         let mut s = BtPacer::default();
-        assert_eq!(s.allow(p, 0), 160, "an answer after a quiet spell: a whole burst at once");
+        assert_eq!(
+            s.allow(p, 0),
+            160,
+            "an answer after a quiet spell: a whole burst at once"
+        );
         s.sent(p, 160, 14);
         assert_eq!(s.allow(p, 100), 0, "the gap");
         assert_eq!(s.allow(p, 114), 160);
-        assert_eq!(p.bytes_per_s(BT_FAST), 1_406, "about 1.6 KB/s less the bursts' own 14 ms");
-        assert_eq!((bt_other_rate(BT_BAUD), bt_other_rate(BT_FAST)), (BT_FAST, BT_BAUD));
+        assert_eq!(
+            p.bytes_per_s(BT_FAST),
+            1_406,
+            "about 1.6 KB/s less the bursts' own 14 ms"
+        );
+        assert_eq!(
+            (bt_other_rate(BT_BAUD), bt_other_rate(BT_FAST)),
+            (BT_FAST, BT_BAUD)
+        );
         assert!(BT_RATES.contains(&BT_FAST) && BT_RATES.contains(&BT_BAUD));
     }
 
     /// LINK-35, TX-48: the build byte's transmit kind, Dry TX and bench bit, and the names the tools print.
     #[test]
     fn build_byte() {
-        assert_eq!(build::of(false, true, false), build::RECEIVE, "Dry TX counts only with transmit");
+        assert_eq!(
+            build::of(false, true, false),
+            build::RECEIVE,
+            "Dry TX counts only with transmit"
+        );
         assert_eq!(build::of(true, false, false), build::TX);
         assert_eq!(build::of(true, true, true), build::TX_DRY_ON | build::BENCH);
-        for (b, dry) in [(build::TX_DRY_ON | build::BENCH, true), (build::TX_DRY, true), (build::TX, false), (build::RECEIVE | build::BENCH, false)] {
+        for (b, dry) in [
+            (build::TX_DRY_ON | build::BENCH, true),
+            (build::TX_DRY, true),
+            (build::TX, false),
+            (build::RECEIVE | build::BENCH, false),
+        ] {
             assert_eq!(build::dry(b), dry, "{b:#x}");
         }
         assert!(build::bench(build::of(false, false, true)) && !build::bench(build::TX_DRY_ON));
-        let names = [build::RECEIVE, build::TX | build::BENCH, build::TX_DRY, build::TX_DRY_ON, 7].map(build::name);
+        let names = [
+            build::RECEIVE,
+            build::TX | build::BENCH,
+            build::TX_DRY,
+            build::TX_DRY_ON,
+            7,
+        ]
+        .map(build::name);
         assert_eq!(names, ["receive", "tx", "tx-dry", "tx+dry", "unknown"]);
     }
 
@@ -1046,8 +1128,15 @@ mod tests {
         let b = build::sent(build::of(true, true, true), false);
         assert_eq!(build::sent(build::TX, true), build::TX);
         assert_eq!(b, build::TX_DRY_ON | build::BENCH | build::UNOFFICIAL);
-        assert!(!build::official(b) && build::official(build::TX) && build::official(build::TX_DRY_ON | build::BENCH));
-        assert_eq!((build::name(b), build::dry(b), build::bench(b)), ("tx+dry", true, true));
+        assert!(
+            !build::official(b)
+                && build::official(build::TX)
+                && build::official(build::TX_DRY_ON | build::BENCH)
+        );
+        assert_eq!(
+            (build::name(b), build::dry(b), build::bench(b)),
+            ("tx+dry", true, true)
+        );
         assert_eq!(build::name(build::TX | build::UNOFFICIAL), "tx");
         assert!(!build::dry(build::TX | build::UNOFFICIAL));
     }
@@ -1059,16 +1148,35 @@ mod tests {
         assert_eq!(cobs_encode(&[0], &mut []), None);
         assert_eq!(cobs_encode(&[1], &mut [0; 1]), None);
         assert_eq!(cobs_encode(&[], &mut []), None);
-        assert_eq!(cobs_encode(&[7; 254], &mut [0; 255]), None, "the code after a full run");
+        assert_eq!(
+            cobs_encode(&[7; 254], &mut [0; 255]),
+            None,
+            "the code after a full run"
+        );
         assert_eq!(cobs_encode(&[7; 254], &mut [0; 256]), Some(256));
         assert_eq!(cobs_decode(&mut [0, 1]), None);
         assert_eq!(cobs_decode(&mut [5, 1]), None);
-        assert_eq!(parse(&mut [5, 1]).unwrap_err(), FrameError { ty: 0, seq: 0 });
+        assert_eq!(
+            parse(&mut [5, 1]).unwrap_err(),
+            FrameError { ty: 0, seq: 0 }
+        );
         let mut short = [0u8; 8];
         let n = cobs_encode(&[9, 3, 1], &mut short).unwrap();
-        assert_eq!(parse(&mut short[..n]).unwrap_err(), FrameError { ty: 9, seq: 3 }, "3 bytes: no room for a CRC");
-        assert_eq!(build(1, 0, &[1, 2], &mut [0; 3]), None, "no room for the frame");
-        assert_eq!(build(1, 0, &[1, 2], &mut [0; 7]), None, "no room for the delimiter");
+        assert_eq!(
+            parse(&mut short[..n]).unwrap_err(),
+            FrameError { ty: 9, seq: 3 },
+            "3 bytes: no room for a CRC"
+        );
+        assert_eq!(
+            build(1, 0, &[1, 2], &mut [0; 3]),
+            None,
+            "no room for the frame"
+        );
+        assert_eq!(
+            build(1, 0, &[1, 2], &mut [0; 7]),
+            None,
+            "no room for the delimiter"
+        );
         assert_eq!(build(1, 0, &[1, 2], &mut [0; 8]), Some(8));
     }
 
@@ -1080,12 +1188,23 @@ mod tests {
 
     #[test]
     fn crc_check_value() {
-        assert_eq!(crc16(b"123456789"), 0x29B1, "CRC-16/CCITT-FALSE's check value");
+        assert_eq!(
+            crc16(b"123456789"),
+            0x29B1,
+            "CRC-16/CCITT-FALSE's check value"
+        );
     }
 
     #[test]
     fn cobs_round_trips() {
-        let cases: [&[u8]; 6] = [&[], &[0], &[0, 0], &[1, 2, 3], &[0x11, 0, 0x22, 0, 0], &[7; 600]];
+        let cases: [&[u8]; 6] = [
+            &[],
+            &[0],
+            &[0, 0],
+            &[1, 2, 3],
+            &[0x11, 0, 0x22, 0, 0],
+            &[7; 600],
+        ];
         for src in cases {
             let mut enc = [0u8; 700];
             let n = cobs_encode(src, &mut enc).unwrap();
@@ -1111,11 +1230,18 @@ mod tests {
         assert_eq!(wire[n - 1], 0, "delimited");
         let mut w = wire;
         let f = parse(&mut w[..n - 1]).unwrap();
-        assert_eq!((f.ty, f.seq, f.payload), (msg::READ, 7, &[2u8, 11, 0, 0, 0, 64][..]));
+        assert_eq!(
+            (f.ty, f.seq, f.payload),
+            (msg::READ, 7, &[2u8, 11, 0, 0, 0, 64][..])
+        );
         let mut bad = wire;
         bad[3] ^= 0x40;
         let e = parse(&mut bad[..n - 1]).unwrap_err();
-        assert_eq!((e.ty, e.seq), (msg::READ, 7), "the damage is past the type and seq");
+        assert_eq!(
+            (e.ty, e.seq),
+            (msg::READ, 7),
+            "the damage is past the type and seq"
+        );
         assert!(build(1, 0, &[0; MAX_PAYLOAD + 1], &mut wire).is_none());
         let n = build(1, 0, &[0; MAX_PAYLOAD], &mut wire).unwrap();
         assert!(n <= MAX_WIRE);
@@ -1125,11 +1251,17 @@ mod tests {
     #[test]
     fn ssb_write_payloads() {
         let b = ssb::begin(15_832, &[7; 32]);
-        assert_eq!((b[0], &b[1..5], b[5], b.len()), (ssb::BEGIN, &15_832u32.to_le_bytes()[..], 7, 37));
+        assert_eq!(
+            (b[0], &b[1..5], b[5], b.len()),
+            (ssb::BEGIN, &15_832u32.to_le_bytes()[..], 7, 37)
+        );
         let rec = [0x16, 1, 2, 3, 4, 5, 6, 7];
         let mut out = [0u8; 3 + ssb::PROGRAM_MAX];
         assert_eq!(ssb::program(0x0140, &rec, &mut out), 11);
-        assert_eq!(&out[..11], &[ssb::PROGRAM, 0x40, 0x01, 0x16, 1, 2, 3, 4, 5, 6, 7]);
+        assert_eq!(
+            &out[..11],
+            &[ssb::PROGRAM, 0x40, 0x01, 0x16, 1, 2, 3, 4, 5, 6, 7]
+        );
         let mut first = rec;
         first[0] = 0x15;
         assert!(ssb::piece_ok(0, &first, 800));
@@ -1146,7 +1278,14 @@ mod tests {
     /// LINK-20.1: remote PTT's `KEY` payloads encode and decode, framed too; malformed ones don't decode.
     #[test]
     fn remote_ptt_payloads() {
-        for p in [Ptt::On(key::ACTIVE), Ptt::On(0), Ptt::On(1), Ptt::On(2), Ptt::Alive, Ptt::Off] {
+        for p in [
+            Ptt::On(key::ACTIVE),
+            Ptt::On(0),
+            Ptt::On(1),
+            Ptt::On(2),
+            Ptt::Alive,
+            Ptt::Off,
+        ] {
             let mut b = [0u8; 3];
             let n = p.encode(&mut b);
             assert_eq!(Ptt::decode(&b[..n]), Some(p));
@@ -1159,7 +1298,14 @@ mod tests {
         let mut b = [0u8; 3];
         Ptt::On(key::ACTIVE).encode(&mut b);
         assert_eq!(b, [0x80, 1, 0xFF], "the bytes Appendix G gives");
-        for bad in [&[][..], &[0x80], &[0x80, 1], &[0x80, 1, 3], &[0x80, 7], &[0x10, 1, 0]] {
+        for bad in [
+            &[][..],
+            &[0x80],
+            &[0x80, 1],
+            &[0x80, 1, 3],
+            &[0x80, 7],
+            &[0x10, 1, 0],
+        ] {
             assert_eq!(Ptt::decode(bad), None, "{bad:?}");
         }
     }

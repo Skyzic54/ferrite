@@ -48,7 +48,11 @@ pub(crate) fn save_fb(fb: &FrameBuffer, path: &Path, scale: u32) {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     ferrite_sim::parts::from_args(&args); // decision 335: --parts DIR, --no-parts
-    let arg = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1));
+    let arg = |name: &str| {
+        args.iter()
+            .position(|a| a == name)
+            .and_then(|i| args.get(i + 1))
+    };
     if let Some(secs) = arg("--term-headless").and_then(|s| s.parse::<u64>().ok()) {
         // No window: the radio and its cable only, for scripted terminal checks (`--term-tcp PORT` for TCP).
         let tcp = arg("--term-tcp").and_then(|s| s.parse::<u16>().ok());
@@ -58,7 +62,11 @@ fn main() {
         let mut sim = match arg("--flash") {
             Some(f) => {
                 let img = std::fs::read(f).expect("the flash image");
-                ferrite_sim::simcore::SimCore::with_flash(1, false, ferrite_sim::simcore::Stored::Image(img))
+                ferrite_sim::simcore::SimCore::with_flash(
+                    1,
+                    false,
+                    ferrite_sim::simcore::Stored::Image(img),
+                )
             }
             None => ferrite_sim::simcore::SimCore::new(1, false),
         };
@@ -85,7 +93,9 @@ fn main() {
         .expect("a cable");
         println!("{}", cable.describe());
         // `--bt-tcp PORT`: Bluetooth's serial side on a second TCP port (a phone's link or terminal).
-        let mut bt = arg("--bt-tcp").and_then(|s| s.parse::<u16>().ok()).map(|p| termport::Port::tcp_bt(p).expect("a Bluetooth port"));
+        let mut bt = arg("--bt-tcp")
+            .and_then(|s| s.parse::<u16>().ok())
+            .map(|p| termport::Port::tcp_bt(p).expect("a Bluetooth port"));
         if let Some(b) = &bt {
             println!("{}", b.describe());
         }
@@ -102,29 +112,78 @@ fn main() {
     }
     if args.iter().any(|a| a == "--window") {
         // The window: a whole scale (default 1); resizing snaps to whole scales.
-        let scale = arg("--scale").and_then(|s| s.parse::<usize>().ok()).unwrap_or(1);
+        let scale = arg("--scale")
+            .and_then(|s| s.parse::<usize>().ok())
+            .unwrap_or(1);
         let bus = arg("--bus-mbps").and_then(|s| s.parse().ok());
         let tcp = arg("--term-tcp").and_then(|s| s.parse::<u16>().ok());
-        window::run(scale, bus, args.iter().any(|a| a == "--owner-card"), tcp, args.iter().any(|a| a == "--fresh"));
+        window::run(
+            scale,
+            bus,
+            args.iter().any(|a| a == "--owner-card"),
+            tcp,
+            args.iter().any(|a| a == "--fresh"),
+        );
         return;
     }
     let scale = arg("--scale").and_then(|s| s.parse().ok()).unwrap_or(1);
 
     let checks = [
-        Check { label: "MCU", value: "AT32F403A", state: State::Ok },
-        Check { label: "SPI flash", value: "4 MB", state: State::Ok },
-        Check { label: "BK4829 VHF", value: "0x4829", state: State::Ok },
-        Check { label: "BK4829 UHF", value: "0x4829", state: State::Ok },
-        Check { label: "SI4732", value: "not tested", state: State::Off },
-        Check { label: "Calibration", value: "", state: State::Pending },
+        Check {
+            label: "MCU",
+            value: "AT32F403A",
+            state: State::Ok,
+        },
+        Check {
+            label: "SPI flash",
+            value: "4 MB",
+            state: State::Ok,
+        },
+        Check {
+            label: "BK4829 VHF",
+            value: "0x4829",
+            state: State::Ok,
+        },
+        Check {
+            label: "BK4829 UHF",
+            value: "0x4829",
+            state: State::Ok,
+        },
+        Check {
+            label: "SI4732",
+            value: "not tested",
+            state: State::Off,
+        },
+        Check {
+            label: "Calibration",
+            value: "",
+            state: State::Pending,
+        },
     ];
-    let info = BootInfo { version: VERSION, callsign: Some(b"VA7FER"), line: Some(b"VA7FER"), owner: None, checks: &checks, note: None };
+    let info = BootInfo {
+        version: VERSION,
+        callsign: Some(b"VA7FER"),
+        line: Some(b"VA7FER"),
+        owner: None,
+        checks: &checks,
+        note: None,
+    };
     let mut fb = FrameBuffer::new();
     boot::draw(&mut fb, &info);
     save(&fb, "boot", scale);
     let mut failed = checks;
-    failed[1] = Check { label: "SPI flash", value: "no answer", state: State::Fail };
-    boot::draw(&mut fb, &BootInfo { checks: &failed, ..info });
+    failed[1] = Check {
+        label: "SPI flash",
+        value: "no answer",
+        state: State::Fail,
+    };
+    boot::draw(
+        &mut fb,
+        &BootInfo {
+            checks: &failed,
+            ..info
+        },
+    );
     save(&fb, "boot-failed", scale);
     // The owner card (MENU 0 7 3 3, BootC mock-up): the sample settings with the sample card on them.
     let mut set = ferrite_app::sample::settings();
@@ -132,7 +191,16 @@ fn main() {
     let mut running = checks;
     running[0..3].iter_mut().for_each(|c| c.state = State::Ok);
     (running[3].state, running[4].state) = (State::Pending, State::Pending);
-    boot::draw(&mut fb, &BootInfo { callsign: set.boot_callsign(), line: set.boot_line(), owner: set.boot_owner(), checks: &running, ..info });
+    boot::draw(
+        &mut fb,
+        &BootInfo {
+            callsign: set.boot_callsign(),
+            line: set.boot_line(),
+            owner: set.boot_owner(),
+            checks: &running,
+            ..info
+        },
+    );
     save(&fb, "boot-owner", scale);
 
     // The app, as in the window: keys pressed at simulated times, the fake radio stepped to match.
@@ -174,8 +242,15 @@ fn main() {
     let mut px = vec![0u32; face.w * face.h];
     let side1 = face.find(Key::Side(1)).into_iter().collect::<Vec<_>>();
     face.draw(&mut px, &side1, 0, true, false, 2);
-    face.put_screen(&mut px, 2, |x, y| ferrite_sim::simcore::rgb565_to_rgb(fb.at(x, y)));
-    ferrite_sim::save_rgb(&px, face.w, face.h, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/sim/radio.png"));
+    face.put_screen(&mut px, 2, |x, y| {
+        ferrite_sim::simcore::rgb565_to_rgb(fb.at(x, y))
+    });
+    ferrite_sim::save_rgb(
+        &px,
+        face.w,
+        face.h,
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/sim/radio.png"),
+    );
     press(&mut app, Key::Slot, 800, &mut t); // hold SLOT: edit in place
     press(&mut app, Key::Right, 100, &mut t);
     press(&mut app, Key::Right, 100, &mut t);
@@ -256,7 +331,11 @@ fn main() {
     save(&fb, "save-channel", scale);
     tap(&mut app, &mut t, &[Down, Down, Menu, D(4), D(4)]); // its name: text entry, "H"
     t += 1100;
-    tap(&mut app, &mut t, &[Star, D(4), D(4), D(4), D(5), D(5), D(5)]);
+    tap(
+        &mut app,
+        &mut t,
+        &[Star, D(4), D(4), D(4), D(5), D(5), D(5)],
+    );
     run(&mut app, &mut fb, t, &mut t);
     save(&fb, "text", scale);
     press(&mut app, Exit, 800, &mut t);
@@ -307,8 +386,17 @@ fn main() {
         let states = [
             base,
             SlotCfg { tx_tone: 0, ..base },
-            SlotCfg { tx_tone: 0, offset: 0, ..base },
-            SlotCfg { tx_tone: DCS_FLAG | 0o023, reverse: true, power: 2, ..base },
+            SlotCfg {
+                tx_tone: 0,
+                offset: 0,
+                ..base
+            },
+            SlotCfg {
+                tx_tone: DCS_FLAG | 0o023,
+                reverse: true,
+                power: 2,
+                ..base
+            },
         ];
         let (cw, ch) = (W as usize, 148usize);
         let mut strip = vec![0u8; cw * 4 * ch * 3];
@@ -326,15 +414,26 @@ fn main() {
             }
         }
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/sim/chips-stable.png");
-        let mut enc = png::Encoder::new(std::fs::File::create(&path).unwrap(), (cw * 4) as u32, ch as u32);
+        let mut enc = png::Encoder::new(
+            std::fs::File::create(&path).unwrap(),
+            (cw * 4) as u32,
+            ch as u32,
+        );
         enc.set_color(png::ColorType::Rgb);
-        enc.write_header().unwrap().write_image_data(&strip).unwrap();
+        enc.write_header()
+            .unwrap()
+            .write_image_data(&strip)
+            .unwrap();
         println!("{}", path.display());
         app.set_vfo_cfg(0, base);
     }
     // Split: RX 446.000, TX 146.520 (cross-band, same relay state: allowed): SPLIT in its slot, the TX frequency
     // in the header.
-    let split = ferrite_app::slot::SlotCfg { split: true, offset: 14_652_000, ..ferrite_app::slot::DEFAULT_CFG };
+    let split = ferrite_app::slot::SlotCfg {
+        split: true,
+        offset: 14_652_000,
+        ..ferrite_app::slot::DEFAULT_CFG
+    };
     app.set_vfo_cfg(0, split);
     app.set_vfo(0, 44_600_000);
     shot!(300, "home-split");
@@ -390,8 +489,8 @@ fn main() {
     shot!(9000, "scan");
     press(&mut app, Key::Side(2), 100, &mut t);
     run(&mut app, &mut fb, t, &mut t); // the radio takes the commands (16 queue at most)
-    // Band scope: hold 1 with the waterfall row on, the trigger line at 3 (hold 3), the marker moved onto the
-    // strong carrier; then SIDE1 listens to it.
+                                       // Band scope: hold 1 with the waterfall row on, the trigger line at 3 (hold 3), the marker moved onto the
+                                       // strong carrier; then SIDE1 listens to it.
     app.settings_mut().scope_wf = true;
     press(&mut app, Key::Digit(1), 800, &mut t);
     run(&mut app, &mut fb, t, &mut t);
@@ -455,7 +554,10 @@ fn main() {
     app.key_up(Key::Ptt(1), t, &store);
     home(&mut app, &mut t);
     let cfg = ferrite_app::slot::DEFAULT_CFG;
-    app.set_channel_rec(1, ferrite_app::chan::channel(140, 1, 14_694_000, "Mount Seymour RP", cfg));
+    app.set_channel_rec(
+        1,
+        ferrite_app::chan::channel(140, 1, 14_694_000, "Mount Seymour RP", cfg),
+    );
     shot!(300, "home-ch-long");
     app.set_channel_rec(1, ferrite_app::chan::channel(141, 1, 14_652_000, "", cfg));
     shot!(300, "home-ch-noname");
@@ -468,42 +570,183 @@ fn main() {
     type Shot<'a> = (&'a str, Dest, &'a [(Key, u32)]);
     let shots: &[Shot] = &[
         ("event-log", Dest::EventLog, &[(Key::Down, 100)]),
-        ("event-detail", Dest::EventLog, &[(Key::Down, 100), (Key::Down, 100), (Key::Menu, 100)]),
-        ("event-detail-pager", Dest::EventLog, &[(Key::Down, 100), (Key::Menu, 100)]),
+        (
+            "event-detail",
+            Dest::EventLog,
+            &[(Key::Down, 100), (Key::Down, 100), (Key::Menu, 100)],
+        ),
+        (
+            "event-detail-pager",
+            Dest::EventLog,
+            &[(Key::Down, 100), (Key::Menu, 100)],
+        ),
         ("event-log-options", Dest::EventLog, &[(Key::Menu, 800)]),
         ("aprs-heard", Dest::AprsHeard, &[]),
         ("aprs-station", Dest::AprsHeard, &[(Key::Menu, 100)]),
-        ("aprs-station-waypoint", Dest::AprsHeard, &[(Key::Menu, 100), (Key::Hash, 100)]),
+        (
+            "aprs-station-waypoint",
+            Dest::AprsHeard,
+            &[(Key::Menu, 100), (Key::Hash, 100)],
+        ),
         ("aprs-messages", Dest::AprsMessages, &[]),
         ("aprs-message", Dest::AprsMessages, &[(Key::Menu, 100)]),
         // Predictive compose (TEXT-2 to TEXT-6): the quick list on an empty message, a word with its candidates
         // ("home" after "good" and its short form GD), a short form highlighted (received, QSL).
-        ("aprs-compose-quick", Dest::AprsMessages, &[(Key::Menu, 100), (Key::Menu, 100), (Key::Down, 100), (Key::Down, 100)]),
-        ("aprs-compose", Dest::AprsMessages, &[(Key::Menu, 100), (Key::Menu, 100), (Key::Digit(6), 100), (Key::Digit(6), 100), (Key::Hash, 100), (Key::Digit(6), 100), (Key::Digit(9), 100), (Key::Hash, 100), (Key::Digit(9), 100), (Key::Digit(2), 100), (Key::Digit(9), 100), (Key::Hash, 100), (Key::Digit(4), 100), (Key::Digit(6), 100), (Key::Digit(6), 100), (Key::Digit(3), 100), (Key::Down, 100), (Key::Down, 100)]),
-        ("aprs-compose-short", Dest::AprsMessages, &[(Key::Menu, 100), (Key::Menu, 100), (Key::Digit(7), 100), (Key::Digit(3), 100), (Key::Digit(2), 100), (Key::Digit(3), 100), (Key::Digit(4), 100), (Key::Digit(8), 100), (Key::Digit(3), 100), (Key::Digit(3), 100), (Key::Down, 100)]),
-        ("quick-messages", Dest::QuickMessages, &[(Key::Down, 100), (Key::Down, 100)]),
+        (
+            "aprs-compose-quick",
+            Dest::AprsMessages,
+            &[
+                (Key::Menu, 100),
+                (Key::Menu, 100),
+                (Key::Down, 100),
+                (Key::Down, 100),
+            ],
+        ),
+        (
+            "aprs-compose",
+            Dest::AprsMessages,
+            &[
+                (Key::Menu, 100),
+                (Key::Menu, 100),
+                (Key::Digit(6), 100),
+                (Key::Digit(6), 100),
+                (Key::Hash, 100),
+                (Key::Digit(6), 100),
+                (Key::Digit(9), 100),
+                (Key::Hash, 100),
+                (Key::Digit(9), 100),
+                (Key::Digit(2), 100),
+                (Key::Digit(9), 100),
+                (Key::Hash, 100),
+                (Key::Digit(4), 100),
+                (Key::Digit(6), 100),
+                (Key::Digit(6), 100),
+                (Key::Digit(3), 100),
+                (Key::Down, 100),
+                (Key::Down, 100),
+            ],
+        ),
+        (
+            "aprs-compose-short",
+            Dest::AprsMessages,
+            &[
+                (Key::Menu, 100),
+                (Key::Menu, 100),
+                (Key::Digit(7), 100),
+                (Key::Digit(3), 100),
+                (Key::Digit(2), 100),
+                (Key::Digit(3), 100),
+                (Key::Digit(4), 100),
+                (Key::Digit(8), 100),
+                (Key::Digit(3), 100),
+                (Key::Digit(3), 100),
+                (Key::Down, 100),
+            ],
+        ),
+        (
+            "quick-messages",
+            Dest::QuickMessages,
+            &[(Key::Down, 100), (Key::Down, 100)],
+        ),
         ("browse", Dest::Browse, &[(Key::Down, 100)]),
-        ("browse-zone", Dest::Browse, &[(Key::Down, 100), (Key::Menu, 100), (Key::Down, 100)]),
-        ("browse-all", Dest::Browse, &[(Key::Up, 100), (Key::Up, 100), (Key::Up, 100), (Key::Up, 100), (Key::Up, 100), (Key::Up, 100), (Key::Up, 100), (Key::Menu, 100)]),
-        ("browse-nearby", Dest::Browse, &[(Key::Up, 100), (Key::Menu, 100)]),
-        ("browse-recent", Dest::Browse, &[(Key::Up, 100), (Key::Up, 100), (Key::Menu, 100)]),
-        ("browse-actions", Dest::Browse, &[(Key::Down, 100), (Key::Menu, 100), (Key::Down, 100), (Key::Menu, 100)]),
-        ("browse-delete", Dest::Browse, &[(Key::Down, 100), (Key::Menu, 100), (Key::Down, 100), (Key::Menu, 100), (Key::Up, 100), (Key::Menu, 100)]),
+        (
+            "browse-zone",
+            Dest::Browse,
+            &[(Key::Down, 100), (Key::Menu, 100), (Key::Down, 100)],
+        ),
+        (
+            "browse-all",
+            Dest::Browse,
+            &[
+                (Key::Up, 100),
+                (Key::Up, 100),
+                (Key::Up, 100),
+                (Key::Up, 100),
+                (Key::Up, 100),
+                (Key::Up, 100),
+                (Key::Up, 100),
+                (Key::Menu, 100),
+            ],
+        ),
+        (
+            "browse-nearby",
+            Dest::Browse,
+            &[(Key::Up, 100), (Key::Menu, 100)],
+        ),
+        (
+            "browse-recent",
+            Dest::Browse,
+            &[(Key::Up, 100), (Key::Up, 100), (Key::Menu, 100)],
+        ),
+        (
+            "browse-actions",
+            Dest::Browse,
+            &[
+                (Key::Down, 100),
+                (Key::Menu, 100),
+                (Key::Down, 100),
+                (Key::Menu, 100),
+            ],
+        ),
+        (
+            "browse-delete",
+            Dest::Browse,
+            &[
+                (Key::Down, 100),
+                (Key::Menu, 100),
+                (Key::Down, 100),
+                (Key::Menu, 100),
+                (Key::Up, 100),
+                (Key::Menu, 100),
+            ],
+        ),
         ("zones", Dest::Zones, &[(Key::Down, 100)]),
-        ("zone-edit", Dest::Zones, &[(Key::Down, 100), (Key::Slot, 100), (Key::Down, 100), (Key::Down, 100), (Key::Down, 100), (Key::Down, 100)]),
-        ("zone-delete", Dest::Zones, &[(Key::Down, 100), (Key::Down, 100), (Key::Star, 100)]),
+        (
+            "zone-edit",
+            Dest::Zones,
+            &[
+                (Key::Down, 100),
+                (Key::Slot, 100),
+                (Key::Down, 100),
+                (Key::Down, 100),
+                (Key::Down, 100),
+                (Key::Down, 100),
+            ],
+        ),
+        (
+            "zone-delete",
+            Dest::Zones,
+            &[(Key::Down, 100), (Key::Down, 100), (Key::Star, 100)],
+        ),
         ("range-presets", Dest::RangePresets, &[(Key::Down, 100)]),
-        ("range-preset", Dest::RangePresets, &[(Key::Down, 100), (Key::Down, 100), (Key::Menu, 100), (Key::Down, 100)]),
+        (
+            "range-preset",
+            Dest::RangePresets,
+            &[
+                (Key::Down, 100),
+                (Key::Down, 100),
+                (Key::Menu, 100),
+                (Key::Down, 100),
+            ],
+        ),
         ("skip-list", Dest::SkipList, &[]),
         ("hf-recent", Dest::HfRecent, &[]),
         ("decode-acars", Dest::Decode, &[]),
         ("decode-pocsag-page", Dest::Decode, &[(Key::Right, 100)]),
-        ("decode-sstv-page", Dest::Decode, &[(Key::Right, 100), (Key::Right, 100)]),
+        (
+            "decode-sstv-page",
+            Dest::Decode,
+            &[(Key::Right, 100), (Key::Right, 100)],
+        ),
         ("decode-sondes-page", Dest::Decode, &[(Key::Left, 100)]),
         ("gps-position", Dest::GpsPosition, &[]),
         ("gps-satellites", Dest::GpsPosition, &[(Key::Right, 100)]),
         ("waypoints", Dest::Waypoints, &[(Key::Down, 100)]),
-        ("waypoint-go", Dest::Waypoints, &[(Key::Down, 100), (Key::Menu, 100)]),
+        (
+            "waypoint-go",
+            Dest::Waypoints,
+            &[(Key::Down, 100), (Key::Menu, 100)],
+        ),
     ];
     for &(name, dest, keys) in shots {
         press(&mut app, Key::Exit, 800, &mut t); // home
@@ -521,7 +764,13 @@ fn main() {
     run(&mut app, &mut fb, t + 3500, &mut t);
     app.open(Dest::HfMode);
     run(&mut app, &mut fb, t + 3000, &mut t); // the patch loads
-    for k in [Key::Digit(6), Key::Digit(0), Key::Digit(7), Key::Digit(0), Key::Menu] {
+    for k in [
+        Key::Digit(6),
+        Key::Digit(0),
+        Key::Digit(7),
+        Key::Digit(0),
+        Key::Menu,
+    ] {
         press(&mut app, k, 80, &mut t);
         t += 150;
     }
@@ -541,8 +790,19 @@ fn main() {
     save(&fb, "range-preset-refused", scale);
     // GPS while moving (GPS-17, GPS-19): 46 km/h on a course of 120 degrees; the go-to dial turns course up.
     if let Some(f) = store.fix.get() {
-        store.fix.set(Some(ferrite_app::data::Fix { speed_kmh: 46, heading: 120, ..f }));
-        for &(name, dest, keys) in &[("gps-position-moving", Dest::GpsPosition, &[][..]), ("waypoint-go-moving", Dest::Waypoints, &[(Key::Down, 100), (Key::Menu, 100)][..])] {
+        store.fix.set(Some(ferrite_app::data::Fix {
+            speed_kmh: 46,
+            heading: 120,
+            ..f
+        }));
+        for &(name, dest, keys) in &[
+            ("gps-position-moving", Dest::GpsPosition, &[][..]),
+            (
+                "waypoint-go-moving",
+                Dest::Waypoints,
+                &[(Key::Down, 100), (Key::Menu, 100)][..],
+            ),
+        ] {
             press(&mut app, Key::Exit, 800, &mut t);
             run(&mut app, &mut fb, t + 3500, &mut t);
             app.open(dest);
@@ -566,24 +826,66 @@ fn main() {
 /// `<name>-cyber.png` / `<name>-terminal.png` (and `-amber`, `-teal`, `-ice`, `-purple`, `-pink`, `-white`).
 fn themed(scale: u32) {
     let checks = [
-        Check { label: "MCU", value: "AT32F403A", state: State::Ok },
-        Check { label: "SPI flash", value: "4 MB", state: State::Ok },
-        Check { label: "BK4829 VHF", value: "0x4829", state: State::Ok },
-        Check { label: "BK4829 UHF", value: "0x4829", state: State::Ok },
-        Check { label: "SI4732", value: "not tested", state: State::Off },
-        Check { label: "Calibration", value: "", state: State::Pending },
+        Check {
+            label: "MCU",
+            value: "AT32F403A",
+            state: State::Ok,
+        },
+        Check {
+            label: "SPI flash",
+            value: "4 MB",
+            state: State::Ok,
+        },
+        Check {
+            label: "BK4829 VHF",
+            value: "0x4829",
+            state: State::Ok,
+        },
+        Check {
+            label: "BK4829 UHF",
+            value: "0x4829",
+            state: State::Ok,
+        },
+        Check {
+            label: "SI4732",
+            value: "not tested",
+            state: State::Off,
+        },
+        Check {
+            label: "Calibration",
+            value: "",
+            state: State::Pending,
+        },
     ];
     use ferrite_ui::theme::{COLOR, CYBERPUNK, DAYLIGHT, NIGHT_RED};
     let shots = [
-        (NIGHT_RED, 0, "night"), (DAYLIGHT, 0, "day"), (CYBERPUNK, 0, "cyber"), (COLOR, 0, "terminal"), (COLOR, 1, "amber"),
-        (COLOR, 2, "teal"), (COLOR, 3, "ice"), (COLOR, 4, "purple"), (COLOR, 5, "pink"), (COLOR, 6, "white"),
+        (NIGHT_RED, 0, "night"),
+        (DAYLIGHT, 0, "day"),
+        (CYBERPUNK, 0, "cyber"),
+        (COLOR, 0, "terminal"),
+        (COLOR, 1, "amber"),
+        (COLOR, 2, "teal"),
+        (COLOR, 3, "ice"),
+        (COLOR, 4, "purple"),
+        (COLOR, 5, "pink"),
+        (COLOR, 6, "white"),
     ];
     for (theme, color, suffix) in shots {
         let name = |n: &str| format!("{n}-{suffix}");
         let mut fb = FrameBuffer::new();
         ferrite_ui::theme::set(theme);
         ferrite_ui::theme::set_color(color);
-        boot::draw(&mut fb, &BootInfo { version: VERSION, callsign: Some(b"VA7FER"), line: Some(b"VA7FER"), owner: None, checks: &checks, note: None });
+        boot::draw(
+            &mut fb,
+            &BootInfo {
+                version: VERSION,
+                callsign: Some(b"VA7FER"),
+                line: Some(b"VA7FER"),
+                owner: None,
+                checks: &checks,
+                note: None,
+            },
+        );
         save(&fb, &name("boot"), scale);
         let store = fake::store();
         let mut radio = fake::FakeRadio::new();

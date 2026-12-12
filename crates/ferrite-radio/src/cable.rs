@@ -55,7 +55,8 @@ impl Flow {
         if waiting == 0 {
             self.sync = false;
         }
-        if !self.sync && waiting >= Self::XOFF_AT && (!self.held || self.since >= Self::XOFF_AGAIN) {
+        if !self.sync && waiting >= Self::XOFF_AT && (!self.held || self.since >= Self::XOFF_AGAIN)
+        {
             (self.held, self.since) = (true, 0);
             Some(Self::XOFF)
         } else if self.held && waiting <= Self::XON_AT {
@@ -104,12 +105,18 @@ mod tests {
     /// in the middle of a frame going to it. Taken as binary (`ports::Ports::binary`), the link task sends neither.
     #[test]
     fn no_xoff_into_kiss() {
-        let settings = [0xC0u8, 0x01, 30, 0xC0, 0xC0, 0x02, 63, 0xC0, 0xC0, 0x03, 10, 0xC0];
+        let settings = [
+            0xC0u8, 0x01, 30, 0xC0, 0xC0, 0x02, 63, 0xC0, 0xC0, 0x03, 10, 0xC0,
+        ];
         let mut f = Flow::default();
         for &b in settings.iter().cycle().take(64) {
             f.got(b);
         }
-        assert_eq!(f.step(64), Some(Flow::XOFF), "taken as a terminal: the XOFF the KISS client got");
+        assert_eq!(
+            f.step(64),
+            Some(Flow::XOFF),
+            "taken as a terminal: the XOFF the KISS client got"
+        );
         // binary, the link task calls `link` and never `step`: what was held is let go without an XON
         f.link();
         assert_eq!(f.step(0), None, "no XON into it either");
@@ -153,7 +160,10 @@ mod tests {
         let mut t = 0usize;
         while sent < total || waiting > 0 {
             t += 1;
-            assert!(t < 10_000_000, "stuck: sent {sent}, waiting {waiting}, paused {paused}");
+            assert!(
+                t < 10_000_000,
+                "stuck: sent {sent}, waiting {waiting}, paused {paused}"
+            );
             // one byte time on the wire
             if let Some((at, p)) = change {
                 if t >= at {
@@ -204,7 +214,10 @@ mod tests {
             assert!(xoffs > 1, "{late}: {xoffs}");
         }
         let (lost, _) = feed(5_300, 600, 575, true);
-        assert!(lost > 0, "a host later than the room is beyond any threshold");
+        assert!(
+            lost > 0,
+            "a host later than the room is beyond any threshold"
+        );
         // a host that never stops: XOFF keeps coming, every 64 bytes
         let (lost, xoffs) = feed(5_300, 0, 575, false);
         assert!(lost > 0 && xoffs > 50, "{lost} {xoffs}");

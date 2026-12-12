@@ -102,7 +102,11 @@ impl SqCal {
         let (open, close) = (self.open[l], self.close[l]);
         let with_off = |t: &[u8], i: i32| {
             let off = nearest(t, i as usize);
-            if open > off { (open - off, close.wrapping_sub(off)) } else { (open, 0) }
+            if open > off {
+                (open - off, close.wrapping_sub(off))
+            } else {
+                (open, 0)
+            }
         };
         let ((o, c), class) = if f >= 40_000_000 {
             (with_off(&self.uhf, ((mhz - 400) / 10).clamp(0, 12)), 0)
@@ -120,7 +124,11 @@ impl SqCal {
             ((0, 0), 1)
         };
         let n = (self.noise[class] & 0x7F) as u16;
-        let r4f = if (2_602_000..2_611_000).contains(&f) { 0x2322 } else { n << 8 | (n as u8).wrapping_sub(self.hyst) as u16 };
+        let r4f = if (2_602_000..2_611_000).contains(&f) {
+            0x2322
+        } else {
+            n << 8 | (n as u8).wrapping_sub(self.hyst) as u16
+        };
         ((o as u16) << 8 | c as u16, r4f)
     }
 }
@@ -129,7 +137,12 @@ impl SqCal {
 /// programmed entry below it (0 if none). Stock takes 0xFF as it is, so the offset never applies there and the close
 /// threshold is a leftover: both radios' 265-279 MHz (0xF100 entries 13-15) and 95-108 MHz (0xF170 entry 16).
 fn nearest(t: &[u8], i: usize) -> u8 {
-    t[..=i].iter().rev().copied().find(|&v| v != 0xFF).unwrap_or(0)
+    t[..=i]
+        .iter()
+        .rev()
+        .copied()
+        .find(|&v| v != 0xFF)
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -141,14 +154,28 @@ mod tests {
     fn factory() -> SqCal {
         let mut b = [0xFFu8; READ_LEN];
         let at = |b: &mut [u8; READ_LEN], o: usize, v: &[u8]| b[o..o + v.len()].copy_from_slice(v);
-        at(&mut b, 0xC0, &[0x00, 0x59, 0x5B, 0x5D, 0x5F, 0x61, 0x63, 0x65, 0x67, 0x69]);
-        at(&mut b, 0xD0, &[0x00, 0x55, 0x57, 0x59, 0x5B, 0x5D, 0x5F, 0x61, 0x63, 0x65]);
+        at(
+            &mut b,
+            0xC0,
+            &[0x00, 0x59, 0x5B, 0x5D, 0x5F, 0x61, 0x63, 0x65, 0x67, 0x69],
+        );
+        at(
+            &mut b,
+            0xD0,
+            &[0x00, 0x55, 0x57, 0x59, 0x5B, 0x5D, 0x5F, 0x61, 0x63, 0x65],
+        );
         at(&mut b, 0xE0, &[6; 13]);
         at(&mut b, 0xF0, &[9, 9, 8, 7, 6, 5, 2, 0, 0, 0]);
         at(&mut b, 0x100, &[0x0D; 13]);
         at(&mut b, 0x110, &[8, 7, 7, 8, 8, 8, 8, 8, 8, 8]);
         at(&mut b, 0x170, &[0; 16]);
-        at(&mut b, 0x210, &[0x37, 0x46, 0x3E, 0x1F, 0x1F, 0x28, 0x2A, 0x2A, 0x2A, 0x01, 0x08]);
+        at(
+            &mut b,
+            0x210,
+            &[
+                0x37, 0x46, 0x3E, 0x1F, 0x1F, 0x28, 0x2A, 0x2A, 0x2A, 0x01, 0x08,
+            ],
+        );
         SqCal::parse(&b)
     }
 
@@ -163,22 +190,58 @@ mod tests {
         assert_eq!(at(mhz(446), 4), (0x5955, 0x2827));
         assert_eq!(at(mhz(446), 9), (0x635F, 0x2827));
         assert_eq!(at(mhz(446), 1), (0x534F, 0x2827));
-        assert_eq!(at(mhz(146) + 52_000, 4), (0x5854, 0x2A29), "130-180: 0xF0F0[3] = 7");
+        assert_eq!(
+            at(mhz(146) + 52_000, 4),
+            (0x5854, 0x2A29),
+            "130-180: 0xF0F0[3] = 7"
+        );
         assert_eq!(at(mhz(162) + 55_000, 4), (0x5D59, 0x2A29), "0xF0F0[6] = 2");
-        assert_eq!(at(mhz(118) + 95_000, 4), (0x5B51, 0x2A29), "airband: open = close, close - 10");
+        assert_eq!(
+            at(mhz(118) + 95_000, 4),
+            (0x5B51, 0x2A29),
+            "airband: open = close, close - 10"
+        );
         assert_eq!(at(mhz(50), 4), (0x5F5B, 0x2A29), "15-100: offset 0");
         assert_eq!(at(mhz(222), 4), (0x524E, 0x2A29), "200-300: 0xF100[4] = 13");
-        assert_eq!(at(mhz(290), 4), (0x5854, 0x2A29), "280-299 read on into 0xF110");
+        assert_eq!(
+            at(mhz(290), 4),
+            (0x5854, 0x2A29),
+            "280-299 read on into 0xF110"
+        );
         assert_eq!(at(mhz(355), 4), (0x5854, 0x2A29), "300-400: 0xF110[1]");
-        assert_eq!(at(mhz(190), 4), (0x5F5B, 0x2A29), "180-200: the 175 MHz entry (0), not stock's always open");
-        assert_eq!(at(mhz(104), 4), (0x5F5B, 0x2A29), "100-108: the nearest programmed entry, not always open");
-        assert_eq!(at(mhz(97), 4), (0x5F5B, 0x2A29), "95-100: 0xF170[16] is 0xFF: the 90 MHz entry");
-        assert_eq!(at(mhz(270), 4), (0x524E, 0x2A29), "265-279: 0xF100[13] is 0xFF: the 260 MHz entry, 13");
-        assert_eq!(at(mhz(26) + 6_500, 4), (0x5F5B, 0x2322), "CB: stock's fixed noise value");
+        assert_eq!(
+            at(mhz(190), 4),
+            (0x5F5B, 0x2A29),
+            "180-200: the 175 MHz entry (0), not stock's always open"
+        );
+        assert_eq!(
+            at(mhz(104), 4),
+            (0x5F5B, 0x2A29),
+            "100-108: the nearest programmed entry, not always open"
+        );
+        assert_eq!(
+            at(mhz(97), 4),
+            (0x5F5B, 0x2A29),
+            "95-100: 0xF170[16] is 0xFF: the 90 MHz entry"
+        );
+        assert_eq!(
+            at(mhz(270), 4),
+            (0x524E, 0x2A29),
+            "265-279: 0xF100[13] is 0xFF: the 260 MHz entry, 13"
+        );
+        assert_eq!(
+            at(mhz(26) + 6_500, 4),
+            (0x5F5B, 0x2322),
+            "CB: stock's fixed noise value"
+        );
         for f in [mhz(146), mhz(446), mhz(118)] {
             assert_eq!(at(f, 0).0 >> 8, 0, "level 0: open threshold 0, always open");
         }
-        assert_eq!(at(mhz(10), 4), (0x0000, 0x2A29), "below 15 MHz: no table, always open");
+        assert_eq!(
+            at(mhz(10), 4),
+            (0x0000, 0x2A29),
+            "below 15 MHz: no table, always open"
+        );
     }
 
     /// SQL-16.4: a blank sector keeps stock's compiled-in tables.
@@ -186,8 +249,16 @@ mod tests {
     fn blank_sector_uses_stocks_defaults() {
         let c = SqCal::parse(&[0xFF; READ_LEN]);
         assert_eq!(c, SqCal::DEFAULT);
-        assert_eq!(c.regs(mhz(446), 4), (0x5B59, 0x2A28), "open 0x5F - 4, close 0x5D - 4");
-        assert_eq!(c.regs(mhz(190), 4), (0x5D5B, 0x2B29), "180-200: the default 175 MHz offset, 2");
+        assert_eq!(
+            c.regs(mhz(446), 4),
+            (0x5B59, 0x2A28),
+            "open 0x5F - 4, close 0x5D - 4"
+        );
+        assert_eq!(
+            c.regs(mhz(190), 4),
+            (0x5D5B, 0x2B29),
+            "180-200: the default 175 MHz offset, 2"
+        );
         assert_eq!(c.rx_word(mhz(446)), mhz(446), "no trim");
     }
 
@@ -195,15 +266,26 @@ mod tests {
     /// none on both radios (marker 0xFF), none over 20 ppm (TX locks then, CAL-6).
     #[test]
     fn receive_trim() {
-        assert_eq!(factory().rx_word(mhz(146) + 52_000), mhz(146) + 52_000, "both radios: no marker");
+        assert_eq!(
+            factory().rx_word(mhz(146) + 52_000),
+            mhz(146) + 52_000,
+            "both radios: no marker"
+        );
         let mut b = [0x00u8; READ_LEN];
         b[0x21B..0x21E].copy_from_slice(&[0xA0, 0x64, 0x00]); // k = +100
         let c = SqCal::parse(&b);
-        assert_eq!((c.trim(), c.rx_word(mhz(435) + 50_000)), (100, mhz(435) + 50_000 + 100));
+        assert_eq!(
+            (c.trim(), c.rx_word(mhz(435) + 50_000)),
+            (100, mhz(435) + 50_000 + 100)
+        );
         b[0x21C..0x21E].copy_from_slice(&2000i16.to_le_bytes());
         assert_eq!(SqCal::parse(&b).trim(), 0, "46 ppm: invalid, untrimmed");
         b[0xE0] = 0xFF;
         b[0x21C..0x21E].copy_from_slice(&100i16.to_le_bytes());
-        assert_eq!(SqCal::parse(&b).trim(), 0, "a blank sector has none, as stock");
+        assert_eq!(
+            SqCal::parse(&b).trim(),
+            0,
+            "a blank sector has none, as stock"
+        );
     }
 }

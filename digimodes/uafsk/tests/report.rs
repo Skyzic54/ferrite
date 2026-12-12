@@ -8,7 +8,10 @@ use uafsk::Demodulator;
 
 /// A WA8LMF track and Dire Wolf's decode of it, when fetched (else a skip note).
 fn track(name: &str) -> Option<(std::path::PathBuf, std::path::PathBuf)> {
-    Some((testdata_file(&format!("wa8lmf/{name}.wav"))?, testdata_file(&format!("wa8lmf/ref/{name}.atest.txt"))?))
+    Some((
+        testdata_file(&format!("wa8lmf/{name}.wav"))?,
+        testdata_file(&format!("wa8lmf/ref/{name}.atest.txt"))?,
+    ))
 }
 
 fn read_wav(path: &std::path::Path) -> (Vec<i16>, u32) {
@@ -20,7 +23,14 @@ fn read_wav(path: &std::path::Path) -> (Vec<i16>, u32) {
         let body = &d[i + 8..(i + 8 + len).min(d.len())];
         match &d[i..i + 4] {
             b"fmt " => rate = u32::from_le_bytes(body[4..8].try_into().unwrap()),
-            b"data" => data = body.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect(),
+            b"data" => {
+                data = body
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| i16::from_le_bytes(*c))
+                    .collect()
+            }
             _ => {}
         }
         i += 8 + len + (len & 1);
@@ -67,20 +77,26 @@ fn count(frames: &[Vec<u8>]) -> HashMap<&[u8], usize> {
 /// Frames in common (as multisets).
 fn common(a: &[Vec<u8>], b: &[Vec<u8>]) -> usize {
     let (ca, cb) = (count(a), count(b));
-    ca.iter().map(|(k, n)| (*n).min(*cb.get(k).unwrap_or(&0))).sum()
+    ca.iter()
+        .map(|(k, n)| (*n).min(*cb.get(k).unwrap_or(&0)))
+        .sum()
 }
 
 #[test]
 #[ignore]
 fn wa8lmf() {
     use uafsk::demod::Config;
-    println!("\nWA8LMF TNC Test CD: frames with a correct CRC (in brackets: also decoded by Dire Wolf)");
+    println!(
+        "\nWA8LMF TNC Test CD: frames with a correct CRC (in brackets: also decoded by Dire Wolf)"
+    );
     print!("{:32}", "");
     let mut tracks = Vec::new();
     for t in ["track01", "track02"] {
         for suffix in ["_9600", ""] {
             let name = format!("{t}{suffix}");
-            let Some((wav, atest)) = track(&name) else { return };
+            let Some((wav, atest)) = track(&name) else {
+                return;
+            };
             let (s, rate) = read_wav(&wav);
             let dw = atest_frames(&atest);
             print!("{:>16}", format!("{t} {}k", rate / 1000));
@@ -88,7 +104,12 @@ fn wa8lmf() {
         }
     }
     println!();
-    let names = ["track01_9600", "track01_44100", "track02_9600", "track02_44100"];
+    let names = [
+        "track01_9600",
+        "track01_44100",
+        "track02_9600",
+        "track02_44100",
+    ];
     print!("{:32}", "Dire Wolf atest (E+)");
     for (_, _, dw) in &tracks {
         print!("{:>16}", dw.len());
@@ -107,11 +128,27 @@ fn wa8lmf() {
     }
     type Run = fn(u32, &[i16]) -> Vec<Vec<u8>>;
     let rows: [(&str, &str, Run); 5] = [
-        ("1 slicer, high-pass", "s1", |r, s| run::<1, 1>(Config::new(r), s)),
-        ("3 slicers, high-pass (default)", "default", |r, s| run::<3, 1>(Config::new(r), s)),
-        ("3 slicers, no high-pass", "s3_flat", |r, s| run::<3, 1>(Config { highpass: false, ..Config::new(r) }, s)),
-        ("3 slicers, dual chain", "dual", |r, s| run::<3, 2>(Config::new(r), s)),
-        ("4 slicers (+ raw), high-pass", "s4", |r, s| run::<4, 1>(Config::new(r), s)),
+        ("1 slicer, high-pass", "s1", |r, s| {
+            run::<1, 1>(Config::new(r), s)
+        }),
+        ("3 slicers, high-pass (default)", "default", |r, s| {
+            run::<3, 1>(Config::new(r), s)
+        }),
+        ("3 slicers, no high-pass", "s3_flat", |r, s| {
+            run::<3, 1>(
+                Config {
+                    highpass: false,
+                    ..Config::new(r)
+                },
+                s,
+            )
+        }),
+        ("3 slicers, dual chain", "dual", |r, s| {
+            run::<3, 2>(Config::new(r), s)
+        }),
+        ("4 slicers (+ raw), high-pass", "s4", |r, s| {
+            run::<4, 1>(Config::new(r), s)
+        }),
     ];
     let mut lines = Vec::new();
     for (name, key, f) in rows {
@@ -120,7 +157,10 @@ fn wa8lmf() {
             let got = f(*rate, s);
             print!("{:>16}", format!("{} ({})", got.len(), common(&got, dw)));
             lines.push(format!("RESULT wa8lmf.{n}.{key} {}", got.len()));
-            lines.push(format!("RESULT wa8lmf.{n}.{key}.also_dire_wolf {}", common(&got, dw)));
+            lines.push(format!(
+                "RESULT wa8lmf.{n}.{key}.also_dire_wolf {}",
+                common(&got, dw)
+            ));
         }
         println!();
     }
@@ -138,7 +178,10 @@ fn ax25_ok(f: &[u8]) -> bool {
             Some(a) => a,
             None => return false,
         };
-        if !a[..6].iter().all(|&c| c & 1 == 0 && matches!(c >> 1, b'A'..=b'Z' | b'0'..=b'9' | b' ')) {
+        if !a[..6]
+            .iter()
+            .all(|&c| c & 1 == 0 && matches!(c >> 1, b'A'..=b'Z' | b'0'..=b'9' | b' '))
+        {
             return false;
         }
         n += 1;
@@ -156,7 +199,9 @@ fn ax25_ok(f: &[u8]) -> bool {
 fn extras() {
     use uafsk::demod::Config;
     for name in ["track01_9600", "track02_9600"] {
-        let Some((wav, atest)) = track(name) else { continue };
+        let Some((wav, atest)) = track(name) else {
+            continue;
+        };
         let (s, rate) = read_wav(&wav);
         let dw = atest_frames(&atest);
         let mut d = Box::new(Demodulator::<3>::new(Config::new(rate)));
@@ -176,10 +221,15 @@ fn extras() {
 #[ignore]
 fn carrier_detect() {
     println!("\nCarrier detect, Demodulator<3, 1>:\n");
-    println!("{:<16} {:>8} {:>18} {:>16} {:>14}", "audio", "frames", "busy at decode", "busy in frames", "busy outside");
+    println!(
+        "{:<16} {:>8} {:>18} {:>16} {:>14}",
+        "audio", "frames", "busy at decode", "busy in frames", "busy outside"
+    );
     let mut results = Vec::new();
     for name in ["track01_9600", "track02_9600"] {
-        let Some((wav, atest)) = track(name) else { continue };
+        let Some((wav, atest)) = track(name) else {
+            continue;
+        };
         let (s, rate) = read_wav(&wav);
         let mut d: Demodulator = Demodulator::new(uafsk::demod::Config::new(rate));
         let mut busy = vec![false; s.len()];
@@ -205,18 +255,28 @@ fn carrier_detect() {
         let atest = std::fs::read(&atest).unwrap();
         for line in String::from_utf8_lossy(&atest).lines() {
             // "DECODED[12] 1:23.456 ...": the time the frame ended.
-            let Some(at) = line.find("DECODED[") else { continue };
+            let Some(at) = line.find("DECODED[") else {
+                continue;
+            };
             let t = line[at..].split_whitespace().nth(1).unwrap_or("");
-            let Some((m, sec)) = t.split_once(':') else { continue };
-            let (Ok(m), Ok(sec)) = (m.parse::<f64>(), sec.parse::<f64>()) else { continue };
+            let Some((m, sec)) = t.split_once(':') else {
+                continue;
+            };
+            let (Ok(m), Ok(sec)) = (m.parse::<f64>(), sec.parse::<f64>()) else {
+                continue;
+            };
             let end = ((m * 60.0 + sec) * rate as f64) as usize;
             let start = end.saturating_sub(rate as usize * 3 / 4);
-            near[start.saturating_sub(margin).min(s.len())..(end + margin).min(s.len())].iter_mut().for_each(|v| *v = true);
+            near[start.saturating_sub(margin).min(s.len())..(end + margin).min(s.len())]
+                .iter_mut()
+                .for_each(|v| *v = true);
         }
         for &(end, n, _) in &frames {
             let bits = ((n + 2) * 8 * 103 / 100 + 8) as u64;
             let start = end.saturating_sub((bits * rate as u64 / 1200) as usize);
-            near[start.saturating_sub(margin)..(end + margin).min(s.len())].iter_mut().for_each(|v| *v = true);
+            near[start.saturating_sub(margin)..(end + margin).min(s.len())]
+                .iter_mut()
+                .for_each(|v| *v = true);
         }
         let at_decode = frames.iter().filter(|f| f.2).count();
         let (mut in_busy, mut in_n, mut out_busy, mut out_n) = (0usize, 0usize, 0usize, 0usize);
@@ -253,9 +313,18 @@ fn carrier_detect() {
             pct(in_busy, in_n),
             pct(out_busy, out_n)
         );
-        results.push(format!("RESULT dcd.{name}.busy_at_decode_permille {}", at_decode * 1000 / frames.len().max(1)));
-        results.push(format!("RESULT dcd.{name}.busy_in_frames_permille {}", in_busy * 1000 / in_n.max(1)));
-        results.push(format!("RESULT dcd.{name}.busy_outside_permille {}", out_busy * 1000 / out_n.max(1)));
+        results.push(format!(
+            "RESULT dcd.{name}.busy_at_decode_permille {}",
+            at_decode * 1000 / frames.len().max(1)
+        ));
+        results.push(format!(
+            "RESULT dcd.{name}.busy_in_frames_permille {}",
+            in_busy * 1000 / in_n.max(1)
+        ));
+        results.push(format!(
+            "RESULT dcd.{name}.busy_outside_permille {}",
+            out_busy * 1000 / out_n.max(1)
+        ));
     }
     // Not packets: noise, silence, steady tones, a voice-like sweep.
     let rate = 9600u32;
@@ -268,7 +337,13 @@ fn carrier_detect() {
     };
     let n = rate as usize * 60;
     let noise: Vec<i16> = (0..n).map(|_| ((rnd() - 0.5) * 20000.0) as i16).collect();
-    let tone = |f: f64| -> Vec<i16> { (0..n).map(|i| (8000.0 * (2.0 * std::f64::consts::PI * f * i as f64 / rate as f64).sin()) as i16).collect() };
+    let tone = |f: f64| -> Vec<i16> {
+        (0..n)
+            .map(|i| {
+                (8000.0 * (2.0 * std::f64::consts::PI * f * i as f64 / rate as f64).sin()) as i16
+            })
+            .collect()
+    };
     let sweep: Vec<i16> = (0..n)
         .map(|i| {
             let t = i as f64 / rate as f64;
@@ -276,15 +351,28 @@ fn carrier_detect() {
             (8000.0 * (2.0 * std::f64::consts::PI * f * t + 200.0 * (t * 0.7).sin()).sin()) as i16
         })
         .collect();
-    for (label, audio) in [("noise", noise), ("silence", vec![0; n]), ("1200 Hz", tone(1200.0)), ("2200 Hz", tone(2200.0)), ("1000 Hz", tone(1000.0)), ("sweep", sweep)] {
+    for (label, audio) in [
+        ("noise", noise),
+        ("silence", vec![0; n]),
+        ("1200 Hz", tone(1200.0)),
+        ("2200 Hz", tone(2200.0)),
+        ("1000 Hz", tone(1000.0)),
+        ("sweep", sweep),
+    ] {
         let mut d: Demodulator = Demodulator::new(uafsk::demod::Config::new(rate));
-        let busy = audio.iter().filter(|&&x| {
-            d.push(x, |_| {});
-            d.busy()
-        }).count();
+        let busy = audio
+            .iter()
+            .filter(|&&x| {
+                d.push(x, |_| {});
+                d.busy()
+            })
+            .count();
         let pm = busy * 1000 / audio.len();
         println!("{label:<16} busy {:>5.1}%", pm as f64 / 10.0);
-        results.push(format!("RESULT dcd.{}.busy_permille {pm}", label.replace(' ', "_")));
+        results.push(format!(
+            "RESULT dcd.{}.busy_permille {pm}",
+            label.replace(' ', "_")
+        ));
     }
     println!();
     for r in results {
@@ -301,13 +389,29 @@ fn carrier_detect() {
 fn recordings() {
     use uafsk::demod::Config;
     // the recordings' references: only the private test data has them
-    let Some(refs) = testdata_private_file("aprs/ref") else { return };
+    let Some(refs) = testdata_private_file("aprs/ref") else {
+        return;
+    };
     let dir = refs.parent().unwrap().to_path_buf();
-    let mut wavs: Vec<_> = std::fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
-    wavs.retain(|p| p.extension().is_some_and(|e| e == "wav") && dir.join("ref").join(format!("{}.atest.txt", p.file_stem().unwrap().to_string_lossy())).exists());
+    let mut wavs: Vec<_> = std::fs::read_dir(&dir)
+        .map(|d| d.flatten().map(|e| e.path()).collect())
+        .unwrap_or_default();
+    wavs.retain(|p| {
+        p.extension().is_some_and(|e| e == "wav")
+            && dir
+                .join("ref")
+                .join(format!(
+                    "{}.atest.txt",
+                    p.file_stem().unwrap().to_string_lossy()
+                ))
+                .exists()
+    });
     wavs.sort();
     if wavs.is_empty() {
-        println!("no recordings with a Dire Wolf reference in {}", dir.display());
+        println!(
+            "no recordings with a Dire Wolf reference in {}",
+            dir.display()
+        );
         return;
     }
     fn run<const S: usize, const C: usize>(cfg: Config, s: &[i16]) -> Vec<Vec<u8>> {
@@ -320,16 +424,29 @@ fn recordings() {
     }
     type Run = fn(u32, &[i16]) -> Vec<Vec<u8>>;
     let rows: [(&str, &str, Run); 4] = [
-        ("1 slicer, high-pass", "s1", |r, s| run::<1, 1>(Config::new(r), s)),
-        ("3 slicers, high-pass (default)", "default", |r, s| run::<3, 1>(Config::new(r), s)),
-        ("3 slicers, dual chain", "dual", |r, s| run::<3, 2>(Config::new(r), s)),
-        ("4 slicers (+ raw), high-pass", "s4", |r, s| run::<4, 1>(Config::new(r), s)),
+        ("1 slicer, high-pass", "s1", |r, s| {
+            run::<1, 1>(Config::new(r), s)
+        }),
+        ("3 slicers, high-pass (default)", "default", |r, s| {
+            run::<3, 1>(Config::new(r), s)
+        }),
+        ("3 slicers, dual chain", "dual", |r, s| {
+            run::<3, 2>(Config::new(r), s)
+        }),
+        ("4 slicers (+ raw), high-pass", "s4", |r, s| {
+            run::<4, 1>(Config::new(r), s)
+        }),
     ];
     for w in &wavs {
         let stem = w.file_stem().unwrap().to_string_lossy().to_string();
         let (s, rate) = read_wav(w);
         let dw = atest_frames(&dir.join("ref").join(format!("{stem}.atest.txt")));
-        println!("\n{stem}: {:.0} min at {} Hz; Dire Wolf atest: {} frames", s.len() as f64 / rate as f64 / 60.0, rate, dw.len());
+        println!(
+            "\n{stem}: {:.0} min at {} Hz; Dire Wolf atest: {} frames",
+            s.len() as f64 / rate as f64 / 60.0,
+            rate,
+            dw.len()
+        );
         println!("RESULT aprs.{stem}.dire_wolf {}", dw.len());
         for (name, key, f) in rows {
             let got = f(rate, &s);
@@ -340,11 +457,21 @@ fn recordings() {
             // UAFSK_MISSED=1: one line per Dire Wolf frame, 1 when the default decoded it too (for analysis).
             if key == "default" && std::env::var("UAFSK_MISSED").is_ok() {
                 let mut have = count(&got);
-                let marks: Vec<String> = dw.iter().map(|f| match have.get_mut(f.as_slice()) {
-                    Some(n) if *n > 0 => { *n -= 1; "1".into() }
-                    _ => "0".into(),
-                }).collect();
-                std::fs::write(dir.join("ref").join(format!("{stem}.ours.txt")), marks.join("\n")).unwrap();
+                let marks: Vec<String> = dw
+                    .iter()
+                    .map(|f| match have.get_mut(f.as_slice()) {
+                        Some(n) if *n > 0 => {
+                            *n -= 1;
+                            "1".into()
+                        }
+                        _ => "0".into(),
+                    })
+                    .collect();
+                std::fs::write(
+                    dir.join("ref").join(format!("{stem}.ours.txt")),
+                    marks.join("\n"),
+                )
+                .unwrap();
             }
         }
     }
@@ -376,9 +503,13 @@ fn recordings_crc() {
         }
         !c
     }
-    let Some(refs) = testdata_private_file("aprs/ref") else { return };
+    let Some(refs) = testdata_private_file("aprs/ref") else {
+        return;
+    };
     let dir = refs.parent().unwrap().to_path_buf();
-    let mut wavs: Vec<_> = std::fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+    let mut wavs: Vec<_> = std::fs::read_dir(&dir)
+        .map(|d| d.flatten().map(|e| e.path()).collect())
+        .unwrap_or_default();
     wavs.retain(|p| p.extension().is_some_and(|e| e == "wav"));
     wavs.sort();
     for w in &wavs {
@@ -396,7 +527,9 @@ fn recordings_crc() {
                 let bit = (mark == last[i]) as u8;
                 last[i] = mark;
                 let df = &mut dfs[i];
-                let got = df.push_soft(bit, margin.unsigned_abs()).map(|(f, fcs)| (f.to_vec(), fcs));
+                let got = df
+                    .push_soft(bit, margin.unsigned_abs())
+                    .map(|(f, fcs)| (f.to_vec(), fcs));
                 if let Some((frame, fcs)) = got {
                     let frame = &frame[..];
                     n += 1;
@@ -412,7 +545,10 @@ fn recordings_crc() {
         }
         println!("{}: {n} frames from the 3 slicers ({repaired} repaired); {bad_crc} with an FCS that doesn't match an independent CRC; {bad_addr} failing the AX.25 address check",
             w.file_name().unwrap().to_string_lossy());
-        println!("RESULT aprs_crc.{} {n} {bad_crc} {bad_addr} {repaired}", w.file_stem().unwrap().to_string_lossy());
+        println!(
+            "RESULT aprs_crc.{} {n} {bad_crc} {bad_addr} {repaired}",
+            w.file_stem().unwrap().to_string_lossy()
+        );
         assert_eq!(bad_crc, 0, "a frame passed the deframer with a wrong FCS");
     }
 }

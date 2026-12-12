@@ -13,20 +13,29 @@ fn line(t: &T, head: &str) -> String {
     let (s, dev) = (store(), Device::default());
     let mut l = crate::term::cmd::Line::new();
     (0..)
-        .map_while(|i| crate::uistate::line(&t.app, &s, &dev, &t.live, i, &mut l).then(|| String::from_utf8_lossy(l.as_bytes()).into_owned()))
+        .map_while(|i| {
+            crate::uistate::line(&t.app, &s, &dev, &t.live, i, &mut l)
+                .then(|| String::from_utf8_lossy(l.as_bytes()).into_owned())
+        })
         .find(|l| l.starts_with(head))
         .unwrap_or_else(|| panic!("no {head} line"))
 }
 
 /// Pixels of `c` in the box.
 fn px(fb: &FrameBuffer, x: i32, y: i32, w: i32, h: i32, c: u16) -> usize {
-    (x..x + w).flat_map(|px| (y..y + h).map(move |py| (px, py))).filter(|&(px, py)| fb.at(px, py) == c).count()
+    (x..x + w)
+        .flat_map(|px| (y..y + h).map(move |py| (px, py)))
+        .filter(|&(px, py)| fb.at(px, py) == c)
+        .count()
 }
 
 /// The toast's two lines.
 fn toast(t: &T) -> (String, String) {
     let x = t.app.toast.as_ref().expect("a toast");
-    (String::from_utf8_lossy(x.head.as_bytes()).into_owned(), String::from_utf8_lossy(x.body.as_bytes()).into_owned())
+    (
+        String::from_utf8_lossy(x.head.as_bytes()).into_owned(),
+        String::from_utf8_lossy(x.body.as_bytes()).into_owned(),
+    )
 }
 
 /// HOME-15.1, WATCH-2.1: a second \* within a second of the one that muted turns the slot off: the off mask goes to the Radio task, the watch set loses it
@@ -39,22 +48,46 @@ fn star_turns_a_slot_off_and_on() {
     t.tap(Key::Slot); // B active
     t.tap(Key::Side(1)); // monitor latched on B
     t.tap(Key::Star);
-    assert_eq!(toast(&t), ("Slot B muted".into(), "* unmutes, ** off".into()));
+    assert_eq!(
+        toast(&t),
+        ("Slot B muted".into(), "* unmutes, ** off".into())
+    );
     t.cmds();
     t.tap(Key::Star);
     let c = t.cmds();
-    assert!(c.contains(&RadioCmd::SlotOff(0b010)) && c.contains(&RadioCmd::Mute(0)), "{c:?}");
-    assert!(c.contains(&RadioCmd::Watch(0b001)), "B out of the watch: {c:?}");
-    assert!(c.contains(&RadioCmd::Monitor { slot: 1, on: false }), "{c:?}");
-    assert_eq!(toast(&t), ("Slot B off".into(), "* turns it back on".into()));
+    assert!(
+        c.contains(&RadioCmd::SlotOff(0b010)) && c.contains(&RadioCmd::Mute(0)),
+        "{c:?}"
+    );
+    assert!(
+        c.contains(&RadioCmd::Watch(0b001)),
+        "B out of the watch: {c:?}"
+    );
+    assert!(
+        c.contains(&RadioCmd::Monitor { slot: 1, on: false }),
+        "{c:?}"
+    );
+    assert_eq!(
+        toast(&t),
+        ("Slot B off".into(), "* turns it back on".into())
+    );
     assert_eq!(t.app.state(1, &t.live), ("Off", SUB));
     t.live.slots[1].squelch_open = true;
     t.wait(100);
     assert_eq!(t.app.state(1, &t.live).0, "Off", "whatever it would hear");
-    assert!(line(&t, "card B").contains("state=\"Off\""), "{}", line(&t, "card B"));
+    assert!(
+        line(&t, "card B").contains("state=\"Off\""),
+        "{}",
+        line(&t, "card B")
+    );
     t.tap(Key::Star);
     let c = t.cmds();
-    assert!(c.contains(&RadioCmd::SlotOff(0)) && c.contains(&RadioCmd::Mute(0)) && c.contains(&RadioCmd::Watch(0b011)), "{c:?}");
+    assert!(
+        c.contains(&RadioCmd::SlotOff(0))
+            && c.contains(&RadioCmd::Mute(0))
+            && c.contains(&RadioCmd::Watch(0b011)),
+        "{c:?}"
+    );
     assert_eq!(toast(&t).0, "Slot B on");
     assert_eq!(t.app.state(1, &t.live).0, "RX");
 }
@@ -84,7 +117,11 @@ fn aprs_slot_is_never_off() {
         t.tap(Key::Star);
         assert_eq!(t.app.off, 0);
     }
-    assert_ne!(t.app.mute & 0b100 != 0, muted, "three presses: flipped three times");
+    assert_ne!(
+        t.app.mute & 0b100 != 0,
+        muted,
+        "three presses: flipped three times"
+    );
 }
 
 /// HOME-15.1: C turned off, then APRS mode takes it: it is on again (the APRS slot is never off).
@@ -108,7 +145,8 @@ fn aprs_mode_turns_c_back_on() {
 fn off_slot_refuses_ptt_scan_and_monitor() {
     let mut t = T::new();
     t.app.radio.tx_built = true;
-    t.app.set_region(Some(ferrite_core::txplan::Region::Us), false);
+    t.app
+        .set_region(Some(ferrite_core::txplan::Region::Us), false);
     t.tap(Key::Star);
     t.tap(Key::Star);
     t.wait(3500);
@@ -116,12 +154,28 @@ fn off_slot_refuses_ptt_scan_and_monitor() {
     for k in [Key::PTT, Key::Side(2), Key::Side(1)] {
         t.tap(k);
         let c = t.cmds();
-        assert!(!c.iter().any(|c| matches!(c, RadioCmd::Transmit { .. } | RadioCmd::Scan { .. } | RadioCmd::ScanChans { .. } | RadioCmd::Monitor { .. })), "{k:?}: {c:?}");
-        assert_eq!(toast(&t), ("Slot A is off".into(), "* turns it back on".into()), "{k:?}");
+        assert!(
+            !c.iter().any(|c| matches!(
+                c,
+                RadioCmd::Transmit { .. }
+                    | RadioCmd::Scan { .. }
+                    | RadioCmd::ScanChans { .. }
+                    | RadioCmd::Monitor { .. }
+            )),
+            "{k:?}: {c:?}"
+        );
+        assert_eq!(
+            toast(&t),
+            ("Slot A is off".into(), "* turns it back on".into()),
+            "{k:?}"
+        );
         assert_eq!(t.app.screen(), Screen::Home);
     }
     t.tap(Key::Ptt(PTT_B));
-    assert!(t.cmds().contains(&RadioCmd::Transmit { slot: 1, on: true }), "PTT B keys B");
+    assert!(
+        t.cmds().contains(&RadioCmd::Transmit { slot: 1, on: true }),
+        "PTT B keys B"
+    );
 }
 
 /// HOME-15.1: off is RAM only, as the mute: nothing saved changes, and a power cycle starts with every slot on.
@@ -169,9 +223,15 @@ fn off_card_is_powered_down() {
     let side = px(&fb, 6, y + 3, 1, h - 6, DIM) as i32;
     assert!(side > 20 && side < h - 6, "a dashed side: {side}");
     assert!(px(&fb, 90, y + 22, 60, 30, DIM) > 60, "OFF");
-    let hint = (40..200).flat_map(|x| (y + 47..y + 64).map(move |yy| (x, yy))).filter(|&(x, yy)| fb.at(x, yy) != BG).count();
+    let hint = (40..200)
+        .flat_map(|x| (y + 47..y + 64).map(move |yy| (x, yy)))
+        .filter(|&(x, yy)| fb.at(x, yy) != BG)
+        .count();
     assert!(hint > 150, "the hint under it: {hint}");
-    assert!(px(&fb, 190, y + 5, 36, 17, SUB) > 10, "Off at the header's right");
+    assert!(
+        px(&fb, 190, y + 5, 36, 17, SUB) > 10,
+        "Off at the header's right"
+    );
     assert_eq!(fb.at(6, card(1, 1).0 + 40), BLUE, "B's card as before");
     // A active: the large card, the outline blue
     t.tap(Key::Slot);
@@ -188,7 +248,10 @@ fn off_card_is_powered_down() {
     t.tap(Key::Star);
     t.wait(3500);
     t.render(&mut fb);
-    assert!(px(&fb, 8, y + 30, 224, 20, SURFACE) > 1000, "the surface back");
+    assert!(
+        px(&fb, 8, y + 30, 224, 20, SURFACE) > 1000,
+        "the surface back"
+    );
     assert_eq!(fb.at(6, y + 40), BLUE);
 }
 

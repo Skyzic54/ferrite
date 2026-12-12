@@ -30,7 +30,10 @@ impl Pc {
         r
     }
     fn text(&self) -> String {
-        self.0.iter().map(|l| String::from_utf8_lossy(l).into_owned() + "\n").collect()
+        self.0
+            .iter()
+            .map(|l| String::from_utf8_lossy(l).into_owned() + "\n")
+            .collect()
     }
 }
 
@@ -111,7 +114,16 @@ fn compact_form() {
     let n = compact(b"state frame=17 ago=40 dark=0 locked=0", &mut b);
     assert_eq!(&b[..n], b"state dark=0 locked=0");
     let t: Vec<&[u8]> = tokens(b"row 1 \"Tones \\\"x\\\" y\" \"T 100.0\" sel").collect();
-    assert_eq!(t, [&b"row"[..], b"1", b"\"Tones \\\"x\\\" y\"", b"\"T 100.0\"", b"sel"]);
+    assert_eq!(
+        t,
+        [
+            &b"row"[..],
+            b"1",
+            b"\"Tones \\\"x\\\" y\"",
+            b"\"T 100.0\"",
+            b"sel"
+        ]
+    );
     assert_eq!(key(b"meter=15"), Some(&b"meter="[..]));
     assert_eq!(key(b"\"a=b\""), None);
     // the dictionary codes what it can and decodes back exactly
@@ -135,7 +147,9 @@ fn deltas_are_small_and_exact() {
     // the frame counter alone moved: nothing
     let redraw = HOME.replace("frame=17 ago=40", "frame=18 ago=250");
     assert!(ev(&mut t, &redraw, 240).is_none());
-    let moved = HOME.replace("s=\"S1\" meter=1", "s=\"S3\" meter=5").replace("clock=19:06", "clock=19:07");
+    let moved = HOME
+        .replace("s=\"S1\" meter=1", "s=\"S3\" meter=5")
+        .replace("clock=19:06", "clock=19:07");
     let d = ev(&mut t, &moved, 240).unwrap();
     assert!(d.len() <= 25, "{} bytes: {d:?}", d.len());
     pc.take(&d).unwrap();
@@ -145,7 +159,10 @@ fn deltas_are_small_and_exact() {
     sync(&mut t, &mut pc, &moved);
     sync(&mut t, &mut pc, QUICK);
     // the selection moving down a row: two small token updates
-    let down = QUICK.replace("\" sel\nrow 2 \"TX power\" \"Low\"", "\"\nrow 2 \"TX power\" \"Low\" sel");
+    let down = QUICK.replace(
+        "\" sel\nrow 2 \"TX power\" \"Low\"",
+        "\"\nrow 2 \"TX power\" \"Low\" sel",
+    );
     let d = ev(&mut t, &down, 240).unwrap();
     assert!(d.len() < 20, "{d:?}");
     pc.take(&d).unwrap();
@@ -176,7 +193,9 @@ fn loss_and_cuts() {
 /// kept text a line is kept by hash and still sent exactly when it changes.
 #[test]
 fn long_lines_and_full_text() {
-    let long: String = (0..60).map(|i| std::format!("k{i}=\"value {i}\" ")).collect();
+    let long: String = (0..60)
+        .map(|i| std::format!("k{i}=\"value {i}\" "))
+        .collect();
     let mut screen = String::new();
     for i in 0..12 {
         screen += &std::format!("row {i} {long}\n");
@@ -184,8 +203,15 @@ fn long_lines_and_full_text() {
     let (mut t, mut pc) = (Track::new(), Pc::default());
     sync(&mut t, &mut pc, &screen);
     assert!(t.used as usize <= TEXT);
-    assert!(t.rec.iter().any(|r| r.len == NOT_KEPT), "some lines by hash alone");
-    sync(&mut t, &mut pc, &screen.replacen("value 3\"", "value 33\"", 12));
+    assert!(
+        t.rec.iter().any(|r| r.len == NOT_KEPT),
+        "some lines by hash alone"
+    );
+    sync(
+        &mut t,
+        &mut pc,
+        &screen.replacen("value 3\"", "value 33\"", 12),
+    );
     sync(&mut t, &mut pc, &screen.replacen("value 3\"", "v\"", 12));
 }
 
@@ -224,10 +250,20 @@ fn tokens_op_gives_up() {
     assert_eq!(tokens_op(0, &many, &changed, &mut op), None, "130 tokens");
     let mut late = many.clone();
     late[2 * 129] = b'b';
-    assert_eq!(tokens_op(0, &many, &late, &mut op), None, "token 129 changed");
+    assert_eq!(
+        tokens_op(0, &many, &late, &mut op),
+        None,
+        "token 129 changed"
+    );
     let old: Vec<u8> = (0..20).flat_map(|_| *b"x ").collect();
-    let new: Vec<u8> = (0..20).flat_map(|i| std::format!("{:z<20} ", i).into_bytes()).collect();
-    assert_eq!(tokens_op(0, &old, &new, &mut op), None, "20 changes of 20 bytes");
+    let new: Vec<u8> = (0..20)
+        .flat_map(|i| std::format!("{:z<20} ", i).into_bytes())
+        .collect();
+    assert_eq!(
+        tokens_op(0, &old, &new, &mut op),
+        None,
+        "20 changes of 20 bytes"
+    );
     assert!(tokens_op(0, b"a b", b"a c", &mut op).is_some());
 }
 
@@ -249,8 +285,15 @@ fn apply_refuses_bad_events() {
     ] {
         assert_eq!(Pc::default().take(&full(ops)), Err(Resync::Bad), "{why}");
     }
-    assert_eq!(Pc::default().take(&[1, FULL, 0, 0]), Err(Resync::Bad), "header cut short");
-    assert_eq!(Pc::default().take(&full(&[OP_LINE << 6, 1, b'x'])), Err(Resync::Check));
+    assert_eq!(
+        Pc::default().take(&[1, FULL, 0, 0]),
+        Err(Resync::Bad),
+        "header cut short"
+    );
+    assert_eq!(
+        Pc::default().take(&full(&[OP_LINE << 6, 1, b'x'])),
+        Err(Resync::Check)
+    );
     let mut pc = Pc::default();
     let mut ev = full(&[OP_LINE << 6, 1, b'x']);
     ev[1] |= MORE;
@@ -258,6 +301,9 @@ fn apply_refuses_bad_events() {
     assert_eq!(pc.0, [b"x".to_vec()]);
     // A token added to an empty line, by index.
     let mut pc = Pc::default();
-    assert_eq!(pc.take(&[1, FULL | MORE, 0, 0, 1, OP_TOKENS << 6, 2, 1, 1, 1, b'y']), Ok(1));
+    assert_eq!(
+        pc.take(&[1, FULL | MORE, 0, 0, 1, OP_TOKENS << 6, 2, 1, 1, 1, b'y']),
+        Ok(1)
+    );
     assert_eq!(pc.0, [b" y".to_vec()]);
 }

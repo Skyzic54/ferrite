@@ -16,7 +16,14 @@ use super::{modify, rd, wr};
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use ferrite_core::clocktree::{switch_steps, Elapsed, Step, Tree};
 
-#[cfg(not(any(feature = "clock-24", feature = "clock-48", feature = "clock-96", feature = "clock-144", feature = "clock-192", feature = "clock-240")))]
+#[cfg(not(any(
+    feature = "clock-24",
+    feature = "clock-48",
+    feature = "clock-96",
+    feature = "clock-144",
+    feature = "clock-192",
+    feature = "clock-240"
+)))]
 const MULT: u32 = 15;
 #[cfg(feature = "clock-24")]
 const MULT: u32 = 3;
@@ -34,7 +41,11 @@ const MULT: u32 = 30;
 /// The build's speed: 120 MHz, or a `clock-*` bench speed.
 pub const NORMAL: Tree = Tree::new(MULT);
 /// Low Power Mode's speed, 24 MHz (never above the build's).
-pub const LOW: Tree = if ferrite_core::clocktree::LOW.mult < MULT { ferrite_core::clocktree::LOW } else { NORMAL };
+pub const LOW: Tree = if ferrite_core::clocktree::LOW.mult < MULT {
+    ferrite_core::clocktree::LOW
+} else {
+    NORMAL
+};
 /// PWR-26.8, SAT-6: the top clock for a burst of work (satellite passes predicted): 240 MHz, the APBs at /4 so every
 /// peripheral and timer runs as at 120 MHz. A `clock-*` bench build stays at its own speed.
 pub const TOP: Tree = if MULT == 15 { Tree::new(30) } else { NORMAL };
@@ -218,7 +229,10 @@ pub fn set_tree(to: Tree) -> bool {
     let was = crate::restart::step_mark();
     let done = (|| {
         for _ in 0..SAFE_TICK_TRIES {
-            crate::restart::mark(ferrite_core::hangmark::STEP, ferrite_core::hangmark::ui::CLOCK);
+            crate::restart::mark(
+                ferrite_core::hangmark::STEP,
+                ferrite_core::hangmark::ui::CLOCK,
+            );
             let seen = super::time_driver::wait_safe_tick()?; // interrupts on
             if let Some(ok) = cortex_m::interrupt::free(|_| switch(seen, from, to)) {
                 return Some(ok);
@@ -257,17 +271,31 @@ fn switch(seen: u16, from: Tree, to: Tree) -> Option<bool> {
     // then at the new speed: each part counted at its own rate.
     let (mut c1, mut c2) = (c0, c0);
     for s in switch_steps() {
-        crate::restart::mark(ferrite_core::hangmark::STEP, ferrite_core::hangmark::ui::CLOCK_STEP + s as u8);
+        crate::restart::mark(
+            ferrite_core::hangmark::STEP,
+            ferrite_core::hangmark::ui::CLOCK_STEP + s as u8,
+        );
         if !step(s, to) {
             // only SysclkHext, the first register step after AutoStepOn: nothing else changed yet
             modify(CRM_CFG, CRM_CFG_SCLKSEL_MASK, 2);
             let _ = wait_for(|| rd(CRM_CFG) & CRM_CFG_SCLKSTS_MASK == 2 << 2);
             modify(CRM_MISC2, AUTO_STEP, 0);
-            let mut e = Elapsed { carry_ps: CARRY_PS.load(Relaxed) as u64 };
-            let ticks = e.ticks(super::time::cycles().wrapping_sub(c0), from.sysclk(), 0, 0, from.sysclk());
+            let mut e = Elapsed {
+                carry_ps: CARRY_PS.load(Relaxed) as u64,
+            };
+            let ticks = e.ticks(
+                super::time::cycles().wrapping_sub(c0),
+                from.sysclk(),
+                0,
+                0,
+                from.sysclk(),
+            );
             CARRY_PS.store(e.carry_ps as u32, Relaxed);
             super::time_driver::thaw(cnt, ticks, from);
-            STUCK.store((ferrite_core::hangmark::ui::CLOCK_STEP + s as u8) as u32, Relaxed);
+            STUCK.store(
+                (ferrite_core::hangmark::ui::CLOCK_STEP + s as u8) as u32,
+                Relaxed,
+            );
             return Some(false);
         }
         match s {
@@ -281,8 +309,16 @@ fn switch(seen: u16, from: Tree, to: Tree) -> Option<bool> {
     MULT_NOW.store(to.mult, Relaxed);
     retime(to);
     let c3 = super::time::cycles();
-    let mut e = Elapsed { carry_ps: CARRY_PS.load(Relaxed) as u64 };
-    let ticks = e.ticks(c1.wrapping_sub(c0), from.sysclk(), c2.wrapping_sub(c1), c3.wrapping_sub(c2), to.sysclk());
+    let mut e = Elapsed {
+        carry_ps: CARRY_PS.load(Relaxed) as u64,
+    };
+    let ticks = e.ticks(
+        c1.wrapping_sub(c0),
+        from.sysclk(),
+        c2.wrapping_sub(c1),
+        c3.wrapping_sub(c2),
+        to.sysclk(),
+    );
     CARRY_PS.store(e.carry_ps as u32, Relaxed);
     super::time_driver::thaw(cnt, ticks, to);
     let us = c1.wrapping_sub(c0) / from.mhz()
@@ -304,7 +340,10 @@ pub async fn for_audio() {
     AUDIO_WAITING.fetch_add(1, Relaxed);
     crate::chan::TERM_WAKE.signal(()); // the UI task's next turn now
     let t0 = embassy_time::Instant::now();
-    while is_low() && AUDIO_RAISES.load(Relaxed) && t0.elapsed() < embassy_time::Duration::from_millis(AUDIO_WAIT_MS) {
+    while is_low()
+        && AUDIO_RAISES.load(Relaxed)
+        && t0.elapsed() < embassy_time::Duration::from_millis(AUDIO_WAIT_MS)
+    {
         embassy_time::Timer::after_millis(2).await;
     }
     AUDIO_WAITING.fetch_sub(1, Relaxed);
@@ -314,7 +353,11 @@ pub async fn for_audio() {
 /// mid-transfer, as [`set_low`] needs): an audio task waiting in [`for_audio`] gets the build's speed now, not after
 /// the redraw (at 24 MHz 100 ms and more, a packet's flags gone). The governor keeps it (its audio reason).
 pub fn raise_for_audio() {
-    if AUDIO_WAITING.load(Relaxed) != 0 && is_low() && AUDIO_RAISES.load(Relaxed) && !super::audio::busy() {
+    if AUDIO_WAITING.load(Relaxed) != 0
+        && is_low()
+        && AUDIO_RAISES.load(Relaxed)
+        && !super::audio::busy()
+    {
         set_tree(NORMAL);
     }
 }

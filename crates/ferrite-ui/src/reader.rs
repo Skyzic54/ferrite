@@ -39,10 +39,26 @@ fn page(lcd: &mut impl Gfx, big: [&[u8]; 2], small: [&[u8]; 2]) {
     lcd.fill(0, 0, W, crate::panel::H, BG);
     lcd.text4_aligned(W / 2, 64, Align::Center, TITLE, &UI_15B, SUB, BG);
     for (i, s) in big.iter().enumerate() {
-        lcd.text4_aligned(W / 2, 123 + 36 * i as i32, Align::Center, s, &NAME_26, TEXT, BG);
+        lcd.text4_aligned(
+            W / 2,
+            123 + 36 * i as i32,
+            Align::Center,
+            s,
+            &NAME_26,
+            TEXT,
+            BG,
+        );
     }
     for (i, s) in small.iter().enumerate() {
-        lcd.text4_aligned(W / 2, 262 + 22 * i as i32, Align::Center, s, &UI_15B, TEXT, BG);
+        lcd.text4_aligned(
+            W / 2,
+            262 + 22 * i as i32,
+            Align::Center,
+            s,
+            &UI_15B,
+            TEXT,
+            BG,
+        );
     }
 }
 
@@ -71,11 +87,23 @@ pub fn progress(lcd: &mut impl Gfx, phase: Phase, done: u32, total: u32) {
     if end {
         t.push(DONE);
     } else {
-        t.push(if phase == Phase::Reading { b"Reading " } else { b"Checking " });
+        t.push(if phase == Phase::Reading {
+            b"Reading "
+        } else {
+            b"Checking "
+        });
         let _ = ufmt::uwrite!(t, "{}%", pct);
     }
     lcd.fill(0, BAR_Y + 14, W, 24, BG);
-    lcd.text4_aligned(W / 2, STATUS_Y, Align::Center, t.as_bytes(), &UI_15B, SUB, BG);
+    lcd.text4_aligned(
+        W / 2,
+        STATUS_Y,
+        Align::Center,
+        t.as_bytes(),
+        &UI_15B,
+        SUB,
+        BG,
+    );
 }
 
 #[cfg(test)]
@@ -86,15 +114,33 @@ mod tests {
     /// BACKUP-9.4: every character on the reader's screens is in its font (none draws as '?').
     #[test]
     fn every_glyph_is_in_its_font() {
-        let ui: [&[u8]; 9] = [TITLE, SMALL[0], SMALL[1], WAIT_SMALL[0], WAIT_SMALL[1], DONE, b"Reading 0123456789%", b"Checking", b" "];
+        let ui: [&[u8]; 9] = [
+            TITLE,
+            SMALL[0],
+            SMALL[1],
+            WAIT_SMALL[0],
+            WAIT_SMALL[1],
+            DONE,
+            b"Reading 0123456789%",
+            b"Checking",
+            b" ",
+        ];
         for s in ui {
             for &c in s {
-                assert!(UI_15B.glyph(c as u32).is_some_and(|g| g.adv != 0), "UI_15B lacks {:?}", c as char);
+                assert!(
+                    UI_15B.glyph(c as u32).is_some_and(|g| g.adv != 0),
+                    "UI_15B lacks {:?}",
+                    c as char
+                );
             }
         }
         for s in BIG.iter().chain(WAIT_BIG.iter()) {
             for &c in *s {
-                assert!(NAME_26.glyph(c as u32).is_some_and(|g| g.adv != 0), "NAME_26 lacks {:?}", c as char);
+                assert!(
+                    NAME_26.glyph(c as u32).is_some_and(|g| g.adv != 0),
+                    "NAME_26 lacks {:?}",
+                    c as char
+                );
             }
         }
     }
@@ -112,7 +158,9 @@ mod tests {
         progress(&mut fb, Phase::Checking, 4 << 20, 4 << 20);
         assert_eq!(at(&fb, 60), crate::theme::map(GREEN));
         // The status line has ink; the big text is above the bar, the warnings below.
-        assert!((STATUS_Y - 14..STATUS_Y).any(|y| (0..W).any(|x| fb.at(x, y) != crate::theme::map(BG))));
+        assert!(
+            (STATUS_Y - 14..STATUS_Y).any(|y| (0..W).any(|x| fb.at(x, y) != crate::theme::map(BG)))
+        );
         assert!((100..123).any(|y| (0..W).any(|x| fb.at(x, y) != crate::theme::map(BG))));
         assert!((250..262).any(|y| (0..W).any(|x| fb.at(x, y) != crate::theme::map(BG))));
     }
@@ -123,7 +171,11 @@ mod tests {
     fn waiting_then_checking() {
         let mut fb = FrameBuffer::new();
         waiting(&mut fb);
-        assert_eq!(fb.at(BAR_X + 10, BAR_Y + 4), crate::theme::map(BG), "no bar while waiting");
+        assert_eq!(
+            fb.at(BAR_X + 10, BAR_Y + 4),
+            crate::theme::map(BG),
+            "no bar while waiting"
+        );
         draw(&mut fb);
         let before = fb.px.clone();
         progress(&mut fb, Phase::Checking, 5, 0);

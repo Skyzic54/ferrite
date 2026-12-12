@@ -25,12 +25,16 @@ fn app(v: u8) -> App {
 fn stored(f: SimFlash) -> (Store, Option<u8>) {
     let s: Store = FlashStore::mount(f, NoData);
     let mut set = Settings::DEFAULT;
-    let v = s.load_settings(&mut set).then(|| (set.brightness - 1) + (set.brightness_night - 1) * 10);
+    let v = s
+        .load_settings(&mut set)
+        .then(|| (set.brightness - 1) + (set.brightness_night - 1) * 10);
     (s, v)
 }
 
 fn erases(f: &SimFlash) -> u32 {
-    (SETTINGS.start / 4096..SETTINGS.end / 4096).map(|s| f.erases[s as usize]).sum()
+    (SETTINGS.start / 4096..SETTINGS.end / 4096)
+        .map(|s| f.erases[s as usize])
+        .sum()
 }
 
 #[test]
@@ -79,10 +83,17 @@ fn settings_save_with_the_power_cut_at_every_step() {
             let mut f = s.into_parts().0;
             f.power_on();
             let (s, v) = stored(f);
-            assert!(v == Some(pre - 1) || v == Some(pre), "{pre} saved before, cut at step {k} of {steps}: read {v:?}");
+            assert!(
+                v == Some(pre - 1) || v == Some(pre),
+                "{pre} saved before, cut at step {k} of {steps}: read {v:?}"
+            );
             // and the store goes on saving from there
             assert!(s.save(&app(pre + 1)), "{pre}, cut at {k}: the next save");
-            assert_eq!(stored(s.into_parts().0).1, Some(pre + 1), "{pre}, cut at {k}: the next save read back");
+            assert_eq!(
+                stored(s.into_parts().0).1,
+                Some(pre + 1),
+                "{pre}, cut at {k}: the next save read back"
+            );
         }
     }
 }

@@ -51,12 +51,13 @@ pub mod activity;
 pub mod advanced;
 pub mod alert;
 pub mod aprs;
-pub mod contacts;
-pub mod decode;
+pub mod autoreply;
 pub mod browse;
 pub mod chedit;
 pub mod coming;
 pub mod confirm;
+pub mod contacts;
+pub mod decode;
 pub mod dtmf;
 pub mod edit;
 pub mod entry;
@@ -70,39 +71,38 @@ pub mod home;
 pub mod info;
 pub mod keytest;
 pub mod layouts;
-pub mod meterhome;
 pub mod link;
 pub(crate) mod lists;
 pub mod log;
 pub mod lowpower;
+pub mod meterhome;
 pub mod msgs;
 pub mod nav;
 pub mod opts;
-pub mod posentry;
 pub mod parts;
 pub mod permit;
 pub mod pin;
+pub mod posentry;
 pub mod probe;
 pub mod qgrid;
 pub mod qmenu;
 pub mod quick;
 pub mod recall;
-pub mod save;
 pub mod samecodes;
-pub mod autoreply;
-pub mod smartbeacon;
 pub mod sat;
+pub mod save;
 pub mod scan;
 pub mod scanlists;
 pub mod scope;
 pub mod setup;
 pub(crate) mod shared;
 pub mod shortcut;
+pub mod smartbeacon;
 pub mod squelch;
+pub mod sstv;
 pub mod status;
 pub(crate) mod table;
 pub mod text;
-pub mod sstv;
 pub mod tones;
 pub mod transmit;
 pub mod value;
@@ -301,7 +301,14 @@ pub trait View: Copy {
 
     /// A key went down or up, before any press is decided; `code` is the matrix code when the firmware knows it
     /// ([`App::raw_key`]). Only the key test listens.
-    fn raw(self, _app: &mut App, _key: Option<ferrite_core::keys::Key>, _code: Option<u8>, _down: bool) {}
+    fn raw(
+        self,
+        _app: &mut App,
+        _key: Option<ferrite_core::keys::Key>,
+        _code: Option<u8>,
+        _down: bool,
+    ) {
+    }
 
     /// Hold MENU (MENU-25): open this screen's options (the shared options page, [`opts`], or the screen's own
     /// options page drawn the same way) and return true; false when it has none, and a toast says "No options
@@ -400,7 +407,13 @@ impl Screen {
         each!(self, s => s.modal())
     }
 
-    pub(crate) fn raw(self, app: &mut App, key: Option<ferrite_core::keys::Key>, code: Option<u8>, down: bool) {
+    pub(crate) fn raw(
+        self,
+        app: &mut App,
+        key: Option<ferrite_core::keys::Key>,
+        code: Option<u8>,
+        down: bool,
+    ) {
         each!(self, s => s.raw(app, key, code, down))
     }
 
@@ -431,7 +444,13 @@ impl App {
     /// panel's next render goes on as if this never ran. One copy: the screens draw through a [`ferrite_ui::canvas`]
     /// band, as on the panel.
     #[inline(never)]
-    pub(crate) fn render_texts<S: ChannelStore>(&mut self, lcd: &mut dyn Panel, live: &LiveAll, dev: &Device, store: &S) {
+    pub(crate) fn render_texts<S: ChannelStore>(
+        &mut self,
+        lcd: &mut dyn Panel,
+        live: &LiveAll,
+        dev: &Device,
+        store: &S,
+    ) {
         let before = self.drawn;
         self.drawn.hash = [0; shared::REGIONS];
         self.drawn.meter = [None; SLOTS];
@@ -442,21 +461,51 @@ impl App {
     }
 
     /// Draws what changed since the last call: the status bar, the screen, then the hint bar or a toast.
-    pub fn render(&mut self, lcd: &mut impl Panel, live: &LiveAll, dev: &Device, store: &impl ChannelStore) {
+    pub fn render(
+        &mut self,
+        lcd: &mut impl Panel,
+        live: &LiveAll,
+        dev: &Device,
+        store: &impl ChannelStore,
+    ) {
         // LINK-19's readback counts the redraws that changed something (what was drawn, as the regions record it).
-        let before = (self.drawn.screen, self.drawn.sbar, self.drawn.hash, self.drawn.meter, self.toast.is_some());
+        let before = (
+            self.drawn.screen,
+            self.drawn.sbar,
+            self.drawn.hash,
+            self.drawn.meter,
+            self.toast.is_some(),
+        );
         self.render_all(lcd, live, dev, store);
-        if before != (self.drawn.screen, self.drawn.sbar, self.drawn.hash, self.drawn.meter, self.toast.is_some()) {
+        if before
+            != (
+                self.drawn.screen,
+                self.drawn.sbar,
+                self.drawn.hash,
+                self.drawn.meter,
+                self.toast.is_some(),
+            )
+        {
             self.frames = self.frames.wrapping_add(1);
             self.drawn_at = self.now;
         }
     }
 
-    fn render_all(&mut self, lcd: &mut impl Panel, live: &LiveAll, dev: &Device, store: &impl ChannelStore) {
-        if ferrite_ui::theme::get() != self.set.theme || ferrite_ui::theme::color() != self.set.theme_color {
+    fn render_all(
+        &mut self,
+        lcd: &mut impl Panel,
+        live: &LiveAll,
+        dev: &Device,
+        store: &impl ChannelStore,
+    ) {
+       if ferrite_ui::theme::get() != self.set.theme
+    || ferrite_ui::theme::color() != self.set.theme_color
+    || ferrite_ui::theme::mix() != self.set.smeter_mix
+{
             // 0 7 1 1 or 0 7 1 2 changed (or the settings were loaded): everything again, in the new colours.
             ferrite_ui::theme::set(self.set.theme);
             ferrite_ui::theme::set_color(self.set.theme_color);
+            ferrite_ui::theme::set_mix(self.set.smeter_mix);
             self.drawn.screen = None;
             self.drawn.sbar = None;
         }
@@ -495,8 +544,14 @@ impl App {
             && !popup_gone
             && matches!(self.screen, Screen::Home)
             && self.drawn.popup != 0
-            && self.toast.is_some_and(|t| t.center && t.head.as_bytes() != STUCK_HEAD);
-        if popup_gone && !cleared && matches!(self.screen, Screen::Home) && home::uncover(self, lcd, w::POPUP_BOX) {
+            && self
+                .toast
+                .is_some_and(|t| t.center && t.head.as_bytes() != STUCK_HEAD);
+        if popup_gone
+            && !cleared
+            && matches!(self.screen, Screen::Home)
+            && home::uncover(self, lcd, w::POPUP_BOX)
+        {
             // HOME-8: the popup went from home's cards: only the cards under it are drawn again (DISP-25)
             self.drawn.popup_gone = false;
         } else if popup_gone && !cleared {
@@ -523,14 +578,18 @@ impl App {
             let before = self.drawn;
             let screen = self.screen;
             let (x, y, h) = (0, w::SBAR_H, w::HINT_Y - w::SBAR_H);
-            if !ferrite_ui::canvas::fresh(lcd, x, y, 240, h, BG, &mut |b| screen.render(self, b, &cx)) {
+            if !ferrite_ui::canvas::fresh(lcd, x, y, 240, h, BG, &mut |b| {
+                screen.render(self, b, &cx)
+            }) {
                 self.drawn = before;
                 lcd.fill(x, y, 240, h, BG);
-                self.screen.render(self, &mut ferrite_ui::canvas::direct(lcd), &cx);
+                self.screen
+                    .render(self, &mut ferrite_ui::canvas::direct(lcd), &cx);
             }
         } else if popup_gone || !(qmenu::frozen(self) || popup_frozen) {
             // through a band that passes straight on, so each screen's drawing is compiled once (as `fresh`'s)
-            self.screen.render(self, &mut ferrite_ui::canvas::direct(lcd), &cx);
+            self.screen
+                .render(self, &mut ferrite_ui::canvas::direct(lcd), &cx);
         }
         ferrite_ui::prof::add(ferrite_ui::prof::SCREEN, t0);
         let t0 = ferrite_ui::prof::now();
@@ -538,13 +597,21 @@ impl App {
         qmenu::draw(self, lcd);
         // A shortcut's popup sits over the screen: drawn after it every time, as the screen may have drawn under it.
         if let Some(t) = self.toast.filter(|t| t.center) {
-            let h = shared::Mix::new().b(t.head.as_bytes()).b(t.body.as_bytes()).get() | 1;
+            let h = shared::Mix::new()
+                .b(t.head.as_bytes())
+                .b(t.body.as_bytes())
+                .get()
+                | 1;
             // on home: once, then only when its text changes (home waits under it); elsewhere every time, as the
             // screen may have drawn under it
             if !matches!(self.screen, Screen::Home) || self.drawn.popup != h || !popup_frozen {
                 w::popup(lcd, t.head.as_bytes(), t.body.as_bytes());
             }
-            self.drawn.popup = if matches!(self.screen, Screen::Home) { h } else { 0 };
+            self.drawn.popup = if matches!(self.screen, Screen::Home) {
+                h
+            } else {
+                0
+            };
         } else {
             self.drawn.popup = 0;
         }

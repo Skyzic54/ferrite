@@ -10,7 +10,11 @@ fn radio_page() {
     let mut r = Rig::main();
     r.send(b"1");
     assert_eq!(r.term.page(), Page::Radio);
-    assert!(r.vt.has("Quick settings") && r.vt.has("2  TX power"), "{}", r.vt.text());
+    assert!(
+        r.vt.has("Quick settings") && r.vt.has("2  TX power"),
+        "{}",
+        r.vt.text()
+    );
     r.send(b"b");
     assert_eq!(r.app.active(), 1);
     assert!(r.vt.has("slot B is active"));
@@ -40,11 +44,19 @@ fn radio_page() {
     r.app.set_aprs_mode(true);
     r.send(b"c");
     r.send(b"f146.52\r");
-    assert!(r.vt.has("held by APRS mode") || r.vt.has("Slot C held"), "{}", r.vt.text());
+    assert!(
+        r.vt.has("held by APRS mode") || r.vt.has("Slot C held"),
+        "{}",
+        r.vt.text()
+    );
     // S: a scan starts as SIDE2 starts it
     r.send(b"a");
     r.send(b"s");
-    assert!(matches!(r.app.screen, Screen::Scan(_)), "{:?}", r.app.screen);
+    assert!(
+        matches!(r.app.screen, Screen::Scan(_)),
+        "{:?}",
+        r.app.screen
+    );
 }
 
 /// TERM-49: the APRS page: heard and messages; W writes a message and it is queued as Compose sends it; Enter marks
@@ -55,7 +67,11 @@ fn aprs_page() {
     r.send(b"5");
     assert_eq!(r.term.page(), Page::Aprs);
     let first = r.store.data().station(0).unwrap();
-    assert!(r.vt.has(core::str::from_utf8(first.call.as_bytes()).unwrap()), "{}", r.vt.text());
+    assert!(
+        r.vt.has(core::str::from_utf8(first.call.as_bytes()).unwrap()),
+        "{}",
+        r.vt.text()
+    );
     r.send(b"\x1b[C");
     assert!(r.vt.has("Messages ("), "{}", r.vt.text());
     let n = r.store.data().messages();
@@ -65,29 +81,60 @@ fn aprs_page() {
     assert!(r.vt.has("Message queued"), "{}", r.vt.text());
     assert_eq!(r.store.data().messages(), n + 1);
     let m = r.store.data().message(0).unwrap();
-    assert_eq!((m.peer.as_bytes(), m.text.as_bytes()), (&b"VE3ABC"[..], &b"Hello from the terminal"[..]));
+    assert_eq!(
+        (m.peer.as_bytes(), m.text.as_bytes()),
+        (&b"VE3ABC"[..], &b"Hello from the terminal"[..])
+    );
     // an unread one, read with Enter
-    let i = (0..r.store.data().messages()).find(|&i| r.store.data().message(i).is_some_and(|m| m.state == crate::data::MsgState::Unread)).unwrap();
+    let i = (0..r.store.data().messages())
+        .find(|&i| {
+            r.store
+                .data()
+                .message(i)
+                .is_some_and(|m| m.state == crate::data::MsgState::Unread)
+        })
+        .unwrap();
     for _ in 0..i {
         r.send(b"\x1b[B");
     }
     r.send(b"\r");
-    assert_eq!(r.store.data().message(i).unwrap().state, crate::data::MsgState::Read);
+    assert_eq!(
+        r.store.data().message(i).unwrap().state,
+        crate::data::MsgState::Read
+    );
     // R replies: the sender's callsign as the recipient
     r.send(b"r");
     let peer = r.store.data().message(i).unwrap().peer;
-    assert!(r.vt.has(&std::format!("To {}: ", core::str::from_utf8(peer.as_bytes()).unwrap())), "{}", r.vt.text());
+    assert!(
+        r.vt.has(&std::format!(
+            "To {}: ",
+            core::str::from_utf8(peer.as_bytes()).unwrap()
+        )),
+        "{}",
+        r.vt.text()
+    );
     r.send(b"\x1b");
     r.now += 100;
     r.poll();
     // Enter on a heard station writes to it
     r.send(b"\x1b[D\r");
-    assert!(r.vt.has(&std::format!("To {}: ", core::str::from_utf8(r.store.data().station(0).unwrap().call.as_bytes()).unwrap())), "{}", r.vt.text());
+    assert!(
+        r.vt.has(&std::format!(
+            "To {}: ",
+            core::str::from_utf8(r.store.data().station(0).unwrap().call.as_bytes()).unwrap()
+        )),
+        "{}",
+        r.vt.text()
+    );
     r.send(b"\x1b");
     r.now += 100;
     r.poll();
     r.send(b"b");
-    assert!(r.vt.has("Beacon now") || r.vt.has("Not sent"), "{}", r.vt.text());
+    assert!(
+        r.vt.has("Beacon now") || r.vt.has("Not sent"),
+        "{}",
+        r.vt.text()
+    );
 }
 
 /// TERM-50: the GPS page shows the radio's position page as text and the satellites; G steps 0 6 1.
@@ -96,7 +143,11 @@ fn gps_page() {
     let mut r = Rig::main();
     r.send(b"6");
     assert_eq!(r.term.page(), Page::Gps);
-    assert!(r.vt.has("Satellites in view") && r.vt.has("PRN"), "{}", r.vt.text());
+    assert!(
+        r.vt.has("Satellites in view") && r.vt.has("PRN"),
+        "{}",
+        r.vt.text()
+    );
     let g = r.app.set.gps;
     r.send(b"g");
     assert_ne!(r.app.set.gps, g);

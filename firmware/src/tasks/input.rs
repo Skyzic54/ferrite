@@ -8,15 +8,18 @@
 //! and four-reading debounce (`ferrite_core::acc`). The state goes to [`ACCESSORY`]; each change to the Radio task,
 //! which owns the audio switches (PE1, PB8).
 
-use crate::board::{ACC_DET, ENC_A, ENC_B, KEY_DIRECT0, KEY_DIRECT1, KEY_DRIVE, KEY_PTT, KEY_SENSE, KEY_SIDE1, KEY_SIDE2};
+use crate::board::{
+    ACC_DET, ENC_A, ENC_B, KEY_DIRECT0, KEY_DIRECT1, KEY_DRIVE, KEY_PTT, KEY_SENSE, KEY_SIDE1,
+    KEY_SIDE2,
+};
 use crate::bus::{BusyDelay, In, Out};
 use crate::chan::{Input, ACCESSORY, INPUT, RADIO, SCREEN_DARK};
 use crate::hal::gpio::Mode;
 use core::sync::atomic::Ordering::Relaxed;
 use embassy_time::{Duration, Instant, Timer};
 use ferrite_core::acc::AccDet;
-use ferrite_core::msg::RadioCmd;
 use ferrite_core::keys::{CODE_PTT_A, CODE_PTT_B, CODE_PTT_VFO, DIRECT, GROUND_ROW, ROWS};
+use ferrite_core::msg::RadioCmd;
 use keypad::{Encoder, Keys, Matrix};
 
 /// Quadrature steps per click: 2 on the RT-950 Pro's channel knob (20 clicks a turn; with 4, only every other
@@ -36,7 +39,15 @@ pub async fn task() {
     for p in KEY_DRIVE {
         p.output(true, Mode::OutOd); // open drain: two keys in one column cannot short two rows
     }
-    for p in KEY_SENSE.into_iter().chain([KEY_DIRECT0, KEY_DIRECT1, KEY_PTT, KEY_SIDE1, KEY_SIDE2, ENC_A, ENC_B]) {
+    for p in KEY_SENSE.into_iter().chain([
+        KEY_DIRECT0,
+        KEY_DIRECT1,
+        KEY_PTT,
+        KEY_SIDE1,
+        KEY_SIDE2,
+        ENC_A,
+        ENC_B,
+    ]) {
         p.config(Mode::InPu);
     }
     let mut matrix = Matrix::new(
@@ -48,7 +59,11 @@ pub async fn task() {
         DIRECT,
         20,
     );
-    let ptt = [(KEY_PTT, CODE_PTT_A), (KEY_SIDE1, CODE_PTT_B), (KEY_SIDE2, CODE_PTT_VFO)];
+    let ptt = [
+        (KEY_PTT, CODE_PTT_A),
+        (KEY_SIDE1, CODE_PTT_B),
+        (KEY_SIDE2, CODE_PTT_VFO),
+    ];
     // 20 ms debounce; press and release only: long press and repeat are the UI's (ferrite-app's KeyTracker,
     // KEY-3, KEY-4), which also handles keys held together.
     let mut keys = Keys::new(2, 0, 0);

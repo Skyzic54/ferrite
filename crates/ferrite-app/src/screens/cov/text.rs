@@ -99,7 +99,11 @@ fn callsign_and_grid() {
     t.app.text = ferrite_ui::text::Buf::from(b"FN31");
     t.tap(Key::Menu);
     assert!(t.app.set.fixed_on);
-    assert!(t.toast().starts_with("Fixed position / FN31"), "{}", t.toast());
+    assert!(
+        t.toast().starts_with("Fixed position / FN31"),
+        "{}",
+        t.toast()
+    );
 }
 
 /// TEXT-12: \u{25c0} puts the cursor inside the text, drawn there; a full text takes no more (# nor a letter).

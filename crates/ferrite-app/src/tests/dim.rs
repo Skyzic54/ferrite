@@ -73,5 +73,8 @@ fn disp_15_8_dimmed_never_holds_the_clock() {
     t.wait(16_000);
     assert!(t.app.dimmed());
     t.app.last_input = t.t; // as if a key had come just now, without waking
-    assert_eq!(t.app.clock_reasons(&t.live, t.t) & ferrite_core::clocktree::why::INPUT, 0);
+    assert_eq!(
+        t.app.clock_reasons(&t.live, t.t) & ferrite_core::clocktree::why::INPUT,
+        0
+    );
 }

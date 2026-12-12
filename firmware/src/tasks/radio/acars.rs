@@ -59,7 +59,11 @@ impl Radio {
         self.acars_tune(f).await; // only what changed (back after an unkey, which cleared `tuned`)
         let n = Sel::rx(f).chip();
         if !self.has(n) || self.tuned[n as usize] != Some((ACARS_TUNED, f)) {
-            self.live.mode = ModeLive::Acars { freq: 0, rssi: -127, open: false };
+            self.live.mode = ModeLive::Acars {
+                freq: 0,
+                rssi: -127,
+                open: false,
+            };
             return;
         }
         let mut bk = self.chip(n);
@@ -67,6 +71,10 @@ impl Radio {
         bk.af_out(AfOut::Normal);
         let monitored = self.monitor & !(self.user_mute | self.user_off) & 1 << self.active != 0;
         speaker(monitored && !self.muted);
-        self.live.mode = ModeLive::Acars { freq: f, rssi, open: st.squelch_open };
+        self.live.mode = ModeLive::Acars {
+            freq: f,
+            rssi,
+            open: st.squelch_open,
+        };
     }
 }

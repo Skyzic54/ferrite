@@ -8,7 +8,13 @@ use ferrite_core::msg::ModeLive;
 
 fn hf_live(t: &mut T, loading: u8) {
     let f = t.app.set.hf.freq;
-    t.live.mode = ModeLive::Hf { freq: f, rssi: -80, snr: 12, si4732: true, loading };
+    t.live.mode = ModeLive::Hf {
+        freq: f,
+        rssi: -80,
+        snr: 12,
+        si4732: true,
+        loading,
+    };
 }
 
 /// HF mode open, with the SSB patch (loaded unless `loading` < 100).
@@ -100,7 +106,14 @@ fn typing_a_frequency() {
 fn options_page() {
     let mut t = open(255);
     t.hold(Key::Menu);
-    assert!(matches!(t.screen(), Screen::Hf(Hf { menu: true, row: 0, .. })));
+    assert!(matches!(
+        t.screen(),
+        Screen::Hf(Hf {
+            menu: true,
+            row: 0,
+            ..
+        })
+    ));
     t.shows("Full menu");
     t.reads("hints \"Knob\" \"Change\" \"0\" \"Full menu\" \"BACK\" \"Back\"");
     let h0 = t.app.set.hf;
@@ -112,7 +125,10 @@ fn options_page() {
     t.shows("4 kHz");
     t.tap(Key::Digit(3));
     t.knob(1);
-    assert_eq!(t.app.set.hf.agc, (h0.agc + 1) % (crate::settings::AGC_MAX + 1));
+    assert_eq!(
+        t.app.set.hf.agc,
+        (h0.agc + 1) % (crate::settings::AGC_MAX + 1)
+    );
     t.tap(Key::Up);
     t.tap(Key::Up);
     t.tap(Key::Up); // wraps to the recent list
@@ -120,7 +136,10 @@ fn options_page() {
     t.tap(Key::Right); // nothing to turn
     t.app.set.hf.recent[0] = 707_400 | 3 << 28;
     t.tap(Key::Hash);
-    assert!(matches!(t.screen(), Screen::Confirm(_)), "HF-28.1: asked first");
+    assert!(
+        matches!(t.screen(), Screen::Confirm(_)),
+        "HF-28.1: asked first"
+    );
     t.tap(Key::Menu);
     assert_eq!(t.toast(), "Recent list / cleared");
     assert!(hf::recent(&t.app.set.hf).next().is_none());
@@ -223,7 +242,14 @@ fn relay_guard_says_why() {
     t.live.relay_held = t.live.relay_held.wrapping_add(1);
     t.wait(100);
     assert_eq!(t.toast(), "Relay / wait a moment, then retune");
-    assert!(!t.cmds().iter().any(|c| matches!(c, RadioCmd::Hf { .. })), "no retune of its own");
+    assert!(
+        !t.cmds().iter().any(|c| matches!(c, RadioCmd::Hf { .. })),
+        "no retune of its own"
+    );
     t.wait(4000);
-    assert_ne!(t.toast(), "Relay / wait a moment, then retune", "shown once");
+    assert_ne!(
+        t.toast(),
+        "Relay / wait a moment, then retune",
+        "shown once"
+    );
 }

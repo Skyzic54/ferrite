@@ -23,14 +23,20 @@ fn heard_text_fits() {
     let mut b = Buf::<24>::new();
     heard_text(885, 1000, &mut b);
     assert_eq!(b.as_bytes(), b"Heard 88.5");
-    let all = CTCSS.iter().copied().chain(DCS.iter().flat_map(|&c| [DCS_FLAG | c, DCS_FLAG | DCS_INV | c]));
+    let all = CTCSS.iter().copied().chain(
+        DCS.iter()
+            .flat_map(|&c| [DCS_FLAG | c, DCS_FLAG | DCS_INV | c]),
+    );
     let mut widest = 0;
     for t in all.chain([2541, 1300]) {
         heard_text(t, 0, &mut b);
         widest = widest.max(text4_width(b.as_bytes(), &UI_12));
     }
     let head = text4_width("VFO \u{b7} VHF".as_bytes(), &UI_12);
-    assert!(widest + 2 + head <= 226 - 34, "the widest hint ({widest} px) leaves the head ({head} px) room");
+    assert!(
+        widest + 2 + head <= 226 - 34,
+        "the widest hint ({widest} px) leaves the head ({head} px) room"
+    );
 }
 
 /// TONE-20.5: a DCS code heard is also the other polarity's code sending the same bits: both show, the one with
@@ -41,9 +47,17 @@ fn heard_dcs_names_both_polarities() {
     let mut b = Buf::<24>::new();
     let (d023n, d047n) = (DCS_FLAG | 0o023, DCS_FLAG | 0o047);
     heard_text(d047n, d023n, &mut b);
-    assert_eq!(b.as_bytes(), b"Heard D023I/D047N", "on a D023N slot: its own code first");
+    assert_eq!(
+        b.as_bytes(),
+        b"Heard D023I/D047N",
+        "on a D023N slot: its own code first"
+    );
     heard_text(d047n, 1000, &mut b);
-    assert_eq!(b.as_bytes(), b"Heard D047N/D023I", "on a CTCSS slot: the normal code first");
+    assert_eq!(
+        b.as_bytes(),
+        b"Heard D047N/D023I",
+        "on a CTCSS slot: the normal code first"
+    );
     heard_text(DCS_FLAG | DCS_INV | 0o023, d047n, &mut b);
     assert_eq!(b.as_bytes(), b"Heard D047N/D023I", "on a D047N slot");
 }
@@ -56,7 +70,10 @@ fn hint_shows_on_the_card() {
     let amber = |t: &mut T| {
         let mut fb = FrameBuffer::new();
         t.render(&mut fb);
-        (20..80).flat_map(|y| (146..232).map(move |x| (x, y))).filter(|&(x, y)| fb.at(x, y) == map(AMBER)).count()
+        (20..80)
+            .flat_map(|y| (146..232).map(move |x| (x, y)))
+            .filter(|&(x, y)| fb.at(x, y) == map(AMBER))
+            .count()
     };
     for layout in 0..3 {
         let mut t = T::new();
@@ -69,9 +86,16 @@ fn hint_shows_on_the_card() {
         t.wait(200);
         let (state, colour) = t.app.state(0, &t.live);
         assert_eq!((state, colour), ("heard", AMBER));
-        assert_eq!((t.app.screen(), t.app.active()), (Screen::Home, 0), "nothing moves (decision 81)");
+        assert_eq!(
+            (t.app.screen(), t.app.active()),
+            (Screen::Home, 0),
+            "nothing moves (decision 81)"
+        );
         let with = amber(&mut t);
-        assert!(with > without + 20, "layout {layout}: the hint in amber ({without} -> {with} px)");
+        assert!(
+            with > without + 20,
+            "layout {layout}: the hint in amber ({without} -> {with} px)"
+        );
     }
 }
 
@@ -85,7 +109,10 @@ fn open_slot_shows_its_tone() {
     let mut t = T::new();
     assert!(t.app.tone_id_wanted());
     assert_eq!(t.app.slots[0].cfg.rx_tone, 0);
-    assert!(heard_chip(&t.live.slots[0]).is_none(), "nothing heard: no box");
+    assert!(
+        heard_chip(&t.live.slots[0]).is_none(),
+        "nothing heard: no box"
+    );
     t.live.slots[0].squelch_open = true;
     t.live.slots[0].heard_tone = 885;
     t.wait(200);
@@ -109,12 +136,22 @@ fn open_slot_shows_its_tone() {
             let mut fb = FrameBuffer::new();
             t.render(&mut fb);
             if heard != 0 && std::env::var("TONE_SHOT").is_ok() {
-                fb.write_ppm(std::path::Path::new(&std::format!("{}/../../target/tone-id-{layout}.ppm", env!("CARGO_MANIFEST_DIR")))).unwrap();
+                fb.write_ppm(std::path::Path::new(&std::format!(
+                    "{}/../../target/tone-id-{layout}.ppm",
+                    env!("CARGO_MANIFEST_DIR")
+                )))
+                .unwrap();
             }
-            (0..320).flat_map(|y| (0..240).map(move |x| (x, y))).filter(|&(x, y)| fb.at(x, y) == green).count()
+            (0..320)
+                .flat_map(|y| (0..240).map(move |x| (x, y)))
+                .filter(|&(x, y)| fb.at(x, y) == green)
+                .count()
         };
         let (with, without) = (count(885), count(0));
-        assert!(with > without + 30, "layout {layout}: the boxes drawn ({without} -> {with} px)");
+        assert!(
+            with > without + 30,
+            "layout {layout}: the boxes drawn ({without} -> {with} px)"
+        );
     }
 }
 
@@ -132,7 +169,10 @@ fn quick_tones_uses_the_hint() {
     let mut t = T::new();
     tones_row(&mut t);
     t.tap(Key::Menu);
-    assert!(!matches!(t.app.screen(), Screen::Confirm(_)), "no hint: the editor");
+    assert!(
+        !matches!(t.app.screen(), Screen::Confirm(_)),
+        "no hint: the editor"
+    );
     let mut t = T::new();
     t.live.slots[0].squelch_open = true;
     t.live.slots[0].heard_tone = 885;
@@ -141,13 +181,30 @@ fn quick_tones_uses_the_hint() {
     t.cmds();
     t.tap(Key::Menu);
     assert_eq!(t.app.slot(0).cfg().rx_tone, 885);
-    assert!(t.cmds().contains(&RadioCmd::SlotParam { slot: 0, param: Param::RxTone, value: 885 }));
-    assert!(matches!(t.app.screen(), Screen::Confirm(Confirm { ask: Ask::ToneTx(885), .. })));
+    assert!(t.cmds().contains(&RadioCmd::SlotParam {
+        slot: 0,
+        param: Param::RxTone,
+        value: 885
+    }));
+    assert!(matches!(
+        t.app.screen(),
+        Screen::Confirm(Confirm {
+            ask: Ask::ToneTx(885),
+            ..
+        })
+    ));
     assert_eq!(t.app.slot(0).cfg().tx_tone, 0, "TX only after the question");
     t.tap(Key::Menu);
     assert_eq!(t.app.slot(0).cfg().tx_tone, 885);
-    assert_eq!(t.app.screen(), Screen::Quick(Quick { row: 3 }), "back where it was asked");
-    assert!(t.app.toast.is_some_and(|x| x.head.as_bytes() == b"RX and TX tone set"));
+    assert_eq!(
+        t.app.screen(),
+        Screen::Quick(Quick { row: 3 }),
+        "back where it was asked"
+    );
+    assert!(t
+        .app
+        .toast
+        .is_some_and(|x| x.head.as_bytes() == b"RX and TX tone set"));
     // BACK at the question: RX only.
     let mut t = T::new();
     t.live.slots[0].heard_tone = 1000;
@@ -155,8 +212,14 @@ fn quick_tones_uses_the_hint() {
     tones_row(&mut t);
     t.tap(Key::Menu);
     t.tap(Key::Exit);
-    assert_eq!((t.app.slot(0).cfg().rx_tone, t.app.slot(0).cfg().tx_tone), (1000, 0));
-    assert!(t.app.toast.is_some_and(|x| x.head.as_bytes() == b"RX tone set"));
+    assert_eq!(
+        (t.app.slot(0).cfg().rx_tone, t.app.slot(0).cfg().tx_tone),
+        (1000, 0)
+    );
+    assert!(t
+        .app
+        .toast
+        .is_some_and(|x| x.head.as_bytes() == b"RX tone set"));
 }
 
 /// TSRCH-16, TSRCH-9: on a channel the heard tone loads into the slot without touching the record; # in the
@@ -172,8 +235,15 @@ fn quick_tones_on_a_channel() {
     t.tap(Key::Menu);
     t.tap(Key::Exit);
     assert_eq!(t.app.slot(0).cfg().rx_tone, 1000, "loaded");
-    assert_eq!(store().zone_at(0, 0).unwrap().cfg.rx_tone, 0, "the record unchanged");
-    assert!(t.app.toast.is_some_and(|x| x.body.as_bytes() == b"loaded, not saved"));
+    assert_eq!(
+        store().zone_at(0, 0).unwrap().cfg.rx_tone,
+        0,
+        "the record unchanged"
+    );
+    assert!(t
+        .app
+        .toast
+        .is_some_and(|x| x.body.as_bytes() == b"loaded, not saved"));
     let mut t = T::new();
     t.tap(Key::VfoMem);
     t.live.slots[0].heard_tone = 1000;
@@ -182,6 +252,9 @@ fn quick_tones_on_a_channel() {
     t.tap(Key::Menu);
     t.cmds();
     t.tap(Key::Hash);
-    assert!(t.app.toast.is_some_and(|x| x.head.as_bytes() == b"Tone saved"));
+    assert!(t
+        .app
+        .toast
+        .is_some_and(|x| x.head.as_bytes() == b"Tone saved"));
     assert_eq!(t.app.screen(), Screen::Quick(Quick { row: 3 }));
 }

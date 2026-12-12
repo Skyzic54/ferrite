@@ -1,9 +1,9 @@
 //! The RT-950 Pro's matrix (stock's code table), debouncing, events and the encoder.
 #![allow(clippy::needless_range_loop)]
 
+use keypad::{Encoder, Event, Keys, Matrix, NONE};
 use std::cell::RefCell;
 use std::rc::Rc;
-use keypad::{Encoder, Event, Keys, Matrix, NONE};
 use uradio_bus::mock::MockDelay;
 use uradio_bus::{InPin, OutPin};
 
@@ -34,7 +34,9 @@ impl OutPin for Row {
 impl InPin for Col {
     fn is_high(&mut self) -> bool {
         let b = self.0.borrow();
-        !b.down.iter().any(|&(r, c)| c == self.1 && (r == 4 || Some(r) == b.driven))
+        !b.down
+            .iter()
+            .any(|&(r, c)| c == self.1 && (r == 4 || Some(r) == b.driven))
     }
 }
 impl InPin for Direct {
@@ -45,7 +47,12 @@ impl InPin for Direct {
 
 // Stock's table (analysis/keypad.md): ground row, then PC0..PC3 low; direct keys PE5 -> 0, PA12 -> 1.
 const GROUND: [u8; 4] = [10, 14, 18, 13];
-const CODES: [[u8; 4]; 4] = [[6, 3, 9, 2], [12, 16, 20, 21], [11, 15, 19, 17], [7, 8, 4, 5]];
+const CODES: [[u8; 4]; 4] = [
+    [6, 3, 9, 2],
+    [12, 16, 20, 21],
+    [11, 15, 19, 17],
+    [7, 8, 4, 5],
+];
 
 fn matrix(b: &B) -> Matrix<Row, Col, Direct, 4, 4, 2> {
     Matrix::new(
@@ -61,7 +68,10 @@ fn matrix(b: &B) -> Matrix<Row, Col, Direct, 4, 4, 2> {
 
 #[test]
 fn every_key_scans_to_its_code() {
-    let b: B = Rc::new(RefCell::new(Board { direct: vec![false, false], ..Default::default() }));
+    let b: B = Rc::new(RefCell::new(Board {
+        direct: vec![false, false],
+        ..Default::default()
+    }));
     let mut m = matrix(&b);
     let mut d = MockDelay::default();
     assert_eq!(m.scan(&mut d), 0);
@@ -101,7 +111,15 @@ fn debounce_long_press_and_repeat() {
         k.tick(1 << 5, |e| ev.push(e));
     }
     // Long at 50 ticks held, then repeats every 10.
-    assert_eq!(ev, vec![Event::Long(5), Event::Repeat(5), Event::Repeat(5), Event::Repeat(5)]);
+    assert_eq!(
+        ev,
+        vec![
+            Event::Long(5),
+            Event::Repeat(5),
+            Event::Repeat(5),
+            Event::Repeat(5)
+        ]
+    );
     ev.clear();
     k.tick(0, |e| ev.push(e));
     k.tick(0, |e| ev.push(e));
@@ -123,11 +141,20 @@ fn encoder_detents_and_glitches() {
     assert_eq!(steps.iter().sum::<i8>().abs(), 1);
     let dir = steps.iter().sum::<i8>();
     // Back the other way: the opposite sign.
-    let back: i8 = cw.iter().rev().skip(1).chain([(false, false)].iter()).map(|&(a, b)| e.update(a, b)).sum();
+    let back: i8 = cw
+        .iter()
+        .rev()
+        .skip(1)
+        .chain([(false, false)].iter())
+        .map(|&(a, b)| e.update(a, b))
+        .sum();
     assert_eq!(back, -dir);
     // Contact bounce (a step forward and back) adds nothing.
     let mut e = Encoder::new(4);
-    let s: i8 = [(false, true), (false, false), (false, true), (false, false)].iter().map(|&(a, b)| e.update(a, b)).sum();
+    let s: i8 = [(false, true), (false, false), (false, true), (false, false)]
+        .iter()
+        .map(|&(a, b)| e.update(a, b))
+        .sum();
     assert_eq!(s, 0);
 }
 

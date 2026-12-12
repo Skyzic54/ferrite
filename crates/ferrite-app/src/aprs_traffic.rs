@@ -52,18 +52,46 @@ pub enum Kind {
 }
 
 impl Kind {
-    const ALL: [Kind; 12] =
-        [Kind::Message, Kind::Ack, Kind::Rej, Kind::Position, Kind::Status, Kind::Weather, Kind::Object, Kind::Item, Kind::Telemetry, Kind::Query, Kind::ThirdParty, Kind::Other];
+    const ALL: [Kind; 12] = [
+        Kind::Message,
+        Kind::Ack,
+        Kind::Rej,
+        Kind::Position,
+        Kind::Status,
+        Kind::Weather,
+        Kind::Object,
+        Kind::Item,
+        Kind::Telemetry,
+        Kind::Query,
+        Kind::ThirdParty,
+        Kind::Other,
+    ];
 
     /// The word the Traffic page shows.
     pub fn name(self) -> &'static str {
-        ["message", "ack", "rej", "position", "status", "weather", "object", "item", "telemetry", "query", "3rd party", "other"][self as usize]
+        [
+            "message",
+            "ack",
+            "rej",
+            "position",
+            "status",
+            "weather",
+            "object",
+            "item",
+            "telemetry",
+            "query",
+            "3rd party",
+            "other",
+        ][self as usize]
     }
 
     /// A call field after the source: a message's addressee (acks, rejects and directed queries too), a
     /// third-party packet's own sender.
     fn has_call(self) -> bool {
-        matches!(self, Kind::Message | Kind::Ack | Kind::Rej | Kind::Query | Kind::ThirdParty)
+        matches!(
+            self,
+            Kind::Message | Kind::Ack | Kind::Rej | Kind::Query | Kind::ThirdParty
+        )
     }
 
     /// A text field, at most this long: a message's text, an ack's number, an object's name.
@@ -115,7 +143,12 @@ pub fn pack_call(c: &[u8]) -> Option<[u8; 5]> {
     }
     let code = match ssid {
         None => 0,
-        Some(s) if !s.is_empty() && s.len() <= 2 && s.iter().all(u8::is_ascii_digit) && !(s.len() == 2 && s[0] == b'0') => {
+        Some(s)
+            if !s.is_empty()
+                && s.len() <= 2
+                && s.iter().all(u8::is_ascii_digit)
+                && !(s.len() == 2 && s[0] == b'0') =>
+        {
             s.iter().fold(0u8, |n, &d| n * 10 + (d - b'0')) + 1
         }
         Some(_) => return None,
@@ -174,12 +207,19 @@ impl Ring {
     /// A field's length at `off` (its first byte and what follows).
     fn field_len(&self, off: usize) -> usize {
         let f = self.at(off);
-        if f & 0x80 != 0 { 5 } else { 1 + f as usize }
+        if f & 0x80 != 0 {
+            5
+        } else {
+            1 + f as usize
+        }
     }
 
     /// The record's length at `off`.
     fn rec_len(&self, off: usize) -> usize {
-        let kind = Kind::ALL.get((self.at(off) & 0x0F) as usize).copied().unwrap_or(Kind::Other);
+        let kind = Kind::ALL
+            .get((self.at(off) & 0x0F) as usize)
+            .copied()
+            .unwrap_or(Kind::Other);
         let mut k = 3;
         k += self.field_len(off + k);
         if kind.has_call() {
@@ -215,11 +255,17 @@ impl Ring {
         let len = r.len();
         if self.n > 0 {
             let last = self.last as usize;
-            let same = self.rec_len(last) == len && self.at(last) & 0x0F == r[0] & 0x0F && (3..len).all(|k| self.at(last + k) == r[k]);
+            let same = self.rec_len(last) == len
+                && self.at(last) & 0x0F == r[0] & 0x0F
+                && (3..len).all(|k| self.at(last + k) == r[k]);
             if same {
                 let h = self.at(last);
                 let count = (h >> 5) + 1;
-                let count = if count < COUNT_MAX { count } else { COUNT_MAX - 1 };
+                let count = if count < COUNT_MAX {
+                    count
+                } else {
+                    COUNT_MAX - 1
+                };
                 // via only while no copy came direct
                 let h = (h & 0x0F) | (h & r[0] & 0x10) | (count << 5);
                 self.b[last % TRAFFIC_BYTES] = h;
@@ -255,7 +301,16 @@ impl Ring {
     fn call_at(&self, off: usize) -> (Buf<10>, usize) {
         let f = self.at(off);
         if f & 0x80 != 0 {
-            (unpack_call([f, self.at(off + 1), self.at(off + 2), self.at(off + 3), self.at(off + 4)]), 5)
+            (
+                unpack_call([
+                    f,
+                    self.at(off + 1),
+                    self.at(off + 2),
+                    self.at(off + 3),
+                    self.at(off + 4),
+                ]),
+                5,
+            )
         } else {
             let mut b = Buf::<10>::new();
             for k in 0..f as usize {
@@ -267,7 +322,10 @@ impl Ring {
 
     fn decode(&self, off: usize) -> Rec {
         let h = self.at(off);
-        let kind = Kind::ALL.get((h & 0x0F) as usize).copied().unwrap_or(Kind::Other);
+        let kind = Kind::ALL
+            .get((h & 0x0F) as usize)
+            .copied()
+            .unwrap_or(Kind::Other);
         let (src, mut k) = self.call_at(off + 3);
         k += 3;
         let mut to = Buf::new();
@@ -283,7 +341,15 @@ impl Ring {
             }
         }
         let ago_s = self.now.wrapping_sub(self.time(off)) as u32 * UNIT_S;
-        Rec { kind, count: (h >> 5) + 1, via: h & 0x10 != 0, ago_s, src, to, text }
+        Rec {
+            kind,
+            count: (h >> 5) + 1,
+            via: h & 0x10 != 0,
+            ago_s,
+            src,
+            to,
+            text,
+        }
     }
 }
 
@@ -318,7 +384,17 @@ impl Default for Traffic {
 
 impl Traffic {
     pub const fn new() -> Self {
-        Traffic { ring: RefCell::new(Ring { b: [0; TRAFFIC_BYTES], start: 0, used: 0, n: 0, last: 0, now: 0, added: 0 }) }
+        Traffic {
+            ring: RefCell::new(Ring {
+                b: [0; TRAFFIC_BYTES],
+                start: 0,
+                used: 0,
+                n: 0,
+                last: 0,
+                now: 0,
+                added: 0,
+            }),
+        }
     }
 
     /// The clock moved on (seconds since power-on): records past [`MAX_AGE_U`] go.
@@ -369,7 +445,9 @@ impl Traffic {
         let mut off = ring.start as usize;
         let mut found = None;
         for _ in 0..ring.n {
-            if ring.at(off) & 0x0F == Kind::Message as u8 && ring.call_at(off + 3).0.as_bytes() == call {
+            if ring.at(off) & 0x0F == Kind::Message as u8
+                && ring.call_at(off + 3).0.as_bytes() == call
+            {
                 found = Some(off % TRAFFIC_BYTES);
             }
             off += ring.rec_len(off);
@@ -408,11 +486,31 @@ mod tests {
     /// (lower case, a long base, "-05", a letter SSID) is kept as its bytes.
     #[test]
     fn calls_pack_and_read_back() {
-        for c in [&b"VE7GPL-1"[..], b"A", b"W1AW", b"VA7FER-15", b"ZZZZZZ-99", b"999999", b"TEST", b"EMAIL-2", b"N0CALL-0"] {
+        for c in [
+            &b"VE7GPL-1"[..],
+            b"A",
+            b"W1AW",
+            b"VA7FER-15",
+            b"ZZZZZZ-99",
+            b"999999",
+            b"TEST",
+            b"EMAIL-2",
+            b"N0CALL-0",
+        ] {
             let p = pack_call(c).unwrap_or_else(|| panic!("{}", core::str::from_utf8(c).unwrap()));
             assert_eq!(unpack_call(p).as_bytes(), c);
         }
-        for c in [&b"ve7gpl"[..], b"ABCDEFG", b"VE7GPL-05", b"VE7GPL-A", b"VE7GPL-", b"-1", b"", b"BLN1WX-100", b"SPACE X"] {
+        for c in [
+            &b"ve7gpl"[..],
+            b"ABCDEFG",
+            b"VE7GPL-05",
+            b"VE7GPL-A",
+            b"VE7GPL-",
+            b"-1",
+            b"",
+            b"BLN1WX-100",
+            b"SPACE X",
+        ] {
             assert_eq!(pack_call(c), None, "{}", core::str::from_utf8(c).unwrap());
         }
     }
@@ -449,15 +547,27 @@ mod tests {
         assert_eq!(got.len(), cases.len());
         for (k, (kind, src, to, text)) in cases.iter().enumerate() {
             let r = got[cases.len() - 1 - k];
-            assert_eq!((r.kind, r.src.as_bytes(), r.count, r.via), (*kind, *src, 1, k % 2 == 1), "{k}");
+            assert_eq!(
+                (r.kind, r.src.as_bytes(), r.count, r.via),
+                (*kind, *src, 1, k % 2 == 1),
+                "{k}"
+            );
             assert_eq!(r.ago_s, 200 - k as u32 * 8, "{k}");
             let want_to: &[u8] = if kind.has_call() { to } else { b"" };
             assert_eq!(r.to.as_bytes(), want_to, "{k}");
             let want_text = &text[..text.len().min(kind.text_max())];
             assert_eq!(r.text.as_bytes(), want_text, "{k}");
         }
-        assert_eq!(got[cases.len() - 2].text.as_bytes(), &long[..32], "cut to 32");
-        assert_eq!(got[cases.len() - 4].text.as_bytes(), b"12345", "an ack's number: 5");
+        assert_eq!(
+            got[cases.len() - 2].text.as_bytes(),
+            &long[..32],
+            "cut to 32"
+        );
+        assert_eq!(
+            got[cases.len() - 4].text.as_bytes(),
+            b"12345",
+            "an ack's number: 5"
+        );
         // the sizes: 9 for a beacon, 5 more for a packed addressee, the text and its length
         let t2 = Traffic::new();
         t2.push(Kind::Position, false, b"VE7GPL-5", b"", b"");
@@ -492,14 +602,17 @@ mod tests {
         t.push(Kind::Message, true, b"VE7GPL-6", b"TEST", b"2");
         t.push(Kind::Position, true, b"VE7GPL-5", b"", b"");
         let got = all(&t);
-        assert_eq!(got.iter().map(|r| (r.kind, r.count)).collect::<Vec<_>>(), [
-            (Kind::Position, 1),
-            (Kind::Message, 1),
-            (Kind::Message, 1),
-            (Kind::Message, 2),
-            (Kind::Status, 1),
-            (Kind::Position, COUNT_MAX)
-        ]);
+        assert_eq!(
+            got.iter().map(|r| (r.kind, r.count)).collect::<Vec<_>>(),
+            [
+                (Kind::Position, 1),
+                (Kind::Message, 1),
+                (Kind::Message, 1),
+                (Kind::Message, 2),
+                (Kind::Status, 1),
+                (Kind::Position, COUNT_MAX)
+            ]
+        );
     }
 
     /// APRS-59.4: full, the oldest records drop; the ring wraps through its end (records split across it read
@@ -510,7 +623,13 @@ mod tests {
         for k in 0..500u32 {
             t.set_now(k * 4);
             let text = std::format!("message number {k}");
-            t.push(Kind::Message, false, std::format!("VE7A-{}", k % 16).as_bytes(), b"VA7FER-2", text.as_bytes());
+            t.push(
+                Kind::Message,
+                false,
+                std::format!("VE7A-{}", k % 16).as_bytes(),
+                b"VA7FER-2",
+                text.as_bytes(),
+            );
             assert!(t.used() as usize <= TRAFFIC_BYTES);
         }
         let n = t.len();
@@ -518,11 +637,17 @@ mod tests {
         for i in 0..n {
             let r = t.get(i).unwrap();
             let k = 499 - i as u32;
-            assert_eq!(r.text.as_bytes(), std::format!("message number {k}").as_bytes());
+            assert_eq!(
+                r.text.as_bytes(),
+                std::format!("message number {k}").as_bytes()
+            );
             assert_eq!(r.src.as_bytes(), std::format!("VE7A-{}", k % 16).as_bytes());
             assert_eq!(r.ago_s, i as u32 * 4);
         }
-        assert_eq!(t.last_message(b"VE7A-3").unwrap().text.as_bytes(), b"message number 499");
+        assert_eq!(
+            t.last_message(b"VE7A-3").unwrap().text.as_bytes(),
+            b"message number 499"
+        );
         // 68 hours on: all gone, none shown as new
         t.set_now(499 * 4 + 0xF001 * UNIT_S);
         assert_eq!(t.len(), 0);
@@ -546,11 +671,17 @@ mod tests {
         t.push(Kind::Message, false, b"VE7GPL-2", b"CQ", b"other");
         t.set_now(100);
         let r = t.last_message(b"VE7GPL-1").unwrap();
-        assert_eq!((r.to.as_bytes(), r.text.as_bytes(), r.ago_s), (&b"TEST"[..], &b"6"[..], 40));
+        assert_eq!(
+            (r.to.as_bytes(), r.text.as_bytes(), r.ago_s),
+            (&b"TEST"[..], &b"6"[..], 40)
+        );
         for _ in 0..200 {
             t.push(Kind::Status, false, b"VE7GPL-9", b"", b"");
             t.push(Kind::Position, false, b"VE7GPL-9", b"", b"");
         }
-        assert!(t.last_message(b"VE7GPL-1").is_none(), "dropped with the oldest");
+        assert!(
+            t.last_message(b"VE7GPL-1").is_none(),
+            "dropped with the oldest"
+        );
     }
 }

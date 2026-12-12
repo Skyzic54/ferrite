@@ -38,19 +38,27 @@ impl Radio {
     /// 30 MHz (HF-10.1); chip 1 through the energised relay from 18 MHz otherwise (decision 322, as stock and nicFW). Watch, scan and the other chip pause meanwhile (HF-8).
     pub(super) async fn hf(&mut self, freq: Freq10, mode: u8, on: bool) {
         self.seek_cancel(); // HF-31: a retune or off ends a seek
-        // SSB-18 v2 (local build): a move within USB, LSB or CW on chip 1 only retunes it, the audio left open
-        // and the speaker on, so the knob's 10 Hz steps don't click.
+                            // SSB-18 v2 (local build): a move within USB, LSB or CW on chip 1 only retunes it, the audio left open
+                            // and the speaker on, so the knob's 10 Hz steps don't click.
         let ssb_move = on
             && !ferrite_core::ssb::on_si(freq, is_ssb(mode))
             && is_ssb(mode)
             && self.hf.as_ref().is_some_and(|h| !h.si && h.mode == mode)
             && self.tuned[1].is_some_and(|(s, _)| s == HF_SLOT);
         if ssb_move {
-            let f1 = if mode == MODE_CW { freq.saturating_sub(ferrite_core::ssb::CW_PITCH_HZ / 10) } else { freq };
+            let f1 = if mode == MODE_CW {
+                freq.saturating_sub(ferrite_core::ssb::CW_PITCH_HZ / 10)
+            } else {
+                freq
+            };
             let w = self.sqcal.rx_word(f1);
             radio_chip::ssb_retune(&mut self.chip(1), w);
             self.tuned[1] = Some((HF_SLOT, f1));
-            self.hf = Some(HfOn { freq, mode, si: false });
+            self.hf = Some(HfOn {
+                freq,
+                mode,
+                si: false,
+            });
             self.hf_poll();
             return;
         }
@@ -62,7 +70,12 @@ impl Radio {
             self.live.mode = ModeLive::Off;
             let f = self.slots[self.active as usize].freq;
             let mut s = Steps::default();
-            let _ = self.path.rx(Rx::Bk(Sel::rx(f)), Cause::HfReceiver, now_ms() as u32, &mut s);
+            let _ = self.path.rx(
+                Rx::Bk(Sel::rx(f)),
+                Cause::HfReceiver,
+                now_ms() as u32,
+                &mut s,
+            );
             self.run(&s).await;
             log(b"hf off", 0);
             return;
@@ -91,13 +104,29 @@ impl Radio {
         if si && matches!(mode, MODE_USB | MODE_LSB | MODE_CW) {
             // HF-19: SSB and CW with the patch (the UI offers them only with one stored, HF-20)
             let ok = self.si_ssb(freq, mode).await;
-            log(if ok.is_ok() { b"hf si ssb ok, khz " } else { b"hf si ssb FAILED, khz " }, freq / 100);
+            log(
+                if ok.is_ok() {
+                    b"hf si ssb ok, khz "
+                } else {
+                    b"hf si ssb FAILED, khz "
+                },
+                freq / 100,
+            );
             speaker(ok.is_ok() && !self.muted);
         } else if si {
             self.ssb_at = None;
             let khz = (freq / 100) as u16;
-            let ok = broadcast(&mut self.si, BroadcastCmd::Am(khz), self.si_opts).await.is_ok();
-            log(if ok { b"hf si am ok, khz " } else { b"hf si FAILED, khz " }, khz as u32);
+            let ok = broadcast(&mut self.si, BroadcastCmd::Am(khz), self.si_opts)
+                .await
+                .is_ok();
+            log(
+                if ok {
+                    b"hf si am ok, khz "
+                } else {
+                    b"hf si FAILED, khz "
+                },
+                khz as u32,
+            );
             speaker(ok && !self.muted);
         } else {
             if was.is_some_and(|h| h.si) {
@@ -105,7 +134,11 @@ impl Radio {
             }
             // SSB-18 (local build): USB, LSB and CW on chip 1, receive only. CW tunes its pitch below, as on the
             // SI4732 (`ferrite_core::ssb::tune`), so a carrier on the dial is heard at the pitch.
-            let f1 = if mode == MODE_CW { freq.saturating_sub(ferrite_core::ssb::CW_PITCH_HZ / 10) } else { freq };
+            let f1 = if mode == MODE_CW {
+                freq.saturating_sub(ferrite_core::ssb::CW_PITCH_HZ / 10)
+            } else {
+                freq
+            };
             self.tune_chip(1, Some((HF_SLOT, f1))).await;
             let route = match mode {
                 MODE_USB | MODE_CW => AfOut::Raw(radio_chip::SSB_ROUTE_USB),
@@ -155,7 +188,8 @@ impl Radio {
             si_apply(&mut self.si, self.si_opts)?;
         }
         if self.ssb_at != Some((khz, usb)) {
-            self.si.tune_start(khz, if usb { Sideband::Usb } else { Sideband::Lsb }, d)?;
+            self.si
+                .tune_start(khz, if usb { Sideband::Usb } else { Sideband::Lsb }, d)?;
             let t0 = now_ms();
             while self.si.tune_poll(d)?.is_none() {
                 if now_ms() - t0 > SI_TUNE_MAX_MS {
@@ -199,7 +233,13 @@ impl Radio {
                 if off % 256 == 0 {
                     if off % 1024 == 0 {
                         let loading = (off as u64 * 100 / p.len as u64) as u8;
-                        self.live.mode = ModeLive::Hf { freq, rssi: -127, snr: 0, si4732: true, loading };
+                        self.live.mode = ModeLive::Hf {
+                            freq,
+                            rssi: -127,
+                            snr: 0,
+                            si4732: true,
+                            loading,
+                        };
                         live.send(self.live);
                     }
                     Timer::after_millis(1).await;
@@ -224,7 +264,13 @@ impl Radio {
         } else {
             (self.chip(1).rssi_dbm(), 0)
         };
-        self.live.mode = ModeLive::Hf { freq: h.freq, rssi, snr, si4732: h.si, loading: 255 };
+        self.live.mode = ModeLive::Hf {
+            freq: h.freq,
+            rssi,
+            snr,
+            si4732: h.si,
+            loading: 255,
+        };
         // The cable log (TERM-28): the HF receiver's level once a second.
         static LOGGED: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
         let now = now_ms() as u32;
@@ -248,27 +294,46 @@ impl Radio {
         let d = &mut BusyDelay;
         let (lo, hi) = HF_SEEK_KHZ;
         // HF-34, HF-35: the seek steps by the band's channel spacing (MW 9 or 10 kHz, LW 9, shortwave 5)
-        let space = self.si_opts.am_space(self.hf.map_or(0, |h| (h.freq / 100) as u16));
-        if self.si.am_seek_band(lo, hi, d)
-            .and_then(|_| self.si.set_property(si4732::prop::AM_SEEK_FREQ_SPACING, space, d))
+        let space = self
+            .si_opts
+            .am_space(self.hf.map_or(0, |h| (h.freq / 100) as u16));
+        if self
+            .si
+            .am_seek_band(lo, hi, d)
+            .and_then(|_| {
+                self.si
+                    .set_property(si4732::prop::AM_SEEK_FREQ_SPACING, space, d)
+            })
             .and_then(|_| self.si.seek_start(up, false, d))
             .is_err()
         {
             return;
         }
         let now = now_ms() as u32;
-        self.seek = Some(SiSeek { hf: true, t0: now, poll_at: now.wrapping_add(SEEK_POLL_MS) });
+        self.seek = Some(SiSeek {
+            hf: true,
+            t0: now,
+            poll_at: now.wrapping_add(SEEK_POLL_MS),
+        });
         log(b"hf seek start, up ", up as u32);
     }
 
     /// FM broadcast's seek (BCR-18), the same way: started here, polled by the tick.
     pub(super) async fn bcast_seek(&mut self, up: bool) {
         self.seek_cancel();
-        if self.hf.is_some() || broadcast(&mut self.si, BroadcastCmd::Seek { up }, self.si_opts).await.is_err() {
+        if self.hf.is_some()
+            || broadcast(&mut self.si, BroadcastCmd::Seek { up }, self.si_opts)
+                .await
+                .is_err()
+        {
             return log(b"si FAILED, cmd ", 3);
         }
         let now = now_ms() as u32;
-        self.seek = Some(SiSeek { hf: false, t0: now, poll_at: now.wrapping_add(SEEK_POLL_MS) });
+        self.seek = Some(SiSeek {
+            hf: false,
+            t0: now,
+            poll_at: now.wrapping_add(SEEK_POLL_MS),
+        });
     }
 
     /// A seek running is stopped where it is (FM_TUNE_STATUS with CANCEL): any HF or broadcast command, a new seek,
@@ -291,7 +356,10 @@ impl Radio {
         let d = &mut BusyDelay;
         let found = match self.si.tune_poll(d) {
             Ok(None) if now.wrapping_sub(sk.t0) < SEEK_MAX_MS => {
-                self.seek = Some(SiSeek { poll_at: now.wrapping_add(SEEK_POLL_MS), ..sk });
+                self.seek = Some(SiSeek {
+                    poll_at: now.wrapping_add(SEEK_POLL_MS),
+                    ..sk
+                });
                 return;
             }
             Ok(None) => {
@@ -304,12 +372,20 @@ impl Radio {
         self.seek = None;
         if sk.hf {
             if let (Some(h), Some(khz)) = (self.hf.filter(|h| h.si), found) {
-                self.hf = Some(HfOn { freq: khz as Freq10 * 100, ..h });
+                self.hf = Some(HfOn {
+                    freq: khz as Freq10 * 100,
+                    ..h
+                });
                 log(b"hf seek khz ", khz as u32);
             }
             self.hf_poll();
         } else if let Some(f) = found.filter(|_| self.hf.is_none()) {
-            self.fm = Some(FmRx { freq: f, rds: si4732::rds::Rds::init(), poll_at: 0, rds_turn: false });
+            self.fm = Some(FmRx {
+                freq: f,
+                rds: si4732::rds::Rds::init(),
+                poll_at: 0,
+                rds_turn: false,
+            });
             if matches!(self.live.mode, ModeLive::Fm { .. }) {
                 self.live.mode = ModeLive::Off; // nothing of the last station's RDS carries over
             }

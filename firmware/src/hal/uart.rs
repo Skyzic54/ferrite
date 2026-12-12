@@ -6,8 +6,8 @@
 use super::gpio::{pin, Mode, Pin, GPIOA, GPIOB, GPIOC};
 use super::regs::*;
 use super::{clock, irq, modify, rd, wr};
-use crate::ring::Ring;
 use crate::report::{UartStats, UART_COUNT};
+use crate::ring::Ring;
 use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicU8, Ordering::Relaxed};
 
 /// Above the time driver and the executors; the handlers only fill the rings.
@@ -24,9 +24,30 @@ struct Hw {
 
 // A `static`: the receive interrupt reads it, and only named statics stay in the fast flash (memory.x).
 static HW: [Hw; UART_COUNT] = [
-    Hw { base: USART1, en_reg: CRM_APB2EN, en_bit: CRM_APB2_USART1, irq: irq::USART1, tx: pin(GPIOA, 9), rx: pin(GPIOA, 10) },
-    Hw { base: USART3, en_reg: CRM_APB1EN, en_bit: CRM_APB1_USART3, irq: irq::USART3, tx: pin(GPIOB, 10), rx: pin(GPIOB, 11) },
-    Hw { base: UART4, en_reg: CRM_APB1EN, en_bit: CRM_APB1_UART4, irq: irq::UART4, tx: pin(GPIOC, 10), rx: pin(GPIOC, 11) },
+    Hw {
+        base: USART1,
+        en_reg: CRM_APB2EN,
+        en_bit: CRM_APB2_USART1,
+        irq: irq::USART1,
+        tx: pin(GPIOA, 9),
+        rx: pin(GPIOA, 10),
+    },
+    Hw {
+        base: USART3,
+        en_reg: CRM_APB1EN,
+        en_bit: CRM_APB1_USART3,
+        irq: irq::USART3,
+        tx: pin(GPIOB, 10),
+        rx: pin(GPIOB, 11),
+    },
+    Hw {
+        base: UART4,
+        en_reg: CRM_APB1EN,
+        en_bit: CRM_APB1_UART4,
+        irq: irq::UART4,
+        tx: pin(GPIOC, 10),
+        rx: pin(GPIOC, 11),
+    },
 ];
 
 // Bluetooth and the cable: room for a whole second link frame while the first is being applied (LINK-41.1: two
@@ -34,7 +55,8 @@ static HW: [Hw; UART_COUNT] = [
 static BUF_BT: [AtomicU8; 512] = [const { AtomicU8::new(0) }; 512];
 static BUF_GPS: [AtomicU8; 1024] = [const { AtomicU8::new(0) }; 1024];
 static BUF_CPS: [AtomicU8; 512] = [const { AtomicU8::new(0) }; 512];
-static RX: [Ring<'static>; UART_COUNT] = [Ring::new(&BUF_BT), Ring::new(&BUF_GPS), Ring::new(&BUF_CPS)];
+static RX: [Ring<'static>; UART_COUNT] =
+    [Ring::new(&BUF_BT), Ring::new(&BUF_GPS), Ring::new(&BUF_CPS)];
 static RX_BYTES: [AtomicU32; UART_COUNT] = [const { AtomicU32::new(0) }; UART_COUNT];
 static LINE_ERRORS: [AtomicU32; UART_COUNT] = [const { AtomicU32::new(0) }; UART_COUNT];
 static TX_BYTES: [AtomicU32; UART_COUNT] = [const { AtomicU32::new(0) }; UART_COUNT];
@@ -63,7 +85,10 @@ pub fn init(id: usize, baud: u32) {
     RATE[id].store(baud, Relaxed);
     rd(u.base + USART_STS);
     rd(u.base + USART_DT);
-    wr(u.base + USART_CTRL1, USART_CTRL1_UEN | USART_CTRL1_TEN | USART_CTRL1_REN | USART_CTRL1_RDBFIEN);
+    wr(
+        u.base + USART_CTRL1,
+        USART_CTRL1_UEN | USART_CTRL1_TEN | USART_CTRL1_REN | USART_CTRL1_RDBFIEN,
+    );
     irq::enable(u.irq, PRIO);
 }
 
@@ -119,7 +144,10 @@ pub(super) fn poll_rx() {
 pub(super) fn retime(t: ferrite_core::clocktree::Tree) {
     for (id, u) in HW.iter().enumerate() {
         let baud = RATE[id].load(Relaxed);
-        if baud != 0 && (t != ferrite_core::clocktree::CRYSTAL || t.baud_ok(baud)) && rd(u.base + USART_CTRL1) & USART_CTRL1_UEN != 0 {
+        if baud != 0
+            && (t != ferrite_core::clocktree::CRYSTAL || t.baud_ok(baud))
+            && rd(u.base + USART_CTRL1) & USART_CTRL1_UEN != 0
+        {
             // Written with the port on: turning it off for this could pull the TX pin low (a break on the cable).
             wr(u.base + USART_BAUDR, t.baudr(baud));
         }
@@ -207,7 +235,8 @@ pub fn stats(id: usize) -> UartStats {
 }
 
 /// The ring the transmit interrupt drains ([`tx_ring`]; null: [`send_async`]'s bytes, or polled writes).
-static TX_RING: [AtomicPtr<Ring<'static>>; UART_COUNT] = [const { AtomicPtr::new(core::ptr::null_mut()) }; UART_COUNT];
+static TX_RING: [AtomicPtr<Ring<'static>>; UART_COUNT] =
+    [const { AtomicPtr::new(core::ptr::null_mut()) }; UART_COUNT];
 /// Why nothing may leave now, a bit each ([`HOLD_LINK`], [`HOLD_KEYED`]): the interrupt stops at the next byte.
 static TX_HOLD: [AtomicU8; UART_COUNT] = [const { AtomicU8::new(0) }; UART_COUNT];
 /// The Link task's own reasons (TX-43 as it sees it, a byte of its own to write).
@@ -220,7 +249,10 @@ pub const HOLD_KEYED: u8 = 2;
 /// Called again whenever bytes may be waiting: it only (re)arms the interrupt. Nothing goes while held ([`tx_hold`]).
 pub fn tx_ring(id: usize, ring: &'static Ring<'static>) {
     let base = HW[id].base;
-    if rd(base + USART_CTRL1) & USART_CTRL1_UEN == 0 || TX_HOLD[id].load(Relaxed) != 0 || ring.count() == 0 {
+    if rd(base + USART_CTRL1) & USART_CTRL1_UEN == 0
+        || TX_HOLD[id].load(Relaxed) != 0
+        || ring.count() == 0
+    {
         return;
     }
     TX_RING[id].store(ring as *const Ring<'static> as *mut Ring<'static>, Relaxed);
@@ -268,7 +300,11 @@ pub fn isr(id: usize) {
         if !ring.is_null() {
             // SAFETY: only `&'static Ring`s are stored ([`tx_ring`]).
             // A held port takes nothing from the ring: what waits stays for later.
-            match if TX_HOLD[id].load(Relaxed) != 0 { None } else { unsafe { &*ring }.get() } {
+            match if TX_HOLD[id].load(Relaxed) != 0 {
+                None
+            } else {
+                unsafe { &*ring }.get()
+            } {
                 Some(b) => {
                     wr(base + USART_DT, b as u32);
                     TX_BYTES[id].fetch_add(1, Relaxed);
@@ -276,14 +312,14 @@ pub fn isr(id: usize) {
                 None => modify(base + USART_CTRL1, USART_CTRL1_TDBEIEN, 0),
             }
         } else {
-        let from = TX_FROM[id].load(Relaxed);
-        if from < TX_TO[id].load(Relaxed) {
-            // SAFETY: send_async's caller keeps the bytes in place until tx_busy is false.
-            wr(base + USART_DT, unsafe { *(from as *const u8) } as u32);
-            TX_FROM[id].store(from + 1, Relaxed);
-        } else {
-            modify(base + USART_CTRL1, USART_CTRL1_TDBEIEN, 0);
-        }
+            let from = TX_FROM[id].load(Relaxed);
+            if from < TX_TO[id].load(Relaxed) {
+                // SAFETY: send_async's caller keeps the bytes in place until tx_busy is false.
+                wr(base + USART_DT, unsafe { *(from as *const u8) } as u32);
+                TX_FROM[id].store(from + 1, Relaxed);
+            } else {
+                modify(base + USART_CTRL1, USART_CTRL1_TDBEIEN, 0);
+            }
         }
     }
     take_rx(id, base, sts);

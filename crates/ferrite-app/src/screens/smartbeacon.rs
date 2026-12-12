@@ -5,7 +5,10 @@
 
 use super::shared::ARROWS_UD;
 use super::{Cx, Hints, View};
-use crate::aprs::{SB_ANGLE, SB_FAST_10S, SB_FAST_KMH, SB_N, SB_NAMES, SB_SLOPE_5, SB_SLOW_KMH, SB_SLOW_MIN, SB_TURN_S};
+use crate::aprs::{
+    SB_ANGLE, SB_FAST_10S, SB_FAST_KMH, SB_N, SB_NAMES, SB_SLOPE_5, SB_SLOW_KMH, SB_SLOW_MIN,
+    SB_TURN_S,
+};
 use crate::chan::ChannelStore;
 use crate::keys::{KeyEvent, Press};
 use crate::{App, Screen, MENU_TIMEOUT_MS};
@@ -21,11 +24,23 @@ pub struct SmartBeacon {
 
 const ROWS: u8 = 1 + SB_N as u8;
 /// The value rows' names, in [`crate::aprs::SB_LIMITS`]' order.
-const NAMES: [&[u8]; SB_N] = [b"Slow speed", b"Slow rate", b"Fast speed", b"Fast rate", b"Turn angle", b"Turn slope", b"Turn time"];
+const NAMES: [&[u8]; SB_N] = [
+    b"Slow speed",
+    b"Slow rate",
+    b"Fast speed",
+    b"Fast rate",
+    b"Turn angle",
+    b"Turn slope",
+    b"Turn time",
+];
 
 /// A rate in seconds: "3 min", "90 s".
 fn rate(s: u32, b: &mut Buf<40>) {
-    let _ = if s.is_multiple_of(60) { uwrite!(b, "{} min", s / 60) } else { uwrite!(b, "{} s", s) };
+    let _ = if s.is_multiple_of(60) {
+        uwrite!(b, "{} min", s / 60)
+    } else {
+        uwrite!(b, "{} s", s)
+    };
 }
 
 /// Value `i` of `v` as the row shows it.
@@ -53,10 +68,15 @@ impl SmartBeacon {
     /// The knob, ◀▶ or OK on the row: the preset round its four, a value by its step.
     fn change(self, app: &mut App, d: i32) {
         if self.row == 0 {
-            app.edit_aprs(d, |c, d| c.sb_preset = (c.sb_preset as i32 + d).rem_euclid(SB_NAMES.len() as i32) as u8);
+            app.edit_aprs(d, |c, d| {
+                c.sb_preset = (c.sb_preset as i32 + d).rem_euclid(SB_NAMES.len() as i32) as u8
+            });
         } else {
             // edit_aprs takes a plain fn: the row and the step packed into one value
-            app.edit_aprs((self.row as i32 - 1) << 8 | (d.clamp(-100, 100) + 128), |c, v| c.sb_step((v >> 8) as usize, (v & 0xFF) - 128));
+            app.edit_aprs(
+                (self.row as i32 - 1) << 8 | (d.clamp(-100, 100) + 128),
+                |c, v| c.sb_step((v >> 8) as usize, (v & 0xFF) - 128),
+            );
         }
     }
 }
@@ -78,7 +98,8 @@ impl View for SmartBeacon {
         use Press::*;
         match (e.key, e.press) {
             (Key::Up | Key::Down, Short | Repeat) => {
-                let row = (self.row as i32 + if e.key == Key::Up { -1 } else { 1 }).rem_euclid(ROWS as i32) as u8;
+                let row = (self.row as i32 + if e.key == Key::Up { -1 } else { 1 })
+                    .rem_euclid(ROWS as i32) as u8;
                 app.screen = Screen::SmartBeacon(SmartBeacon { row });
             }
             (Key::Menu, Short) => self.change(app, 1),
@@ -95,12 +116,32 @@ impl View for SmartBeacon {
         app.page(lcd, 0u8);
         let c = *app.aprs_cfg();
         let v = c.sb_values();
-        app.list_head(lcd, b"Smart beacons", if c.smart() { b"" } else { b"not in use" });
-        app.row1(lcd, 0, b"Preset", SB_NAMES[c.sb_preset as usize % SB_NAMES.len()].as_bytes(), c.sb_preset != 0, self.row == 0, false);
+        app.list_head(
+            lcd,
+            b"Smart beacons",
+            if c.smart() { b"" } else { b"not in use" },
+        );
+        app.row1(
+            lcd,
+            0,
+            b"Preset",
+            SB_NAMES[c.sb_preset as usize % SB_NAMES.len()].as_bytes(),
+            c.sb_preset != 0,
+            self.row == 0,
+            false,
+        );
         let mut b = Buf::<40>::new();
         for (i, name) in NAMES.iter().enumerate() {
             value_text(&v, i, app.set.units, &mut b);
-            app.row1(lcd, 1 + i, name, b.as_bytes(), false, self.row as usize == 1 + i, false);
+            app.row1(
+                lcd,
+                1 + i,
+                name,
+                b.as_bytes(),
+                false,
+                self.row as usize == 1 + i,
+                false,
+            );
         }
         let help = if c.smart() {
             txt!("Slow rate under the slow speed, fast rate from the fast speed; a turn beacons sooner.")

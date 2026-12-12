@@ -1,8 +1,8 @@
 //! The transmitter: a picture to audio samples, phase-continuous, VIS first.
 
 use crate::color::to_ycc;
-use crate::mode::{vis_tones, Chan, Layout, Mode, Seg, BLACK_HZ, WHITE_HZ, WIDTH};
 use crate::math::sin_at;
+use crate::mode::{vis_tones, Chan, Layout, Mode, Seg, BLACK_HZ, WHITE_HZ, WIDTH};
 
 /// What the encoder reads: the picture, `WIDTH` wide and `mode.lines` tall (PD120: 496, two lines a frame as a real
 /// sender's, which the receiver averages into its 248), one pixel at a time (keep the line in hand: the encoder asks
@@ -73,7 +73,11 @@ impl Encoder {
 
     /// The frame being sent (0 during the VIS).
     pub fn frame(&self) -> u16 {
-        if let Part::Frame(f) = self.part { f } else { 0 }
+        if let Part::Frame(f) = self.part {
+            f
+        } else {
+            0
+        }
     }
 
     fn segs(&self) -> &[Seg] {
@@ -143,13 +147,19 @@ impl Encoder {
             Layout::Robot if f % 2 == 0 => (f as usize, (f as usize + 1).min(last)),
             Layout::Robot => (f as usize - 1, f as usize),
             // PD120: a frame's two lines are the picture's 2f and 2f + 1 (the receiver gives out their average)
-            Layout::Pd if self.mode.lines == self.mode.frames => (2 * f as usize, 2 * f as usize + 1),
+            Layout::Pd if self.mode.lines == self.mode.frames => {
+                (2 * f as usize, 2 * f as usize + 1)
+            }
             Layout::Pd => {
                 let l = self.mode.lines_of(f);
                 (l.start as usize, l.end as usize - 1)
             }
         };
-        let own = if self.mode.layout == Layout::Robot { f as usize } else { a };
+        let own = if self.mode.layout == Layout::Robot {
+            f as usize
+        } else {
+            a
+        };
         match ch {
             Chan::R => pic.rgb(x, own).0,
             Chan::G => pic.rgb(x, own).1,
@@ -167,7 +177,11 @@ impl Encoder {
                 let (r2, g2, b2) = pic.rgb(x, b);
                 let avg = |p: u8, q: u8| ((p as u16 + q as u16) / 2) as u8;
                 let (_, cr, cb) = to_ycc(avg(r1, r2), avg(g1, g2), avg(b1, b2));
-                if ch == Chan::Ry { cr } else { cb }
+                if ch == Chan::Ry {
+                    cr
+                } else {
+                    cb
+                }
             }
         }
     }

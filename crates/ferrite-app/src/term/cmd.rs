@@ -6,11 +6,14 @@
 //! Nothing is buffered whole: [`dump_line`] makes one line at a time from where [`DumpPos`] says it is.
 
 use super::{blocked, mhz5, parse_mhz};
-use crate::chan::{Channel, ChannelStore, Name, FLAG_APRS, FLAG_HIDDEN, FLAG_PRIORITY, FLAG_RX_ONLY, FLAG_SKIP, MAX_CHANNELS, NO_ZONE, ZoneId};
+use crate::chan::{
+    Channel, ChannelStore, Name, ZoneId, FLAG_APRS, FLAG_HIDDEN, FLAG_PRIORITY, FLAG_RX_ONLY,
+    FLAG_SKIP, MAX_CHANNELS, NO_ZONE,
+};
+use crate::chfield::{self, ChField, Refusal};
 use crate::data::{Op, Pos, RangePreset, ZoneCfg};
 use crate::screens::groups::{self, SUBS};
 use crate::screens::tones::{CTCSS_MAX, CTCSS_MIN};
-use crate::chfield::{self, ChField, Refusal};
 use crate::slot::{Item, DCS_FLAG, DCS_INV, DEFAULT_CFG, MODES, SQ_GLOBAL, STEPS, STEP_12K5};
 use crate::text::Txt;
 use crate::App;
@@ -53,7 +56,8 @@ macro_rules! no {
 }
 
 /// A refusal or usage line when the text pack is missing (UPD-22).
-const NO_PACK: &[u8] = b"refused (the text pack is missing: install this version's update file again)";
+const NO_PACK: &[u8] =
+    b"refused (the text pack is missing: install this version's update file again)";
 
 /// A message's argument: a number, text as written, or bytes from the user (non-printing ones shown as `?`).
 #[derive(Clone, Copy)]
@@ -164,7 +168,10 @@ pub(crate) fn fmt_into(m: &mut dyn Out, t: &str, args: &[Arg]) {
             i += 2;
         } else {
             // a run of plain text in one call
-            let j = t[i + 1..].iter().position(|&c| c == b'{').map_or(t.len(), |p| i + 1 + p);
+            let j = t[i + 1..]
+                .iter()
+                .position(|&c| c == b'{')
+                .map_or(t.len(), |p| i + 1 + p);
             m.put(&t[i..j]);
             i = j;
         }
@@ -230,7 +237,11 @@ struct Toks<'a> {
 
 impl<'a> Toks<'a> {
     fn new(s: &'a [u8]) -> Self {
-        Toks { s, i: 0, e: Msg::new() }
+        Toks {
+            s,
+            i: 0,
+            e: Msg::new(),
+        }
     }
 
     /// The refusal from a template in the text pack ([`no!`]).
@@ -334,8 +345,14 @@ impl<'a> Toks<'a> {
 }
 
 fn trim(s: &[u8]) -> &[u8] {
-    let a = s.iter().position(|c| !c.is_ascii_whitespace()).unwrap_or(s.len());
-    let b = s.iter().rposition(|c| !c.is_ascii_whitespace()).map_or(a, |k| k + 1);
+    let a = s
+        .iter()
+        .position(|c| !c.is_ascii_whitespace())
+        .unwrap_or(s.len());
+    let b = s
+        .iter()
+        .rposition(|c| !c.is_ascii_whitespace())
+        .map_or(a, |k| k + 1);
     &s[a..b]
 }
 
@@ -425,7 +442,12 @@ fn index(w: &[u8], max: u32, what: &str, t: &mut Toks) -> Result<u32, No> {
 /// "146.52", "146.520 00" (one word here): MHz from 0.15 MHz (HF channels, CHAN-26) up to 1300 MHz.
 fn freq(w: &[u8], what: &str, t: &mut Toks) -> Result<Freq10, No> {
     match parse_mhz(w) {
-        Some(f) if w.iter().all(|c| c.is_ascii_digit() || *c == b'.') && (crate::chan::CH_LO..=mhz(1300)).contains(&f) => Ok(f),
+        Some(f)
+            if w.iter().all(|c| c.is_ascii_digit() || *c == b'.')
+                && (crate::chan::CH_LO..=mhz(1300)).contains(&f) =>
+        {
+            Ok(f)
+        }
         _ => Err(no!(t, "{}: MHz from 0.15 to 1300, e.g. 146.52", what)),
     }
 }
@@ -470,7 +492,10 @@ fn deg_val(w: &[u8], max: u32) -> Option<i32> {
         return None;
     }
     let deg = number(int)?;
-    let f = frac.iter().chain(core::iter::repeat_n(&b'0', 7 - frac.len())).fold(0u32, |n, &c| n * 10 + (c - b'0') as u32);
+    let f = frac
+        .iter()
+        .chain(core::iter::repeat_n(&b'0', 7 - frac.len()))
+        .fold(0u32, |n, &c| n * 10 + (c - b'0') as u32);
     let v = deg as u64 * 10_000_000 + f as u64;
     (v <= max as u64 * 10_000_000).then_some(if neg { -(v as i64) } else { v as i64 } as i32)
 }
@@ -481,13 +506,21 @@ fn pos_val(v: &[u8], what: &str, t: &mut Toks) -> Result<Option<Pos>, No> {
     if same(v, b"none") {
         return Ok(None);
     }
-    let bad = |t: &mut Toks| no!(t, "{}: lat,lon in degrees (45.42,-75.69), a grid square, or none", what);
+    let bad = |t: &mut Toks| {
+        no!(
+            t,
+            "{}: lat,lon in degrees (45.42,-75.69), a grid square, or none",
+            what
+        )
+    };
     if let Some(i) = v.iter().position(|&c| c == b',') {
         let lat = deg_val(&v[..i], 90).ok_or_else(|| bad(t))?;
         let lon = deg_val(&v[i + 1..], 180).ok_or_else(|| bad(t))?;
         return Ok(Some(Pos { lat, lon }));
     }
-    crate::screens::lists::grid_pos(v).map(Some).ok_or_else(|| bad(t))
+    crate::screens::lists::grid_pos(v)
+        .map(Some)
+        .ok_or_else(|| bad(t))
 }
 
 // ---- Values in a line ----
@@ -501,7 +534,13 @@ fn tone_word(t: u16, out: &mut Line) {
         num(out, b".", t as u32 % 10);
     } else {
         let c = t & 0x1FF;
-        out.push(&[b'D', b'0' + (c >> 6) as u8, b'0' + ((c >> 3) & 7) as u8, b'0' + (c & 7) as u8, if t & DCS_INV != 0 { b'I' } else { b'N' }]);
+        out.push(&[
+            b'D',
+            b'0' + (c >> 6) as u8,
+            b'0' + ((c >> 3) & 7) as u8,
+            b'0' + (c & 7) as u8,
+            if t & DCS_INV != 0 { b'I' } else { b'N' },
+        ]);
     }
 }
 
@@ -536,7 +575,13 @@ fn tone(w: &[u8], what: &str, t: &mut Toks) -> Result<u16, No> {
     if same(w, b"off") || same(w, b"none") {
         return Ok(0);
     }
-    let bad = |t: &mut Toks| no!(t, "{}: off, a CTCSS tone (100.0) or a DCS code (D023N, D023I)", what);
+    let bad = |t: &mut Toks| {
+        no!(
+            t,
+            "{}: off, a CTCSS tone (100.0) or a DCS code (D023N, D023I)",
+            what
+        )
+    };
     if let Some(d) = w.strip_prefix(b"D").or_else(|| w.strip_prefix(b"d")) {
         let (code, inv) = match d.last() {
             Some(b'N' | b'n') => (&d[..d.len() - 1], false),
@@ -556,9 +601,18 @@ fn tone(w: &[u8], what: &str, t: &mut Toks) -> Result<u16, No> {
         _ => return Err(bad(t)),
     };
     // TONE-15: any tone from 60.0 to 260.0 Hz, standard or not.
-    match u16::try_from(v).ok().filter(|t| (CTCSS_MIN..=CTCSS_MAX).contains(t)) {
+    match u16::try_from(v)
+        .ok()
+        .filter(|t| (CTCSS_MIN..=CTCSS_MAX).contains(t))
+    {
         Some(c) => Ok(c),
-        None => Err(no!(t, "{}: {}.{} Hz is outside 60.0 to 260.0 Hz", what, v / 10, v % 10)),
+        None => Err(no!(
+            t,
+            "{}: {}.{} Hz is outside 60.0 to 260.0 Hz",
+            what,
+            v / 10,
+            v % 10
+        )),
     }
 }
 
@@ -566,18 +620,40 @@ fn tone(w: &[u8], what: &str, t: &mut Toks) -> Result<u16, No> {
 /// value: "ctcss 100.0", "dcs-n 023", "dcs-i 023" ("off" alone is the Off mode).
 fn tone_arg(t: &mut Toks, what: &str) -> Result<u16, No> {
     use crate::screens::tones::MODE_NAMES;
-    const HELP: Txt = txt!(": off, 100.0, D023N, or a mode and value (ctcss 100.0, dcs-n 023, dcs-i 023)");
+    const HELP: Txt =
+        txt!(": off, 100.0, D023N, or a mode and value (ctcss 100.0, dcs-n 023, dcs-i 023)");
     let w = t.word(what).map_err(|_| no!(t, "{}{}", what, HELP))?;
-    let Some(m) = MODE_NAMES.iter().skip(1).position(|n| same(w, n.as_bytes())) else { return tone(w, what, t) };
+    let Some(m) = MODE_NAMES
+        .iter()
+        .skip(1)
+        .position(|n| same(w, n.as_bytes()))
+    else {
+        return tone(w, what, t);
+    };
     let v = t.word(what).map_err(|_| no!(t, "{}{}", what, HELP))?;
-    let bad = |t: &mut Toks| no!(t, "{}: {} takes {}", what, MODE_NAMES[m + 1], if m == 0 { "a tone, e.g. 100.0" } else { "an octal code, e.g. 023" });
+    let bad = |t: &mut Toks| {
+        no!(
+            t,
+            "{}: {} takes {}",
+            what,
+            MODE_NAMES[m + 1],
+            if m == 0 {
+                "a tone, e.g. 100.0"
+            } else {
+                "an octal code, e.g. 023"
+            }
+        )
+    };
     if m == 0 {
         if v.first().is_some_and(|c| c.eq_ignore_ascii_case(&b'D')) {
             return Err(bad(t));
         }
         return tone(v, what, t);
     }
-    let code = v.strip_prefix(b"D").or_else(|| v.strip_prefix(b"d")).unwrap_or(v);
+    let code = v
+        .strip_prefix(b"D")
+        .or_else(|| v.strip_prefix(b"d"))
+        .unwrap_or(v);
     if code.len() != 3 {
         return Err(bad(t));
     }
@@ -618,20 +694,33 @@ fn offset(w: &[u8], t: &mut Toks) -> Result<i32, No> {
         _ => (false, w),
     };
     match parse_mhz(m) {
-        Some(f) if m.iter().all(|c| c.is_ascii_digit() || *c == b'.') && f < mhz(100) => Ok(if neg { -(f as i32) } else { f as i32 }),
-        _ => Err(no!(t, "offset: simplex, or MHz with a sign, e.g. +5 or -0.6")),
+        Some(f) if m.iter().all(|c| c.is_ascii_digit() || *c == b'.') && f < mhz(100) => {
+            Ok(if neg { -(f as i32) } else { f as i32 })
+        }
+        _ => Err(no!(
+            t,
+            "offset: simplex, or MHz with a sign, e.g. +5 or -0.6"
+        )),
     }
 }
 
 /// "12.5kHz": the step's name without its space.
 fn step_word(s: u8, out: &mut Line) {
-    for c in STEPS[s as usize % STEPS.len()].1.bytes().filter(|&c| c != b' ') {
+    for c in STEPS[s as usize % STEPS.len()]
+        .1
+        .bytes()
+        .filter(|&c| c != b' ')
+    {
         out.push(&[c]);
     }
 }
 
 fn step(w: &[u8], t: &mut Toks) -> Result<u8, No> {
-    STEPS.iter().position(|s| same(w, s.1.as_bytes())).map(|i| i as u8).ok_or_else(|| no!(t, "step: one of the radio's steps, e.g. 12.5kHz or 25kHz"))
+    STEPS
+        .iter()
+        .position(|s| same(w, s.1.as_bytes()))
+        .map(|i| i as u8)
+        .ok_or_else(|| no!(t, "step: one of the radio's steps, e.g. 12.5kHz or 25kHz"))
 }
 
 fn pick(w: &[u8], list: &[&str], what: &str, t: &mut Toks) -> Result<u8, No> {
@@ -655,8 +744,9 @@ const BUSY: [&str; 2] = ["off", "on"];
 const BW: [&str; 2] = ["wide", "narrow"];
 /// Channel fields by name, in the order a `ch` line writes them.
 const FIELDS: [&str; 22] = [
-    "name", "rx", "offset", "mode", "bw", "tone", "rxtone", "txtone", "power", "zone", "step", "squelch", "busy", "reverse", "skip", "aprs", "rxonly", "tx", "hidden",
-    "priority", "endtone", "tail",
+    "name", "rx", "offset", "mode", "bw", "tone", "rxtone", "txtone", "power", "zone", "step",
+    "squelch", "busy", "reverse", "skip", "aprs", "rxonly", "tx", "hidden", "priority", "endtone",
+    "tail",
 ];
 /// A channel's end tone and tail words (crate::chan::END_TONES, TAILS; decision 86).
 const END_WORDS: [&str; 7] = ["global", "off", "beep", "up", "down", "chirp", "quindar"];
@@ -723,8 +813,17 @@ fn ch_line<S: ChannelStore>(c: &Channel, st: &S, out: &mut Line) {
 }
 
 /// One field of a channel from `key` and its value (a bare flag word is "on").
-fn field<S: ChannelStore>(c: &mut Channel, key: &[u8], v: Option<Tok>, st: &S, t: &mut Toks) -> Result<(), No> {
-    let k = FIELDS.iter().position(|f| same(key, f.as_bytes())).ok_or_else(|| no!(t, "{}: no such field; help lists them", Bytes(key)))?;
+fn field<S: ChannelStore>(
+    c: &mut Channel,
+    key: &[u8],
+    v: Option<Tok>,
+    st: &S,
+    t: &mut Toks,
+) -> Result<(), No> {
+    let k = FIELDS
+        .iter()
+        .position(|f| same(key, f.as_bytes()))
+        .ok_or_else(|| no!(t, "{}: no such field; help lists them", Bytes(key)))?;
     let mut flag = |c: &mut Channel, bit: u8, v: Option<Tok>, what: &str| -> Result<(), No> {
         let on = match v {
             None => true,
@@ -732,7 +831,10 @@ fn field<S: ChannelStore>(c: &mut Channel, key: &[u8], v: Option<Tok>, st: &S, t
             Some(Tok::Quoted(_)) => return Err(no!(t, "{}: on or off", what)),
         };
         // Skip and Priority exclude each other (decision 63): one on puts the channel there, off only leaves it
-        let s = [FLAG_SKIP, FLAG_PRIORITY].iter().position(|&b| b == bit).map(|i| i as u8 + 1);
+        let s = [FLAG_SKIP, FLAG_PRIORITY]
+            .iter()
+            .position(|&b| b == bit)
+            .map(|i| i as u8 + 1);
         match s {
             Some(s) if on => c.set_scan(s),
             Some(s) if c.scan() == s => c.set_scan(0),
@@ -764,7 +866,14 @@ fn field<S: ChannelStore>(c: &mut Channel, key: &[u8], v: Option<Tok>, st: &S, t
             return Ok(());
         }
         Some(Tok::Word(w)) => w,
-        _ => return Err(no!(t, "{}: needs a value, e.g. {}=...", FIELDS[k], FIELDS[k])),
+        _ => {
+            return Err(no!(
+                t,
+                "{}: needs a value, e.g. {}=...",
+                FIELDS[k],
+                FIELDS[k]
+            ))
+        }
     };
     let g = &mut c.cfg;
     match k {
@@ -793,10 +902,12 @@ fn field<S: ChannelStore>(c: &mut Channel, key: &[u8], v: Option<Tok>, st: &S, t
             }
             g.narrow = crate::slot::mode_narrow(g.mode);
         }
-        5 => (g.tx_tone, g.rx_tone) = {
-            let t = tone(v, "tone", t)?;
-            (t, t)
-        },
+        5 => {
+            (g.tx_tone, g.rx_tone) = {
+                let t = tone(v, "tone", t)?;
+                (t, t)
+            }
+        }
         6 => g.rx_tone = tone(v, "rxtone", t)?,
         7 => g.tx_tone = tone(v, "txtone", t)?,
         8 => g.power = pick(v, &POWERS, "power", t)?,
@@ -806,7 +917,12 @@ fn field<S: ChannelStore>(c: &mut Channel, key: &[u8], v: Option<Tok>, st: &S, t
             } else {
                 let z = index(v, crate::chan::MAX_ZONES as u32, "zone", t)? as ZoneId;
                 if z >= st.zones() {
-                    return Err(no!(t, "zone: zone {} doesn't exist; the radio has {}", z as u32 + 1, st.zones()));
+                    return Err(no!(
+                        t,
+                        "zone: zone {} doesn't exist; the radio has {}",
+                        z as u32 + 1,
+                        st.zones()
+                    ));
                 }
                 z
             }
@@ -827,7 +943,9 @@ fn field<S: ChannelStore>(c: &mut Channel, key: &[u8], v: Option<Tok>, st: &S, t
 /// What the radio's channel editor would refuse (CHAN-22, TX-9, TERM-7): [`chfield::check`] for a whole channel.
 pub(crate) fn check(c: &Channel) -> Result<(), Msg> {
     match chfield::check(c) {
-        Err(Refusal::Relay | Refusal::TxRange) if c.cfg.split && c.cfg.offset <= 0 => Err(msg!("offset=split needs its TX frequency: tx=146.52")),
+        Err(Refusal::Relay | Refusal::TxRange) if c.cfg.split && c.cfg.offset <= 0 => {
+            Err(msg!("offset=split needs its TX frequency: tx=146.52"))
+        }
         r => r.map_err(refusal),
     }
 }
@@ -864,7 +982,13 @@ fn save<S: ChannelStore>(app: &mut App, st: &S, c: Channel, t: &mut Toks) -> Res
 }
 
 /// [`save`] with the channel's position set or cleared (CHAN-2: `pos=`); nothing written when both are as stored.
-fn save_pos<S: ChannelStore>(app: &mut App, st: &S, c: Channel, pos: Option<Pos>, t: &mut Toks) -> Result<Msg, No> {
+fn save_pos<S: ChannelStore>(
+    app: &mut App,
+    st: &S,
+    c: Channel,
+    pos: Option<Pos>,
+    t: &mut Toks,
+) -> Result<Msg, No> {
     if !st.zone_room(c.zone, c.num) {
         return Err(t.say_t(ZONE_FULL));
     }
@@ -879,23 +1003,44 @@ fn save_pos<S: ChannelStore>(app: &mut App, st: &S, c: Channel, pos: Option<Pos>
 }
 
 fn ch<S: ChannelStore>(app: &mut App, st: &S, t: &mut Toks) -> Result<Done, No> {
-    let num = index(t.word_t(txt!("ch: which channel, e.g. ch 12"))?, MAX_CHANNELS as u32, "ch", t)? as u16;
+    let num = index(
+        t.word_t(txt!("ch: which channel, e.g. ch 12"))?,
+        MAX_CHANNELS as u32,
+        "ch",
+        t,
+    )? as u16;
     let old = st.get(num);
     let missing = |t: &mut Toks| no!(t, "ch {}: no such channel", num as u32 + 1);
     if t.peek()?.is_some() && super::radio_channel(app) == Some(num) {
-        return Err(no!(t, "Channel {} is open in the radio's editor", num as u32 + 1)); // TERM-17
+        return Err(no!(
+            t,
+            "Channel {} is open in the radio's editor",
+            num as u32 + 1
+        )); // TERM-17
     }
     match t.next()? {
-        None => old.map(|_| Done::List(List::Show(num))).ok_or_else(|| missing(t)),
+        None => old
+            .map(|_| Done::List(List::Show(num)))
+            .ok_or_else(|| missing(t)),
         // A whole channel: name, RX, then fields; the rest at their defaults.
         Some(Tok::Quoted(q)) => {
             let name: Buf<16> = unquote(q, "name", t)?;
             let rx = freq(t.word_t(txt!("ch: the RX MHz after the name"))?, "rx", t)?;
-            let mut c = Channel { num, zone: NO_ZONE, rx, name: [0; 16], cfg: DEFAULT_CFG, flags: 0, tones: 0 };
+            let mut c = Channel {
+                num,
+                zone: NO_ZONE,
+                rx,
+                name: [0; 16],
+                cfg: DEFAULT_CFG,
+                flags: 0,
+                tones: 0,
+            };
             c.set_name(name.as_bytes());
             let mut pos = None;
             while let Some(tok) = t.next()? {
-                let Tok::Word(w) = tok else { return Err(no!(t, "ch: a name in quotes goes right after the number")) };
+                let Tok::Word(w) = tok else {
+                    return Err(no!(t, "ch: a name in quotes goes right after the number"));
+                };
                 match w.iter().position(|&b| b == b'=') {
                     Some(e) if same(&w[..e], b"pos") => pos = Some(pos_val(&w[e + 1..], "pos", t)?),
                     Some(e) => field(&mut c, &w[..e], Some(Tok::Word(&w[e + 1..])), st, t)?,
@@ -922,7 +1067,9 @@ fn ch<S: ChannelStore>(app: &mut App, st: &S, t: &mut Toks) -> Result<Done, No> 
                 None => (w, t.next()?),
             };
             if same(key, b"pos") {
-                let Some(Tok::Word(v)) = v else { return Err(no!(t, "pos: latitude,longitude, a grid square, or none")) };
+                let Some(Tok::Word(v)) = v else {
+                    return Err(no!(t, "pos: latitude,longitude, a grid square, or none"));
+                };
                 let p = pos_val(v, "pos", t)?;
                 if t.next()?.is_some() {
                     return Err(no!(t, "ch: one field at a time"));
@@ -961,7 +1108,8 @@ fn resume_val(v: &[u8], t: &mut Toks) -> Result<u8, No> {
         _ if same(v, b"radio") || same(v, b"global") => 0,
         _ if same(v, b"carrier") => 11,
         _ if same(v, b"stop") => 12,
-        _ => secs(v, 10, "resume", t).map_err(|_| no!(t, "resume: radio, 1s to 10s, carrier or stop"))?,
+        _ => secs(v, 10, "resume", t)
+            .map_err(|_| no!(t, "resume: radio, 1s to 10s, carrier or stop"))?,
     })
 }
 
@@ -976,7 +1124,11 @@ fn zone_line<S: ChannelStore>(z: ZoneId, st: &S, out: &mut Line) {
     let c = st.data().zone_cfg(z);
     head(b"zone ", z, st.zone_label(z, b"", b"").as_bytes(), out);
     let o = |b: bool| if b { "on" } else { "off" };
-    for (k, b) in [(" scan=", c.scan_all), (" shown=", c.shown), (" distance=", c.by_distance)] {
+    for (k, b) in [
+        (" scan=", c.scan_all),
+        (" shown=", c.shown),
+        (" distance=", c.by_distance),
+    ] {
         out.push(k.as_bytes());
         out.push(o(b).as_bytes());
     }
@@ -1006,7 +1158,10 @@ fn kv<'a>(t: &mut Toks<'a>, what: &str, eg: &str) -> Result<Option<Kv<'a>>, No> 
         None => Ok(None),
         Some(Tok::Quoted(_)) => Err(no!(t, "{}: one name per {}", what, what)),
         Some(Tok::Word(w)) => {
-            let e = w.iter().position(|&b| b == b'=').ok_or_else(|| no!(t, "{}: fields are key=value, e.g. {}", what, eg))?;
+            let e = w
+                .iter()
+                .position(|&b| b == b'=')
+                .ok_or_else(|| no!(t, "{}: fields are key=value, e.g. {}", what, eg))?;
             Ok(Some((&w[..e], &w[e + 1..])))
         }
     }
@@ -1015,43 +1170,106 @@ fn kv<'a>(t: &mut Toks<'a>, what: &str, eg: &str) -> Result<Option<Kv<'a>>, No> 
 /// Zones and presets are numbered in order: `n` (0-based) may replace one up to `have`, or add the next.
 fn in_order(what: &str, n: u16, have: u16, t: &mut Toks) -> Result<(), No> {
     if n > have {
-        return Err(no!(t, "{} {}: {}s are made in order; the radio has {}, so the next is {} {}", what, n as u32 + 1, what, have, what, have as u32 + 1));
+        return Err(no!(
+            t,
+            "{} {}: {}s are made in order; the radio has {}, so the next is {} {}",
+            what,
+            n as u32 + 1,
+            what,
+            have,
+            what,
+            have as u32 + 1
+        ));
     }
     Ok(())
 }
 
 /// Hands a zone or preset to the store, unless it is already what the store holds.
-fn put<S: ChannelStore>(st: &S, cap: &str, what: &str, n: u16, same_as_stored: bool, op: Op, t: &mut Toks) -> Result<Done, No> {
+fn put<S: ChannelStore>(
+    st: &S,
+    cap: &str,
+    what: &str,
+    n: u16,
+    same_as_stored: bool,
+    op: Op,
+    t: &mut Toks,
+) -> Result<Done, No> {
     if same_as_stored {
         return Ok(Done::Said(msg!("{} {} unchanged", cap, n as u32 + 1)));
     }
     if !st.data().request(op) {
-        return Err(no!(t, "{} {}: the radio is full or busy; try again", what, n as u32 + 1));
+        return Err(no!(
+            t,
+            "{} {}: the radio is full or busy; try again",
+            what,
+            n as u32 + 1
+        ));
     }
     Ok(Done::Said(msg!("{} {} saved", cap, n as u32 + 1)))
 }
 
-const ZONE_KEYS: [&str; 7] = ["scan", "shown", "distance", "resume", "dwell", "pri1", "pri2"];
+const ZONE_KEYS: [&str; 7] = [
+    "scan", "shown", "distance", "resume", "dwell", "pri1", "pri2",
+];
 
 fn zone<S: ChannelStore>(st: &S, t: &mut Toks) -> Result<Done, No> {
-    let z = index(t.word_t(txt!("zone: which zone, e.g. zone 2 \"Repeaters\""))?, crate::chan::MAX_ZONES as u32, "zone", t)? as ZoneId;
+    let z = index(
+        t.word_t(txt!("zone: which zone, e.g. zone 2 \"Repeaters\""))?,
+        crate::chan::MAX_ZONES as u32,
+        "zone",
+        t,
+    )? as ZoneId;
     let have = st.zones();
     in_order("zone", z, have, t)?;
     let Some(Tok::Quoted(q)) = t.next()? else {
-        return Err(no!(t, "zone {}: its name in quotes, e.g. zone {} \"Repeaters\"", z as u32 + 1, z as u32 + 1));
+        return Err(no!(
+            t,
+            "zone {}: its name in quotes, e.g. zone {} \"Repeaters\"",
+            z as u32 + 1,
+            z as u32 + 1
+        ));
     };
     let name: Name = unquote(q, "name", t)?;
-    let mut c = if z < have { st.data().zone_cfg(z) } else { ZoneCfg { shown: true, dwell: 255, ..ZoneCfg::default() } };
+    let mut c = if z < have {
+        st.data().zone_cfg(z)
+    } else {
+        ZoneCfg {
+            shown: true,
+            dwell: 255,
+            ..ZoneCfg::default()
+        }
+    };
     while let Some((k, v)) = kv(t, "zone", "scan=on")? {
         let i = ZONE_KEYS.iter().position(|f| same(k, f.as_bytes()));
-        let i = i.ok_or_else(|| no!(t, "zone: no field {}; they are scan, shown, distance, resume, dwell, pri1, pri2", Bytes(k)))?;
+        let i = i.ok_or_else(|| {
+            no!(
+                t,
+                "zone: no field {}; they are scan, shown, distance, resume, dwell, pri1, pri2",
+                Bytes(k)
+            )
+        })?;
         match i {
-            0..=2 => *[&mut c.scan_all, &mut c.shown, &mut c.by_distance][i] = on_off(v, ZONE_KEYS[i], t)?,
+            0..=2 => {
+                *[&mut c.scan_all, &mut c.shown, &mut c.by_distance][i] =
+                    on_off(v, ZONE_KEYS[i], t)?
+            }
             3 => {
                 c.resume = resume_val(v, t)?;
             }
-            4 => c.dwell = if same(v, b"radio") { 255 } else { secs(v, 254, "dwell", t)? },
-            _ => c.pri[i - 5] = if same(v, b"none") { None } else { Some(index(v, MAX_CHANNELS as u32, "pri", t)? as u16) },
+            4 => {
+                c.dwell = if same(v, b"radio") {
+                    255
+                } else {
+                    secs(v, 254, "dwell", t)?
+                }
+            }
+            _ => {
+                c.pri[i - 5] = if same(v, b"none") {
+                    None
+                } else {
+                    Some(index(v, MAX_CHANNELS as u32, "pri", t)? as u16)
+                }
+            }
         }
     }
     let stored = z < have && st.zone_name(z) == Some(name) && st.data().zone_cfg(z) == c;
@@ -1075,22 +1293,50 @@ fn preset_line(i: u8, p: &RangePreset, out: &mut Line) {
 
 fn preset<S: ChannelStore>(st: &S, t: &mut Toks) -> Result<Done, No> {
     let d = st.data();
-    let i = index(t.word_t(txt!("preset: which one, e.g. preset 1 \"2 m\" 144 148"))?, 16, "preset", t)? as u8;
+    let i = index(
+        t.word_t(txt!("preset: which one, e.g. preset 1 \"2 m\" 144 148"))?,
+        16,
+        "preset",
+        t,
+    )? as u8;
     in_order("preset", i as u16, d.presets() as u16, t)?;
-    let Some(Tok::Quoted(q)) = t.next()? else { return Err(no!(t, "preset: its name in quotes, then start and end in MHz")) };
+    let Some(Tok::Quoted(q)) = t.next()? else {
+        return Err(no!(
+            t,
+            "preset: its name in quotes, then start and end in MHz"
+        ));
+    };
     let name: Buf<12> = unquote(q, "name", t)?;
-    let start = freq(t.word_t(txt!("preset: the start in MHz after the name"))?, "start", t)?;
-    let end = freq(t.word_t(txt!("preset: the end in MHz after the start"))?, "end", t)?;
+    let start = freq(
+        t.word_t(txt!("preset: the start in MHz after the name"))?,
+        "start",
+        t,
+    )?;
+    let end = freq(
+        t.word_t(txt!("preset: the end in MHz after the start"))?,
+        "end",
+        t,
+    )?;
     if end <= start {
         return Err(no!(t, "preset: the end must be above the start"));
     }
-    let mut p = RangePreset { name, start, end, step: STEP_12K5, mode: 1, narrow: true, skips: 0, resume: 0 };
+    let mut p = RangePreset {
+        name,
+        start,
+        end,
+        step: STEP_12K5,
+        mode: 1,
+        narrow: true,
+        skips: 0,
+        resume: 0,
+    };
     while let Some((k, v)) = kv(t, "preset", "step=25kHz")? {
         if same(k, b"step") {
             p.step = step(v, t)?;
         } else if same(k, b"mode") {
             // a range preset: FM, NFM, AM or NAM
-            p.mode = crate::slot::PRESET_MODES[pick(v, &["FM", "NFM", "AM", "NAM"], "mode", t)? as usize];
+            p.mode = crate::slot::PRESET_MODES
+                [pick(v, &["FM", "NFM", "AM", "NAM"], "mode", t)? as usize];
             p.narrow = crate::slot::mode_narrow(p.mode); // VFO-20
         } else if same(k, b"bw") {
             // older dumps: FM and NFM follow it
@@ -1102,11 +1348,28 @@ fn preset<S: ChannelStore>(st: &S, t: &mut Toks) -> Result<Done, No> {
         } else if same(k, b"resume") {
             p.resume = resume_val(v, t)?;
         } else {
-            return Err(no!(t, "preset: no field {}; they are step, mode, bw, resume", Bytes(k)));
+            return Err(no!(
+                t,
+                "preset: no field {}; they are step, mode, bw, resume",
+                Bytes(k)
+            ));
         }
     }
-    let stored = d.preset(i).is_some_and(|o| RangePreset { skips: o.skips, ..p } == o);
-    put(st, "Preset", "preset", i as u16, stored, Op::PutPreset(i, p), t)
+    let stored = d.preset(i).is_some_and(|o| {
+        RangePreset {
+            skips: o.skips,
+            ..p
+        } == o
+    });
+    put(
+        st,
+        "Preset",
+        "preset",
+        i as u16,
+        stored,
+        Op::PutPreset(i, p),
+        t,
+    )
 }
 
 /// TEXT-7: `quick N` shows quick message N (1-9, "factory" after the factory text), `quick N "text"` sets it (up
@@ -1121,7 +1384,10 @@ fn quick<S: ChannelStore>(st: &S, t: &mut Toks) -> Result<Done, No> {
             l.push(b"quick ");
             l.push(&[b'1' + i]);
             l.push(b" ");
-            quoted(crate::screens::msgs::quick_text(st, i as usize).as_bytes(), &mut l);
+            quoted(
+                crate::screens::msgs::quick_text(st, i as usize).as_bytes(),
+                &mut l,
+            );
             if d.quick(i as usize).is_none() {
                 l.push(b" factory");
             }
@@ -1140,7 +1406,15 @@ fn quick<S: ChannelStore>(st: &S, t: &mut Toks) -> Result<Done, No> {
     if t.next()?.is_some() {
         return Err(t.say_t(usage));
     }
-    put(st, "Quick message", "quick", i as u16, d.quick(i as usize) == new, Op::Quick(i, new), t)
+    put(
+        st,
+        "Quick message",
+        "quick",
+        i as u16,
+        d.quick(i as usize) == new,
+        Op::Quick(i, new),
+        t,
+    )
 }
 
 // ---- Settings ----
@@ -1148,11 +1422,7 @@ fn quick<S: ChannelStore>(st: &S, t: &mut Toks) -> Result<Done, No> {
 /// The menu number after MENU (TERM-6): "0", the group, the item, and the third level where the item has one.
 fn path(t: &mut Toks) -> Result<([u8; 3], usize), No> {
     const USAGE: Txt = txt!("a menu number from MENU, e.g. 0 7 1 (Theme)");
-    if t.word("")
-        .ok()
-        .filter(|w| *w == b"0")
-        .is_none()
-    {
+    if t.word("").ok().filter(|w| *w == b"0").is_none() {
         return Err(t.say_t(USAGE));
     }
     let mut p = [0u8; 3];
@@ -1168,7 +1438,11 @@ fn path(t: &mut Toks) -> Result<([u8; 3], usize), No> {
         // TX-48: 0 8 8 alone still names Extend TX, as before Dry TX joined it in a list (0 8 8 4, 0 8 8 5).
         let n = groups::items(p[0], p[1]).len() as u32;
         let at = t.i;
-        let third = t.word("").ok().and_then(number).is_some_and(|d| (1..=n).contains(&d));
+        let third = t
+            .word("")
+            .ok()
+            .and_then(number)
+            .is_some_and(|d| (1..=n).contains(&d));
         t.i = at;
         if (p[0], p[1]) == (8, 9) && !third {
             return Ok((p, 2));
@@ -1189,14 +1463,10 @@ fn path_name(p: &[u8]) -> &'static str {
     match p {
         [g, x] => groups::items(*g, 0)[*x as usize - 1].name(),
         [g, s, x] => {
-    let items = groups::items(*g, *s);
-    assert!(
-        !items.is_empty(),
-        "EMPTY MENU PATH: [{}, {}, {}]",
-        g, s, x
-    );
-    items[*x as usize - 1].name()
-},
+            let items = groups::items(*g, *s);
+            assert!(!items.is_empty(), "EMPTY MENU PATH: [{}, {}, {}]", g, s, x);
+            items[*x as usize - 1].name()
+        }
         _ => "",
     }
 }
@@ -1242,7 +1512,9 @@ fn set(app: &mut App, dev: &Device, t: &mut Toks) -> Result<Done, No> {
         return Err(no!(t, "{} changes only on the radio", name));
     }
     // TERM-17 (DISP-18.2: the radio's 0 7 1 row is 0 7 1 1, the theme)
-    if super::radio_setting(app).is_some_and(|(q, ql)| &q[..ql] == p || (q[..ql] == [7, 1] && p == [7, 1, 1])) {
+    if super::radio_setting(app)
+        .is_some_and(|(q, ql)| &q[..ql] == p || (q[..ql] == [7, 1] && p == [7, 1, 1]))
+    {
         return Err(no!(t, "{} is open on the radio's menu", name)); // TERM-17
     }
     if let Some(why) = groups::greyed(app, p) {
@@ -1292,16 +1564,27 @@ fn set(app: &mut App, dev: &Device, t: &mut Toks) -> Result<Done, No> {
         [5, 9, 2] | [5, 5, 3] if same(want, b"none") => groups::reset(app, p),
         // APRS-50: the comment as written (a dump line's '#' starts its note, so none in it)
         [5, 5, 3] => {
-            if want.len() > crate::aprs::COMMENT_LEN || !want.iter().all(|&c| (b' '..=b'~').contains(&c)) {
+            if want.len() > crate::aprs::COMMENT_LEN
+                || !want.iter().all(|&c| (b' '..=b'~').contains(&c))
+            {
                 return Err(no!(t, "{}: up to 40 characters (no #), or None", name));
             }
             app.set_aprs_comment(want);
         }
         // MENU-31: a frequency setting typed in MHz, with the entry box's checks
         [5, 4] | [4, 2, 3] => {
-            let fs = if p == [5, 4] { crate::screens::entry::FreqSet::Aprs } else { crate::screens::entry::FreqSet::Pager };
-            let f = ferrite_core::freq::parse(want).ok_or_else(|| no!(t, "{}: a frequency in MHz, e.g. 145.495", name))?;
-            let now = if p == [5, 4] { app.aprs_freq() } else { app.set.pocsag_freq };
+            let fs = if p == [5, 4] {
+                crate::screens::entry::FreqSet::Aprs
+            } else {
+                crate::screens::entry::FreqSet::Pager
+            };
+            let f = ferrite_core::freq::parse(want)
+                .ok_or_else(|| no!(t, "{}: a frequency in MHz, e.g. 145.495", name))?;
+            let now = if p == [5, 4] {
+                app.aprs_freq()
+            } else {
+                app.set.pocsag_freq
+            };
             // `get` and `dump` show 3 decimals: the value as shown is the value kept (439.987 stays 439.9875)
             if ferrite_ui::widgets::freq3(now).as_bytes() != want {
                 if let Err(why) = fs.set_setting(app, f) {
@@ -1315,7 +1598,11 @@ fn set(app: &mut App, dev: &Device, t: &mut Toks) -> Result<Done, No> {
                 up.push(&[c.to_ascii_uppercase()]);
             }
             if !crate::aprs::path_ok(up.as_bytes()) {
-                return Err(no!(t, "{}: one or two entries like WIDE1-1,WIDE2-1 (16 characters at most), or None", name));
+                return Err(no!(
+                    t,
+                    "{}: one or two entries like WIDE1-1,WIDE2-1 (16 characters at most), or None",
+                    name
+                ));
             }
             app.set_aprs_custom_path(up.as_bytes());
         }
@@ -1363,7 +1650,10 @@ enum Walk {
 /// ("1" for "Level 1", "10" for "10 s"), so a number still means that number; anything else is the start of a
 /// value ("night" for "Night red"). Only when one value matches, checked by the caller.
 fn loose(v: &[u8], want: &[u8]) -> bool {
-    let numeric = want.iter().any(u8::is_ascii_digit) && want.iter().all(|c| c.is_ascii_digit() || b".+-".contains(c));
+    let numeric = want.iter().any(u8::is_ascii_digit)
+        && want
+            .iter()
+            .all(|c| c.is_ascii_digit() || b".+-".contains(c));
     if numeric {
         v.split(|c| *c == b' ').any(|w| w == want)
     } else {
@@ -1381,7 +1671,13 @@ fn walk(app: &mut App, dev: &Device, p: &[u8], name: &str, want: &[u8]) -> Walk 
     let mut all = msg!("{}: one of ", name);
     let mut n = 0;
     let (mut hits, mut hit) = (0, Buf::<24>::new());
-    let fail = |all: Msg, hits: u32, hit: Buf<24>| if hits == 1 { Walk::Short(hit) } else { Walk::No(all) };
+    let fail = |all: Msg, hits: u32, hit: Buf<24>| {
+        if hits == 1 {
+            Walk::Short(hit)
+        } else {
+            Walk::No(all)
+        }
+    };
     for d in [1, -1, 1] {
         if d == -1 {
             (all, n, hits) = (msg!("{}: one of ", name), 0, 0); // the whole range, top to bottom
@@ -1468,13 +1764,27 @@ fn sat<S: ChannelStore>(st: &S, t: &mut Toks, loading: bool) -> Result<Done, No>
     const USE: Txt = txt!("sat lists them; sat add pastes a TLE or OMM CSV; sat del N; sat down N MHZ adds a downlink");
     match t.next()? {
         None => Ok(Done::List(List::Sats)),
-        Some(Tok::Word(w)) if same(w, b"add") && loading => Err(no!(t, "sat add can't be in a load")),
+        Some(Tok::Word(w)) if same(w, b"add") && loading => {
+            Err(no!(t, "sat add can't be in a load"))
+        }
         Some(Tok::Word(w)) if same(w, b"add") => Ok(Done::SatPaste),
         // SAT-ADD (local build): `sat down N MHZ`: a receive-only downlink (2 m or 70 cm) for satellite N, Doppler
         // corrected on its pass page; the same frequency again is said, not added twice
         Some(Tok::Word(w)) if same(w, b"down") => {
-            let n = t.next()?.and_then(|k| if let Tok::Word(w) = k { number(w) } else { None }).filter(|n| (1..=32).contains(n)).ok_or_else(|| no!(t, "sat down N MHZ: N as sat lists it, 1-32"))?;
-            let Some(Tok::Word(fw)) = t.next()? else { return Err(no!(t, "sat down N MHZ: the downlink, e.g. 437.625")) };
+            let n = t
+                .next()?
+                .and_then(|k| {
+                    if let Tok::Word(w) = k {
+                        number(w)
+                    } else {
+                        None
+                    }
+                })
+                .filter(|n| (1..=32).contains(n))
+                .ok_or_else(|| no!(t, "sat down N MHZ: N as sat lists it, 1-32"))?;
+            let Some(Tok::Word(fw)) = t.next()? else {
+                return Err(no!(t, "sat down N MHZ: the downlink, e.g. 437.625"));
+            };
             let f = freq(fw, "downlink", t)?;
             // SAT-SSTV: its kind, last: sstv, aprs, voice or beacon (beacon when left off)
             use ferrite_core::sat::Kind;
@@ -1491,16 +1801,30 @@ fn sat<S: ChannelStore>(st: &S, t: &mut Toks, loading: bool) -> Result<Done, No>
                 return Err(no!(t, "downlink: 144-148 or 430-440 MHz"));
             }
             let k = n as u8 - 1;
-            let Some(mut x) = st.data().sat_rec(k) else { return Err(no!(t, "No satellite at {}", n)) };
-            if let Some(p) = x.tps[..x.ntp as usize].iter_mut().find(|p| p.down == f && p.up == 0) {
+            let Some(mut x) = st.data().sat_rec(k) else {
+                return Err(no!(t, "No satellite at {}", n));
+            };
+            if let Some(p) = x.tps[..x.ntp as usize]
+                .iter_mut()
+                .find(|p| p.down == f && p.up == 0)
+            {
                 if p.kind == kind {
-                    return Ok(Done::Said(msg!("{} has {} already", Bytes(x.name()), Bytes(fw))));
+                    return Ok(Done::Said(msg!(
+                        "{} has {} already",
+                        Bytes(x.name()),
+                        Bytes(fw)
+                    )));
                 }
                 p.kind = kind; // the same receive-only downlink, its kind changed
                 if !st.data().sat_stage(&x) || !st.data().request(Op::PutSat(k)) {
                     return Err(no!(t, "busy: try again"));
                 }
-                return Ok(Done::Said(msg!("{}: {} is now {}", Bytes(x.name()), Bytes(fw), Bytes(kind.name().as_bytes()))));
+                return Ok(Done::Said(msg!(
+                    "{}: {} is now {}",
+                    Bytes(x.name()),
+                    Bytes(fw),
+                    Bytes(kind.name().as_bytes())
+                )));
             }
             if x.ntp as usize >= ferrite_core::sat::TPS {
                 return Err(no!(t, "{}: 5 transponders held", Bytes(x.name())));
@@ -1510,12 +1834,29 @@ fn sat<S: ChannelStore>(st: &S, t: &mut Toks, loading: bool) -> Result<Done, No>
             if !st.data().sat_stage(&x) || !st.data().request(Op::PutSat(k)) {
                 return Err(no!(t, "busy: try again"));
             }
-            Ok(Done::Said(msg!("{}: downlink {} added ({} transponders)", Bytes(x.name()), Bytes(fw), x.ntp as u32)))
+            Ok(Done::Said(msg!(
+                "{}: downlink {} added ({} transponders)",
+                Bytes(x.name()),
+                Bytes(fw),
+                x.ntp as u32
+            )))
         }
         Some(Tok::Word(w)) if same(w, b"del") => {
-            let n = t.next()?.and_then(|k| if let Tok::Word(w) = k { number(w) } else { None }).filter(|n| (1..=32).contains(n)).ok_or_else(|| no!(t, "sat del N: N as sat lists it, 1-32"))?;
+            let n = t
+                .next()?
+                .and_then(|k| {
+                    if let Tok::Word(w) = k {
+                        number(w)
+                    } else {
+                        None
+                    }
+                })
+                .filter(|n| (1..=32).contains(n))
+                .ok_or_else(|| no!(t, "sat del N: N as sat lists it, 1-32"))?;
             let k = n as u8 - 1;
-            let Some(x) = st.data().sat_rec(k) else { return Err(no!(t, "No satellite at {}", n)) };
+            let Some(x) = st.data().sat_rec(k) else {
+                return Err(no!(t, "No satellite at {}", n));
+            };
             if st.data().request(Op::DeleteSat(k)) {
                 Ok(Done::Said(msg!("{} deleted", Bytes(x.name()))))
             } else {
@@ -1532,14 +1873,28 @@ fn sat_list_line<S: ChannelStore>(st: &S, i: u16, out: &mut Line) -> bool {
     let held = d.sat_places();
     if held == 0 {
         if i == 0 {
-            out.push("No satellites. Load them from Ferrite Console, or sat add to paste a TLE.".as_bytes());
+            out.push(
+                "No satellites. Load them from Ferrite Console, or sat add to paste a TLE."
+                    .as_bytes(),
+            );
         }
         return i == 0;
     }
-    let Some(k) = (0..32u8).filter(|k| held & 1 << k != 0).nth(i as usize) else { return false };
+    let Some(k) = (0..32u8).filter(|k| held & 1 << k != 0).nth(i as usize) else {
+        return false;
+    };
     let Some(x) = d.sat_rec(k) else { return false };
     let mut l = Line::new();
-    l.fill("{} {} #{} epoch day {} ({} transponders)", &[Arg::N(k as u32 + 1), Arg::B(x.name()), Arg::N(x.id), Arg::N(x.el.epoch / 86_400), Arg::N(x.ntp as u32)]);
+    l.fill(
+        "{} {} #{} epoch day {} ({} transponders)",
+        &[
+            Arg::N(k as u32 + 1),
+            Arg::B(x.name()),
+            Arg::N(x.id),
+            Arg::N(x.el.epoch / 86_400),
+            Arg::N(x.ntp as u32),
+        ],
+    );
     out.push(l.as_bytes());
     true
 }
@@ -1561,13 +1916,27 @@ fn tle_id(l1: &[u8]) -> Option<u32> {
         c @ b'P'..=b'Z' => (c - b'P' + 23) as u32,
         _ => return None,
     };
-    let digits = |b: &[u8]| b.iter().filter(|&&c| c != b' ').try_fold(0u32, |a, &c| c.is_ascii_digit().then(|| a * 10 + (c - b'0') as u32));
-    Some(if lead == 0 { digits(f)? } else { lead * 10_000 + digits(&f[1..])? })
+    let digits = |b: &[u8]| {
+        b.iter().filter(|&&c| c != b' ').try_fold(0u32, |a, &c| {
+            c.is_ascii_digit().then(|| a * 10 + (c - b'0') as u32)
+        })
+    };
+    Some(if lead == 0 {
+        digits(f)?
+    } else {
+        lead * 10_000 + digits(&f[1..])?
+    })
 }
 
 fn trim_sp(s: &[u8]) -> &[u8] {
-    let a = s.iter().position(|c| !c.is_ascii_whitespace()).unwrap_or(s.len());
-    let b = s.iter().rposition(|c| !c.is_ascii_whitespace()).map_or(a, |k| k + 1);
+    let a = s
+        .iter()
+        .position(|c| !c.is_ascii_whitespace())
+        .unwrap_or(s.len());
+    let b = s
+        .iter()
+        .rposition(|c| !c.is_ascii_whitespace())
+        .map_or(a, |k| k + 1);
     &s[a..b]
 }
 
@@ -1580,21 +1949,35 @@ pub fn sat_line<S: ChannelStore>(st: &S, p: &mut SatPaste, line: &[u8]) -> Resul
     sat_paste(st, p, line, &mut t).map_err(|_| t.e)
 }
 
-fn sat_paste<S: ChannelStore>(st: &S, p: &mut SatPaste, line: &[u8], t: &mut Toks) -> Result<Done, No> {
+fn sat_paste<S: ChannelStore>(
+    st: &S,
+    p: &mut SatPaste,
+    line: &[u8],
+    t: &mut Toks,
+) -> Result<Done, No> {
     use ferrite_core::sat::{tle, Sat, Status};
     let line = trim_sp(line);
     let (id, name, el) = if line.is_empty() || line.starts_with(b"OBJECT_NAME") {
         return Ok(Done::Nothing);
     } else if line.starts_with(b"1 ") && line.len() >= 61 {
-        p.l1 = Some((tle_id(line).ok_or_else(|| no!(t, "not a TLE: catalogue number"))?, tle::parse_l1(line).ok_or_else(|| no!(t, "not a TLE: line 1"))?));
+        p.l1 = Some((
+            tle_id(line).ok_or_else(|| no!(t, "not a TLE: catalogue number"))?,
+            tle::parse_l1(line).ok_or_else(|| no!(t, "not a TLE: line 1"))?,
+        ));
         return Ok(Done::Nothing);
     } else if let (true, Some((id, l1))) = (line.starts_with(b"2 "), p.l1.take()) {
-        let el = tle::parse_l2(&l1, line).ok_or_else(|| no!(t, "not a TLE: line 1, then line 2"))?;
+        let el =
+            tle::parse_l2(&l1, line).ok_or_else(|| no!(t, "not a TLE: line 1, then line 2"))?;
         (id, core::mem::take(&mut p.name), el)
-    } else if let Some((id, name, el)) = line.contains(&b',').then(|| tle::parse_csv(line)).flatten() {
+    } else if let Some((id, name, el)) =
+        line.contains(&b',').then(|| tle::parse_csv(line)).flatten()
+    {
         (id, Buf::from(name), el)
     } else if line.contains(&b',') {
-        return Err(no!(t, "not OMM CSV: CelesTrak's columns, NAME,ID,EPOCH,..."));
+        return Err(no!(
+            t,
+            "not OMM CSV: CelesTrak's columns, NAME,ID,EPOCH,..."
+        ));
     } else {
         p.name.set(&line[..line.len().min(16)]);
         return Ok(Done::Nothing);
@@ -1603,11 +1986,22 @@ fn sat_paste<S: ChannelStore>(st: &S, p: &mut SatPaste, line: &[u8], t: &mut Tok
     let held = d.sat_places();
     let same_id = (0..32u8).find(|&k| d.sat_rec(k).is_some_and(|x| x.id == id));
     let (k, s) = match same_id {
-        Some(k) => (k, Sat { el, ..d.sat_rec(k).unwrap_or_default() }),
+        Some(k) => (
+            k,
+            Sat {
+                el,
+                ..d.sat_rec(k).unwrap_or_default()
+            },
+        ),
         None => {
-            let k = (0..32u8).find(|k| held & 1 << k == 0).ok_or_else(|| no!(t, "32 satellites held: sat del N first"))?;
+            let k = (0..32u8)
+                .find(|k| held & 1 << k == 0)
+                .ok_or_else(|| no!(t, "32 satellites held: sat del N first"))?;
             let mut nm = [0u8; 16];
-            let n = name.as_bytes().iter().map(|&c| if (0x20..0x7F).contains(&c) { c } else { b'?' });
+            let n = name
+                .as_bytes()
+                .iter()
+                .map(|&c| if (0x20..0x7F).contains(&c) { c } else { b'?' });
             for (o, c) in nm.iter_mut().zip(n) {
                 *o = c;
             }
@@ -1616,9 +2010,18 @@ fn sat_paste<S: ChannelStore>(st: &S, p: &mut SatPaste, line: &[u8], t: &mut Tok
                 b.push(super::digits(id, &mut [0; 10]));
                 nm[..b.len()].copy_from_slice(b.as_bytes());
             }
-            let mut s = Sat { id, name: nm, status: Status::Unknown, el, ..Default::default() };
+            let mut s = Sat {
+                id,
+                name: nm,
+                status: Status::Unknown,
+                el,
+                ..Default::default()
+            };
             // SAT-ADD (local build): a downlink this build knows (UmKA-1's 437.625), so its pass page tunes it
-            if let Some(&(_, down, kind)) = ferrite_core::sat::KNOWN_DOWNLINKS.iter().find(|k| k.0 == id) {
+            if let Some(&(_, down, kind)) = ferrite_core::sat::KNOWN_DOWNLINKS
+                .iter()
+                .find(|k| k.0 == id)
+            {
                 s.tps[0] = ferrite_core::sat::rx_only(down, kind);
                 s.ntp = 1;
             }
@@ -1634,9 +2037,19 @@ fn sat_paste<S: ChannelStore>(st: &S, p: &mut SatPaste, line: &[u8], t: &mut Tok
     Ok(Done::Said(if same_id.is_some() {
         msg!("{}: new elements", Bytes(s.name()))
     } else if s.ntp != 0 {
-        msg!("{} added at {} (downlink {})", Bytes(s.name()), k as u32 + 1, Bytes(mhz5(s.tps[0].down).as_bytes()))
+        msg!(
+            "{} added at {} (downlink {})",
+            Bytes(s.name()),
+            k as u32 + 1,
+            Bytes(mhz5(s.tps[0].down).as_bytes())
+        )
     } else {
-        msg!("{} added at {} (no transponders: sat down {} MHZ adds one)", Bytes(s.name()), k as u32 + 1, k as u32 + 1)
+        msg!(
+            "{} added at {} (no transponders: sat down {} MHZ adds one)",
+            Bytes(s.name()),
+            k as u32 + 1,
+            k as u32 + 1
+        )
     }))
 }
 
@@ -1648,18 +2061,52 @@ fn sat_paste<S: ChannelStore>(st: &S, p: &mut SatPaste, line: &[u8], t: &mut Tok
 /// (they show it), a bare `home`, `rx` or `txtest`, and `bk settle` alone; everything else, `home N`, the BK4829 and SI4732 commands included, counts
 /// as a write.
 pub fn writes(line: &[u8]) -> bool {
-    let mut w = line.split(|b| b.is_ascii_whitespace()).filter(|x| !x.is_empty());
+    let mut w = line
+        .split(|b| b.is_ascii_whitespace())
+        .filter(|x| !x.is_empty());
     let Some(c) = w.next() else { return false };
     let rest = w.count();
-    let reads = [&b"get"[..], b"help", b"?", b"dump", b"mem", b"mem32", b"gpio", b"mic", b"af"].iter().any(|r| same(c, r));
+    let reads = [
+        &b"get"[..],
+        b"help",
+        b"?",
+        b"dump",
+        b"mem",
+        b"mem32",
+        b"gpio",
+        b"mic",
+        b"af",
+    ]
+    .iter()
+    .any(|r| same(c, r));
     // TERM-36: `gps` and `gps query` only read; `gps standby` puts the module to sleep.
-    let second = line.split(|b| b.is_ascii_whitespace()).filter(|x| !x.is_empty()).nth(1);
+    let second = line
+        .split(|b| b.is_ascii_whitespace())
+        .filter(|x| !x.is_empty())
+        .nth(1);
     let reads = reads || same(c, b"gps") && second.is_none_or(|w| same(w, b"query"));
-    let shows = [&b"ch"[..], b"zone", b"preset", b"quick"].iter().any(|r| same(c, r)) && rest <= 1 || [&b"home"[..], b"rx", b"txtest"].iter().any(|r| same(c, r)) && rest == 0;
+    let shows = [&b"ch"[..], b"zone", b"preset", b"quick"]
+        .iter()
+        .any(|r| same(c, r))
+        && rest <= 1
+        || [&b"home"[..], b"rx", b"txtest"].iter().any(|r| same(c, r)) && rest == 0;
     // `bk settle` alone only shows the waits (TERM-31).
     let shows = shows || same(c, b"slot") && rest <= 1; // TERM-35: `slot`, `slot A`
     let shows = shows || same(c, b"xb") && rest == 0; // XB-20: `xb` alone shows the state
-    let shows = shows || same(c, b"bk") && rest == 1 && second.is_some_and(|w| same(w, b"settle") || same(w, b"save") || cfg!(feature = "bench") && (same(w, b"turns") || same(w, b"rxaf") || same(w, b"rxif") || same(w, b"hold") || same(w, b"swap") || same(w, b"spi")));
+    let shows = shows
+        || same(c, b"bk")
+            && rest == 1
+            && second.is_some_and(|w| {
+                same(w, b"settle")
+                    || same(w, b"save")
+                    || cfg!(feature = "bench")
+                        && (same(w, b"turns")
+                            || same(w, b"rxaf")
+                            || same(w, b"rxif")
+                            || same(w, b"hold")
+                            || same(w, b"swap")
+                            || same(w, b"spi"))
+            });
     let shows = shows || same(c, b"fsk") && rest == 0; // TERM-43: `fsk` alone shows the counts
     let shows = shows || same(c, b"meter") && rest == 0; // TERM-44: `meter` alone shows the bins
     let shows = shows || same(c, b"lcd") && rest == 0; // TERM-40, TERM-41: `lcd` and `bk save` alone show
@@ -1757,7 +2204,13 @@ const CMDS: &[(&str, C)] = &[
     ("clear", C::Clear),
 ];
 
-pub fn run<S: ChannelStore>(app: &mut App, st: &S, dev: &Device, line: &[u8], loading: bool) -> Result<Done, Msg> {
+pub fn run<S: ChannelStore>(
+    app: &mut App,
+    st: &S,
+    dev: &Device,
+    line: &[u8],
+    loading: bool,
+) -> Result<Done, Msg> {
     let mut t = Toks::new(line);
     // Decision 347: a user build has no line commands (Console uses the records); the compiler drops them.
     if !cfg!(feature = "line-cmds") {
@@ -1770,16 +2223,31 @@ pub fn run<S: ChannelStore>(app: &mut App, st: &S, dev: &Device, line: &[u8], lo
     }
 }
 
-fn line_run<S: ChannelStore>(app: &mut App, st: &S, dev: &Device, loading: bool, t: &mut Toks) -> Result<Done, No> {
+fn line_run<S: ChannelStore>(
+    app: &mut App,
+    st: &S,
+    dev: &Device,
+    loading: bool,
+    t: &mut Toks,
+) -> Result<Done, No> {
     let c = match t.next()? {
         None => return Ok(Done::Nothing),
         Some(Tok::Word(c)) => c,
         Some(Tok::Quoted(_)) => return Err(t.say_t(txt!("a command first; help lists them"))),
     };
-    let cmd = CMDS.iter().find(|(n, _)| same(c, n.as_bytes())).map(|e| e.1);
+    let cmd = CMDS
+        .iter()
+        .find(|(n, _)| same(c, n.as_bytes()))
+        .map(|e| e.1);
     let cmd = match cmd {
         Some(k) if !loading || matches!(k, C::Set | C::Ch | C::Zone | C::Preset | C::Home) => k,
-        _ if loading => return Err(no!(t, "{} can't be in a load", core::str::from_utf8(c).unwrap_or("that"))),
+        _ if loading => {
+            return Err(no!(
+                t,
+                "{} can't be in a load",
+                core::str::from_utf8(c).unwrap_or("that")
+            ))
+        }
         // TERM-38 (decision 151): a user build knows the bench commands by name only.
         #[cfg(not(feature = "bench"))]
         _ if BENCH_ONLY.iter().any(|b| same(c, b.as_bytes())) => return Err(not_in_build(c, t)),
@@ -1810,9 +2278,13 @@ fn line_run<S: ChannelStore>(app: &mut App, st: &S, dev: &Device, loading: bool,
         #[cfg(feature = "bench")]
         C::Mem(words) => mem(t, words),
         #[cfg(feature = "bench")]
-        C::Job(j) => Ok(Done::Debug(Job::new([Kind::Gpio, Kind::Mic(false), Kind::Mic(true)][j as usize]))),
+        C::Job(j) => Ok(Done::Debug(Job::new(
+            [Kind::Gpio, Kind::Mic(false), Kind::Mic(true)][j as usize],
+        ))),
         #[cfg(feature = "bench")]
-        C::Bench(b) => [txtest, bk, fsk, meter, synthfsk, pin, si, bt, rx, lcd, crash, dac][b as usize](t),
+        C::Bench(b) => [
+            txtest, bk, fsk, meter, synthfsk, pin, si, bt, rx, lcd, crash, dac,
+        ][b as usize](t),
         #[cfg(feature = "bench")]
         C::Acars => acars(app, st, t),
         C::Load => Ok(Done::Load),
@@ -1843,13 +2315,24 @@ fn clear<S: ChannelStore>(app: &mut App, st: &S, t: &mut Toks) -> Result<Done, N
         return Err(t.say_t(USAGE));
     }
     let n = st.count();
-    match t.next()?.and_then(|k| if let Tok::Word(w) = k { number(w) } else { None }) {
+    match t.next()?.and_then(|k| {
+        if let Tok::Word(w) = k {
+            number(w)
+        } else {
+            None
+        }
+    }) {
         Some(k) if k == n as u32 && n > 0 => {
             app.erase_channels();
             Ok(Done::Said(msg!("All {} channels deleted", n)))
         }
         _ if n == 0 => Err(t.say_t(txt!("There are no channels to delete"))),
-        _ => Err(no!(t, "This deletes all {} channels. To go ahead, type: clear channels {}", n, n)),
+        _ => Err(no!(
+            t,
+            "This deletes all {} channels. To go ahead, type: clear channels {}",
+            n,
+            n
+        )),
     }
 }
 
@@ -1860,7 +2343,9 @@ fn key<S: ChannelStore>(app: &mut App, st: &S, t: &mut Toks) -> Result<Done, No>
     use crate::remote::Press;
     let usage = txt!("key NAME [long|down|up]: ui keys lists the names");
     let name = t.word_t(usage)?;
-    let Some(code) = crate::uistate::key_code(name) else { return Err(no!(t, "{}: no such key; ui keys lists them", Bytes(name))) };
+    let Some(code) = crate::uistate::key_code(name) else {
+        return Err(no!(t, "{}: no such key; ui keys lists them", Bytes(name)));
+    };
     let how = match t.next()? {
         None => Press::Short,
         Some(Tok::Word(w)) if same(w, b"short") => Press::Short,
@@ -1871,7 +2356,11 @@ fn key<S: ChannelStore>(app: &mut App, st: &S, t: &mut Toks) -> Result<Done, No>
     };
     let now = app.now;
     match app.remote_press(code, how, crate::remote::BY_TERM, now, st) {
-        Ok(()) => Ok(Done::Said(msg!("key {} {}", crate::uistate::key_name(code), ["up", "down", "short", "long"][how as usize]))),
+        Ok(()) => Ok(Done::Said(msg!(
+            "key {} {}",
+            crate::uistate::key_name(code),
+            ["up", "down", "short", "long"][how as usize]
+        ))),
         Err(r) => Err(no!(t, "key: {}", r.text())),
     }
 }
@@ -1885,10 +2374,16 @@ fn knob<S: ChannelStore>(app: &mut App, st: &S, t: &mut Toks) -> Result<Done, No
         Some((b'+', d)) => (false, d),
         _ => (false, w),
     };
-    let n = number(digits).filter(|&n| (1..=20).contains(&n)).ok_or_else(|| t.say_t(usage))? as i8;
+    let n = number(digits)
+        .filter(|&n| (1..=20).contains(&n))
+        .ok_or_else(|| t.say_t(usage))? as i8;
     let now = app.now;
     match app.remote_knob(if neg { -n } else { n }, now, st) {
-        Ok(()) => Ok(Done::Said(msg!("knob {}{}", if neg { "-" } else { "+" }, n as u32))),
+        Ok(()) => Ok(Done::Said(msg!(
+            "knob {}{}",
+            if neg { "-" } else { "+" },
+            n as u32
+        ))),
         Err(r) => Err(no!(t, "knob: {}", r.text())),
     }
 }
@@ -1906,7 +2401,13 @@ fn xb(app: &mut App, t: &mut Toks) -> Result<Done, No> {
         let c = app.set.xb;
         let mut m = Msg::new();
         for (i, s) in [c.side1, c.side2].into_iter().enumerate() {
-            put!(m, "{}{} {}", if i == 0 { "" } else { " <-> " }, ["A", "B", "C"][s as usize % 3], Bytes(mhz5(app.slot(s).freq()).as_bytes()));
+            put!(
+                m,
+                "{}{} {}",
+                if i == 0 { "" } else { " <-> " },
+                ["A", "B", "C"][s as usize % 3],
+                Bytes(mhz5(app.slot(s).freq()).as_bytes())
+            );
         }
         m
     };
@@ -1914,7 +2415,11 @@ fn xb(app: &mut App, t: &mut Toks) -> Result<Done, No> {
         None => {
             let m = sides(app);
             if xb::running(app) {
-                Ok(Done::Said(msg!("Crossband: running, {}, started by {}", Bytes(m.as_bytes()), xb::by_word(app.radio.xb_by))))
+                Ok(Done::Said(msg!(
+                    "Crossband: running, {}, started by {}",
+                    Bytes(m.as_bytes()),
+                    xb::by_word(app.radio.xb_by)
+                )))
             } else {
                 Ok(Done::Said(msg!("Crossband: off ({})", Bytes(m.as_bytes()))))
             }
@@ -1927,7 +2432,11 @@ fn xb(app: &mut App, t: &mut Toks) -> Result<Done, No> {
                 return Err(no!(t, "xb start: transmitting: send it after the unkey"));
             }
             if app.screen().modal() {
-                return Err(no!(t, "xb start: not now: the radio shows {}", app.screen().name()));
+                return Err(no!(
+                    t,
+                    "xb start: not now: the radio shows {}",
+                    app.screen().name()
+                ));
             }
             if app.set.chan_only {
                 return Err(no!(t, "xb start: channel-only mode (PIN-5): no repeater"));
@@ -1937,7 +2446,10 @@ fn xb(app: &mut App, t: &mut Toks) -> Result<Done, No> {
                 app.open(Dest::Crossband);
             }
             match xb::try_start(app, by) {
-                Ok(()) => Ok(Done::Said(msg!("Crossband started: {}", Bytes(sides(app).as_bytes())))),
+                Ok(()) => Ok(Done::Said(msg!(
+                    "Crossband started: {}",
+                    Bytes(sides(app).as_bytes())
+                ))),
                 Err(why) => Err(no!(t, "xb start: can't start: {}", Bytes(why.as_bytes()))),
             }
         }
@@ -1961,7 +2473,10 @@ use super::debug::{BK_REGS, MEM_MAX};
 /// TERM-38 (decision 151): the bench builds' commands (bring-up and tx-bench, the `bench` cargo feature). A receive
 /// or tx build compiles them out but knows their names, so it can say where they are; `gps` alone (the last fix)
 /// is in every build, its `query`, `nmea` and `standby` are the bench's.
-pub const BENCH_ONLY: [&str; 18] = ["dac", "pin", "mem", "mem32", "gpio", "bk", "si", "bt", "rx", "mic", "af", "txtest", "lcd", "fsk", "meter", "synthfsk", "crash", "acars"];
+pub const BENCH_ONLY: [&str; 18] = [
+    "dac", "pin", "mem", "mem32", "gpio", "bk", "si", "bt", "rx", "mic", "af", "txtest", "lcd",
+    "fsk", "meter", "synthfsk", "crash", "acars",
+];
 
 /// ACARS-8: `acars feed [N]` hands the first N sample frames (all without N) to the ACARS list as if just heard on
 /// the frequency picked; `acars clear` empties it; `acars` says how many there are. ACARS-11.1: `acars tune FREQ`
@@ -1969,21 +2484,36 @@ pub const BENCH_ONLY: [&str; 18] = ["dac", "pin", "mem", "mem32", "gpio", "bk", 
 /// airband), `acars tune off` ends it.
 #[cfg(feature = "bench")]
 fn acars<S: ChannelStore>(app: &mut App, st: &S, t: &mut Toks) -> Result<Done, No> {
-    const USAGE: Txt = txt!("acars, acars feed [N] (the first N sample frames), acars clear, acars tune FREQ|off");
-    let Some(live) = st.data().acars() else { return Err(t.say_t(txt!("acars: no ACARS list here"))) };
+    const USAGE: Txt =
+        txt!("acars, acars feed [N] (the first N sample frames), acars clear, acars tune FREQ|off");
+    let Some(live) = st.data().acars() else {
+        return Err(t.say_t(txt!("acars: no ACARS list here")));
+    };
     match t.next()? {
         None => {
             let (frames, bad, dups) = live.counts();
-            Ok(Done::Said(msg!("ACARS: {} messages; {} frames, {} bad CRC, {} copies", live.len(), frames, bad, dups)))
+            Ok(Done::Said(msg!(
+                "ACARS: {} messages; {} frames, {} bad CRC, {} copies",
+                live.len(),
+                frames,
+                bad,
+                dups
+            )))
         }
         Some(Tok::Word(w)) if same(w, b"feed") => {
             let n = match t.next()? {
                 None => usize::MAX,
-                Some(Tok::Word(w)) => number(w).filter(|&n| n > 0).ok_or_else(|| t.say_t(USAGE))? as usize,
+                Some(Tok::Word(w)) => {
+                    number(w).filter(|&n| n > 0).ok_or_else(|| t.say_t(USAGE))? as usize
+                }
                 Some(_) => return Err(t.say_t(USAGE)),
             };
             let put = crate::acars::sample::feed(live, n, app.acars_freq(), app.now / 1000);
-            Ok(Done::Said(msg!("ACARS: {} sample frames fed, {} messages", put, live.len())))
+            Ok(Done::Said(msg!(
+                "ACARS: {} sample frames fed, {} messages",
+                put,
+                live.len()
+            )))
         }
         Some(Tok::Word(w)) if same(w, b"clear") => {
             live.clear();
@@ -1999,7 +2529,10 @@ fn acars<S: ChannelStore>(app: &mut App, st: &S, t: &mut Toks) -> Result<Done, N
             if f == 0 {
                 Ok(Done::Said(msg!("ACARS: back on the screen's frequency")))
             } else {
-                Ok(Done::Said(msg!("ACARS: the screen listens on {} kHz (bench)", f / 100)))
+                Ok(Done::Said(msg!(
+                    "ACARS: the screen listens on {} kHz (bench)",
+                    f / 100
+                )))
             }
         }
         _ => Err(t.say_t(USAGE)),
@@ -2015,11 +2548,15 @@ fn not_in_build(c: &[u8], t: &mut Toks) -> No {
 #[cfg(feature = "bench")]
 /// Hex, with or without 0x, up to 8 digits.
 fn hexnum(w: &[u8]) -> Option<u32> {
-    let w = w.strip_prefix(b"0x").or_else(|| w.strip_prefix(b"0X")).unwrap_or(w);
+    let w = w
+        .strip_prefix(b"0x")
+        .or_else(|| w.strip_prefix(b"0X"))
+        .unwrap_or(w);
     if w.is_empty() || w.len() > 8 {
         return None;
     }
-    w.iter().try_fold(0u32, |n, &c| Some(n << 4 | (c as char).to_digit(16)?))
+    w.iter()
+        .try_fold(0u32, |n, &c| Some(n << 4 | (c as char).to_digit(16)?))
 }
 
 #[cfg(feature = "bench")]
@@ -2029,7 +2566,11 @@ fn hex_word(t: &mut Toks, what: Txt) -> Result<u32, No> {
 
 #[cfg(feature = "bench")]
 fn mem(t: &mut Toks, words: bool) -> Result<Done, No> {
-    let usage = if words { txt!("mem32 ADDR [WORDS]: hex address, word-aligned; up to 256 words") } else { txt!("mem ADDR [LEN]: hex address, up to 1024 bytes") };
+    let usage = if words {
+        txt!("mem32 ADDR [WORDS]: hex address, word-aligned; up to 256 words")
+    } else {
+        txt!("mem ADDR [LEN]: hex address, up to 1024 bytes")
+    };
     let addr = hex_word(t, usage)?;
     let n = match t.next()? {
         Some(Tok::Word(w)) => number(w).ok_or_else(|| t.say_t(usage))?,
@@ -2043,7 +2584,11 @@ fn mem(t: &mut Toks, words: bool) -> Result<Done, No> {
     if let Err(why) = ferrite_core::memmap::check(addr, len, words) {
         return Err(t.say(why));
     }
-    Ok(Done::Debug(Job::new(Kind::Mem { addr, len: len as u16, words })))
+    Ok(Done::Debug(Job::new(Kind::Mem {
+        addr,
+        len: len as u16,
+        words,
+    })))
 }
 
 #[cfg(feature = "bench")]
@@ -2066,11 +2611,15 @@ fn bk(t: &mut Toks) -> Result<Done, No> {
     if same(w, b"dump") {
         return Ok(Done::Debug(Job::new(Kind::BkDump { chip })));
     }
-    let reg = hexnum(w).filter(|r| *r < BK_REGS as u32).ok_or_else(|| t.say_t(USAGE))? as u8;
+    let reg = hexnum(w)
+        .filter(|r| *r < BK_REGS as u32)
+        .ok_or_else(|| t.say_t(USAGE))? as u8;
     match t.next()? {
         None => Ok(Done::Debug(Job::new(Kind::BkRead { chip, reg }))),
         Some(Tok::Word(v)) => {
-            let val = hexnum(v).filter(|v| *v <= 0xFFFF).ok_or_else(|| t.say_t(USAGE))? as u16;
+            let val = hexnum(v)
+                .filter(|v| *v <= 0xFFFF)
+                .ok_or_else(|| t.say_t(USAGE))? as u16;
             if let Some(why) = ferrite_core::msg::bk_write_refused(reg, val) {
                 return Err(no!(t, "refused: {}", why));
             }
@@ -2090,7 +2639,11 @@ fn rxaf(t: &mut Toks) -> Result<Done, No> {
     let set = match t.next()? {
         None => None,
         Some(Tok::Word(w)) if same(w, b"off") => Some(None),
-        Some(Tok::Word(w)) => Some(Some(hexnum(w).filter(|v| v & !0xF700 == 0).ok_or_else(|| t.say_t(USAGE))? as u16)),
+        Some(Tok::Word(w)) => Some(Some(
+            hexnum(w)
+                .filter(|v| v & !0xF700 == 0)
+                .ok_or_else(|| t.say_t(USAGE))? as u16,
+        )),
         _ => return Err(t.say_t(USAGE)),
     };
     if t.next()?.is_some() {
@@ -2108,7 +2661,11 @@ fn rxif(t: &mut Toks) -> Result<Done, No> {
     let set = match t.next()? {
         None => None,
         Some(Tok::Word(w)) if same(w, b"off") => Some(None),
-        Some(Tok::Word(w)) => Some(Some(hexnum(w).filter(|v| *v <= 0xFFFF).ok_or_else(|| t.say_t(USAGE))? as u16)),
+        Some(Tok::Word(w)) => Some(Some(
+            hexnum(w)
+                .filter(|v| *v <= 0xFFFF)
+                .ok_or_else(|| t.say_t(USAGE))? as u16,
+        )),
         _ => return Err(t.say_t(USAGE)),
     };
     if t.next()?.is_some() {
@@ -2126,7 +2683,9 @@ fn swap(t: &mut Toks) -> Result<Done, No> {
     let set = match t.next()? {
         None => None,
         Some(Tok::Word(w)) if same(w, b"off") => Some(0),
-        Some(Tok::Word([c @ (b'A'..=b'C' | b'a'..=b'c')])) => Some(1 << (c.to_ascii_uppercase() - b'A')),
+        Some(Tok::Word([c @ (b'A'..=b'C' | b'a'..=b'c')])) => {
+            Some(1 << (c.to_ascii_uppercase() - b'A'))
+        }
         _ => return Err(t.say_t(USAGE)),
     };
     if t.next()?.is_some() {
@@ -2145,9 +2704,13 @@ fn hold(t: &mut Toks) -> Result<Done, No> {
         None => None,
         Some(Tok::Word(w)) if same(w, b"off") => Some(None),
         Some(Tok::Word(w)) => {
-            let reg = hexnum(w).filter(|r| (1..BK_REGS as u32).contains(r)).ok_or_else(|| t.say_t(USAGE))? as u8;
+            let reg = hexnum(w)
+                .filter(|r| (1..BK_REGS as u32).contains(r))
+                .ok_or_else(|| t.say_t(USAGE))? as u8;
             let val = match t.next()? {
-                Some(Tok::Word(v)) => hexnum(v).filter(|v| *v <= 0xFFFF).ok_or_else(|| t.say_t(USAGE))? as u16,
+                Some(Tok::Word(v)) => hexnum(v)
+                    .filter(|v| *v <= 0xFFFF)
+                    .ok_or_else(|| t.say_t(USAGE))? as u16,
                 _ => return Err(t.say_t(USAGE)),
             };
             if let Some(why) = ferrite_core::msg::bk_write_refused(reg, val) {
@@ -2170,7 +2733,10 @@ fn pin(t: &mut Toks) -> Result<Done, No> {
     use ferrite_core::msg::{PinMode, PINS};
     const USAGE: Txt = txt!("pin pa15|pc12|pc9|pb8|pe1|pe4 0|1|u|d (u, d: an input with a pull), until the next path step");
     let which = match t.next()? {
-        Some(Tok::Word(w)) => PINS.iter().position(|p| same(w, p.as_bytes())).ok_or_else(|| t.say_t(USAGE))? as u8,
+        Some(Tok::Word(w)) => PINS
+            .iter()
+            .position(|p| same(w, p.as_bytes()))
+            .ok_or_else(|| t.say_t(USAGE))? as u8,
         _ => return Err(t.say_t(USAGE)),
     };
     let mode = match t.next()? {
@@ -2194,10 +2760,14 @@ fn dac(t: &mut Toks) -> Result<Done, No> {
     let (hz, level) = match t.next()? {
         Some(Tok::Word(w)) if same(w, b"off") => (0, 0),
         Some(Tok::Word(w)) => {
-            let hz = number(w).filter(|n| (100..=5000).contains(n)).ok_or_else(|| t.say_t(USAGE))?;
+            let hz = number(w)
+                .filter(|n| (100..=5000).contains(n))
+                .ok_or_else(|| t.say_t(USAGE))?;
             let level = match t.next()? {
                 None => 6,
-                Some(Tok::Word(l)) => number(l).filter(|l| (1..=11).contains(l)).ok_or_else(|| t.say_t(USAGE))?,
+                Some(Tok::Word(l)) => number(l)
+                    .filter(|l| (1..=11).contains(l))
+                    .ok_or_else(|| t.say_t(USAGE))?,
                 _ => return Err(t.say_t(USAGE)),
             };
             (hz as u16, level as u8)
@@ -2236,12 +2806,37 @@ fn synthfsk(t: &mut Toks) -> Result<Done, No> {
         if n != 3 || !ok(words[0], 100, 5000) || !ok(words[1], 0, 9990) || !ok(words[2], 0, 4095) {
             return Err(t.say_t(USAGE));
         }
-        Cfg { cal, ms: words[0] as u16, sub: 1, shift_hz: words[1] as u16, dev: words[2] as u16, g: [0; 4] }
+        Cfg {
+            cal,
+            ms: words[0] as u16,
+            sub: 1,
+            shift_hz: words[1] as u16,
+            dev: words[2] as u16,
+            g: [0; 4],
+        }
     } else {
-        if n != 8 || !ok(words[0], 100, 5000) || !ok(words[1], 1, SUB_MAX as u32) || !ok(words[2], 0, 9990) || !ok(words[3], 0, 4095) || words[4..8].iter().any(|&g| g > 127) {
+        if n != 8
+            || !ok(words[0], 100, 5000)
+            || !ok(words[1], 1, SUB_MAX as u32)
+            || !ok(words[2], 0, 9990)
+            || !ok(words[3], 0, 4095)
+            || words[4..8].iter().any(|&g| g > 127)
+        {
             return Err(t.say_t(USAGE));
         }
-        Cfg { cal, ms: words[0] as u16, sub: words[1] as u8, shift_hz: words[2] as u16, dev: words[3] as u16, g: [words[4] as u8, words[5] as u8, words[6] as u8, words[7] as u8] }
+        Cfg {
+            cal,
+            ms: words[0] as u16,
+            sub: words[1] as u8,
+            shift_hz: words[2] as u16,
+            dev: words[3] as u16,
+            g: [
+                words[4] as u8,
+                words[5] as u8,
+                words[6] as u8,
+                words[7] as u8,
+            ],
+        }
     };
     Ok(Done::Debug(Job::new(Kind::SynthFsk(cfg))))
 }
@@ -2250,7 +2845,9 @@ fn synthfsk(t: &mut Toks) -> Result<Done, No> {
 /// TERM-44 (decision 315, a bench test): `meter` shows the receive level meter's bins, `meter on` zeroes and starts
 /// it, `meter off` stops it.
 fn meter(t: &mut Toks) -> Result<Done, No> {
-    const USAGE: Txt = txt!("meter [on|off]: receive audio levels, 50 Hz-12.5 kHz from ADC1 at 48 kHz, loudest 100 ms");
+    const USAGE: Txt = txt!(
+        "meter [on|off]: receive audio levels, 50 Hz-12.5 kHz from ADC1 at 48 kHz, loudest 100 ms"
+    );
     let set = match t.next()? {
         None => None,
         Some(Tok::Word(w)) if same(w, b"on") => Some(true),
@@ -2285,8 +2882,19 @@ fn fsk(t: &mut Toks) -> Result<Done, No> {
         Some(w) if same(w, b"off") => Ask::Off,
         Some(w) if same(w, b"rx") || same(w, b"tx") => {
             let tx = same(w, b"tx");
-            let speed = word(t)?.and_then(Speed::parse).ok_or_else(|| t.say_t(USAGE))?;
-            let n = if tx { Some(word(t)?.and_then(number).filter(|n| (1..=COUNT_MAX as u32).contains(n)).ok_or_else(|| t.say_t(USAGE))? as u16) } else { None };
+            let speed = word(t)?
+                .and_then(Speed::parse)
+                .ok_or_else(|| t.say_t(USAGE))?;
+            let n = if tx {
+                Some(
+                    word(t)?
+                        .and_then(number)
+                        .filter(|n| (1..=COUNT_MAX as u32).contains(n))
+                        .ok_or_else(|| t.say_t(USAGE))? as u16,
+                )
+            } else {
+                None
+            };
             let mut cfg = Cfg::new(speed, true);
             while let Some(w) = word(t)? {
                 if same(w, b"nocrc") {
@@ -2318,9 +2926,16 @@ fn fsk(t: &mut Toks) -> Result<Done, No> {
 /// and `eq` or `eq8` (TERM-33.16), neither with `voice`; LEVEL always last. Anything else is refused here, before
 /// anything is sent.
 fn txtest(t: &mut Toks) -> Result<Done, No> {
-    use ferrite_core::txtest::{Arm, Ask, Eq, Filters, Signal, BAUD_MAX, BAUD_MIN, LEVEL_MAX, LEVEL_MIN};
+    use ferrite_core::txtest::{
+        Arm, Ask, Eq, Filters, Signal, BAUD_MAX, BAUD_MIN, LEVEL_MAX, LEVEL_MIN,
+    };
     const USAGE: Txt = txt!("txtest 4fsk|sweep|afsk[-bk]|fsk|gmsk B|g3ruh|suite|off [voice|flat|data] [bypass] [eq|eq8] [%]");
-    let level = |w: &[u8], t: &mut Toks| number(w).filter(|n| (LEVEL_MIN as u32..=LEVEL_MAX as u32).contains(n)).map(|n| n as u8).ok_or_else(|| t.say_t(USAGE));
+    let level = |w: &[u8], t: &mut Toks| {
+        number(w)
+            .filter(|n| (LEVEL_MIN as u32..=LEVEL_MAX as u32).contains(n))
+            .map(|n| n as u8)
+            .ok_or_else(|| t.say_t(USAGE))
+    };
     let ask = match t.next()? {
         None => Ask::Show,
         Some(Tok::Word(w)) if same(w, b"off") => Ask::Set(None),
@@ -2329,7 +2944,10 @@ fn txtest(t: &mut Toks) -> Result<Done, No> {
             let mut arm = Arm::new(signal);
             if signal.takes_baud() {
                 arm.baud = match t.next()? {
-                    Some(Tok::Word(b)) => number(b).filter(|n| (BAUD_MIN as u32..=BAUD_MAX as u32).contains(n)).ok_or_else(|| t.say_t(USAGE))? as u16,
+                    Some(Tok::Word(b)) => number(b)
+                        .filter(|n| (BAUD_MIN as u32..=BAUD_MAX as u32).contains(n))
+                        .ok_or_else(|| t.say_t(USAGE))?
+                        as u16,
                     _ => return Err(t.say_t(USAGE)),
                 };
             }
@@ -2346,7 +2964,13 @@ fn txtest(t: &mut Toks) -> Result<Done, No> {
                 }
                 if let Some(f) = Filters::parse(w).filter(|_| !filters && !arm.bypass && !eq) {
                     (arm.filters, filters) = (f, true);
-                } else if same(w, b"rc") && signal == Signal::Fsk && !arm.shaped && !filters && !arm.bypass && !eq {
+                } else if same(w, b"rc")
+                    && signal == Signal::Fsk
+                    && !arm.shaped
+                    && !filters
+                    && !arm.bypass
+                    && !eq
+                {
                     arm.shaped = true;
                 } else if same(w, b"bypass") && !arm.bypass {
                     arm.bypass = true;
@@ -2399,12 +3023,21 @@ fn bk_save(t: &mut Toks) -> Result<Done, No> {
         (None, [None, ..]) => None,
         (None, [Some(on), Some(off), hold, recent]) => {
             let ms = |v: u32| (10..=5000).contains(&v);
-            let mut s = |v: Option<u32>| v.filter(|&v| v <= 3600).map(|v| v * 1000).ok_or_else(|| t.say_t(USAGE));
+            let mut s = |v: Option<u32>| {
+                v.filter(|&v| v <= 3600)
+                    .map(|v| v * 1000)
+                    .ok_or_else(|| t.say_t(USAGE))
+            };
             if !ms(on) || !ms(off) {
                 return Err(t.say_t(USAGE));
             }
             let (hold_ms, recent_ms) = (s(hold.or(Some(0)))?, s(recent.or(Some(0)))?);
-            Some(Some(Cycle { on_ms: on as u16, off_ms: off as u16, hold_ms, recent_ms }))
+            Some(Some(Cycle {
+                on_ms: on as u16,
+                off_ms: off as u16,
+                hold_ms,
+                recent_ms,
+            }))
         }
         _ => return Err(t.say_t(USAGE)),
     };
@@ -2427,7 +3060,9 @@ fn lcd(t: &mut Toks) -> Result<Done, No> {
             _ => Err(t.say_t(USAGE)),
         }
     }
-    let Some(what) = word(t)? else { return Ok(Done::Debug(Job::new(Kind::Lcd(LcdSet::Ask)))) };
+    let Some(what) = word(t)? else {
+        return Ok(Done::Debug(Job::new(Kind::Lcd(LcdSet::Ask))));
+    };
     if same(what, b"paint") {
         // DISP-29: `old` brings back clear-then-paint (a new screen cleared first, regions drawn once per band), to
         // compare by eye; `new` (the default) paints each pixel once. RAM only, here in the terminal.
@@ -2444,7 +3079,14 @@ fn lcd(t: &mut Toks) -> Result<Done, No> {
         if let Some(on) = on {
             set_single_pass(on);
         }
-        return Ok(Done::Said(msg!("paint {}", if single_pass() { "new: each pixel once" } else { "old: clear, then paint" })));
+        return Ok(Done::Said(msg!(
+            "paint {}",
+            if single_pass() {
+                "new: each pixel once"
+            } else {
+                "old: clear, then paint"
+            }
+        )));
     }
     let set = if same(what, b"reset") {
         LcdSet::Reset
@@ -2452,18 +3094,40 @@ fn lcd(t: &mut Toks) -> Result<Done, No> {
         LcdSet::Bus
     } else {
         let arg = word(t)?.ok_or_else(|| t.say_t(USAGE))?;
-        let on = || if same(arg, b"on") { Some(true) } else if same(arg, b"off") { Some(false) } else { None };
-        let pct = |max: u32| if same(arg, b"normal") { Some(None) } else { number(arg).filter(|&n| n <= max).map(|n| Some(n as u8)) };
+        let on = || {
+            if same(arg, b"on") {
+                Some(true)
+            } else if same(arg, b"off") {
+                Some(false)
+            } else {
+                None
+            }
+        };
+        let pct = |max: u32| {
+            if same(arg, b"normal") {
+                Some(None)
+            } else {
+                number(arg).filter(|&n| n <= max).map(|n| Some(n as u8))
+            }
+        };
         match what {
             _ if same(what, b"idle") => LcdSet::Idle(on().ok_or_else(|| t.say_t(USAGE))?),
             _ if same(what, b"partial") => LcdSet::Partial(on().ok_or_else(|| t.say_t(USAGE))?),
             _ if same(what, b"sleep") => LcdSet::Sleep(on().ok_or_else(|| t.say_t(USAGE))?),
-            _ if same(what, b"fps") => LcdSet::Fps(pct(20).ok_or_else(|| t.say_t(USAGE))?.unwrap_or(0)),
+            _ if same(what, b"fps") => {
+                LcdSet::Fps(pct(20).ok_or_else(|| t.say_t(USAGE))?.unwrap_or(0))
+            }
             _ if same(what, b"bl") => LcdSet::Bl(pct(100).ok_or_else(|| t.say_t(USAGE))?),
             _ if same(what, b"keys") => LcdSet::Keys(pct(100).ok_or_else(|| t.say_t(USAGE))?),
             _ if same(what, b"hz") => {
                 use ferrite_core::screenpwm::{HZ_MAX, HZ_MIN};
-                let hz = if same(arg, b"normal") { Some(None) } else { number(arg).filter(|n| (HZ_MIN..=HZ_MAX).contains(n)).map(|n| Some(n as u16)) };
+                let hz = if same(arg, b"normal") {
+                    Some(None)
+                } else {
+                    number(arg)
+                        .filter(|n| (HZ_MIN..=HZ_MAX).contains(n))
+                        .map(|n| Some(n as u16))
+                };
                 LcdSet::Hz(hz.ok_or_else(|| t.say_t(USAGE))?)
             }
             _ if same(what, b"dither") => {
@@ -2500,7 +3164,9 @@ fn turns(t: &mut Toks) -> Result<Done, No> {
 fn tenths(w: &[u8]) -> Option<u32> {
     match w.iter().position(|&c| c == b'.') {
         None => number(w)?.checked_mul(10),
-        Some(i) if i + 2 == w.len() && w[i + 1].is_ascii_digit() => number(&w[..i])?.checked_mul(10)?.checked_add((w[i + 1] - b'0') as u32),
+        Some(i) if i + 2 == w.len() && w[i + 1].is_ascii_digit() => number(&w[..i])?
+            .checked_mul(10)?
+            .checked_add((w[i + 1] - b'0') as u32),
         _ => None,
     }
 }
@@ -2515,21 +3181,33 @@ fn spi(t: &mut Toks) -> Result<Done, No> {
     const USAGE: Txt = txt!("bk spi [HALF [READS]] | bk spi use RD WR: the BK4829 bus's half SCK period, 1-5 us in tenths (2.5; 5 is stock's): a test of READS rounds, or the read and write speeds set");
     let speed = |t: &mut Toks| -> Result<u8, No> {
         match t.next()? {
-            Some(Tok::Word(w)) => Ok(tenths(w).filter(|n| (10..=50).contains(n)).ok_or_else(|| t.say_t(USAGE))? as u8),
+            Some(Tok::Word(w)) => Ok(tenths(w)
+                .filter(|n| (10..=50).contains(n))
+                .ok_or_else(|| t.say_t(USAGE))? as u8),
             _ => Err(t.say_t(USAGE)),
         }
     };
     let (mut half, mut reads, mut set) = (None, 0u16, None);
     if let Some(tok) = t.next()? {
-        let Tok::Word(w) = tok else { return Err(t.say_t(USAGE)) };
+        let Tok::Word(w) = tok else {
+            return Err(t.say_t(USAGE));
+        };
         if same(w, b"use") {
             set = Some([speed(t)?, speed(t)?]);
         } else {
-            half = Some(tenths(w).filter(|n| (10..=50).contains(n)).ok_or_else(|| t.say_t(USAGE))? as u8);
+            half = Some(
+                tenths(w)
+                    .filter(|n| (10..=50).contains(n))
+                    .ok_or_else(|| t.say_t(USAGE))? as u8,
+            );
             reads = 2000;
             if let Some(tok) = t.next()? {
-                let Tok::Word(w) = tok else { return Err(t.say_t(USAGE)) };
-                reads = number(w).filter(|n| (1..=5_000).contains(n)).ok_or_else(|| t.say_t(USAGE))? as u16;
+                let Tok::Word(w) = tok else {
+                    return Err(t.say_t(USAGE));
+                };
+                reads = number(w)
+                    .filter(|n| (1..=5_000).contains(n))
+                    .ok_or_else(|| t.say_t(USAGE))? as u16;
             }
         }
     }
@@ -2543,12 +3221,18 @@ fn spi(t: &mut Toks) -> Result<Done, No> {
 /// TERM-31 (decision 119, a bench test): `bk settle` says the BK4829 settle waits in force, `bk settle N` sets both
 /// to N ms, `bk settle W S` the wake and the sleep wait apart; 0 to 20 ms, decimal; 0 is stock's (no wait).
 fn settle(t: &mut Toks) -> Result<Done, No> {
-    const USAGE: Txt = txt!("bk settle [WAKE [SLEEP]]: ms, 0 to 20 (0 is stock's, no wait); bk settle alone shows them");
+    const USAGE: Txt = txt!(
+        "bk settle [WAKE [SLEEP]]: ms, 0 to 20 (0 is stock's, no wait); bk settle alone shows them"
+    );
     let mut ms = [None; 2];
     for m in ms.iter_mut() {
         *m = match t.next()? {
             None => break,
-            Some(Tok::Word(w)) => Some(number(w).filter(|&n| n <= ferrite_core::settle::MAX_MS as u32).ok_or_else(|| t.say_t(USAGE))? as u8),
+            Some(Tok::Word(w)) => Some(
+                number(w)
+                    .filter(|&n| n <= ferrite_core::settle::MAX_MS as u32)
+                    .ok_or_else(|| t.say_t(USAGE))? as u8,
+            ),
             _ => return Err(t.say_t(USAGE)),
         };
     }
@@ -2563,7 +3247,8 @@ fn settle(t: &mut Toks) -> Result<Done, No> {
 /// TERM-29 (decision 114, a bench test): `rx both` holds both band receive selects on, `rx one` goes back to
 /// the normal one, `rx` alone says which. The Radio task refuses it while keyed, in HF mode and in crossband.
 fn rx(t: &mut Toks) -> Result<Done, No> {
-    const USAGE: Txt = txt!("rx both, rx one, or rx to ask: both band receive selects held on (a bench test)");
+    const USAGE: Txt =
+        txt!("rx both, rx one, or rx to ask: both band receive selects held on (a bench test)");
     let on = match t.next()? {
         None => None,
         Some(Tok::Word(w)) if same(w, b"both") => Some(true),
@@ -2580,7 +3265,8 @@ fn rx(t: &mut Toks) -> Result<Done, No> {
 /// restart and the next start report it.
 #[cfg(feature = "bench")]
 fn crash(t: &mut Toks) -> Result<Done, No> {
-    const USAGE: Txt = txt!("crash fault or crash hang: the radio restarts (a bench test of SAFE-8.1)");
+    const USAGE: Txt =
+        txt!("crash fault or crash hang: the radio restarts (a bench test of SAFE-8.1)");
     let f = match t.next()? {
         Some(Tok::Word(w)) if same(w, b"fault") => true,
         Some(Tok::Word(w)) if same(w, b"hang") => false,
@@ -2597,8 +3283,21 @@ fn crash(t: &mut Toks) -> Result<Done, No> {
 fn gps(t: &mut Toks) -> Result<Done, No> {
     match t.next()? {
         None => Ok(Done::Debug(Job::new(Kind::Gga))),
-        Some(Tok::Word(w)) if [&b"query"[..], b"nmea", b"standby"].iter().any(|b| same(w, b)) => Err(no!(t, "gps {}: not in this build: a bench build has it", Bytes(w))),
-        _ => Err(no!(t, "gps alone: query, nmea and standby need a bench build")),
+        Some(Tok::Word(w))
+            if [&b"query"[..], b"nmea", b"standby"]
+                .iter()
+                .any(|b| same(w, b)) =>
+        {
+            Err(no!(
+                t,
+                "gps {}: not in this build: a bench build has it",
+                Bytes(w)
+            ))
+        }
+        _ => Err(no!(
+            t,
+            "gps alone: query, nmea and standby need a bench build"
+        )),
     }
 }
 
@@ -2614,7 +3313,12 @@ fn gps(t: &mut Toks) -> Result<Done, No> {
         None => return Ok(Done::Debug(Job::new(Kind::Gga))),
         Some(Tok::Word(w)) if same(w, b"query") => match t.next()? {
             None => (CAS_QUERY, 0),
-            Some(Tok::Word(n)) => (CAS_QUERY, number(n).filter(|&n| n <= 9).ok_or_else(|| t.say_t(USAGE))? as u16),
+            Some(Tok::Word(n)) => (
+                CAS_QUERY,
+                number(n)
+                    .filter(|&n| n <= 9)
+                    .ok_or_else(|| t.say_t(USAGE))? as u16,
+            ),
             _ => return Err(t.say_t(USAGE)),
         },
         Some(Tok::Word(w)) if same(w, b"nmea") => match t.next()? {
@@ -2624,7 +3328,9 @@ fn gps(t: &mut Toks) -> Result<Done, No> {
         },
         Some(Tok::Word(w)) if same(w, b"standby") => {
             let n = match t.next()? {
-                Some(Tok::Word(n)) => number(n).filter(|&n| n <= 65535).ok_or_else(|| t.say_t(USAGE))? as u16,
+                Some(Tok::Word(n)) => number(n)
+                    .filter(|&n| n <= 65535)
+                    .ok_or_else(|| t.say_t(USAGE))? as u16,
                 _ => return Err(t.say_t(USAGE)),
             };
             match t.next()? {
@@ -2648,8 +3354,12 @@ fn gps(t: &mut Toks) -> Result<Done, No> {
 #[cfg(feature = "bench")]
 /// TERM-27: `bt AT+VERS?`, one read-only query to the Bluetooth module.
 fn bt(t: &mut Toks) -> Result<Done, No> {
-    const USAGE: Txt = txt!("bt AT, bt AT+HELP or bt AT+WORD? (queries only); bt stat; bt baud 9600; bt pace 20 50");
-    let Some(Tok::Word(w)) = t.next()? else { return Err(t.say_t(USAGE)) };
+    const USAGE: Txt = txt!(
+        "bt AT, bt AT+HELP or bt AT+WORD? (queries only); bt stat; bt baud 9600; bt pace 20 50"
+    );
+    let Some(Tok::Word(w)) = t.next()? else {
+        return Err(t.say_t(USAGE));
+    };
     // `bt stat`: USART1's counters; `bt baud N`: USART1 at N for this power-on (the MCU's side; the module untouched).
     if same(w, b"stat") && t.peek()?.is_none() {
         return Ok(Done::Debug(Job::new(Kind::BtStat(0, None))));
@@ -2660,22 +3370,32 @@ fn bt(t: &mut Toks) -> Result<Done, No> {
     }
     // `bt pace B G`: LINK-36's bursts of B bytes and G ms gaps, in RAM until a restart (B 0: unpaced).
     if same(w, b"pace") {
-        const PACE: &str = "bt pace B G: bursts of B bytes (0 to 255, 0: unpaced), G ms apart (0 to 1000)";
+        const PACE: &str =
+            "bt pace B G: bursts of B bytes (0 to 255, 0: unpaced), G ms apart (0 to 1000)";
         let mut num = || match t.next() {
             Ok(Some(Tok::Word(n))) => number(n),
             _ => None,
         };
-        let p = num().zip(num()).and_then(|(b, g)| ferrite_core::link::BtPace::new(b, g));
-        let Some(p) = p.filter(|_| matches!(t.next(), Ok(None))) else { return Err(t.say(PACE)) };
+        let p = num()
+            .zip(num())
+            .and_then(|(b, g)| ferrite_core::link::BtPace::new(b, g));
+        let Some(p) = p.filter(|_| matches!(t.next(), Ok(None))) else {
+            return Err(t.say(PACE));
+        };
         return Ok(Done::Debug(Job::new(Kind::BtStat(0, Some(p)))));
     }
     if same(w, b"baud") {
-        const RATES: &str = "bt baud 9600, 19200, 38400, 57600 or 115200 (USART1 only: the module is never told)";
+        const RATES: &str =
+            "bt baud 9600, 19200, 38400, 57600 or 115200 (USART1 only: the module is never told)";
         let r = match t.next()? {
-            Some(Tok::Word(n)) => number(n).filter(|r| ferrite_core::msg::BT_BENCH_RATES.contains(r)),
+            Some(Tok::Word(n)) => {
+                number(n).filter(|r| ferrite_core::msg::BT_BENCH_RATES.contains(r))
+            }
             _ => None,
         };
-        let Some(r) = r.filter(|_| matches!(t.next(), Ok(None))) else { return Err(t.say(RATES)) };
+        let Some(r) = r.filter(|_| matches!(t.next(), Ok(None))) else {
+            return Err(t.say(RATES));
+        };
         return Ok(Done::Debug(Job::new(Kind::BtStat(r, None))));
     }
     if t.next()?.is_some() || w.len() > 16 {
@@ -2686,12 +3406,16 @@ fn bt(t: &mut Toks) -> Result<Done, No> {
     }
     let mut text = [0u8; 16];
     text[..w.len()].copy_from_slice(w);
-    Ok(Done::Debug(Job::new(Kind::Bt { text, n: w.len() as u8 })))
+    Ok(Done::Debug(Job::new(Kind::Bt {
+        text,
+        n: w.len() as u8,
+    })))
 }
 
 #[cfg(feature = "bench")]
 fn si(t: &mut Toks) -> Result<Done, No> {
-    const USAGE: Txt = txt!("si BYTES... [reply N], si prop P [V]: hex; the reply starts with the status byte");
+    const USAGE: Txt =
+        txt!("si BYTES... [reply N], si prop P [V]: hex; the reply starts with the status byte");
     let mut cmd = [0u8; 8];
     let (mut n, mut reply) = (0usize, 8u32);
     if let Some(Tok::Word(w)) = t.peek()? {
@@ -2699,31 +3423,68 @@ fn si(t: &mut Toks) -> Result<Done, No> {
             t.next()?;
             let p = hex_word(t, USAGE)?.min(0xFFFF);
             return Ok(Done::Debug(Job::new(match t.next()? {
-                None => Kind::Si { cmd: [0x13, 0, (p >> 8) as u8, p as u8, 0, 0, 0, 0], n: 4, reply: 4 },
+                None => Kind::Si {
+                    cmd: [0x13, 0, (p >> 8) as u8, p as u8, 0, 0, 0, 0],
+                    n: 4,
+                    reply: 4,
+                },
                 Some(Tok::Word(v)) => {
-                    let v = hexnum(v).filter(|v| *v <= 0xFFFF).ok_or_else(|| t.say_t(USAGE))?;
-                    Kind::Si { cmd: [0x12, 0, (p >> 8) as u8, p as u8, (v >> 8) as u8, v as u8, 0, 0], n: 6, reply: 1 }
+                    let v = hexnum(v)
+                        .filter(|v| *v <= 0xFFFF)
+                        .ok_or_else(|| t.say_t(USAGE))?;
+                    Kind::Si {
+                        cmd: [
+                            0x12,
+                            0,
+                            (p >> 8) as u8,
+                            p as u8,
+                            (v >> 8) as u8,
+                            v as u8,
+                            0,
+                            0,
+                        ],
+                        n: 6,
+                        reply: 1,
+                    }
                 }
                 _ => return Err(t.say_t(USAGE)),
             })));
         }
     }
     while let Some(tok) = t.next()? {
-        let Tok::Word(w) = tok else { return Err(t.say_t(USAGE)) };
+        let Tok::Word(w) = tok else {
+            return Err(t.say_t(USAGE));
+        };
         if same(w, b"reply") {
-            reply = t.next()?.and_then(|k| if let Tok::Word(w) = k { number(w) } else { None }).filter(|r| (1..=16).contains(r)).ok_or_else(|| no!(t, "reply: 1 to 16 bytes"))?;
+            reply = t
+                .next()?
+                .and_then(|k| {
+                    if let Tok::Word(w) = k {
+                        number(w)
+                    } else {
+                        None
+                    }
+                })
+                .filter(|r| (1..=16).contains(r))
+                .ok_or_else(|| no!(t, "reply: 1 to 16 bytes"))?;
             break;
         }
         if n == cmd.len() {
             return Err(no!(t, "si: at most 8 command bytes"));
         }
-        cmd[n] = hexnum(w).filter(|b| *b <= 0xFF).ok_or_else(|| t.say_t(USAGE))? as u8;
+        cmd[n] = hexnum(w)
+            .filter(|b| *b <= 0xFF)
+            .ok_or_else(|| t.say_t(USAGE))? as u8;
         n += 1;
     }
     if n == 0 {
         return Err(t.say_t(USAGE));
     }
-    Ok(Done::Debug(Job::new(Kind::Si { cmd, n: n as u8, reply: reply as u8 })))
+    Ok(Done::Debug(Job::new(Kind::Si {
+        cmd,
+        n: n as u8,
+        reply: reply as u8,
+    })))
 }
 
 // ---- Dump ----
@@ -2742,7 +3503,13 @@ const HEAD: [&str; 3] = [
 ];
 
 /// The dump's next line into `out`; false once it is over (TERM-13: streamed, never held whole).
-pub fn dump_line<S: ChannelStore>(app: &App, st: &S, dev: &Device, p: &mut DumpPos, out: &mut Line) -> bool {
+pub fn dump_line<S: ChannelStore>(
+    app: &App,
+    st: &S,
+    dev: &Device,
+    p: &mut DumpPos,
+    out: &mut Line,
+) -> bool {
     out.clear();
     let settable = groups::settable().count();
     loop {
@@ -2750,7 +3517,11 @@ pub fn dump_line<S: ChannelStore>(app: &App, st: &S, dev: &Device, p: &mut DumpP
         p.i += 1;
         match p.sec {
             0 if i == 0 => {
-                put!(out, "# Ferrite dump v1, firmware {}", VERSION.strip_prefix('v').unwrap_or(VERSION));
+                put!(
+                    out,
+                    "# Ferrite dump v1, firmware {}",
+                    VERSION.strip_prefix('v').unwrap_or(VERSION)
+                );
                 return true;
             }
             0 if (i as usize) <= HEAD.len() => {
@@ -2758,13 +3529,20 @@ pub fn dump_line<S: ChannelStore>(app: &App, st: &S, dev: &Device, p: &mut DumpP
                 return true;
             }
             1 if (i as usize) < settable => {
-                if let Some(path) = groups::settable().nth(i as usize).filter(|p| groups::greyed(app, p).is_none()) {
+                if let Some(path) = groups::settable()
+                    .nth(i as usize)
+                    .filter(|p| groups::greyed(app, p).is_none())
+                {
                     set_line(app, dev, path, out);
                     return true;
                 }
             }
             1 if i as usize == settable => {
-                put!(out, "# 0 9 4 Region: {} (changes only on the radio)", app.set.region_name());
+                put!(
+                    out,
+                    "# 0 9 4 Region: {} (changes only on the radio)",
+                    app.set.region_name()
+                );
                 return true;
             }
             1 if i as usize == settable + 1 => {
@@ -2819,9 +3597,22 @@ pub fn dump_line<S: ChannelStore>(app: &App, st: &S, dev: &Device, p: &mut DumpP
 }
 
 /// The console's lists: help, the settings not at their defaults, one channel.
-pub fn list_line<S: ChannelStore>(app: &App, st: &S, dev: &Device, live: &ferrite_core::msg::LiveAll, l: List, i: u16, out: &mut Line) -> bool {
+pub fn list_line<S: ChannelStore>(
+    app: &App,
+    st: &S,
+    dev: &Device,
+    live: &ferrite_core::msg::LiveAll,
+    l: List,
+    i: u16,
+    out: &mut Line,
+) -> bool {
     out.clear();
-    if !cfg!(feature = "line-cmds") && !matches!(l, List::Ui | List::UiKeys | List::UiStatus | List::UiTexts | List::UiRadio) {
+    if !cfg!(feature = "line-cmds")
+        && !matches!(
+            l,
+            List::Ui | List::UiKeys | List::UiStatus | List::UiTexts | List::UiRadio
+        )
+    {
         return false; // decision 347: the text lists are the line commands'; the readback stays
     }
     match l {
@@ -2836,7 +3627,10 @@ pub fn list_line<S: ChannelStore>(app: &App, st: &S, dev: &Device, live: &ferrit
         List::Help => {
             // UPD-22: the lines are in the text pack; without it, one line saying so
             let i = i as usize;
-            match HELP.get(i).or_else(|| HELP_BENCH.get(i.wrapping_sub(HELP.len()))) {
+            match HELP
+                .get(i)
+                .or_else(|| HELP_BENCH.get(i.wrapping_sub(HELP.len())))
+            {
                 Some(_) if !crate::text::present() => {
                     out.push(b"help: the text pack is missing; install this version's update file (.ffw) again");
                     i == 0
@@ -2962,13 +3756,22 @@ fn slot<S: ChannelStore>(app: &mut App, st: &S, t: &mut Toks) -> Result<Done, No
     const USAGE: Txt = txt!("slot A|B|C [vfo] [FREQ] [MODE] [POWER] [tone|rxtone|txtone T] [offset N] [split TX] [active]");
     let s = match t.next()? {
         None => return Ok(Done::List(List::Slots)),
-        Some(Tok::Word(w)) if w.len() == 1 && (b'a'..=b'c').contains(&w[0].to_ascii_lowercase()) => w[0].to_ascii_lowercase() - b'a',
+        Some(Tok::Word(w))
+            if w.len() == 1 && (b'a'..=b'c').contains(&w[0].to_ascii_lowercase()) =>
+        {
+            w[0].to_ascii_lowercase() - b'a'
+        }
         _ => return Err(t.say_t(USAGE)),
     };
     let mut c = crate::slotctl::SlotChange::default();
     while let Some(tok) = t.next()? {
-        let Tok::Word(w) = tok else { return Err(t.say_t(USAGE)) };
-        if let Some(m) = ["fm", "nfm", "am", "nam", "wfm"].iter().position(|m| same(w, m.as_bytes())) {
+        let Tok::Word(w) = tok else {
+            return Err(t.say_t(USAGE));
+        };
+        if let Some(m) = ["fm", "nfm", "am", "nam", "wfm"]
+            .iter()
+            .position(|m| same(w, m.as_bytes()))
+        {
             c.mode = Some(crate::slot::SLOT_MODE_IDS[m]); // BCR-33: wfm is mode 6, NAM 7 (VFO-4.2)
         } else if let Some(p) = POWERS.iter().position(|p| same(w, p.as_bytes())) {
             c.power = Some(p as u8);
@@ -2987,7 +3790,14 @@ fn slot<S: ChannelStore>(app: &mut App, st: &S, t: &mut Toks) -> Result<Done, No
             let v = t.word_t(txt!("offset: off, or MHz with a sign, e.g. -0.6"))?;
             c.offset = Some((if same(v, b"off") { 0 } else { offset(v, t)? }, false));
         } else if same(w, b"split") {
-            c.offset = Some((freq(t.word_t(txt!("split: the TX frequency in MHz"))?, "split", t)? as i32, true));
+            c.offset = Some((
+                freq(
+                    t.word_t(txt!("split: the TX frequency in MHz"))?,
+                    "split",
+                    t,
+                )? as i32,
+                true,
+            ));
         } else if w.first().is_some_and(u8::is_ascii_digit) {
             c.freq = Some(freq(w, "slot: the frequency in MHz, e.g. 146.52", t)?);
         } else {
@@ -2995,7 +3805,8 @@ fn slot<S: ChannelStore>(app: &mut App, st: &S, t: &mut Toks) -> Result<Done, No
         }
     }
     if !c.is_empty() {
-        app.slot_apply(s, &c, st).map_err(|why| no!(t, "slot {}: {}", Bytes(&[b'A' + s]), why))?;
+        app.slot_apply(s, &c, st)
+            .map_err(|why| no!(t, "slot {}: {}", Bytes(&[b'A' + s]), why))?;
     }
     let mut l = Line::new();
     slot_line(app, st, s, &mut l);

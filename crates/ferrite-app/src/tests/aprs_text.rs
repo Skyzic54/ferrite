@@ -25,7 +25,23 @@ impl Data for D {
 }
 
 fn station(call: &[u8], ago_s: u32) -> Station {
-    Station { call: Buf::from(call), sym: Sym::Car, pos: None, ago_s, via: Buf::new(), course: None, alt_m: None, times: 1, device: None, mic_e: 0, comment: Buf::new(), msg: Buf::new(), msg_min: None, msg_to: Default::default(), fx25: None }
+    Station {
+        call: Buf::from(call),
+        sym: Sym::Car,
+        pos: None,
+        ago_s,
+        via: Buf::new(),
+        course: None,
+        alt_m: None,
+        times: 1,
+        device: None,
+        mic_e: 0,
+        comment: Buf::new(),
+        msg: Buf::new(),
+        msg_min: None,
+        msg_to: Default::default(),
+        fx25: None,
+    }
 }
 
 fn beacon_line(t: &T, d: &D) -> String {
@@ -67,8 +83,14 @@ fn last_heard_line() {
     let mut b = Buf::<40>::new();
     crate::aprs::last_text(&D::default(), &mut b);
     assert_eq!(b.as_bytes(), b"Nothing heard yet");
-    let d = D { station: Some(station(b"VE3KPW-9", 300)), ..D::default() };
+    let d = D {
+        station: Some(station(b"VE3KPW-9", 300)),
+        ..D::default()
+    };
     crate::aprs::last_text(&d, &mut b);
     let s = String::from_utf8_lossy(b.as_bytes()).into_owned();
-    assert!(s.starts_with("VE3KPW-9 \u{b7} ") && s.ends_with(" ago"), "{s}");
+    assert!(
+        s.starts_with("VE3KPW-9 \u{b7} ") && s.ends_with(" ago"),
+        "{s}"
+    );
 }

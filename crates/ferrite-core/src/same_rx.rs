@@ -39,10 +39,22 @@ pub struct Orient {
 
 impl Orient {
     pub const ALL: [Orient; 4] = [
-        Orient { low_first: false, reversed: true },
-        Orient { low_first: true, reversed: true },
-        Orient { low_first: false, reversed: false },
-        Orient { low_first: true, reversed: false },
+        Orient {
+            low_first: false,
+            reversed: true,
+        },
+        Orient {
+            low_first: true,
+            reversed: true,
+        },
+        Orient {
+            low_first: false,
+            reversed: false,
+        },
+        Orient {
+            low_first: true,
+            reversed: false,
+        },
     ];
 
     /// One FIFO word's two characters.
@@ -89,7 +101,14 @@ impl Default for Assembler {
 
 impl Assembler {
     pub const fn new() -> Self {
-        Assembler { buf: [0; 4 + MAX_LEN], len: 4, first: [0; 4], n_first: 0, orient: None, after_plus: None }
+        Assembler {
+            buf: [0; 4 + MAX_LEN],
+            len: 4,
+            first: [0; 4],
+            n_first: 0,
+            orient: None,
+            after_plus: None,
+        }
     }
 
     /// A new burst (the modem found the sync word).
@@ -127,9 +146,14 @@ impl Assembler {
                 for (i, w) in self.first.iter().enumerate() {
                     b[2 * i..2 * i + 2].copy_from_slice(&o.bytes(*w));
                 }
-                b[0] == b'-' && b[4] == b'-' && b[1..4].iter().all(u8::is_ascii_uppercase) && b[5..8].iter().all(u8::is_ascii_alphanumeric)
+                b[0] == b'-'
+                    && b[4] == b'-'
+                    && b[1..4].iter().all(u8::is_ascii_uppercase)
+                    && b[5..8].iter().all(u8::is_ascii_alphanumeric)
             };
-            let Some(o) = Orient::ALL.into_iter().find(|&o| fits(o)) else { return Step::Bad };
+            let Some(o) = Orient::ALL.into_iter().find(|&o| fits(o)) else {
+                return Step::Bad;
+            };
             self.orient = Some(o);
             let first = self.first;
             let mut step = Step::More;
@@ -181,8 +205,13 @@ impl Repeats {
     /// A finished burst's text at `now_s`: the header, if it parses and isn't a repeat.
     pub fn take(&mut self, text: &[u8], now_s: u32) -> Option<SameHeader> {
         let h = same::parse(text)?;
-        let sum = text.iter().fold(0x811C_9DC5u32, |a, &c| (a ^ c as u32).wrapping_mul(0x0100_0193));
-        if self.last.is_some_and(|(s, t)| s == sum && now_s.wrapping_sub(t) < REPEAT_S) {
+        let sum = text.iter().fold(0x811C_9DC5u32, |a, &c| {
+            (a ^ c as u32).wrapping_mul(0x0100_0193)
+        });
+        if self
+            .last
+            .is_some_and(|(s, t)| s == sum && now_s.wrapping_sub(t) < REPEAT_S)
+        {
             return None;
         }
         self.last = Some((sum, now_s));
@@ -214,7 +243,10 @@ mod tests {
         }
         a.start();
         let o = Orient::ALL[0];
-        let r = words(HDR, o).into_iter().map(|w| a.push(w)).find(|&s| s != Step::More);
+        let r = words(HDR, o)
+            .into_iter()
+            .map(|w| a.push(w))
+            .find(|&s| s != Step::More);
         assert_eq!(r, Some(Step::Done));
         assert_eq!(a.text(), HDR);
     }
@@ -229,7 +261,11 @@ mod tests {
         padded
             .chunks(2)
             .map(|p| {
-                let (a, b) = if o.reversed { (p[0].reverse_bits(), p[1].reverse_bits()) } else { (p[0], p[1]) };
+                let (a, b) = if o.reversed {
+                    (p[0].reverse_bits(), p[1].reverse_bits())
+                } else {
+                    (p[0], p[1])
+                };
                 if o.low_first {
                     (b as u16) << 8 | a as u16
                 } else {
@@ -291,9 +327,19 @@ mod tests {
         assert!(r.take(HDR, 100).is_some());
         assert!(r.take(HDR, 101).is_none(), "the second burst");
         assert!(r.take(HDR, 102).is_none(), "the third");
-        assert!(r.take(b"ZCZC-WXR-SVR-039173+0030-1591829-KCLE/NWS-", 103).is_some(), "another header");
-        assert!(r.take(HDR, 100 + REPEAT_S + 5).is_some(), "the same text much later is new");
-        assert!(r.take(b"ZCZC-WXR-TOR-03917", 900).is_none(), "doesn't parse");
+        assert!(
+            r.take(b"ZCZC-WXR-SVR-039173+0030-1591829-KCLE/NWS-", 103)
+                .is_some(),
+            "another header"
+        );
+        assert!(
+            r.take(HDR, 100 + REPEAT_S + 5).is_some(),
+            "the same text much later is new"
+        );
+        assert!(
+            r.take(b"ZCZC-WXR-TOR-03917", 900).is_none(),
+            "doesn't parse"
+        );
     }
 
     /// A default assembler is a new one: started, it takes a header whole.

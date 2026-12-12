@@ -69,7 +69,8 @@ pub const SWEEP_AMP: i32 = 4000;
 /// The third-octave centre frequencies (IEC 61260's nominal ones) from 50 Hz to 8 kHz: 23 tones. A `static`: read
 /// by the DSP task, so it stays in the fast flash (firmware/memory.x).
 pub static SWEEP_HZ: [u16; 23] = [
-    50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000,
+    50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500,
+    3150, 4000, 5000, 6300, 8000,
 ];
 
 /// What `txtest` sends.
@@ -92,7 +93,16 @@ pub enum Signal {
 }
 
 impl Signal {
-    pub const ALL: [Signal; 8] = [Signal::Fsk4, Signal::Sweep, Signal::Afsk, Signal::AfskBk, Signal::Suite, Signal::Fsk, Signal::Gmsk, Signal::G3ruh];
+    pub const ALL: [Signal; 8] = [
+        Signal::Fsk4,
+        Signal::Sweep,
+        Signal::Afsk,
+        Signal::AfskBk,
+        Signal::Suite,
+        Signal::Fsk,
+        Signal::Gmsk,
+        Signal::G3ruh,
+    ];
 
     /// The terminal's word for it.
     pub fn name(self) -> &'static str {
@@ -138,14 +148,20 @@ impl Signal {
 
     /// A word as typed, any case.
     pub fn parse(w: &[u8]) -> Option<Signal> {
-        Signal::ALL.into_iter().find(|s| s.name().as_bytes().eq_ignore_ascii_case(w))
+        Signal::ALL
+            .into_iter()
+            .find(|s| s.name().as_bytes().eq_ignore_ascii_case(w))
     }
 
     /// The filters when none are named: `data` for the DAC signals (the bench's best data setting, and how an APRS
     /// burst goes out: APRS-14, decision 135); `afsk-bk` takes no filters word and leaves the chip's voice
     /// settings; `suite` sets its own per step (shown as `data`, the set-up its markers use).
     pub fn default_filters(self) -> Filters {
-        if self == Signal::AfskBk { Filters::Voice } else { Filters::Data }
+        if self == Signal::AfskBk {
+            Filters::Voice
+        } else {
+            Filters::Data
+        }
     }
 }
 
@@ -155,7 +171,11 @@ impl Signal {
 /// (`voice` none; `afsk-bk` none, not a DAC signal; `suite` none: it sets its own per step, TERM-34); a voice key-up
 /// none.
 pub fn key_up_filters(aprs: bool, test: Option<Arm>) -> Option<Filters> {
-    let f = if aprs { Some(Filters::Data) } else { test.filter(|t| t.signal.dac()).map(|t| t.filters) };
+    let f = if aprs {
+        Some(Filters::Data)
+    } else {
+        test.filter(|t| t.signal.dac()).map(|t| t.filters)
+    };
     f.filter(|&f| f != Filters::Voice)
 }
 
@@ -182,7 +202,15 @@ impl Arm {
     /// `signal` with its defaults: its filters, level 100, its baud, hard edges (`g3ruh`: raised-cosine), no
     /// equaliser, no bypass.
     pub fn new(signal: Signal) -> Arm {
-        Arm { signal, filters: signal.default_filters(), level: LEVEL_DEFAULT, baud: signal.default_baud(), shaped: signal == Signal::G3ruh, eq: Eq::Off, bypass: false }
+        Arm {
+            signal,
+            filters: signal.default_filters(),
+            level: LEVEL_DEFAULT,
+            baud: signal.default_baud(),
+            shaped: signal == Signal::G3ruh,
+            eq: Eq::Off,
+            bypass: false,
+        }
     }
 }
 
@@ -208,7 +236,8 @@ const fn rrc(k: i32) -> f64 {
     // |t| = 1 / (4 alpha): the formula's 0/0, at k = +-SPS / (4 alpha) = +-5.
     if (4.0 * ALPHA * t) * (4.0 * ALPHA * t) == 1.0 {
         let a = pi / (4.0 * ALPHA);
-        return ALPHA / core::f64::consts::SQRT_2 * ((1.0 + 2.0 / pi) * csin(a) + (1.0 - 2.0 / pi) * ccos(a));
+        return ALPHA / core::f64::consts::SQRT_2
+            * ((1.0 + 2.0 / pi) * csin(a) + (1.0 - 2.0 / pi) * ccos(a));
     }
     let num = csin(pi * t * (1.0 - ALPHA)) + 4.0 * ALPHA * t * ccos(pi * t * (1.0 + ALPHA));
     let den = pi * t * (1.0 - (4.0 * ALPHA * t) * (4.0 * ALPHA * t));
@@ -291,13 +320,24 @@ impl Default for Fsk4 {
 impl Fsk4 {
     /// At `level` percent of [`FSK_AMP`].
     pub fn new(level: u8) -> Self {
-        Fsk4 { syms: [0; SPAN + 1], at: 0, phase: 0, n: 0, prbs: Prbs9::default(), unit: scaled(FSK_AMP / 3, level) }
+        Fsk4 {
+            syms: [0; SPAN + 1],
+            at: 0,
+            phase: 0,
+            n: 0,
+            prbs: Prbs9::default(),
+            unit: scaled(FSK_AMP / 3, level),
+        }
     }
 
     /// The next symbol: the preamble's, then the PRBS's.
     pub fn symbol(&mut self) -> i8 {
         let s = if self.n < PREAMBLE_SYMBOLS {
-            if self.n.is_multiple_of(2) { 3 } else { -3 }
+            if self.n.is_multiple_of(2) {
+                3
+            } else {
+                -3
+            }
         } else {
             let hi = self.prbs.bit();
             level(hi, self.prbs.bit())
@@ -308,7 +348,11 @@ impl Fsk4 {
 
     pub fn sample(&mut self) -> i16 {
         if self.phase == 0 {
-            self.at = if self.at as usize == SPAN { 0 } else { self.at + 1 };
+            self.at = if self.at as usize == SPAN {
+                0
+            } else {
+                self.at + 1
+            };
             self.syms[self.at as usize] = self.symbol();
         }
         // Polyphase: the symbol k back meets tap phase + k SPS.
@@ -320,7 +364,11 @@ impl Fsk4 {
             j = if j == 0 { SPAN } else { j - 1 };
             tap += SPS;
         }
-        self.phase = if self.phase as usize + 1 == SPS { 0 } else { self.phase + 1 };
+        self.phase = if self.phase as usize + 1 == SPS {
+            0
+        } else {
+            self.phase + 1
+        };
         // Negated: the DAC-to-air chain inverts, so +3 goes out as positive deviation.
         (-((acc * self.unit) >> RRC_SHIFT)).clamp(-32767, 32767) as i16
     }
@@ -332,7 +380,8 @@ const fn samples(ms: u32) -> u32 {
 }
 
 /// One pass of the sweep, samples.
-pub const SWEEP_SAMPLES: u32 = samples(MARKER_MS + GAP_MS) + SWEEP_HZ.len() as u32 * samples(TONE_MS + GAP_MS);
+pub const SWEEP_SAMPLES: u32 =
+    samples(MARKER_MS + GAP_MS) + SWEEP_HZ.len() as u32 * samples(TONE_MS + GAP_MS);
 
 /// The sweep's tone at sample `pos` of a pass (None: a silence).
 pub fn sweep_tone(pos: u32) -> Option<u16> {
@@ -363,22 +412,46 @@ impl Default for Sweep {
 impl Sweep {
     /// At `level` percent of [`SWEEP_AMP`].
     pub fn new(level: u8) -> Self {
-        Sweep { pos: 0, phase: 0, amp: scaled(SWEEP_AMP, level), marker: samples(MARKER_MS), tone: samples(TONE_MS), gap: samples(GAP_MS), once: false }
+        Sweep {
+            pos: 0,
+            phase: 0,
+            amp: scaled(SWEEP_AMP, level),
+            marker: samples(MARKER_MS),
+            tone: samples(TONE_MS),
+            gap: samples(GAP_MS),
+            once: false,
+        }
     }
 
     /// The tones of [`SWEEP_HZ`] alone, `tone_ms` each with `gap_ms` of silence after each, once, at [`SWEEP_AMP`].
     pub const fn once(tone_ms: u32, gap_ms: u32) -> Self {
-        Sweep { pos: 0, phase: 0, amp: SWEEP_AMP, marker: 0, tone: samples(tone_ms), gap: samples(gap_ms), once: true }
+        Sweep {
+            pos: 0,
+            phase: 0,
+            amp: SWEEP_AMP,
+            marker: 0,
+            tone: samples(tone_ms),
+            gap: samples(gap_ms),
+            once: true,
+        }
     }
 
     /// One pass, samples.
     pub const fn pass(&self) -> u32 {
-        (if self.marker > 0 { self.marker + self.gap } else { 0 }) + SWEEP_HZ.len() as u32 * (self.tone + self.gap)
+        (if self.marker > 0 {
+            self.marker + self.gap
+        } else {
+            0
+        }) + SWEEP_HZ.len() as u32 * (self.tone + self.gap)
     }
 
     /// The tone at sample `pos` of a pass (None: a silence; past the pass, silence).
     pub fn tone_at(&self, pos: u32) -> Option<u16> {
-        let first = if self.marker > 0 { self.marker + self.gap } else { 0 };
+        let first = if self.marker > 0 {
+            self.marker + self.gap
+        } else {
+            0
+        };
         if pos < first {
             return (pos < self.marker).then_some(MARKER_HZ);
         }
@@ -394,7 +467,9 @@ impl Sweep {
         let s = match self.tone_at(self.pos) {
             Some(hz) => {
                 let (_, s) = cos_sin_phase(self.phase);
-                self.phase = self.phase.wrapping_add(phase_step(hz as u64 * 1000, RATE_HZ as u64 * 1000));
+                self.phase = self
+                    .phase
+                    .wrapping_add(phase_step(hz as u64 * 1000, RATE_HZ as u64 * 1000));
                 (s * self.amp) >> 15
             }
             None => {
@@ -403,7 +478,11 @@ impl Sweep {
             }
         };
         let pass = self.pass();
-        self.pos = if self.once { (self.pos + 1).min(pass) } else { (self.pos + 1) % pass };
+        self.pos = if self.once {
+            (self.pos + 1).min(pass)
+        } else {
+            (self.pos + 1) % pass
+        };
         s as i16
     }
 }
@@ -419,7 +498,11 @@ pub struct Tone {
 impl Tone {
     /// `hz` at a peak of `amp` (full scale 32767).
     pub fn new(hz: u16, amp: i32) -> Self {
-        Tone { phase: 0, step: phase_step(hz as u64 * 1000, RATE_HZ as u64 * 1000), amp }
+        Tone {
+            phase: 0,
+            step: phase_step(hz as u64 * 1000, RATE_HZ as u64 * 1000),
+            amp,
+        }
     }
 
     pub fn sample(&mut self) -> i16 {
@@ -453,7 +536,13 @@ impl Afsk {
     /// At `level` percent of [`AFSK_AMP`].
     pub fn new(level: u8) -> Self {
         // The first bit (a 0) toggles: the pattern starts on space.
-        Afsk { phase: 0, bit_phase: 0, bit: 0, mark: false, amp: scaled(AFSK_AMP as i32, level) }
+        Afsk {
+            phase: 0,
+            bit_phase: 0,
+            bit: 0,
+            mark: false,
+            amp: scaled(AFSK_AMP as i32, level),
+        }
     }
 
     /// Whether the tone now is mark (1200 Hz).
@@ -463,7 +552,9 @@ impl Afsk {
 
     pub fn sample(&mut self) -> i16 {
         let (_, s) = cos_sin_phase(self.phase);
-        self.phase = self.phase.wrapping_add(if self.mark { MARK_STEP } else { SPACE_STEP });
+        self.phase = self
+            .phase
+            .wrapping_add(if self.mark { MARK_STEP } else { SPACE_STEP });
         let before = self.bit_phase;
         self.bit_phase = self.bit_phase.wrapping_add(MARK_STEP); // 1200 baud
         if self.bit_phase < before {
@@ -511,7 +602,11 @@ pub const fn toggle_bit(k: u32) -> u32 {
 
 /// The tone after `n` changes: space at the start, then mark, space, ...
 pub const fn bk_tone(n: u32) -> u16 {
-    if n.is_multiple_of(2) { BK_SPACE_HZ } else { BK_MARK_HZ }
+    if n.is_multiple_of(2) {
+        BK_SPACE_HZ
+    } else {
+        BK_MARK_HZ
+    }
 }
 
 /// Bit boundaries in a timer's ticks, exact in the long run: each bit is `tick_hz / baud` ticks plus the remainder
@@ -528,7 +623,13 @@ pub struct BitClock {
 
 impl BitClock {
     pub const fn new(tick_hz: u32, baud: u32) -> Self {
-        BitClock { q: tick_hz / baud, r: tick_hz % baud, den: baud, rem: 0, at: 0 }
+        BitClock {
+            q: tick_hz / baud,
+            r: tick_hz % baud,
+            den: baud,
+            rem: 0,
+            at: 0,
+        }
     }
 
     /// `bits` more bits: the boundary after them, ticks from the start.
@@ -557,7 +658,11 @@ pub struct BkFlags {
 impl BkFlags {
     /// A timer counting at `tick_hz`.
     pub const fn new(tick_hz: u32) -> Self {
-        BkFlags { clock: BitClock::new(tick_hz, BAUD), k: 0, bit: 0 }
+        BkFlags {
+            clock: BitClock::new(tick_hz, BAUD),
+            k: 0,
+            bit: 0,
+        }
     }
 
     /// The next tone change's tick, from the start (wrapping).
@@ -614,7 +719,10 @@ pub struct Bits {
 impl Bits {
     /// PRBS9, or (`g3ruh`) PRBS9 through G3RUH's scrambler.
     pub fn new(scrambled: bool) -> Self {
-        Bits { prbs: Prbs9::default(), scr: scrambled.then(Scrambler::default) }
+        Bits {
+            prbs: Prbs9::default(),
+            scr: scrambled.then(Scrambler::default),
+        }
     }
 
     pub fn bit(&mut self) -> u8 {
@@ -699,7 +807,16 @@ pub struct Nrz {
 impl Nrz {
     /// `baud` bits a second of `bits`, edges `shape`, a 1 at +`amp` (before the inversion).
     pub fn new(bits: Bits, baud: u16, shape: Shape, amp: i32) -> Self {
-        let mut n = Nrz { bits, prev: 0, cur: 0, next: 0, phase: 0, step: phase_step(baud as u64 * 1000, RATE_HZ as u64 * 1000), shape, amp };
+        let mut n = Nrz {
+            bits,
+            prev: 0,
+            cur: 0,
+            next: 0,
+            phase: 0,
+            step: phase_step(baud as u64 * 1000, RATE_HZ as u64 * 1000),
+            shape,
+            amp,
+        };
         // The first bit before the start reads as the first bit (no edge at the start).
         n.next = n.take();
         n.cur = n.next;
@@ -710,7 +827,11 @@ impl Nrz {
 
     /// The bits in the order sent ([`Nrz::new`] has taken the first two).
     fn take(&mut self) -> i8 {
-        if self.bits.bit() == 1 { 1 } else { -1 }
+        if self.bits.bit() == 1 {
+            1
+        } else {
+            -1
+        }
     }
 
     /// The level now, +-32767 for +-1.
@@ -733,7 +854,9 @@ impl Nrz {
                     let (a, b) = (GAUSS[k] as i32, GAUSS[k + 1] as i32);
                     a + (((b - a) * f) >> 16)
                 };
-                self.next as i32 * at(i) + self.cur as i32 * at(i + GAUSS_RES) + self.prev as i32 * at(i + 2 * GAUSS_RES)
+                self.next as i32 * at(i)
+                    + self.cur as i32 * at(i + GAUSS_RES)
+                    + self.prev as i32 * at(i + 2 * GAUSS_RES)
             }
         }
     }
@@ -770,21 +893,43 @@ pub enum Gen {
 impl Gen {
     /// `s` at `level` percent of its nominal (its default baud); None for `afsk-bk` (not a DAC signal) and `suite`.
     pub fn new(s: Signal, level: u8) -> Option<Gen> {
-        Gen::from_arm(&Arm { level, ..Arm::new(s) })
+        Gen::from_arm(&Arm {
+            level,
+            ..Arm::new(s)
+        })
     }
 
     /// The arming's signal: its level, baud and edges.
     pub fn from_arm(a: &Arm) -> Option<Gen> {
         let level = a.level;
         let baud = a.baud.clamp(BAUD_MIN, BAUD_MAX);
-        let rc = if a.shaped { Shape::RaisedCosine } else { Shape::Hard };
+        let rc = if a.shaped {
+            Shape::RaisedCosine
+        } else {
+            Shape::Hard
+        };
         Some(match a.signal {
             Signal::Fsk4 => Gen::Fsk4(Fsk4::new(level)),
             Signal::Sweep => Gen::Sweep(Sweep::new(level)),
             Signal::Afsk => Gen::Afsk(Afsk::new(level)),
-            Signal::Fsk => Gen::Nrz(Nrz::new(Bits::new(false), baud, rc, scaled(dev_amp(FSK2_DEV_HZ), level))),
-            Signal::Gmsk => Gen::Nrz(Nrz::new(Bits::new(false), baud, Shape::Gauss, scaled(dev_amp(baud as i32 / 4), level))),
-            Signal::G3ruh => Gen::Nrz(Nrz::new(Bits::new(true), G3RUH_BAUD, Shape::RaisedCosine, scaled(dev_amp(FSK2_DEV_HZ), level))),
+            Signal::Fsk => Gen::Nrz(Nrz::new(
+                Bits::new(false),
+                baud,
+                rc,
+                scaled(dev_amp(FSK2_DEV_HZ), level),
+            )),
+            Signal::Gmsk => Gen::Nrz(Nrz::new(
+                Bits::new(false),
+                baud,
+                Shape::Gauss,
+                scaled(dev_amp(baud as i32 / 4), level),
+            )),
+            Signal::G3ruh => Gen::Nrz(Nrz::new(
+                Bits::new(true),
+                G3RUH_BAUD,
+                Shape::RaisedCosine,
+                scaled(dev_amp(FSK2_DEV_HZ), level),
+            )),
             Signal::AfskBk | Signal::Suite => return None,
         })
     }
@@ -815,14 +960,23 @@ mod tests {
         assert_eq!(bits[..511], bits[511..]);
         assert_eq!(bits[..511].iter().filter(|&&b| b == 1).count(), 256);
         for per in 1..511 {
-            assert!(bits[..511 - per].iter().zip(&bits[per..511]).any(|(a, b)| a != b), "period {per}");
+            assert!(
+                bits[..511 - per]
+                    .iter()
+                    .zip(&bits[per..511])
+                    .any(|(a, b)| a != b),
+                "period {per}"
+            );
         }
     }
 
     /// TERM-33.2: M17's dibit map, and the four levels all used by the PRBS.
     #[test]
     fn symbol_levels() {
-        assert_eq!([level(0, 1), level(0, 0), level(1, 0), level(1, 1)], [3, 1, -1, -3]);
+        assert_eq!(
+            [level(0, 1), level(0, 0), level(1, 0), level(1, 1)],
+            [3, 1, -1, -3]
+        );
         let mut f = Fsk4::default();
         let pre: Vec<i8> = (0..PREAMBLE_SYMBOLS).map(|_| f.symbol()).collect();
         assert_eq!(PREAMBLE_SYMBOLS, 192);
@@ -844,7 +998,10 @@ mod tests {
         }
         let sum: i32 = RRC.iter().map(|&t| t as i32).sum();
         assert!((sum - (SPS as i32) * (1 << RRC_SHIFT)).abs() < 50, "{sum}");
-        assert_eq!(RRC.iter().enumerate().max_by_key(|(_, t)| **t).unwrap().0, TAPS / 2);
+        assert_eq!(
+            RRC.iter().enumerate().max_by_key(|(_, t)| **t).unwrap().0,
+            TAPS / 2
+        );
         // Against an independent float version (std's sin/cos), and the singular points at +-5.
         let f = |t: f64| {
             let pi = core::f64::consts::PI;
@@ -852,15 +1009,24 @@ mod tests {
                 return 1.0 - ALPHA + 4.0 * ALPHA / pi;
             }
             if (4.0 * ALPHA * t).abs() == 1.0 {
-                return ALPHA / 2f64.sqrt() * ((1.0 + 2.0 / pi) * (pi / (4.0 * ALPHA)).sin() + (1.0 - 2.0 / pi) * (pi / (4.0 * ALPHA)).cos());
+                return ALPHA / 2f64.sqrt()
+                    * ((1.0 + 2.0 / pi) * (pi / (4.0 * ALPHA)).sin()
+                        + (1.0 - 2.0 / pi) * (pi / (4.0 * ALPHA)).cos());
             }
-            ((pi * t * (1.0 - ALPHA)).sin() + 4.0 * ALPHA * t * (pi * t * (1.0 + ALPHA)).cos()) / (pi * t * (1.0 - (4.0 * ALPHA * t).powi(2)))
+            ((pi * t * (1.0 - ALPHA)).sin() + 4.0 * ALPHA * t * (pi * t * (1.0 + ALPHA)).cos())
+                / (pi * t * (1.0 - (4.0 * ALPHA * t).powi(2)))
         };
-        let fs: Vec<f64> = (0..TAPS).map(|i| f((i as f64 - 40.0) / SPS as f64)).collect();
+        let fs: Vec<f64> = (0..TAPS)
+            .map(|i| f((i as f64 - 40.0) / SPS as f64))
+            .collect();
         let fsum: f64 = fs.iter().sum();
         for i in 0..TAPS {
             let want = fs[i] * SPS as f64 / fsum * (1 << RRC_SHIFT) as f64;
-            assert!((RRC[i] as f64 - want).abs() <= 1.0, "tap {i}: {} vs {want}", RRC[i]);
+            assert!(
+                (RRC[i] as f64 - want).abs() <= 1.0,
+                "tap {i}: {} vs {want}",
+                RRC[i]
+            );
         }
         // Each side's continuity at the singular taps (+-5): between its neighbours' trend.
         assert!(RRC[35] > RRC[34] && RRC[36] > RRC[35]);
@@ -871,7 +1037,9 @@ mod tests {
         let x: Vec<f64> = (0..SPS * 1400).map(|_| g.sample() as f64).collect();
         assert!(x.iter().all(|v| v.abs() < 32000.0));
         let h: Vec<f64> = fs.iter().map(|v| v / fsum).collect();
-        let y: Vec<f64> = (0..x.len()).map(|n| (0..TAPS).filter(|&k| k <= n).map(|k| h[k] * x[n - k]).sum()).collect();
+        let y: Vec<f64> = (0..x.len())
+            .map(|n| (0..TAPS).filter(|&k| k <= n).map(|k| h[k] * x[n - k]).sum())
+            .collect();
         // Delay: the transmit filter's 40 samples plus the receive filter's 40.
         let unit = (FSK_AMP / 3) as f64;
         let mut f2 = Fsk4::default();
@@ -900,7 +1068,7 @@ mod tests {
         assert_eq!(sweep_tone(48 * 900), Some(63));
         assert_eq!(sweep_tone(SWEEP_SAMPLES - 1), None);
         assert_eq!(sweep_tone(SWEEP_SAMPLES), Some(1000)); // and again
-        // The 8 kHz tone: zero crossings at 8 per ms, its samples' peak sin(60 deg) of SWEEP_AMP (six a cycle).
+                                                           // The 8 kHz tone: zero crossings at 8 per ms, its samples' peak sin(60 deg) of SWEEP_AMP (six a cycle).
         let mut s = Sweep::default();
         let start = (48 * (550 + 22 * 350)) as usize;
         let x: Vec<i16> = (0..start + 48 * 300).map(|_| s.sample()).collect();
@@ -926,7 +1094,10 @@ mod tests {
         assert_eq!(bits.iter().filter(|&&m| m).count(), 8);
         assert_eq!(bits[..8], bits[8..16]);
         for w in x.windows(2) {
-            assert!((w[1] as i32 - w[0] as i32).abs() < 2500, "a jump: not phase-continuous");
+            assert!(
+                (w[1] as i32 - w[0] as i32).abs() < 2500,
+                "a jump: not phase-continuous"
+            );
         }
     }
 
@@ -939,18 +1110,47 @@ mod tests {
         assert_eq!(Signal::parse(b"fsk"), Some(Signal::Fsk));
         assert_eq!(Signal::parse(b"2fsk"), None);
         for f in Filters::ALL {
-            assert_eq!(Filters::parse(f.name().to_ascii_uppercase().as_bytes()), Some(f));
+            assert_eq!(
+                Filters::parse(f.name().to_ascii_uppercase().as_bytes()),
+                Some(f)
+            );
         }
         assert_eq!(Filters::parse(b"loud"), None);
-        assert_eq!(Signal::ALL.map(Signal::default_filters)[..5], [Filters::Data, Filters::Data, Filters::Data, Filters::Voice, Filters::Data]);
-        assert!(Signal::ALL[5..].iter().all(|s| s.default_filters() == Filters::Data && s.dac() && s.takes_level()));
-        assert_eq!(Signal::ALL.map(Signal::takes_baud)[5..], [true, true, false]);
+        assert_eq!(
+            Signal::ALL.map(Signal::default_filters)[..5],
+            [
+                Filters::Data,
+                Filters::Data,
+                Filters::Data,
+                Filters::Voice,
+                Filters::Data
+            ]
+        );
+        assert!(Signal::ALL[5..]
+            .iter()
+            .all(|s| s.default_filters() == Filters::Data && s.dac() && s.takes_level()));
+        assert_eq!(
+            Signal::ALL.map(Signal::takes_baud)[5..],
+            [true, true, false]
+        );
         assert_eq!(Signal::parse(b"AFSK-BK"), Some(Signal::AfskBk));
         assert_eq!(Signal::parse(b"Suite"), Some(Signal::Suite));
-        assert_eq!(Signal::ALL.map(Signal::dac)[..5], [true, true, true, false, false]);
-        assert_eq!(Signal::ALL.map(Signal::takes_level)[..5], [true, true, true, true, false]);
-        assert!(Gen::new(Signal::AfskBk, 100).is_none(), "the DSP task never plays afsk-bk");
-        assert!(Gen::new(Signal::Suite, 100).is_none(), "the suite's DAC parts come step by step");
+        assert_eq!(
+            Signal::ALL.map(Signal::dac)[..5],
+            [true, true, true, false, false]
+        );
+        assert_eq!(
+            Signal::ALL.map(Signal::takes_level)[..5],
+            [true, true, true, true, false]
+        );
+        assert!(
+            Gen::new(Signal::AfskBk, 100).is_none(),
+            "the DSP task never plays afsk-bk"
+        );
+        assert!(
+            Gen::new(Signal::Suite, 100).is_none(),
+            "the suite's DAC parts come step by step"
+        );
     }
 
     /// TERM-33.2: 4FSK polarity. The DAC-to-air chain inverts, so the generator sends +3 as a negative swing: the
@@ -962,7 +1162,11 @@ mod tests {
         // The preamble (+3, -3, ...): its first symbol's centre, 40 samples of filter delay in.
         let x: Vec<i16> = (0..SPS * 8).map(|_| f.sample()).collect();
         assert!(x[TAPS / 2] < -(FSK_AMP / 2) as i16, "{}", x[TAPS / 2]);
-        assert!(x[TAPS / 2 + SPS] > (FSK_AMP / 2) as i16, "{}", x[TAPS / 2 + SPS]);
+        assert!(
+            x[TAPS / 2 + SPS] > (FSK_AMP / 2) as i16,
+            "{}",
+            x[TAPS / 2 + SPS]
+        );
     }
 
     /// TERM-33.6: the level scales every signal's amplitude by its percent (10 to 150), and 100 is the nominal.
@@ -970,7 +1174,10 @@ mod tests {
     fn level_scaling() {
         let peak = |s: Signal, level: u8, n: usize| {
             let mut g = Gen::new(s, level).unwrap();
-            (0..n).map(|_| g.sample().unsigned_abs() as i32).max().unwrap()
+            (0..n)
+                .map(|_| g.sample().unsigned_abs() as i32)
+                .max()
+                .unwrap()
         };
         for s in Signal::ALL.into_iter().filter(|s| s.dac()) {
             let n = 48 * 600;
@@ -978,7 +1185,10 @@ mod tests {
             for level in [LEVEL_MIN, 50, LEVEL_MAX] {
                 let got = peak(s, level, n);
                 let want = full * level as i32 / 100;
-                assert!((got - want).abs() <= want / 50 + 2, "{s:?} at {level}: {got} vs {want}");
+                assert!(
+                    (got - want).abs() <= want / 50 + 2,
+                    "{s:?} at {level}: {got} vs {want}"
+                );
             }
         }
         // The nominal peaks: AFSK's sine at AFSK_AMP, the sweep's marker at SWEEP_AMP.
@@ -995,7 +1205,11 @@ mod tests {
         (0..bits)
             .map(|b| {
                 if (0x7E >> (b % 8)) & 1 == 0 {
-                    tone = if tone == BK_MARK_HZ { BK_SPACE_HZ } else { BK_MARK_HZ };
+                    tone = if tone == BK_MARK_HZ {
+                        BK_SPACE_HZ
+                    } else {
+                        BK_MARK_HZ
+                    };
                 }
                 tone
             })
@@ -1008,8 +1222,13 @@ mod tests {
     #[test]
     fn bk_flags_nrzi() {
         let want = nrzi_flag_tones(800);
-        assert_eq!(want[..9], [2200, 2200, 2200, 2200, 2200, 2200, 2200, 1200, 2200]);
-        let changes: Vec<u32> = (1..800u32).filter(|&b| want[b as usize] != want[b as usize - 1]).collect();
+        assert_eq!(
+            want[..9],
+            [2200, 2200, 2200, 2200, 2200, 2200, 2200, 1200, 2200]
+        );
+        let changes: Vec<u32> = (1..800u32)
+            .filter(|&b| want[b as usize] != want[b as usize - 1])
+            .collect();
         let sched: Vec<u32> = (0..changes.len() as u32).map(toggle_bit).collect();
         assert_eq!(changes, sched);
         assert_eq!(sched[..6], [7, 8, 15, 16, 23, 24]);
@@ -1027,11 +1246,19 @@ mod tests {
             .map(|_| {
                 let m = a.mark();
                 a.sample();
-                if m { BK_MARK_HZ } else { BK_SPACE_HZ }
+                if m {
+                    BK_MARK_HZ
+                } else {
+                    BK_SPACE_HZ
+                }
             })
             .collect();
         for b in 0..800 {
-            assert_eq!(dac[b * 40 + 20], want[b], "bit {b}: afsk and afsk-bk differ");
+            assert_eq!(
+                dac[b * 40 + 20],
+                want[b],
+                "bit {b}: afsk and afsk-bk differ"
+            );
         }
     }
 
@@ -1041,7 +1268,10 @@ mod tests {
     #[test]
     fn bit_clock_never_drifts() {
         let mut c = BitClock::new(1_200_000, BAUD);
-        assert_eq!((c.advance(1), c.advance(7), c.advance(1)), (1000, 8000, 9000));
+        assert_eq!(
+            (c.advance(1), c.advance(7), c.advance(1)),
+            (1000, 8000, 9000)
+        );
         let mut c = BitClock::new(1_000_000, BAUD);
         let mut last = 0u32;
         for n in 1..=12_000u64 {
@@ -1084,7 +1314,15 @@ mod tests {
             let want = (toggle_bit(k) as u64 * 1_000_000 / 1200) as u32;
             assert_eq!(f.next_change(), want, "change {k}");
         }
-        assert_eq!((bk_gain(100), bk_gain(LEVEL_MIN), bk_gain(50), bk_gain(LEVEL_MAX)), (66, 7, 33, 99));
+        assert_eq!(
+            (
+                bk_gain(100),
+                bk_gain(LEVEL_MIN),
+                bk_gain(50),
+                bk_gain(LEVEL_MAX)
+            ),
+            (66, 7, 33, 99)
+        );
         assert_eq!((bk_gain(0), bk_gain(255)), (1, 127));
     }
 
@@ -1092,16 +1330,44 @@ mod tests {
     /// data key-up never plays a test); a test key-up its filters, none for `voice` or `afsk-bk`; a voice key-up none.
     #[test]
     fn key_up_set_up() {
-        let arm = |signal, filters| Some(Arm { filters, ..Arm::new(signal) });
+        let arm = |signal, filters| {
+            Some(Arm {
+                filters,
+                ..Arm::new(signal)
+            })
+        };
         assert_eq!(key_up_filters(true, None), Some(Filters::Data));
-        assert_eq!(key_up_filters(true, arm(Signal::Fsk4, Filters::Flat)), Some(Filters::Data));
+        assert_eq!(
+            key_up_filters(true, arm(Signal::Fsk4, Filters::Flat)),
+            Some(Filters::Data)
+        );
         assert_eq!(key_up_filters(false, None), None);
-        assert_eq!(key_up_filters(false, arm(Signal::Fsk4, Filters::Flat)), Some(Filters::Flat));
-        assert_eq!(key_up_filters(false, arm(Signal::Afsk, Signal::Afsk.default_filters())), Some(Filters::Data));
-        assert_eq!(key_up_filters(false, arm(Signal::Afsk, Filters::Voice)), None);
-        assert_eq!(key_up_filters(false, arm(Signal::AfskBk, Filters::Voice)), None);
-        assert_eq!(key_up_filters(false, arm(Signal::AfskBk, Filters::Data)), None, "afsk-bk never changes the filters");
-        assert_eq!(key_up_filters(false, arm(Signal::Suite, Filters::Data)), None, "the suite sets its own per step");
+        assert_eq!(
+            key_up_filters(false, arm(Signal::Fsk4, Filters::Flat)),
+            Some(Filters::Flat)
+        );
+        assert_eq!(
+            key_up_filters(false, arm(Signal::Afsk, Signal::Afsk.default_filters())),
+            Some(Filters::Data)
+        );
+        assert_eq!(
+            key_up_filters(false, arm(Signal::Afsk, Filters::Voice)),
+            None
+        );
+        assert_eq!(
+            key_up_filters(false, arm(Signal::AfskBk, Filters::Voice)),
+            None
+        );
+        assert_eq!(
+            key_up_filters(false, arm(Signal::AfskBk, Filters::Data)),
+            None,
+            "afsk-bk never changes the filters"
+        );
+        assert_eq!(
+            key_up_filters(false, arm(Signal::Suite, Filters::Data)),
+            None,
+            "the suite sets its own per step"
+        );
     }
 
     /// PRBS9's first `n` bits.
@@ -1120,26 +1386,59 @@ mod tests {
         assert_eq!(amp, SWEEP_AMP);
         for baud in [300u16, 1200, 2000, 2400, 4800, 7000, 9600] {
             for shaped in [false, true] {
-                let a = Arm { baud, shaped, ..Arm::new(Signal::Fsk) };
-                let Some(Gen::Nrz(mut g)) = Gen::from_arm(&a) else { panic!() };
+                let a = Arm {
+                    baud,
+                    shaped,
+                    ..Arm::new(Signal::Fsk)
+                };
+                let Some(Gen::Nrz(mut g)) = Gen::from_arm(&a) else {
+                    panic!()
+                };
                 let spb = RATE_HZ as f64 / baud as f64;
                 let n = 600;
                 let x: Vec<i16> = (0..(n as f64 * spb) as usize).map(|_| g.sample()).collect();
                 let want = prbs(n);
                 for (k, &b) in want.iter().enumerate().take(n - 2) {
                     let v = x[((k as f64 + 0.5) * spb) as usize] as i32;
-                    let lim = if shaped && spb < 8.0 { amp * 80 / 100 } else { amp * 97 / 100 };
-                    assert!(if b == 1 { v < -lim } else { v > lim }, "{baud} {shaped} bit {k}: {v}");
+                    let lim = if shaped && spb < 8.0 {
+                        amp * 80 / 100
+                    } else {
+                        amp * 97 / 100
+                    };
+                    assert!(
+                        if b == 1 { v < -lim } else { v > lim },
+                        "{baud} {shaped} bit {k}: {v}"
+                    );
                 }
                 assert!(x.iter().all(|v| (v.unsigned_abs() as i32) <= amp + 1));
                 if shaped {
-                    let max_jump = x.windows(2).map(|w| (w[1] as i32 - w[0] as i32).abs()).max().unwrap();
-                    assert!(max_jump as f64 <= 2.0 * amp as f64 * (core::f64::consts::PI / 2.0 / spb).sin() * 1.05 + 4.0, "{baud}: jump {max_jump}");
+                    let max_jump = x
+                        .windows(2)
+                        .map(|w| (w[1] as i32 - w[0] as i32).abs())
+                        .max()
+                        .unwrap();
+                    assert!(
+                        max_jump as f64
+                            <= 2.0 * amp as f64 * (core::f64::consts::PI / 2.0 / spb).sin() * 1.05
+                                + 4.0,
+                        "{baud}: jump {max_jump}"
+                    );
                 }
             }
         }
-        let Some(Gen::Nrz(mut g)) = Gen::from_arm(&Arm { level: 50, ..Arm::new(Signal::Fsk) }) else { panic!() };
-        assert!((0..4800).map(|_| g.sample().unsigned_abs() as i32).max().unwrap() == SWEEP_AMP / 2);
+        let Some(Gen::Nrz(mut g)) = Gen::from_arm(&Arm {
+            level: 50,
+            ..Arm::new(Signal::Fsk)
+        }) else {
+            panic!()
+        };
+        assert!(
+            (0..4800)
+                .map(|_| g.sample().unsigned_abs() as i32)
+                .max()
+                .unwrap()
+                == SWEEP_AMP / 2
+        );
         assert_eq!(Arm::new(Signal::Fsk).baud, 1200);
     }
 
@@ -1155,17 +1454,27 @@ mod tests {
             let sum: i32 = (0..3).map(|d| GAUSS[i + d * GAUSS_RES] as i32).sum();
             assert!((sum - 32767).abs() <= 3, "offset {i}: {sum}");
         }
-        assert!(GAUSS[0] < 10 && GAUSS[GAUSS_RES * 3 / 2] < 32767 && GAUSS[GAUSS_RES * 3 / 2] > 25000);
+        assert!(
+            GAUSS[0] < 10 && GAUSS[GAUSS_RES * 3 / 2] < 32767 && GAUSS[GAUSS_RES * 3 / 2] > 25000
+        );
         for baud in [1200u16, 2400, 4800, 9600] {
-            let a = Arm { baud, ..Arm::new(Signal::Gmsk) };
-            let Some(Gen::Nrz(mut g)) = Gen::from_arm(&a) else { panic!() };
+            let a = Arm {
+                baud,
+                ..Arm::new(Signal::Gmsk)
+            };
+            let Some(Gen::Nrz(mut g)) = Gen::from_arm(&a) else {
+                panic!()
+            };
             let amp = dev_amp(baud as i32 / 4);
             let spb = RATE_HZ as f64 / baud as f64;
             let n = 600;
             let x: Vec<i16> = (0..(n as f64 * spb) as usize).map(|_| g.sample()).collect();
             for (k, &b) in prbs(n).iter().enumerate().take(n - 2) {
                 let v = x[((k as f64 + 0.5) * spb) as usize] as i32;
-                assert!(if b == 1 { v < -amp / 3 } else { v > amp / 3 }, "{baud} bit {k}: {v}");
+                assert!(
+                    if b == 1 { v < -amp / 3 } else { v > amp / 3 },
+                    "{baud} bit {k}: {v}"
+                );
             }
             assert!(x.iter().all(|v| (v.unsigned_abs() as i32) <= amp + 1));
         }
@@ -1192,11 +1501,20 @@ mod tests {
         // The generator: the scrambled bits, mid-bit (5 samples a bit), a 1 negative at the DAC.
         let a = Arm::new(Signal::G3ruh);
         assert_eq!((a.baud, a.shaped), (9600, true));
-        let Some(Gen::Nrz(mut g)) = Gen::from_arm(&a) else { panic!() };
+        let Some(Gen::Nrz(mut g)) = Gen::from_arm(&a) else {
+            panic!()
+        };
         let x: Vec<i16> = (0..5 * 600).map(|_| g.sample()).collect();
         for k in 0..598 {
             let v = x[k * 5 + 2] as i32;
-            assert!(if air[k] == 1 { v < -SWEEP_AMP / 2 } else { v > SWEEP_AMP / 2 }, "bit {k}: {v}");
+            assert!(
+                if air[k] == 1 {
+                    v < -SWEEP_AMP / 2
+                } else {
+                    v > SWEEP_AMP / 2
+                },
+                "bit {k}: {v}"
+            );
         }
     }
 }

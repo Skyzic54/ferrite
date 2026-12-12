@@ -42,7 +42,13 @@ async fn crc<N: Nor>(nor: &mut N, addr: u32, len: u32) -> Result<u32> {
 /// The `START` answer (status `Ok` first) into `out`: the chip, the calibration sector's CRC-32 (a sanity check:
 /// blank or damaged), the ranges and the MCU's unique ID `uid` (so the PC can tell the backup is this radio's,
 /// decision 263). Its length.
-pub async fn start<N: Nor>(nor: &mut N, chip: u32, ranges: &[Range<u32>], uid: [u32; 3], out: &mut [u8]) -> usize {
+pub async fn start<N: Nor>(
+    nor: &mut N,
+    chip: u32,
+    ranges: &[Range<u32>],
+    uid: [u32; 3],
+    out: &mut [u8],
+) -> usize {
     let Ok(cal) = crc(nor, CALIBRATION.start, CALIBRATION.end - CALIBRATION.start).await else {
         out[0] = Status::Busy as u8;
         return 1;
@@ -93,7 +99,11 @@ pub async fn serve<N: Nor>(
         },
     };
     // A driver refusal or a failed chip: `refused`, nothing more is tried for it.
-    out[0] = if done.is_ok() { Status::Ok } else { Status::Refused } as u8;
+    out[0] = if done.is_ok() {
+        Status::Ok
+    } else {
+        Status::Refused
+    } as u8;
     (1, After::Next)
 }
 
@@ -139,10 +149,19 @@ mod tests {
         let at = SETTINGS.start;
         f.mem[at as usize..at as usize + 4096].fill(0x00);
         assert_eq!(ask(&mut f, &req(r::ERASE, at, &[])).0, 0);
-        assert!(f.mem[at as usize..at as usize + 4096].iter().all(|&b| b == 0xFF));
+        assert!(f.mem[at as usize..at as usize + 4096]
+            .iter()
+            .all(|&b| b == 0xFF));
         let data: Vec<u8> = (0..4096u32).map(|i| (i * 7 + 1) as u8).collect();
         for k in (0..4096).step_by(r::CHUNK) {
-            assert_eq!(ask(&mut f, &req(r::PROGRAM, at + k as u32, &data[k..k + r::CHUNK])).0, 0);
+            assert_eq!(
+                ask(
+                    &mut f,
+                    &req(r::PROGRAM, at + k as u32, &data[k..k + r::CHUNK])
+                )
+                .0,
+                0
+            );
         }
         assert_eq!(&f.mem[at as usize..at as usize + 4096], &data[..]);
         let (s, a, _) = ask(&mut f, &req(r::CRC, at, &4096u32.to_le_bytes()));
@@ -158,10 +177,21 @@ mod tests {
     fn restore_refuses_protected_ranges() {
         let mut f = SimFlash::new();
         for a in [CALIBRATION.start, UPDATE_AREA.start, UPDATE_AREA.end - 4096] {
-            assert_eq!(ask(&mut f, &req(r::ERASE, a, &[])).0, Status::Refused as u8, "{a:#x}");
-            assert_eq!(ask(&mut f, &req(r::PROGRAM, a, &[0; 16])).0, Status::Refused as u8, "{a:#x}");
+            assert_eq!(
+                ask(&mut f, &req(r::ERASE, a, &[])).0,
+                Status::Refused as u8,
+                "{a:#x}"
+            );
+            assert_eq!(
+                ask(&mut f, &req(r::PROGRAM, a, &[0; 16])).0,
+                Status::Refused as u8,
+                "{a:#x}"
+            );
         }
-        assert_eq!(ask(&mut f, &req(r::ERASE, SETTINGS.start + 1, &[])).0, Status::BadArg as u8);
+        assert_eq!(
+            ask(&mut f, &req(r::ERASE, SETTINGS.start + 1, &[])).0,
+            Status::BadArg as u8
+        );
         assert_eq!(ask(&mut f, &[7]).0, Status::BadArg as u8);
         assert_eq!(f.erases.iter().sum::<u32>(), 0, "nothing erased");
     }
@@ -177,15 +207,27 @@ mod tests {
 
     impl Nor for Slow {
         fn read(&mut self, addr: u32, buf: &mut [u8]) -> Result {
-            if self.dead { Err(crate::NorError) } else { self.f.read(addr, buf) }
+            if self.dead {
+                Err(crate::NorError)
+            } else {
+                self.f.read(addr, buf)
+            }
         }
         fn start_program(&mut self, addr: u32, data: &[u8]) -> Result {
             self.left = self.busy;
-            if self.dead { Err(crate::NorError) } else { self.f.start_program(addr, data) }
+            if self.dead {
+                Err(crate::NorError)
+            } else {
+                self.f.start_program(addr, data)
+            }
         }
         fn start_erase(&mut self, addr: u32) -> Result {
             self.left = self.busy;
-            if self.dead { Err(crate::NorError) } else { self.f.start_erase(addr) }
+            if self.dead {
+                Err(crate::NorError)
+            } else {
+                self.f.start_erase(addr)
+            }
         }
         fn busy(&mut self) -> Result<bool> {
             self.polls += 1;
@@ -203,18 +245,54 @@ mod tests {
     #[test]
     fn restore_waits_for_the_chip_and_reports_a_failed_one() {
         let mut out = [0u8; 240];
-        let mut chip = Slow { f: SimFlash::new(), busy: 3, left: 0, polls: 0, dead: false };
+        let mut chip = Slow {
+            f: SimFlash::new(),
+            busy: 3,
+            left: 0,
+            polls: 0,
+            dead: false,
+        };
         let at = SETTINGS.start;
-        let (n, _) = block(serve(&mut chip, 4 << 20, &WRITABLE, UID, &req(r::ERASE, at, &[]), &mut out));
-        assert_eq!((n, out[0], chip.polls), (1, Status::Ok as u8, 4), "three polls busy, the fourth done");
-        block(serve(&mut chip, 4 << 20, &WRITABLE, UID, &req(r::PROGRAM, at, &[0x42; r::CHUNK]), &mut out));
-        assert_eq!((out[0], chip.f.mem[at as usize], chip.polls), (Status::Ok as u8, 0x42, 8));
+        let (n, _) = block(serve(
+            &mut chip,
+            4 << 20,
+            &WRITABLE,
+            UID,
+            &req(r::ERASE, at, &[]),
+            &mut out,
+        ));
+        assert_eq!(
+            (n, out[0], chip.polls),
+            (1, Status::Ok as u8, 4),
+            "three polls busy, the fourth done"
+        );
+        block(serve(
+            &mut chip,
+            4 << 20,
+            &WRITABLE,
+            UID,
+            &req(r::PROGRAM, at, &[0x42; r::CHUNK]),
+            &mut out,
+        ));
+        assert_eq!(
+            (out[0], chip.f.mem[at as usize], chip.polls),
+            (Status::Ok as u8, 0x42, 8)
+        );
         chip.dead = true;
         let n = block(start(&mut chip, 4 << 20, &WRITABLE, UID, &mut out));
         assert_eq!((n, out[0]), (1, Status::Busy as u8));
-        for p in [req(r::ERASE, at, &[]), req(r::PROGRAM, at, &[0; r::CHUNK]), req(r::CRC, at, &16u32.to_le_bytes())] {
+        for p in [
+            req(r::ERASE, at, &[]),
+            req(r::PROGRAM, at, &[0; r::CHUNK]),
+            req(r::CRC, at, &16u32.to_le_bytes()),
+        ] {
             let (n, after) = block(serve(&mut chip, 4 << 20, &WRITABLE, UID, &p, &mut out));
-            assert_eq!((n, out[0], after), (1, Status::Refused as u8, After::Next), "request {}", p[0]);
+            assert_eq!(
+                (n, out[0], after),
+                (1, Status::Refused as u8, After::Next),
+                "request {}",
+                p[0]
+            );
         }
     }
 }

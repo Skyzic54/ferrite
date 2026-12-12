@@ -134,15 +134,30 @@ pub enum Ev {
     Tick,
     /// The watch hop or the user moves chip `chip` to a home slot (a new frequency, a weather channel or not, set
     /// up as `kind` says: bit 0 narrow, bit 1 AM, bit 2 a CTCSS tone, bit 3 tail elimination), or sleeps it.
-    Tune { chip: u8, slot: Option<u8>, wx: bool, kind: u8 },
+    Tune {
+        chip: u8,
+        slot: Option<u8>,
+        wx: bool,
+        kind: u8,
+    },
     /// A slot's squelch open (a carrier) or closed, and its tone matched (CTCSS/DCS, or none set) or not: what the
     /// watch reads for it. Slot `AWAY` stands for an exclusive mode's own receiver (the downlink, the strip, ACARS).
-    Signal { slot: u8, open: bool, toned: bool },
+    Signal {
+        slot: u8,
+        open: bool,
+        toned: bool,
+    },
     /// SIDE1's monitor latched on the active slot, or let go (SQL-9).
     Monitor(bool),
     /// Quick mute (HOME-15) and off (HOME-15.1) of a slot.
-    Mute { slot: u8, on: bool },
-    Off { slot: u8, on: bool },
+    Mute {
+        slot: u8,
+        on: bool,
+    },
+    Off {
+        slot: u8,
+        on: bool,
+    },
     /// The volume knob: analog, after the chips (BCR-7): no chip write.
     Volume(u8),
     /// The FM broadcast beside the chips (BCR-23.1) or not.
@@ -157,7 +172,10 @@ pub enum Ev {
     /// APRS mode (holds slot C).
     Aprs(bool),
     /// `RadioCmd::AudioFilters` (SND-15), as REG_2B's voice bits turned off: TX for the next key-up, RX switched live.
-    AudioFilters { tx_off: u16, rx_off: u16 },
+    AudioFilters {
+        tx_off: u16,
+        rx_off: u16,
+    },
     /// A voice slot's transmit sub-tone for the next key-up.
     TxTone(u16),
     /// `sat_tone`: the access tone, also changed on the keyed uplink.
@@ -187,15 +205,26 @@ pub enum Ev {
 pub enum SimBroken {
     Check(Broken),
     /// TX-49.4: a decoder wanted on a tuned chip nobody else held wasn't set up by the end of the tick.
-    Deaf { who: Use, chip: u8 },
+    Deaf {
+        who: Use,
+        chip: u8,
+    },
     /// SQL-18.10 (decision 494): the model's click: see `chipown::Broken::Click` (reported through `Check`).
     /// SND-11.1: a beep changed a chip's register other than REG_47.
-    BeepWrote { chip: u8, reg: u8 },
+    BeepWrote {
+        chip: u8,
+        reg: u8,
+    },
     /// DEC-6: DTMF detection kept the chip SAME wants past the tick (its interrupt flags are SAME's).
-    DtmfOnSame { chip: u8 },
+    DtmfOnSame {
+        chip: u8,
+    },
     /// The audio out isn't as the rules say after a tick: `what` names the check (WATCH-3, SQL-9, HOME-15, BCR-24,
     /// SND-11, decision 102).
-    Audio { what: &'static str, chip: u8 },
+    Audio {
+        what: &'static str,
+        chip: u8,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -307,7 +336,10 @@ impl Sim {
     pub fn new() -> Self {
         let mut s = Sim {
             own: Owners::new(),
-            chips: [ModelBus(Regs::new(), 0, None), ModelBus(Regs::new(), 1, None)],
+            chips: [
+                ModelBus(Regs::new(), 0, None),
+                ModelBus(Regs::new(), 1, None),
+            ],
             target: [None; 2],
             tuned: [None; 2],
             kind: [0; 2],
@@ -380,7 +412,15 @@ impl Sim {
     /// A path plan carried out by [`crate::run`] on this model (`Radio::run`); `tx`: the keyed chip.
     fn plan(&mut self, st: &Steps, tx: Option<u8>) -> bool {
         let owners = [self.own.owner(0), self.own.owner(1)];
-        let mut hw = SimHw { chips: &mut self.chips, owners, amp: &mut self.amp, muted: &mut self.path_muted, tx, fault: false, si_used: false };
+        let mut hw = SimHw {
+            chips: &mut self.chips,
+            owners,
+            amp: &mut self.amp,
+            muted: &mut self.path_muted,
+            tx,
+            fault: false,
+            si_used: false,
+        };
         block_on(run(&mut hw, st));
         !hw.fault
     }
@@ -451,7 +491,12 @@ impl Sim {
     }
 
     fn dtmf_want(&self) -> [bool; 2] {
-        chipown::dtmf_want(self.dtmf_on, self.held(), [self.home(0), self.home(1)], self.same_chip)
+        chipown::dtmf_want(
+            self.dtmf_on,
+            self.held(),
+            [self.home(0), self.home(1)],
+            self.same_chip,
+        )
     }
 
     fn same_tick(&mut self) {
@@ -538,7 +583,18 @@ impl Sim {
     // ----- the bench's FSK test (`fskbench.rs`) -----
 
     fn bench_fsk() -> Fsk {
-        Fsk { mode: Fsk::FSK2400, tone_word: 0x3065, tone_gain: 0x30, preamble: 4, sync: [0x30, 0xD4, 0, 0], sync4: false, crc: 0, scramble: false, rx_invert: false, len: 16 }
+        Fsk {
+            mode: Fsk::FSK2400,
+            tone_word: 0x3065,
+            tone_gain: 0x30,
+            preamble: 4,
+            sync: [0x30, 0xD4, 0, 0],
+            sync4: false,
+            crc: 0,
+            scramble: false,
+            rx_invert: false,
+            len: 16,
+        }
     }
 
     fn fsk_stop(&mut self) {
@@ -563,12 +619,15 @@ impl Sim {
     }
 
     fn fsk_tick(&mut self) {
-        let Some(mut run) = self.fsk.take() else { return };
+        let Some(mut run) = self.fsk.take() else {
+            return;
+        };
         if !run.tx {
             let active = self.active;
-            let want = (0..2u8).find(|&n| self.tuned[n as usize].is_some_and(|(s, _, _)| s == active));
+            let want =
+                (0..2u8).find(|&n| self.tuned[n as usize].is_some_and(|(s, _, _)| s == active));
             let awake = self.awake();
-        let acts = chipown::step(&mut self.own, Use::FskBench, mask(want), awake);
+            let acts = chipown::step(&mut self.own, Use::FskBench, mask(want), awake);
             if acts.iter().any(|a| matches!(a, Act::SetUp(Some(_)))) {
                 self.reach(Reach::BenchTookDecoder);
             }
@@ -604,7 +663,11 @@ impl Sim {
 
     /// `voice_rx_off`: home slots only, never the crossband repeater's receive.
     fn voice_rx_off(&self, slot: u8, excl: Option<Excl>) -> u16 {
-        if slot < SLOTS && excl != Some(Excl::Crossband) { self.rx_off } else { 0 }
+        if slot < SLOTS && excl != Some(Excl::Crossband) {
+            self.rx_off
+        } else {
+            0
+        }
     }
 
     /// `RadioCmd::AudioFilters`: a receiving chip keeps its set-up, only REG_2B may change.
@@ -616,9 +679,15 @@ impl Sim {
         }
         self.rx_off = rx_off;
         for n in 0..2u8 {
-            if let (Some(was), Some((slot, _, _))) = (self.rx_set[n as usize], self.tuned[n as usize]) {
+            if let (Some(was), Some((slot, _, _))) =
+                (self.rx_set[n as usize], self.tuned[n as usize])
+            {
                 let off = self.voice_rx_off(slot, self.excl);
-                self.rx_set[n as usize] = Some(chip::rx_voice_switch(&mut self.bk(n, Writer::Rx), &was, off));
+                self.rx_set[n as usize] = Some(chip::rx_voice_switch(
+                    &mut self.bk(n, Writer::Rx),
+                    &was,
+                    off,
+                ));
             }
         }
     }
@@ -641,10 +710,22 @@ impl Sim {
 
     /// The receive set-up for chip `n` on `t` (`tune_finish`'s `RxSetup`).
     fn setup_for(&self, n: u8, t: (u8, u16, bool)) -> RxSetup {
-        let kind = if t.0 < SLOTS { self.kind[n as usize] } else { 0 };
+        let kind = if t.0 < SLOTS {
+            self.kind[n as usize]
+        } else {
+            0
+        };
         let am = kind & 2 != 0;
         let data = t.0 == C && self.held() && !am;
-        RxSetup { freq: [14_600_000, 44_600_000][n as usize & 1] + t.1 as u32 * 1250, narrow: kind & 1 != 0, am, rx_tone: if kind & 4 != 0 { 885 } else { 0 }, rx_tail: kind & 8 != 0, data, voice_off: self.voice_rx_off(t.0, self.excl) }
+        RxSetup {
+            freq: [14_600_000, 44_600_000][n as usize & 1] + t.1 as u32 * 1250,
+            narrow: kind & 1 != 0,
+            am,
+            rx_tone: if kind & 4 != 0 { 885 } else { 0 },
+            rx_tail: kind & 8 != 0,
+            data,
+            voice_off: self.voice_rx_off(t.0, self.excl),
+        }
     }
 
     /// `tune_start` and `tune_finish`: chip `n` to `want`, when it changes; the owner sets up again
@@ -670,7 +751,8 @@ impl Sim {
             self.woke[n as usize] = keep && self.woke[n as usize];
             return;
         };
-        let light = (old.is_some() && self.rx_set[n as usize].is_some()).then(|| old.map(|o| o.0) == Some(t.0));
+        let light = (old.is_some() && self.rx_set[n as usize].is_some())
+            .then(|| old.map(|o| o.0) == Some(t.0));
         let setup = self.setup_for(n, t);
         let was = self.rx_set[n as usize];
         let (speaker, bcast) = (self.speaker, self.bcast);
@@ -704,8 +786,16 @@ impl Sim {
         Req {
             tx: f,
             // `xb_key`: the received side is on the other chip.
-            rx: if how == Key::Crossband { [14_652_000, 44_647_500][(n ^ 1) as usize & 1] } else { f },
-            kind: if how == Key::Beacon { Kind::Data } else { Kind::Voice },
+            rx: if how == Key::Crossband {
+                [14_652_000, 44_647_500][(n ^ 1) as usize & 1]
+            } else {
+                f
+            },
+            kind: if how == Key::Beacon {
+                Kind::Data
+            } else {
+                Kind::Voice
+            },
             // `xb_key`: the repeater's key-up isn't a person's
             person: !matches!(how, Key::Beacon | Key::Crossband),
             confirmed: false,
@@ -724,7 +814,14 @@ impl Sim {
     }
 
     fn tx_cfg(how: Key) -> txseq::Cfg {
-        txseq::Cfg { timeout_s: 125, prealert_s: 0, end_tone: how == Key::Ptt, cw_id: false, cw_each: false, tail: false }
+        txseq::Cfg {
+            timeout_s: 125,
+            prealert_s: 0,
+            end_tone: how == Key::Ptt,
+            cw_id: false,
+            cw_each: false,
+            tail: false,
+        }
     }
 
     /// `transmit`, `xb_key`, `sat_key`: the speaker off, the other chip asleep (PTT, a beacon), the chip woken and
@@ -757,7 +854,7 @@ impl Sim {
         }
         self.tuned[n as usize] = Some((AWAY, 0, false));
         self.rx_set[n as usize] = None; // SQL-18.10: the next receive tune is the full one
-        // TX-49.2: the key-up takes the chip; what was there is turned off first
+                                        // TX-49.2: the key-up takes the chip; what was there is turned off first
         let off = self.own.take_tx(n);
         if let Some(o) = off {
             let r = match self.chips[n as usize].0.by(match o {
@@ -776,14 +873,39 @@ impl Sim {
             chip::own_off(&mut self.bk(n, Writer::Of(Use::Tx)), o);
         }
         // `tx_chip_setup`, `xb_key`: data, the repeater and the bench FSK keep stock's filters (SND-15.1, SND-15.3).
-        let data = how == Key::Beacon || (how == Key::Ptt && self.fsk.is_some_and(|r| r.tx && !r.spent));
-        let tone = if how == Key::Satellite { self.sat_tone } else { self.tx_tone };
-        let voice_off = if data || how == Key::Crossband { 0 } else { self.tx_off };
-        self.tx_audio = Some(TxAudio { off: voice_off, tone, hpf: tone != 0 });
-        let setup = TxSetup { freq: req.tx, narrow: false, tone, tone_dev: 0x50, mic: 0x2C, pre: ferrite_core::vox::PRE_STOCK, voice_off };
+        let data =
+            how == Key::Beacon || (how == Key::Ptt && self.fsk.is_some_and(|r| r.tx && !r.spent));
+        let tone = if how == Key::Satellite {
+            self.sat_tone
+        } else {
+            self.tx_tone
+        };
+        let voice_off = if data || how == Key::Crossband {
+            0
+        } else {
+            self.tx_off
+        };
+        self.tx_audio = Some(TxAudio {
+            off: voice_off,
+            tone,
+            hpf: tone != 0,
+        });
+        let setup = TxSetup {
+            freq: req.tx,
+            narrow: false,
+            tone,
+            tone_dev: 0x50,
+            mic: 0x2C,
+            pre: ferrite_core::vox::PRE_STOCK,
+            voice_off,
+        };
         chip::tx_setup(&mut self.bk(n, Writer::Of(Use::Tx)), &setup);
         let mut st = Steps::default();
-        let k = if how == Key::Crossband { self.seq.key_xb(&req, &mut self.path, self.now, &mut st) } else { self.seq.key(&req, &mut self.path, self.now, &mut st) };
+        let k = if how == Key::Crossband {
+            self.seq.key_xb(&req, &mut self.path, self.now, &mut st)
+        } else {
+            self.seq.key(&req, &mut self.path, self.now, &mut st)
+        };
         self.keyed = Some((n, how));
         if k.is_err() {
             return self.unkeyed(n, how);
@@ -812,7 +934,11 @@ impl Sim {
         let Some((n, _)) = self.keyed else { return };
         self.reach(Reach::KeyedTone);
         if t == Tone::FskFrame {
-            if let Some(run) = self.fsk.as_mut().filter(|r| r.tx && r.chip == Some(n) && !r.sent) {
+            if let Some(run) = self
+                .fsk
+                .as_mut()
+                .filter(|r| r.tx && r.chip == Some(n) && !r.sent)
+            {
                 run.sent = true;
                 self.fsk_tx_end(n);
             }
@@ -866,7 +992,8 @@ impl Sim {
             }
         }
         let mut st = Steps::default();
-        self.seq.release(&Self::tx_cfg(how), &mut self.path, self.now, &mut st);
+        self.seq
+            .release(&Self::tx_cfg(how), &mut self.path, self.now, &mut st);
         self.plan(&st, Some(n));
         self.unkeyed(n, how);
     }
@@ -890,7 +1017,12 @@ impl Sim {
     fn tx_tick(&mut self) {
         let Some((n, how)) = self.keyed else { return };
         let mut st = Steps::default();
-        if self.seq.tick(&Self::tx_cfg(how), true, &mut self.path, self.now, &mut st).is_some() && self.path.keyed().is_none() {
+        if self
+            .seq
+            .tick(&Self::tx_cfg(how), true, &mut self.path, self.now, &mut st)
+            .is_some()
+            && self.path.keyed().is_none()
+        {
             self.plan(&st, Some(n));
             self.unkeyed(n, how);
         } else {
@@ -923,7 +1055,9 @@ impl Sim {
         }
         for n in 0..2u8 {
             for reg in 0..128u8 {
-                if reg != bk4829::reg::AF_OUT && before[n as usize][reg as usize] != self.chips[n as usize].0.r[reg as usize] {
+                if reg != bk4829::reg::AF_OUT
+                    && before[n as usize][reg as usize] != self.chips[n as usize].0.r[reg as usize]
+                {
                     return Err(SimBroken::BeepWrote { chip: n, reg });
                 }
             }
@@ -944,7 +1078,11 @@ impl Sim {
     /// The watch's audio pick (a stand-in for `watch::Watcher::turn`'s `out.audio`): an open home slot on a chip,
     /// not muted or off, the active one first.
     fn watch_audio(&self) -> Option<u8> {
-        let ok = |s: u8| self.open[s as usize] && (self.user_mute | self.user_off) & 1 << s == 0 && self.tuned.iter().any(|t| t.is_some_and(|(x, _, _)| x == s));
+        let ok = |s: u8| {
+            self.open[s as usize]
+                && (self.user_mute | self.user_off) & 1 << s == 0
+                && self.tuned.iter().any(|t| t.is_some_and(|(x, _, _)| x == s))
+        };
         if ok(self.active) {
             return Some(self.active);
         }
@@ -956,12 +1094,28 @@ impl Sim {
     fn audio(&mut self) {
         let tuned = self.tuned.map(|t| t.map(|(s, _, _)| s));
         let toned = tuned.map(|t| t.is_some_and(|s| self.toned[s as usize % 10]));
-        let aprs_arming = (0..2u8).find(|&n| self.held() && tuned[n as usize] == Some(C) && self.open[C as usize]);
-        let h = audioout::Home { tuned, toned, watch_audio: self.watch_audio(), hold: None, aprs_arming, monitor: self.monitor, user_mute: self.user_mute, user_off: self.user_off, active: self.active, si_on: self.bcast };
+        let aprs_arming = (0..2u8)
+            .find(|&n| self.held() && tuned[n as usize] == Some(C) && self.open[C as usize]);
+        let h = audioout::Home {
+            tuned,
+            toned,
+            watch_audio: self.watch_audio(),
+            hold: None,
+            aprs_arming,
+            monitor: self.monitor,
+            user_mute: self.user_mute,
+            user_off: self.user_off,
+            active: self.active,
+            si_on: self.bcast,
+        };
         let out = audioout::home(&h);
         for n in 0..2u8 {
             if self.tuned[n as usize].is_some() {
-                let route = if Some(n) == out.decode_chip { bk4829::AfOut::Normal } else { bk4829::AfOut::Mute };
+                let route = if Some(n) == out.decode_chip {
+                    bk4829::AfOut::Normal
+                } else {
+                    bk4829::AfOut::Mute
+                };
                 self.bk(n, Writer::Rx).af_out(route);
             }
         }
@@ -981,14 +1135,21 @@ impl Sim {
         let hear = hears && self.open[AWAY as usize] && self.toned[AWAY as usize];
         for n in 0..2u8 {
             if self.tuned[n as usize].is_some() {
-                let route = if n == c && hear { bk4829::AfOut::Normal } else { bk4829::AfOut::Mute };
+                let route = if n == c && hear {
+                    bk4829::AfOut::Normal
+                } else {
+                    bk4829::AfOut::Mute
+                };
                 self.bk(n, Writer::Rx).af_out(route);
             }
         }
         let on = hear && !self.path_muted;
         self.si_heard = false; // the mode has the speaker (`bcast_audio` doesn't run in its tick)
         self.speaker_set(on);
-        self.heard = audioout::Out { audio_chip: hear.then_some(c), decode_chip: hear.then_some(c) };
+        self.heard = audioout::Out {
+            audio_chip: hear.then_some(c),
+            decode_chip: hear.then_some(c),
+        };
     }
 
     /// The audio out as the rules say, after a tick: the chip heard receives (REG_30 receive with the DAC on, REG_48
@@ -1011,11 +1172,14 @@ impl Sim {
             if !self.speaker || self.amp != [true; 2] {
                 return bad("heard, amp off", n);
             }
-        } else if self.speaker != (self.si_heard && !self.path_muted) || self.amp[1] != self.speaker {
+        } else if self.speaker != (self.si_heard && !self.path_muted) || self.amp[1] != self.speaker
+        {
             return bad("nothing heard, amp not as the broadcast says", 0);
         }
         for n in 0..2u8 {
-            if self.tuned[n as usize].is_some() && self.chips[n as usize].0.route_open() != (out.decode_chip == Some(n)) {
+            if self.tuned[n as usize].is_some()
+                && self.chips[n as usize].0.route_open() != (out.decode_chip == Some(n))
+            {
                 return bad("route open on a chip not heard", n);
             }
         }
@@ -1026,7 +1190,11 @@ impl Sim {
     /// muted or off) whatever it hears, else the watch's pick with its tone matched; heard only on a chip.
     fn oracle(&self) -> Option<u8> {
         let gone = (self.user_mute | self.user_off) & 1 << self.active != 0;
-        let s = if self.monitor & 1 << self.active != 0 && !gone { Some(self.active) } else { self.watch_audio().filter(|&s| self.toned[s as usize]) };
+        let s = if self.monitor & 1 << self.active != 0 && !gone {
+            Some(self.active)
+        } else {
+            self.watch_audio().filter(|&s| self.toned[s as usize])
+        };
         s.and_then(|s| (0..2u8).find(|&n| self.tuned[n as usize].is_some_and(|(x, _, _)| x == s)))
     }
 
@@ -1056,14 +1224,22 @@ impl Sim {
             // the mode's own tune (sat downlink, HF, the repeater's sides, the scope), through `tune_chip` too
             for n in 0..2u8 {
                 // the repeater listens on its sides' slots, as home does (`xb_tick`): back home, nothing retunes
-                let want = if m == Excl::Crossband && self.target[n as usize].is_some() { self.target[n as usize] } else { Some((AWAY, self.excl_freq, false)) };
+                let want = if m == Excl::Crossband && self.target[n as usize].is_some() {
+                    self.target[n as usize]
+                } else {
+                    Some((AWAY, self.excl_freq, false))
+                };
                 self.tune(n, want);
             }
             self.select(m.listens().0);
             self.excl_audio(m);
             return self.check_audio();
         }
-        let target = if self.asleep { [0, 1].map(|n| self.target[n].filter(|_| self.kept(n as u8))) } else { self.target };
+        let target = if self.asleep {
+            [0, 1].map(|n| self.target[n].filter(|_| self.kept(n as u8)))
+        } else {
+            self.target
+        };
         if self.asleep && target == [None; 2] {
             for n in 0..2u8 {
                 self.tune(n, None);
@@ -1098,14 +1274,19 @@ impl Sim {
         for n in 0..2u8 {
             self.tune(n, target[n as usize]);
         }
-        let listen = self.oracle().or_else(|| (0..2u8).find(|&n| self.tuned[n as usize].is_some_and(|(s, _, _)| s == self.active)));
+        let listen = self.oracle().or_else(|| {
+            (0..2u8).find(|&n| self.tuned[n as usize].is_some_and(|(s, _, _)| s == self.active))
+        });
         if let Some(n) = listen {
             self.select(n);
         }
         // 5. the audio
         self.audio();
         if self.heard.audio_chip != self.oracle() {
-            return Err(SimBroken::Audio { what: "heard chip not the spec's", chip: self.heard.audio_chip.unwrap_or(9) });
+            return Err(SimBroken::Audio {
+                what: "heard chip not the spec's",
+                chip: self.heard.audio_chip.unwrap_or(9),
+            });
         }
         if self.heard.audio_chip.is_some() {
             self.reach(Reach::Heard);
@@ -1117,11 +1298,39 @@ impl Sim {
     /// pager aside meanwhile).
     fn wanted(&self) -> [(Use, [bool; 2]); 4] {
         let bench = self.fsk.is_some();
-        let fsk = self.fsk.filter(|r| !r.tx).and_then(|_| (0..2u8).find(|&n| self.tuned[n as usize].is_some_and(|(s, _, _)| s == self.active)));
+        let fsk = self.fsk.filter(|r| !r.tx).and_then(|_| {
+            (0..2u8).find(|&n| self.tuned[n as usize].is_some_and(|(s, _, _)| s == self.active))
+        });
         [
-            (Use::Same, if bench { [false; 2] } else { mask(self.same_want()) }),
-            (Use::Pager, if bench { [false; 2] } else { mask(self.pager_want()) }),
-            (Use::Dtmf, chipown::dtmf_want(self.dtmf_on, self.held(), [self.home(0), self.home(1)], if bench { self.same_chip } else { self.same_want() })),
+            (
+                Use::Same,
+                if bench {
+                    [false; 2]
+                } else {
+                    mask(self.same_want())
+                },
+            ),
+            (
+                Use::Pager,
+                if bench {
+                    [false; 2]
+                } else {
+                    mask(self.pager_want())
+                },
+            ),
+            (
+                Use::Dtmf,
+                chipown::dtmf_want(
+                    self.dtmf_on,
+                    self.held(),
+                    [self.home(0), self.home(1)],
+                    if bench {
+                        self.same_chip
+                    } else {
+                        self.same_want()
+                    },
+                ),
+            ),
             (Use::FskBench, mask(fsk)),
         ]
     }
@@ -1131,10 +1340,21 @@ impl Sim {
         let r = &self.chips[n as usize].0;
         // the modem on in receive with this user's mode, and tone 2 as its set-up wrote it (REG_70 bit 7)
         let modem = |mode: u16| {
-            r.modem() && r.read(0x58) == mode | 1 && r.read(0x59) & 1 << 12 != 0 && r.read(0x70) & 0x80 != 0 && r.by(chipown::Group::Modem) == Writer::Of(who) && r.by(chipown::Group::Tone) == Writer::Of(who) && r.fresh(chipown::Group::Tone)
+            r.modem()
+                && r.read(0x58) == mode | 1
+                && r.read(0x59) & 1 << 12 != 0
+                && r.read(0x70) & 0x80 != 0
+                && r.by(chipown::Group::Modem) == Writer::Of(who)
+                && r.by(chipown::Group::Tone) == Writer::Of(who)
+                && r.fresh(chipown::Group::Tone)
         };
         match who {
-            Use::Dtmf => r.dtmf() && r.read(0x70) == chipown::R70_DTMF && r.by(chipown::Group::Tone) == Writer::Of(who) && r.fresh(chipown::Group::Dtmf),
+            Use::Dtmf => {
+                r.dtmf()
+                    && r.read(0x70) == chipown::R70_DTMF
+                    && r.by(chipown::Group::Tone) == Writer::Of(who)
+                    && r.fresh(chipown::Group::Dtmf)
+            }
             Use::Pager => modem(chip::pager_fsk(self.pager_baud).mode),
             Use::Same => modem(chip::SAME_FSK.mode),
             Use::FskBench => modem(Self::bench_fsk().mode),
@@ -1146,7 +1366,12 @@ impl Sim {
     pub fn step(&mut self, ev: Ev) -> Result<(), SimBroken> {
         match ev {
             Ev::Tick => self.tick()?,
-            Ev::Tune { chip, slot, wx, kind } => {
+            Ev::Tune {
+                chip,
+                slot,
+                wx,
+                kind,
+            } => {
                 self.freq = self.freq.wrapping_add(1) % 1000;
                 let n = chip & 1;
                 self.target[n as usize] = slot.map(|s| (s % SLOTS, self.freq, wx));
@@ -1210,7 +1435,8 @@ impl Sim {
                     // `crossband` resets the sides' tunes: SND-15's bits must leave even at the same frequency.
                     if m == Some(Excl::Crossband) || self.excl == Some(Excl::Crossband) {
                         for n in 0..2u8 {
-                            let want = self.tuned[n as usize].map_or(0, |t| self.voice_rx_off(t.0, m));
+                            let want =
+                                self.tuned[n as usize].map_or(0, |t| self.voice_rx_off(t.0, m));
                             if self.rx_set[n as usize].is_some_and(|s| s.voice_off != want) {
                                 self.retune(n);
                             }
@@ -1228,14 +1454,24 @@ impl Sim {
                 if self.keyed.is_none() {
                     self.fsk_stop();
                     if on && self.excl.is_none() {
-                        self.fsk = Some(FskRun { tx: false, spent: false, sent: false, chip: None });
+                        self.fsk = Some(FskRun {
+                            tx: false,
+                            spent: false,
+                            sent: false,
+                            chip: None,
+                        });
                     }
                 }
             }
             Ev::FskTx => {
                 if self.keyed.is_none() && self.excl.is_none() {
                     self.fsk_stop();
-                    self.fsk = Some(FskRun { tx: true, spent: false, sent: false, chip: None });
+                    self.fsk = Some(FskRun {
+                        tx: true,
+                        spent: false,
+                        sent: false,
+                        chip: None,
+                    });
                 }
             }
             Ev::SameBurst => {
@@ -1244,7 +1480,11 @@ impl Sim {
                 }
             }
             Ev::PagerOver => {
-                if let Some(n) = self.own.chip_of(Use::Pager).filter(|&n| self.own.ready(n) && self.excl.is_none() && self.fsk.is_none()) {
+                if let Some(n) = self
+                    .own
+                    .chip_of(Use::Pager)
+                    .filter(|&n| self.own.ready(n) && self.excl.is_none() && self.fsk.is_none())
+                {
                     let baud = self.pager_set;
                     let mut bk = self.bk(n, Writer::Of(Use::Pager));
                     bk.fsk_off();
@@ -1272,12 +1512,19 @@ impl Sim {
                     // AM and APRS also bypass the high-pass (0x0500); voice takes SND-15's bits.
                     let af = chip::rx_af(&setup).unwrap_or(if setup.am { 0x0500 } else { 0 });
                     if r.read(bk4829::reg::AF_FILTERS) & 0x0700 != af & 0x0700 {
-                        return Err(SimBroken::Audio { what: "receive filters", chip: n });
+                        return Err(SimBroken::Audio {
+                            what: "receive filters",
+                            chip: n,
+                        });
                     }
                     if let Some((slot, freq, _)) = self.tuned[n as usize] {
                         // A mode change may still be waiting for its retune on the next tick.
-                        if freq != u16::MAX && setup.voice_off != self.voice_rx_off(slot, self.excl) {
-                            return Err(SimBroken::Audio { what: "receive filter setting", chip: n });
+                        if freq != u16::MAX && setup.voice_off != self.voice_rx_off(slot, self.excl)
+                        {
+                            return Err(SimBroken::Audio {
+                                what: "receive filter setting",
+                                chip: n,
+                            });
                         }
                     }
                 }
@@ -1285,9 +1532,16 @@ impl Sim {
         }
         if let Some((n, _)) = self.keyed {
             let audio = self.tx_audio.unwrap();
-            let want = if audio.tone != 0 || audio.hpf { audio.off & !chip::TX_HPF_OFF } else { audio.off };
+            let want = if audio.tone != 0 || audio.hpf {
+                audio.off & !chip::TX_HPF_OFF
+            } else {
+                audio.off
+            };
             if regs[n as usize].read(bk4829::reg::AF_FILTERS) & chip::TX_VOICE_BITS != want {
-                return Err(SimBroken::Audio { what: "transmit filters", chip: n });
+                return Err(SimBroken::Audio {
+                    what: "transmit filters",
+                    chip: n,
+                });
             }
         }
         Ok(())
@@ -1317,7 +1571,9 @@ impl Sim {
 
     /// The decoder set up on chip `n` now (as the model shows it), if any.
     pub fn decoder_on(&self, n: u8) -> Option<Use> {
-        [Use::Dtmf, Use::Pager, Use::Same, Use::FskBench].into_iter().find(|&u| self.own.owner(n) == u && self.own.ready(n) && self.set_up(n, u))
+        [Use::Dtmf, Use::Pager, Use::Same, Use::FskBench]
+            .into_iter()
+            .find(|&u| self.own.owner(n) == u && self.own.ready(n) && self.set_up(n, u))
     }
 }
 
@@ -1332,33 +1588,75 @@ pub fn event(b: u8, arg: u8) -> Ev {
     let slot = (arg >> 1) % SLOTS;
     match b % 43 {
         0..=8 => Ev::Tick,
-        9..=11 => Ev::Tune { chip, slot: if arg & 6 == 6 { None } else { Some(slot) }, wx: arg & 8 != 0, kind: arg >> 4 },
+        9..=11 => Ev::Tune {
+            chip,
+            slot: if arg & 6 == 6 { None } else { Some(slot) },
+            wx: arg & 8 != 0,
+            kind: arg >> 4,
+        },
         12 => Ev::Dtmf(arg & 1 != 0),
         13 => Ev::Same(arg & 1 != 0),
         14 => Ev::Pager([0, 1200, 2400, 512][(arg & 3) as usize]),
         15 => Ev::Aprs(arg & 2 != 0),
-        16 | 17 => Ev::KeyUp([Key::Ptt, Key::Beacon, Key::Crossband, Key::Satellite][(arg >> 1 & 3) as usize], chip),
-        18 => Ev::Tone([Tone::Burst, Tone::Dtmf, Tone::Mic, Tone::EndTone, Tone::SynthFsk, Tone::FskFrame][(arg as usize >> 1) % 6]),
+        16 | 17 => Ev::KeyUp(
+            [Key::Ptt, Key::Beacon, Key::Crossband, Key::Satellite][(arg >> 1 & 3) as usize],
+            chip,
+        ),
+        18 => Ev::Tone(
+            [
+                Tone::Burst,
+                Tone::Dtmf,
+                Tone::Mic,
+                Tone::EndTone,
+                Tone::SynthFsk,
+                Tone::FskFrame,
+            ][(arg as usize >> 1) % 6],
+        ),
         19 | 20 => Ev::Unkey,
         21 => Ev::Beep(arg & 1 != 0),
         22 => Ev::Sleep,
         23 => Ev::Wake,
-        24 => Ev::Mode([None, Some(Excl::Hf), Some(Excl::Satellite), Some(Excl::Crossband), Some(Excl::Scope), Some(Excl::Acars), Some(Excl::Counter), Some(Excl::ToneSearch), Some(Excl::SatList), None][(arg % 10) as usize]),
+        24 => Ev::Mode(
+            [
+                None,
+                Some(Excl::Hf),
+                Some(Excl::Satellite),
+                Some(Excl::Crossband),
+                Some(Excl::Scope),
+                Some(Excl::Acars),
+                Some(Excl::Counter),
+                Some(Excl::ToneSearch),
+                Some(Excl::SatList),
+                None,
+            ][(arg % 10) as usize],
+        ),
         25 => Ev::FskRx(arg & 1 != 0),
         26 => Ev::FskTx,
         27 => Ev::SameBurst,
         28 => Ev::PagerOver,
         29 => Ev::Active(arg),
-        30..=33 => Ev::Signal { slot: if arg & 0x80 != 0 { AWAY } else { slot }, open: arg & 8 != 0, toned: arg & 0x30 != 0 },
+        30..=33 => Ev::Signal {
+            slot: if arg & 0x80 != 0 { AWAY } else { slot },
+            open: arg & 8 != 0,
+            toned: arg & 0x30 != 0,
+        },
         34 => Ev::Monitor(arg & 1 != 0),
-        35 => Ev::Mute { slot, on: arg & 8 != 0 },
-        36 => Ev::Off { slot, on: arg & 8 != 0 && arg & 0x30 == 0 },
+        35 => Ev::Mute {
+            slot,
+            on: arg & 8 != 0,
+        },
+        36 => Ev::Off {
+            slot,
+            on: arg & 8 != 0 && arg & 0x30 == 0,
+        },
         37 => Ev::Bcast(arg & 1 != 0),
         38 => Ev::ModeStep,
         39 => Ev::Volume(arg),
         40 => Ev::AudioFilters {
-            tx_off: ((arg & 1) as u16 * chip::TX_HPF_OFF) | ((arg >> 2 & 1) as u16 * chip::TX_PRE_OFF),
-            rx_off: ((arg >> 1 & 1) as u16 * chip::RX_HPF_OFF) | ((arg >> 3 & 1) as u16 * chip::RX_DEEMPH_OFF),
+            tx_off: ((arg & 1) as u16 * chip::TX_HPF_OFF)
+                | ((arg >> 2 & 1) as u16 * chip::TX_PRE_OFF),
+            rx_off: ((arg >> 1 & 1) as u16 * chip::RX_HPF_OFF)
+                | ((arg >> 3 & 1) as u16 * chip::RX_DEEMPH_OFF),
         },
         41 => Ev::TxTone([0, 885, 0x8000 | 0o23][arg as usize % 3]),
         _ => Ev::SatTone([0, 885, 1000][arg as usize % 3]),
@@ -1366,7 +1664,11 @@ pub fn event(b: u8, arg: u8) -> Ev {
 }
 
 fn mask_set(m: u8, bit: u8, on: bool) -> u8 {
-    if on { m | 1 << bit } else { m & !(1 << bit) }
+    if on {
+        m | 1 << bit
+    } else {
+        m & !(1 << bit)
+    }
 }
 
 /// A future run to its end on the spot: the sim's waits are instant.
@@ -1444,7 +1746,16 @@ impl Hw for SimHw<'_> {
         let mut bk = self.bk(n);
         let reg3b = bk.read(0x3B);
         let freq = bk.read(0x38) as u32 | (bk.read(0x39) as u32) << 16;
-        chip::key_mic(&mut bk, true, &TxExpect { freq, reg3b, narrow: false }).is_ok()
+        chip::key_mic(
+            &mut bk,
+            true,
+            &TxExpect {
+                freq,
+                reg3b,
+                narrow: false,
+            },
+        )
+        .is_ok()
     }
     fn chip_fault(&mut self, _n: u8) {
         self.fault = true;
@@ -1477,7 +1788,11 @@ pub fn run_bytes(data: &[u8]) {
         let ev = event(p[0], p.get(1).copied().unwrap_or(0));
         last.push(ev);
         if let Err(e) = s.step(ev) {
-            panic!("step {i}: {ev:?} broke {e:?}\n  state: {}\n  last events: {:?}", s.state(), &last[last.len().saturating_sub(12)..]);
+            panic!(
+                "step {i}: {ev:?} broke {e:?}\n  state: {}\n  last events: {:?}",
+                s.state(),
+                &last[last.len().saturating_sub(12)..]
+            );
         }
     }
 }

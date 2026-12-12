@@ -44,14 +44,17 @@ const N_TAPS: usize = 31;
 /// Oct 21, 2026: 15 taps, -1.1 dB at 2200 Hz and only 18 dB of fold-back rejection (WA8LMF track 2 through the
 /// radio's path: 992 -> 997 frames). A `static`: read per sample by the DSP task, and only named statics stay in
 /// the firmware's fast flash (unnamed constants go to the slow part: firmware/memory.x).
-static TAPS: [i32; N_TAPS] = [-4, 7, 46, 104, 135, 69, -150, -490, -788, -780, -199, 1070, 2877, 4799, 6275, 6826, 6275, 4799, 2877, 1070, -199, -780, -788, -490, -150, 69, 135, 104, 46, 7, -4];
+static TAPS: [i32; N_TAPS] = [
+    -4, 7, 46, 104, 135, 69, -150, -490, -788, -780, -199, 1070, 2877, 4799, 6275, 6826, 6275,
+    4799, 2877, 1070, -199, -780, -788, -490, -150, 69, 135, 104, 46, 7, -4,
+];
 /// The data path's low-pass (decision 316): 31 taps, Kaiser-windowed sinc, beta 6, 11 kHz, Q15, summing to 1. Flat to
 /// 8 kHz (-0.01 dB), -2.1 dB at 10 kHz, -13 dB at 12 kHz; what folds back below 10 kHz (14 kHz and up) is 56 dB down or
 /// more. [`TAPS`] cut the receive audio from 4 kHz (-2.1 dB, -6 at 5 kHz, -16.6 at 6.3 kHz: bench log R16), which
 /// fast data needs (route 9 is -2.5 dB at 5 kHz, -8.9 at 8 kHz).
 static WIDE_TAPS: [i32; N_TAPS] = [
-    4, 27, -8, -104, -22, 256, 150, -489, -484, 780, 1211, -1070, -2876, 1285, 10214, 15020, 10214, 1285, -2876, -1070, 1211, 780, -484, -489, 150, 256, -22,
-    -104, -8, 27, 4,
+    4, 27, -8, -104, -22, 256, 150, -489, -484, 780, 1211, -1070, -2876, 1285, 10214, 15020, 10214,
+    1285, -2876, -1070, 1211, 780, -484, -489, 150, 256, -22, -104, -8, 27, 4,
 ];
 
 /// The ADC side: DC removal, the low-pass and the 2:1 step, one block at a time. 72 bytes.
@@ -78,12 +81,22 @@ impl Default for Decim {
 
 impl Decim {
     pub const fn new() -> Self {
-        Decim { hist: [0; N_TAPS], at: 0, phase: 0, dc_q16: 2048 << 16, primed: false, taps: &TAPS }
+        Decim {
+            hist: [0; N_TAPS],
+            at: 0,
+            phase: 0,
+            dc_q16: 2048 << 16,
+            primed: false,
+            taps: &TAPS,
+        }
     }
 
     /// The data path (decision 316): flat to 8 kHz, for fast data modes and the bench's raw stream.
     pub const fn wide() -> Self {
-        Decim { taps: &WIDE_TAPS, ..Self::new() }
+        Decim {
+            taps: &WIDE_TAPS,
+            ..Self::new()
+        }
     }
 
     /// ADC counts (0-4095) in, decoder samples out through `out`, one in two. The ADC's 12 bits become
@@ -97,7 +110,11 @@ impl Decim {
         self.dc_q16 += (x - self.dc_q16) >> 11;
         let s = ((x - self.dc_q16) >> 12).clamp(-32768, 32767) as i16;
         self.hist[self.at as usize] = s;
-        self.at = if self.at as usize + 1 == N_TAPS { 0 } else { self.at + 1 };
+        self.at = if self.at as usize + 1 == N_TAPS {
+            0
+        } else {
+            self.at + 1
+        };
         self.phase += 1;
         if self.phase as usize == DECIM {
             self.phase = 0;
@@ -136,7 +153,12 @@ pub fn afsk_tx(txdelay_ms: u16) -> uafsk::TxConfig {
 pub fn afsk_tx_at(txdelay_ms: u16, level: u8) -> uafsk::TxConfig {
     // A flag is 8 bits at 1200 Bd: 6.67 ms.
     let flags = (txdelay_ms as u32 * 3).div_ceil(20) as u16;
-    uafsk::TxConfig { rate_hz: DAC_HZ, preamble: flags.max(1), postamble: 3, amp: AFSK_AMPS[level.min(2) as usize] }
+    uafsk::TxConfig {
+        rate_hz: DAC_HZ,
+        preamble: flags.max(1),
+        postamble: 3,
+        amp: AFSK_AMPS[level.min(2) as usize],
+    }
 }
 
 /// The bits of one transmission (before NRZI): plain AX.25, or FX.25 (APRS-45) when asked for and the frame fits
@@ -171,7 +193,11 @@ impl<'a> BurstBits<'a> {
         let f = rest.get(2..2 + len)?;
         *rest = &rest[2 + len..];
         let last = rest.len() < 2;
-        Some(uafsk::hdlc::Framer::new(f, pre, if last { post } else { BURST_GAP_FLAGS }))
+        Some(uafsk::hdlc::Framer::new(
+            f,
+            pre,
+            if last { post } else { BURST_GAP_FLAGS },
+        ))
     }
 }
 
@@ -190,15 +216,26 @@ impl Iterator for BurstBits<'_> {
 
 /// KISS-14: the frames in `buf` (each after its 2-byte length) as one transmission's bits with `cfg`'s flags; one
 /// frame alone is [`tx_bits`]'s (FX.25 with `check` check bytes when it fits).
-pub fn burst_bits<'a>(buf: &'a [u8], check: u8, cfg: &uafsk::TxConfig, enc: &'a mut Option<uafsk::ufx25::Encoder>) -> TxBits<'a> {
+pub fn burst_bits<'a>(
+    buf: &'a [u8],
+    check: u8,
+    cfg: &uafsk::TxConfig,
+    enc: &'a mut Option<uafsk::ufx25::Encoder>,
+) -> TxBits<'a> {
     let mut rest = buf;
     let first = BurstBits::take(&mut rest, cfg.preamble.max(1), cfg.postamble.max(1));
     if rest.len() < 2 {
-        let len = buf.get(..2).map_or(0, |l| u16::from_le_bytes([l[0], l[1]]) as usize);
+        let len = buf
+            .get(..2)
+            .map_or(0, |l| u16::from_le_bytes([l[0], l[1]]) as usize);
         return tx_bits(buf.get(2..2 + len).unwrap_or(&[]), check, cfg, enc);
     }
     *enc = None;
-    TxBits::Burst(BurstBits { rest, now: first, post: cfg.postamble.max(1) })
+    TxBits::Burst(BurstBits {
+        rest,
+        now: first,
+        post: cfg.postamble.max(1),
+    })
 }
 
 /// KISS-14: `frame` after `buf[..used]` with its length, if it fits in `buf`; the bytes used then.
@@ -225,14 +262,23 @@ impl Iterator for TxBits<'_> {
 /// APRS-45: `frame` (AX.25 without its FCS) as bits to send with `cfg`'s flags: wrapped in FX.25 with `check`
 /// check bytes (16, 32 or 64) into `enc`, or plain AX.25 for 0 or a frame too long for the code (`enc` None
 /// then). `enc` holds the block while it is sent (272 bytes).
-pub fn tx_bits<'a>(frame: &'a [u8], check: u8, cfg: &uafsk::TxConfig, enc: &'a mut Option<uafsk::ufx25::Encoder>) -> TxBits<'a> {
+pub fn tx_bits<'a>(
+    frame: &'a [u8],
+    check: u8,
+    cfg: &uafsk::TxConfig,
+    enc: &'a mut Option<uafsk::ufx25::Encoder>,
+) -> TxBits<'a> {
     *enc = match check {
         16 | 32 | 64 => uafsk::ufx25::Encoder::new(frame, check as usize).ok(),
         _ => None,
     };
     match enc {
         Some(e) => TxBits::Fx25(e.bits(cfg.preamble.max(4), cfg.postamble.max(2))),
-        None => TxBits::Plain(uafsk::hdlc::Framer::new(frame, cfg.preamble.max(1), cfg.postamble.max(1))),
+        None => TxBits::Plain(uafsk::hdlc::Framer::new(
+            frame,
+            cfg.preamble.max(1),
+            cfg.postamble.max(1),
+        )),
     }
 }
 
@@ -261,7 +307,8 @@ mod tests {
         let mut d = Decim::new();
         let mut out = Vec::new();
         for n in 0..48_000 {
-            let x = 2048.0 + 1000.0 * (2.0 * core::f64::consts::PI * hz * n as f64 / ADC_HZ as f64).sin();
+            let x = 2048.0
+                + 1000.0 * (2.0 * core::f64::consts::PI * hz * n as f64 / ADC_HZ as f64).sin();
             d.push(x.round() as u16, |s| out.push(s));
         }
         let tail = &out[out.len() / 2..];
@@ -274,20 +321,36 @@ mod tests {
         let mut d = d;
         let mut out = Vec::new();
         for n in 0..48_000 {
-            let x = 2048.0 + 1000.0 * (2.0 * core::f64::consts::PI * hz * n as f64 / ADC_HZ as f64).sin();
+            let x = 2048.0
+                + 1000.0 * (2.0 * core::f64::consts::PI * hz * n as f64 / ADC_HZ as f64).sin();
             d.push(x.round() as u16, |s| out.push(s as f64));
         }
         let tail = &out[out.len() / 2..];
-        (tail.iter().map(|s| s * s).sum::<f64>() / tail.len() as f64).sqrt() * core::f64::consts::SQRT_2 / (1000.0 * 16.0)
+        (tail.iter().map(|s| s * s).sum::<f64>() / tail.len() as f64).sqrt()
+            * core::f64::consts::SQRT_2
+            / (1000.0 * 16.0)
     }
 
     #[test]
     fn decimator_passes_afsk_and_stops_aliases() {
-        assert!(gain(1200.0) > 0.9 && gain(2200.0) > 0.85, "AFSK tones pass: {} {}", gain(1200.0), gain(2200.0));
+        assert!(
+            gain(1200.0) > 0.9 && gain(2200.0) > 0.85,
+            "AFSK tones pass: {} {}",
+            gain(1200.0),
+            gain(2200.0)
+        );
         // DSP-3: at 24 kHz (2:1) what folds onto AFSK's tones comes from 21-23 kHz; the filter's own rejection
         // above its 5 kHz corner is checked at 10 kHz.
-        assert!(gain(10_000.0) < 0.06, "10 kHz kept out ({})", gain(10_000.0));
-        assert!(gain(22_000.0) < 0.001, "22 kHz folds onto 2 kHz: kept out ({})", gain(22_000.0));
+        assert!(
+            gain(10_000.0) < 0.06,
+            "10 kHz kept out ({})",
+            gain(10_000.0)
+        );
+        assert!(
+            gain(22_000.0) < 0.001,
+            "22 kHz folds onto 2 kHz: kept out ({})",
+            gain(22_000.0)
+        );
         // One output per two inputs, and DC is gone.
         let mut d = Decim::new();
         let mut n = 0;
@@ -312,8 +375,14 @@ mod tests {
             assert!((0.98..1.02).contains(&g), "{hz} Hz: {g}");
         }
         assert!(rms_gain(Decim::wide(), 10_000.0) > 0.75);
-        assert!(rms_gain(Decim::wide(), 16_000.0) < 0.002, "16 kHz folds onto 8 kHz");
-        assert!(rms_gain(Decim::wide(), 20_000.0) < 0.002, "20 kHz folds onto 4 kHz");
+        assert!(
+            rms_gain(Decim::wide(), 16_000.0) < 0.002,
+            "16 kHz folds onto 8 kHz"
+        );
+        assert!(
+            rms_gain(Decim::wide(), 20_000.0) < 0.002,
+            "20 kHz folds onto 4 kHz"
+        );
     }
 
     #[test]
@@ -335,7 +404,9 @@ mod tests {
             let bits: Vec<u8> = tx_bits(&frame, check, &cfg, &mut enc).collect();
             assert!(enc.is_none());
             assert_eq!(bits[..8], [0, 1, 1, 1, 1, 1, 1, 0], "a flag, LSB first");
-            let want: Vec<u8> = uafsk::hdlc::Framer::new(&frame, cfg.preamble.max(1), cfg.postamble.max(1)).collect();
+            let want: Vec<u8> =
+                uafsk::hdlc::Framer::new(&frame, cfg.preamble.max(1), cfg.postamble.max(1))
+                    .collect();
             assert_eq!(bits, want);
         }
         let (mut a, mut b) = (Decim::default(), Decim::new());

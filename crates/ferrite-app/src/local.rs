@@ -62,7 +62,16 @@ pub struct Local {
 }
 
 impl Local {
-    pub const OFF: Local = Local { nums: [0; LOCAL_MAX], n: 0, state: State::Off, km: 0, at: Pos { lat: 0, lon: 0 }, ver: 0, seen: 0, seen_at: 0 };
+    pub const OFF: Local = Local {
+        nums: [0; LOCAL_MAX],
+        n: 0,
+        state: State::Off,
+        km: 0,
+        at: Pos { lat: 0, lon: 0 },
+        ver: 0,
+        seen: 0,
+        seen_at: 0,
+    };
 
     pub fn state(&self) -> State {
         self.state
@@ -80,7 +89,10 @@ impl Local {
     }
     /// Where channel `num` is in it.
     pub fn index(&self, num: u16) -> Option<u16> {
-        self.nums[..self.n as usize].iter().position(|&n| n == num).map(|i| i as u16)
+        self.nums[..self.n as usize]
+            .iter()
+            .position(|&n| n == num)
+            .map(|i| i as u16)
     }
     pub fn has(&self, num: u16) -> bool {
         self.index(num).is_some()
@@ -114,7 +126,10 @@ pub fn tick<S: ChannelStore>(app: &mut App, store: &S) {
     }
     let Some(here) = crate::screens::zones::here(store) else {
         if app.local.state != State::NoPos {
-            app.local = Local { state: State::NoPos, ..Local::OFF };
+            app.local = Local {
+                state: State::NoPos,
+                ..Local::OFF
+            };
         }
         return;
     };
@@ -137,7 +152,10 @@ pub fn tick<S: ChannelStore>(app: &mut App, store: &S) {
     app.local = find(store, here, km, ver, &app.local);
     for s in app.slots.iter_mut().filter(|s| s.zone == LOCAL) {
         if let Some(c) = s.ch {
-            s.pos = app.local.index(c.num).unwrap_or(s.pos.min(app.local.len().saturating_sub(1)));
+            s.pos = app
+                .local
+                .index(c.num)
+                .unwrap_or(s.pos.min(app.local.len().saturating_sub(1)));
         }
     }
 }
@@ -150,17 +168,27 @@ fn find<S: ChannelStore>(store: &S, here: Pos, km: u16, ver: u32, old: &Local) -
     let range = km as u32 * 1000;
     let out = range + range / 10;
     let kept = |num: u16| old.state == State::Ready && old.km == km && old.has(num);
-    let mut l = Local { state: State::Ready, km, at: here, ver, ..Local::OFF };
+    let mut l = Local {
+        state: State::Ready,
+        km,
+        at: here,
+        ver,
+        ..Local::OFF
+    };
     let mut dist = [0u32; LOCAL_MAX];
     for num in 0..MAX_CHANNELS {
         // one look at an empty number, one record read for a channel (decision 333: no zone map to skip by)
-        let Some((_, p)) = store.located(num) else { continue };
+        let Some((_, p)) = store.located(num) else {
+            continue;
+        };
         let m = crate::screens::lists::dist_bearing(here, p).0;
         if m > out || m > range && !kept(num) {
             continue;
         }
         let n = l.n as usize;
-        let i = (0..n).find(|&i| (m, num) < (dist[i], l.nums[i])).unwrap_or(n);
+        let i = (0..n)
+            .find(|&i| (m, num) < (dist[i], l.nums[i]))
+            .unwrap_or(n);
         if i >= LOCAL_MAX {
             continue;
         }
@@ -178,7 +206,8 @@ fn leave<S: ChannelStore>(app: &mut App, store: &S) {
     for s in app.slots.iter_mut().filter(|s| s.zone == LOCAL) {
         match s.ch {
             Some(c) => {
-                let pos = (0..store.zone_len(c.zone)).position(|i| store.zone_at(c.zone, i).is_some_and(|o| o.num == c.num));
+                let pos = (0..store.zone_len(c.zone))
+                    .position(|i| store.zone_at(c.zone, i).is_some_and(|o| o.num == c.num));
                 (s.zone, s.pos) = (c.zone, pos.unwrap_or(0) as u16);
             }
             None => (s.zone, s.pos) = (NO_ZONE, 0),
@@ -198,12 +227,20 @@ pub(crate) fn refuse(app: &mut App) {
 impl App {
     /// How many channels zone `z` holds: Local's from its list (CHAN-34), a stored zone's from the store.
     pub(crate) fn zlen(&self, store: &impl ChannelStore, z: ZoneId) -> u16 {
-        if z == LOCAL { self.local.len() } else { store.zone_len(z) }
+        if z == LOCAL {
+            self.local.len()
+        } else {
+            store.zone_len(z)
+        }
     }
 
     /// The i-th channel of zone `z`: Local's nearest first (CHAN-34), a stored zone's in number order (CHAN-10).
     pub(crate) fn zat(&self, store: &impl ChannelStore, z: ZoneId, i: u16) -> Option<Channel> {
-        if z == LOCAL { self.local.num(i).and_then(|n| store.get(n)) } else { store.zone_at(z, i) }
+        if z == LOCAL {
+            self.local.num(i).and_then(|n| store.get(n))
+        } else {
+            store.zone_at(z, i)
+        }
     }
 
     /// Local as it stands (the readback, the tests).
@@ -223,7 +260,8 @@ mod tests {
 
     fn app() -> App {
         let set = std::boxed::Box::leak(std::boxed::Box::new(crate::settings::Settings::DEFAULT));
-        let alert = std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
+        let alert =
+            std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
         App::new(set, alert)
     }
 
@@ -232,11 +270,17 @@ mod tests {
         let (n, e) = (km * deg.to_radians().cos(), km * deg.to_radians().sin());
         let lat = HERE.lat as f64 / 1e7 + n / 111.195;
         let lon = HERE.lon as f64 / 1e7 + e / (111.195 * (lat.to_radians()).cos());
-        Pos { lat: (lat * 1e7) as i32, lon: (lon * 1e7) as i32 }
+        Pos {
+            lat: (lat * 1e7) as i32,
+            lon: (lon * 1e7) as i32,
+        }
     }
 
     fn at(s: &Sample, p: Pos) {
-        s.fix.set(Some(Fix { pos: p, ..Sample::sample_fix().unwrap() }));
+        s.fix.set(Some(Fix {
+            pos: p,
+            ..Sample::sample_fix().unwrap()
+        }));
     }
 
     fn nums(a: &App) -> Vec<u16> {
@@ -245,7 +289,11 @@ mod tests {
 
     /// What Local should hold: every stored channel with a position within `km` of `here`, by (distance, number).
     fn want(s: &Sample, here: Pos, km: u32) -> Vec<u16> {
-        let mut v: Vec<(u32, u16)> = (0..MAX_CHANNELS).filter(|&n| s.get(n).is_some()).filter_map(|n| s.position(n).map(|p| (dist_bearing(here, p).0, n))).filter(|x| x.0 <= km * 1000).collect();
+        let mut v: Vec<(u32, u16)> = (0..MAX_CHANNELS)
+            .filter(|&n| s.get(n).is_some())
+            .filter_map(|n| s.position(n).map(|p| (dist_bearing(here, p).0, n)))
+            .filter(|x| x.0 <= km * 1000)
+            .collect();
         v.sort();
         v.into_iter().map(|x| x.1).collect()
     }
@@ -255,7 +303,13 @@ mod tests {
     #[test]
     fn members_within_the_range_nearest_first() {
         assert_eq!(crate::settings::Settings::DEFAULT.local, DEFAULT_RANGE);
-        assert_eq!((RANGES[DEFAULT_RANGE as usize], RANGES_KM[DEFAULT_RANGE as usize]), ("50 km", 50));
+        assert_eq!(
+            (
+                RANGES[DEFAULT_RANGE as usize],
+                RANGES_KM[DEFAULT_RANGE as usize]
+            ),
+            ("50 km", 50)
+        );
         let (mut a, s) = (app(), Sample::new());
         assert_eq!(a.local.state(), State::Off, "nothing until the first tick");
         tick(&mut a, &s);
@@ -279,10 +333,19 @@ mod tests {
     fn hysteresis_at_the_edge() {
         let (mut a, s) = (app(), Sample::new());
         a.set.local = 3; // 30 km: leaves past 33
-        s.apply(ChanWrite::PutPos { ch: crate::chan::channel(200, 0, 14_652_000, "Edge", crate::slot::DEFAULT_CFG), pos: Some(toward(29.0, 90.0)) });
+        s.apply(ChanWrite::PutPos {
+            ch: crate::chan::channel(200, 0, 14_652_000, "Edge", crate::slot::DEFAULT_CFG),
+            pos: Some(toward(29.0, 90.0)),
+        });
         tick(&mut a, &s);
         assert!(a.local.has(200), "29 km: in");
-        for (west, inside, why) in [(2.0, true, "31 km: stays"), (4.0, true, "33 km: stays"), (6.0, false, "35 km: out"), (3.5, false, "32.5 km: not back until within the range"), (0.0, true, "29 km: back")] {
+        for (west, inside, why) in [
+            (2.0, true, "31 km: stays"),
+            (4.0, true, "33 km: stays"),
+            (6.0, false, "35 km: out"),
+            (3.5, false, "32.5 km: not back until within the range"),
+            (0.0, true, "29 km: back"),
+        ] {
             at(&s, toward(west, 270.0)); // each move more than 1 km from the last: found again
             tick(&mut a, &s);
             assert_eq!(a.local.has(200), inside, "{why}");
@@ -303,15 +366,27 @@ mod tests {
         tick(&mut a, &s);
         assert_ne!(a.local.at, first.at, "1.2 km: found again");
         let moved = a.local;
-        s.apply(ChanWrite::PutPos { ch: crate::chan::channel(201, 0, 14_653_000, "New", crate::slot::DEFAULT_CFG), pos: Some(toward(1.0, 0.0)) });
+        s.apply(ChanWrite::PutPos {
+            ch: crate::chan::channel(201, 0, 14_653_000, "New", crate::slot::DEFAULT_CFG),
+            pos: Some(toward(1.0, 0.0)),
+        });
         tick(&mut a, &s);
-        assert!(!a.local.has(201), "CHAN-34.6: not while the channels are changing");
+        assert!(
+            !a.local.has(201),
+            "CHAN-34.6: not while the channels are changing"
+        );
         a.now += SETTLE_MS - 1;
         tick(&mut a, &s);
-        assert!(!a.local.has(201), "CHAN-34.6: not before they're quiet {SETTLE_MS} ms");
+        assert!(
+            !a.local.has(201),
+            "CHAN-34.6: not before they're quiet {SETTLE_MS} ms"
+        );
         a.now += 1;
         tick(&mut a, &s);
-        assert!(a.local.has(201) && a.local.ver != moved.ver, "a channel written: found again once quiet");
+        assert!(
+            a.local.has(201) && a.local.ver != moved.ver,
+            "a channel written: found again once quiet"
+        );
     }
 
     /// CHAN-34.4: without a fix or the fixed position the zone is there and says so, empty; a slot on Local keeps its
@@ -327,7 +402,11 @@ mod tests {
         tick(&mut a, &s);
         assert_eq!((a.local.state(), a.local.len()), (State::NoPos, 0));
         assert!(on(&a), "still a zone");
-        assert_eq!((a.slot(0).zone, a.slot(0).ch), (LOCAL, c), "the slot keeps its channel");
+        assert_eq!(
+            (a.slot(0).zone, a.slot(0).ch),
+            (LOCAL, c),
+            "the slot keeps its channel"
+        );
     }
 
     /// CHAN-34.3, CHAN-34.5: a slot on Local keeps its channel as the list changes, at its new place; turned Off, the slot goes
@@ -340,16 +419,26 @@ mod tests {
         let c = a.slot(0).ch.unwrap();
         assert_eq!(a.slot(0).pos, 1);
         // a nearer channel joins: the slot's channel is one further down
-        s.apply(ChanWrite::PutPos { ch: crate::chan::channel(202, 0, 14_654_000, "Here", crate::slot::DEFAULT_CFG), pos: Some(HERE) });
+        s.apply(ChanWrite::PutPos {
+            ch: crate::chan::channel(202, 0, 14_654_000, "Here", crate::slot::DEFAULT_CFG),
+            pos: Some(HERE),
+        });
         tick(&mut a, &s);
         a.now += SETTLE_MS; // CHAN-34.6: once the channels are quiet
         tick(&mut a, &s);
         assert_eq!(a.local.num(0), Some(202));
-        assert_eq!((a.slot(0).ch.map(|x| x.num), a.slot(0).pos), (Some(c.num), 2));
+        assert_eq!(
+            (a.slot(0).ch.map(|x| x.num), a.slot(0).pos),
+            (Some(c.num), 2)
+        );
         a.set.local = 0;
         tick(&mut a, &s);
         let sl = a.slot(0);
         assert_eq!((sl.zone, sl.ch.map(|x| x.num)), (c.zone, Some(c.num)));
-        assert_eq!(s.zone_at(c.zone, sl.pos).map(|x| x.num), Some(c.num), "its place in that zone");
+        assert_eq!(
+            s.zone_at(c.zone, sl.pos).map(|x| x.num),
+            Some(c.num),
+            "its place in that zone"
+        );
     }
 }

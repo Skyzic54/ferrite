@@ -120,15 +120,28 @@ fn reached(now: u32, t: u32) -> bool {
 
 impl GpsManager {
     pub const fn new() -> Self {
-        GpsManager { module: Module::Off, fix_at: None, eph_at: None, misses: 0, moved_at: None, cycled_silent: false }
+        GpsManager {
+            module: Module::Off,
+            fix_at: None,
+            eph_at: None,
+            misses: 0,
+            moved_at: None,
+            cycled_silent: false,
+        }
     }
 
     /// One look at `now`: `d` is the demand, `keyed` while any chip transmits.
     #[inline(never)] // in .slow_text (memory.x): the GPS task's, a few times a second, never from an interrupt
     pub fn step(&mut self, now: u32, d: &GpsDemand, keyed: bool) -> GpsOut {
-        let mut out = GpsOut { power: d.on, ..GpsOut::default() };
+        let mut out = GpsOut {
+            power: d.on,
+            ..GpsOut::default()
+        };
         if !d.on {
-            *self = GpsManager { eph_at: self.eph_at, ..GpsManager::new() };
+            *self = GpsManager {
+                eph_at: self.eph_at,
+                ..GpsManager::new()
+            };
             return out;
         }
         if let (Some(f), Module::Running { .. }) = (self.fix_at, self.module) {
@@ -136,9 +149,16 @@ impl GpsManager {
                 self.eph_at = Some(now);
             }
         }
-        let continuous = d.watch || d.track && self.moved_at.is_some_and(|m| now.wrapping_sub(m) < STOPPED_MS);
+        let continuous = d.watch
+            || d.track
+                && self
+                    .moved_at
+                    .is_some_and(|m| now.wrapping_sub(m) < STOPPED_MS);
         // A timed beacon about to go (or just overdue, the APRS task waiting for this fix).
-        let beacon_soon = d.beacon_at.is_some_and(|b| reached(now.wrapping_add(BEACON_LEAD_MS + MIN_STANDBY_S * 1000), b) && !reached(now, b.wrapping_add(BEACON_GRACE_MS)));
+        let beacon_soon = d.beacon_at.is_some_and(|b| {
+            reached(now.wrapping_add(BEACON_LEAD_MS + MIN_STANDBY_S * 1000), b)
+                && !reached(now, b.wrapping_add(BEACON_GRACE_MS))
+        });
         match self.module {
             Module::Off => {}
             Module::Cycling { at } => out.power = now.wrapping_sub(at) >= CYCLE_OFF_MS,
@@ -151,7 +171,10 @@ impl GpsManager {
                 if reached(now, until) {
                     // Its own wake: NMEA should follow within a second (a hot start). One that never slept has
                     // been heard all along.
-                    self.module = Module::Running { since: until, heard: ignored };
+                    self.module = Module::Running {
+                        since: until,
+                        heard: ignored,
+                    };
                 } else if (continuous || beacon_soon) && !keyed {
                     out.poke = true;
                     self.module = Module::Poked { at: now };
@@ -171,17 +194,26 @@ impl GpsManager {
 
     /// Running, nothing continuous: standby now, and for how long, or stay on.
     fn plan(&mut self, now: u32, since: u32, d: &GpsDemand, beacon_soon: bool, out: &mut GpsOut) {
-        let beacon_wake = d.beacon_at.map(|b| b.wrapping_sub(BEACON_LEAD_MS)).filter(|&w| !reached(now.wrapping_add(MIN_STANDBY_S * 1000), w));
+        let beacon_wake = d
+            .beacon_at
+            .map(|b| b.wrapping_sub(BEACON_LEAD_MS))
+            .filter(|&w| !reached(now.wrapping_add(MIN_STANDBY_S * 1000), w));
         let next = match self.fix_at {
             // GPS-30: no sky.
             None if now.wrapping_sub(since) >= NO_SKY_MS => {
                 self.misses = self.misses.saturating_add(1);
-                now.wrapping_add(BACKOFF_S[(self.misses as usize - 1).min(BACKOFF_S.len() - 1)] as u32 * 1000)
+                now.wrapping_add(
+                    BACKOFF_S[(self.misses as usize - 1).min(BACKOFF_S.len() - 1)] as u32 * 1000,
+                )
             }
             None => return,
             Some(_) => {
                 // GPS-29: the ephemeris refresh holds it on; GPS-27: so does a beacon about to go.
-                if self.eph_at.is_none_or(|e| now.wrapping_sub(e) >= EPH_EVERY_MS) || beacon_soon {
+                if self
+                    .eph_at
+                    .is_none_or(|e| now.wrapping_sub(e) >= EPH_EVERY_MS)
+                    || beacon_soon
+                {
                     return;
                 }
                 now.wrapping_add(WAKE_EVERY_MS)
@@ -193,7 +225,11 @@ impl GpsManager {
         };
         let s = (next.wrapping_sub(now) / 1000).clamp(MIN_STANDBY_S, u16::MAX as u32);
         out.standby_s = Some(s as u16);
-        self.module = Module::Standby { at: now, until: now.wrapping_add(s * 1000), ignored: false };
+        self.module = Module::Standby {
+            at: now,
+            until: now.wrapping_add(s * 1000),
+            ignored: false,
+        };
         self.fix_at = None;
     }
 
@@ -210,7 +246,10 @@ impl GpsManager {
     pub fn powered(&mut self, now: u32, on: bool) {
         match (on, self.module) {
             (true, _) => {
-                self.module = Module::Running { since: now, heard: false };
+                self.module = Module::Running {
+                    since: now,
+                    heard: false,
+                };
                 self.fix_at = None;
             }
             (false, Module::Cycling { .. }) => {}
@@ -228,9 +267,22 @@ impl GpsManager {
     pub fn sentence(&mut self, now: u32) -> bool {
         self.cycled_silent = false;
         match self.module {
-            Module::Poked { .. } => self.module = Module::Running { since: now, heard: true },
-            Module::Standby { at, until, ignored: false } if now.wrapping_sub(at) >= SETTLE_MS => {
-                self.module = Module::Standby { at, until, ignored: true };
+            Module::Poked { .. } => {
+                self.module = Module::Running {
+                    since: now,
+                    heard: true,
+                }
+            }
+            Module::Standby {
+                at,
+                until,
+                ignored: false,
+            } if now.wrapping_sub(at) >= SETTLE_MS => {
+                self.module = Module::Standby {
+                    at,
+                    until,
+                    ignored: true,
+                };
                 return true;
             }
             Module::Running { since, .. } => self.module = Module::Running { since, heard: true },
@@ -260,7 +312,12 @@ impl GpsManager {
             Module::Off => GpsPhase::Off,
             Module::Running { .. } if self.fix_at.is_some() => GpsPhase::Running,
             Module::Running { .. } => GpsPhase::Searching,
-            Module::Standby { until, .. } => GpsPhase::Standby(until.wrapping_sub(now).min(u16::MAX as u32 * 1000).div_ceil(1000) as u16),
+            Module::Standby { until, .. } => GpsPhase::Standby(
+                until
+                    .wrapping_sub(now)
+                    .min(u16::MAX as u32 * 1000)
+                    .div_ceil(1000) as u16,
+            ),
             Module::Poked { .. } | Module::Cycling { .. } => GpsPhase::Waking,
         }
     }
@@ -334,7 +391,17 @@ pub fn casic(id: u8, arg: u16, out: &mut [u8; CASIC_MAX]) -> usize {
     out[..5].copy_from_slice(b"$PCAS");
     (out[5], out[6], out[7]) = (b'0' + id / 10 % 10, b'0' + id % 10, b',');
     let mut n = 8;
-    let digits = if arg >= 10_000 { 5 } else if arg >= 1000 { 4 } else if arg >= 100 { 3 } else if arg >= 10 { 2 } else { 1 };
+    let digits = if arg >= 10_000 {
+        5
+    } else if arg >= 1000 {
+        4
+    } else if arg >= 100 {
+        3
+    } else if arg >= 10 {
+        2
+    } else {
+        1
+    };
     let mut v = arg;
     for i in (0..digits).rev() {
         out[n + i] = b'0' + (v % 10) as u8;
@@ -343,7 +410,13 @@ pub fn casic(id: u8, arg: u16, out: &mut [u8; CASIC_MAX]) -> usize {
     n += digits;
     let cs = out[1..n].iter().fold(0u8, |a, &c| a ^ c);
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
-    out[n..n + 5].copy_from_slice(&[b'*', HEX[(cs >> 4) as usize], HEX[(cs & 15) as usize], b'\r', b'\n']);
+    out[n..n + 5].copy_from_slice(&[
+        b'*',
+        HEX[(cs >> 4) as usize],
+        HEX[(cs & 15) as usize],
+        b'\r',
+        b'\n',
+    ]);
     n + 5
 }
 
@@ -400,7 +473,10 @@ pub struct NmeaSet {
 
 impl NmeaSet {
     pub const fn new() -> Self {
-        NmeaSet { sent: None, tries: 0 }
+        NmeaSet {
+            sent: None,
+            tries: 0,
+        }
     }
 
     /// One look at `now`: `sky` the variant wanted ([`GpsDemand::sky`]), `awake` [`GpsManager::awake`]. Returns
@@ -492,7 +568,12 @@ enum Bench {
     /// A quiet standby: NMEA off went at `at`, the CAS12 for `n` s goes [`QUIET_GAP_MS`] later.
     Pending { at: u32, n: u16 },
     /// A bench standby sent at `at`, its end at `until`; `heard` once a sentence came [`SETTLE_MS`] or more in.
-    Standby { at: u32, until: u32, after: After, heard: bool },
+    Standby {
+        at: u32,
+        until: u32,
+        after: After,
+        heard: bool,
+    },
 }
 
 #[cfg(feature = "bench")]
@@ -513,7 +594,13 @@ impl GpsBench {
     /// A terminal command at `now` ([`casic_refused`] passed it): the sentence to send now, or why not. `quiet`
     /// (CAS12 only): NMEA off now, the CAS12 [`QUIET_GAP_MS`] later ([`GpsBench::step`]), no NMEA on after it.
     #[inline(never)] // in .slow_text (memory.x)
-    pub fn command(&mut self, id: u8, arg: u16, quiet: bool, now: u32) -> Result<(u8, u16), &'static str> {
+    pub fn command(
+        &mut self,
+        id: u8,
+        arg: u16,
+        quiet: bool,
+        now: u32,
+    ) -> Result<(u8, u16), &'static str> {
         if let Some(why) = casic_refused(id, arg) {
             return Err(why);
         }
@@ -521,7 +608,9 @@ impl GpsBench {
             return Err("only a standby is quiet");
         }
         if matches!(self.st, Bench::Pending { .. } | Bench::Standby { .. }) {
-            return Err("a bench standby is running: nothing else goes to the module until it ends");
+            return Err(
+                "a bench standby is running: nothing else goes to the module until it ends",
+            );
         }
         match (id, arg) {
             (CAS_NMEA, 0) => self.st = Bench::Quiet,
@@ -531,8 +620,17 @@ impl GpsBench {
                 return Ok((CAS_NMEA, 0));
             }
             (CAS_STANDBY, n) => {
-                let after = if self.st == Bench::Quiet { After::Quiet } else { After::Idle };
-                self.st = Bench::Standby { at: now, until: now.wrapping_add(n as u32 * 1000), after, heard: false };
+                let after = if self.st == Bench::Quiet {
+                    After::Quiet
+                } else {
+                    After::Idle
+                };
+                self.st = Bench::Standby {
+                    at: now,
+                    until: now.wrapping_add(n as u32 * 1000),
+                    after,
+                    heard: false,
+                };
             }
             _ => {}
         }
@@ -545,15 +643,30 @@ impl GpsBench {
     pub fn step(&mut self, now: u32) -> Option<(u8, u16)> {
         match self.st {
             Bench::Pending { at, n } if now.wrapping_sub(at) >= QUIET_GAP_MS => {
-                self.st = Bench::Standby { at: now, until: now.wrapping_add(n as u32 * 1000), after: After::Restore, heard: false };
+                self.st = Bench::Standby {
+                    at: now,
+                    until: now.wrapping_add(n as u32 * 1000),
+                    after: After::Restore,
+                    heard: false,
+                };
                 Some((CAS_STANDBY, n))
             }
-            Bench::Standby { until, after: After::Restore, .. } if reached(now, until.wrapping_add(QUIET_RESTORE_MS)) => {
+            Bench::Standby {
+                until,
+                after: After::Restore,
+                ..
+            } if reached(now, until.wrapping_add(QUIET_RESTORE_MS)) => {
                 self.st = Bench::Idle;
                 Some((CAS_NMEA, 1))
             }
-            Bench::Standby { until, after, .. } if after != After::Restore && reached(now, until) => {
-                self.st = if after == After::Quiet { Bench::Quiet } else { Bench::Idle };
+            Bench::Standby { until, after, .. }
+                if after != After::Restore && reached(now, until) =>
+            {
+                self.st = if after == After::Quiet {
+                    Bench::Quiet
+                } else {
+                    Bench::Idle
+                };
                 None
             }
             _ => None,
@@ -566,13 +679,23 @@ impl GpsBench {
     #[inline(never)] // in .slow_text (memory.x)
     pub fn heard(&mut self, now: u32) -> (Option<u32>, Option<(u8, u16)>) {
         match self.st {
-            Bench::Standby { at, until, after, heard } if now.wrapping_sub(at) >= SETTLE_MS => {
+            Bench::Standby {
+                at,
+                until,
+                after,
+                heard,
+            } if now.wrapping_sub(at) >= SETTLE_MS => {
                 let first = (!heard).then_some(now.wrapping_sub(at) / 1000);
                 if after == After::Restore {
                     self.st = Bench::Idle;
                     return (first, Some((CAS_NMEA, 1)));
                 }
-                self.st = Bench::Standby { at, until, after, heard: true };
+                self.st = Bench::Standby {
+                    at,
+                    until,
+                    after,
+                    heard: true,
+                };
                 (first, None)
             }
             _ => (None, None),
@@ -642,7 +765,13 @@ mod tests {
         assert_eq!(cmd(12, 65535).len(), 16);
     }
 
-    const ON: GpsDemand = GpsDemand { on: true, watch: false, track: false, beacon_at: None, sky: false };
+    const ON: GpsDemand = GpsDemand {
+        on: true,
+        watch: false,
+        track: false,
+        beacon_at: None,
+        sky: false,
+    };
 
     /// A fake ATGM336H for the tests: sentences every second while awake (GGA, which GPS-34's set keeps every fix), a fix `fix_s` seconds into each wake
     /// (None: indoors), standby by CAS12 with its own wake, a wake byte that works or not.
@@ -668,7 +797,22 @@ mod tests {
 
     impl Sim {
         fn new(fix_s: Option<u32>) -> Sim {
-            Sim { m: GpsManager::new(), t: 0, powered: false, awake_at: None, asleep_until: None, fix_s, poke_works: true, standby_works: true, ignored: 0, speed: 0, standbys: std::vec::Vec::new(), cycles: 0, pokes: 0, keyed: false }
+            Sim {
+                m: GpsManager::new(),
+                t: 0,
+                powered: false,
+                awake_at: None,
+                asleep_until: None,
+                fix_s,
+                poke_works: true,
+                standby_works: true,
+                ignored: 0,
+                speed: 0,
+                standbys: std::vec::Vec::new(),
+                cycles: 0,
+                pokes: 0,
+                keyed: false,
+            }
         }
 
         /// Run to `end` ms in 100 ms looks.
@@ -698,7 +842,10 @@ mod tests {
                         (self.awake_at, self.asleep_until) = (Some(now), None);
                     }
                 }
-                if let Some(a) = self.awake_at.filter(|_| self.powered && now.is_multiple_of(1000)) {
+                if let Some(a) = self
+                    .awake_at
+                    .filter(|_| self.powered && now.is_multiple_of(1000))
+                {
                     let ignored = match self.fix_s {
                         Some(f) if now - a >= f * 1000 => self.m.fix(now, self.speed),
                         _ => self.m.sentence(now),
@@ -721,7 +868,10 @@ mod tests {
         s.run(70_000, &on);
         assert_eq!(s.standbys.len(), 1);
         let (t0, n) = s.standbys[0];
-        assert!((62_000..=63_000).contains(&t0), "the first fix at 2 s, held 60 s: {t0}");
+        assert!(
+            (62_000..=63_000).contains(&t0),
+            "the first fix at 2 s, held 60 s: {t0}"
+        );
         assert_eq!(n, 60);
         assert_eq!(s.m.phase(t0 + 1000), GpsPhase::Standby(59));
         s.run(20 * 60_000, &on);
@@ -733,7 +883,12 @@ mod tests {
         }
         let before = s.standbys.len();
         s.run(40 * 60_000, &on);
-        let long = s.standbys.windows(2).skip(before - 1).filter(|w| w[1].0 - w[0].0 > 100_000).count();
+        let long = s
+            .standbys
+            .windows(2)
+            .skip(before - 1)
+            .filter(|w| w[1].0 - w[0].0 > 100_000)
+            .count();
         assert_eq!(long, 1, "one ephemeris hold in the 20 minutes after");
     }
 
@@ -754,7 +909,11 @@ mod tests {
         let n = s.standbys.len();
         s.run(100 * 60_000, &on);
         assert_eq!(s.m.misses(), 0);
-        assert!(s.standbys[n..].iter().skip(1).all(|x| x.1 == 60), "{:?}", &s.standbys[n..]);
+        assert!(
+            s.standbys[n..].iter().skip(1).all(|x| x.1 == 60),
+            "{:?}",
+            &s.standbys[n..]
+        );
     }
 
     /// GPS-27: a timed beacon brings the wake 30 s before it, between the minute wakes; a beacon about to go keeps
@@ -763,17 +922,42 @@ mod tests {
     fn beacon_synced_wake() {
         let mut s = Sim::new(Some(1));
         // A beacon every 10 minutes at 5:00, 15:00, ... (the APRS task's next one).
-        let d = |now: u32| GpsDemand { beacon_at: Some(300_000 + (now.saturating_sub(300_000) / 600_000 + (now > 300_000) as u32) * 600_000), ..ON };
+        let d = |now: u32| GpsDemand {
+            beacon_at: Some(
+                300_000
+                    + (now.saturating_sub(300_000) / 600_000 + (now > 300_000) as u32) * 600_000,
+            ),
+            ..ON
+        };
         s.run(299_000, &d);
         // The ephemeris hold ends at about 61 s; standbys after it end at 4:30 at the latest.
-        let wake_before = s.standbys.iter().map(|x| x.0 + x.1 as u32 * 1000).filter(|&w| w <= 300_000).max().unwrap();
-        assert!((269_000..=271_000).contains(&wake_before) || s.m.phase(299_000) == GpsPhase::Running, "woken about 30 s before: {:?}", s.standbys);
+        let wake_before = s
+            .standbys
+            .iter()
+            .map(|x| x.0 + x.1 as u32 * 1000)
+            .filter(|&w| w <= 300_000)
+            .max()
+            .unwrap();
+        assert!(
+            (269_000..=271_000).contains(&wake_before) || s.m.phase(299_000) == GpsPhase::Running,
+            "woken about 30 s before: {:?}",
+            s.standbys
+        );
         assert_eq!(s.m.phase(299_000), GpsPhase::Running, "on for the beacon");
         s.run(900_000, &d);
         // Around 15:00 too: a wake that ends 30 s before it.
-        let around = s.standbys.iter().map(|x| x.0 + x.1 as u32 * 1000).filter(|&w| (860_000..=900_000).contains(&w)).count();
+        let around = s
+            .standbys
+            .iter()
+            .map(|x| x.0 + x.1 as u32 * 1000)
+            .filter(|&w| (860_000..=900_000).contains(&w))
+            .count();
         assert!(around >= 1, "{:?}", s.standbys);
-        assert!(s.standbys.iter().all(|x| x.1 <= 60), "the minute wakes go on: {:?}", s.standbys);
+        assert!(
+            s.standbys.iter().all(|x| x.1 <= 60),
+            "the minute wakes go on: {:?}",
+            s.standbys
+        );
     }
 
     /// GPS-28: a GPS screen keeps it on; smart beaconing while moving keeps it on, and 3 minutes stopped hands
@@ -803,7 +987,11 @@ mod tests {
         let stop = s.t;
         s.run(s.t + 5 * 60_000, &track);
         let first = s.standbys[n].0;
-        assert!(first - stop >= STOPPED_MS && first - stop <= STOPPED_MS + 2_000, "{}", first - stop);
+        assert!(
+            first - stop >= STOPPED_MS && first - stop <= STOPPED_MS + 2_000,
+            "{}",
+            first - stop
+        );
     }
 
     /// GPS-31: a wake byte that brings nothing falls back to a PA8 power cycle; so does a module that doesn't wake
@@ -845,7 +1033,11 @@ mod tests {
         s.standby_works = false;
         s.run(10 * 60_000, &on);
         let n = s.standbys.len();
-        assert!((8..=10).contains(&n), "about one a minute after the ephemeris hold: {n} {:?}", s.standbys);
+        assert!(
+            (8..=10).contains(&n),
+            "about one a minute after the ephemeris hold: {n} {:?}",
+            s.standbys
+        );
         assert_eq!(s.ignored as usize, n, "each reported once");
         for w in s.standbys.windows(2) {
             assert!(w[1].0 - w[0].0 >= 60_000, "{:?}", w);
@@ -879,11 +1071,18 @@ mod tests {
         assert_eq!(casic_refused(CAS_STANDBY, 65535), None);
         assert!(casic_refused(CAS_STANDBY, 0).is_some());
         for id in [0, 1, 2, 4, 5, 10, 11, 15, 20] {
-            assert!(casic_refused(id, 0).is_some() && casic_refused(id, 9600).is_some(), "CAS{id:02}");
+            assert!(
+                casic_refused(id, 0).is_some() && casic_refused(id, 9600).is_some(),
+                "CAS{id:02}"
+            );
         }
         let mut b = [0u8; CASIC_MAX];
         let n = casic(CAS_STANDBY, 60, &mut b);
-        assert_eq!(&b[..n], b"$PCAS12,60*28\r\n", "the exact bytes on the wire, CR LF last");
+        assert_eq!(
+            &b[..n],
+            b"$PCAS12,60*28\r\n",
+            "the exact bytes on the wire, CR LF last"
+        );
         let mut o = [0u8; 40];
         let k = shown(&b[..n], &mut o);
         assert_eq!(&o[..k], b"$PCAS12,60*28<CR><LF>");
@@ -918,11 +1117,21 @@ mod tests {
         assert!(!b.holds());
         assert_eq!(b.command(CAS_NMEA, 0, false, 1000), Ok((CAS_NMEA, 0)));
         assert!(b.holds() && !b.in_standby());
-        assert_eq!(b.command(CAS_QUERY, 1, false, 1500), Ok((CAS_QUERY, 1)), "a query while quiet");
-        assert_eq!(b.command(CAS_STANDBY, 60, false, 2000), Ok((CAS_STANDBY, 60)));
+        assert_eq!(
+            b.command(CAS_QUERY, 1, false, 1500),
+            Ok((CAS_QUERY, 1)),
+            "a query while quiet"
+        );
+        assert_eq!(
+            b.command(CAS_STANDBY, 60, false, 2000),
+            Ok((CAS_STANDBY, 60))
+        );
         assert!(b.in_standby());
         for (id, a) in [(CAS_NMEA, 1), (CAS_QUERY, 0), (CAS_STANDBY, 10)] {
-            assert!(b.command(id, a, false, 30_000).is_err(), "CAS{id:02} during the standby");
+            assert!(
+                b.command(id, a, false, 30_000).is_err(),
+                "CAS{id:02} during the standby"
+            );
         }
         assert_eq!(b.heard(3000), (None, None), "settling");
         assert_eq!(b.heard(5000), (Some(3), None), "NMEA 3 s in: logged once");
@@ -934,7 +1143,10 @@ mod tests {
         assert_eq!(b.command(CAS_NMEA, 1, false, 70_000), Ok((CAS_NMEA, 1)));
         assert!(!b.holds());
         // A plain standby: held to its end, then back to the manager.
-        assert_eq!(b.command(CAS_STANDBY, 10, false, 80_000), Ok((CAS_STANDBY, 10)));
+        assert_eq!(
+            b.command(CAS_STANDBY, 10, false, 80_000),
+            Ok((CAS_STANDBY, 10))
+        );
         assert!(b.holds());
         assert_eq!(b.step(90_000), None);
         assert!(!b.holds());
@@ -952,10 +1164,17 @@ mod tests {
     #[test]
     fn bench_quiet_standby() {
         let mut b = GpsBench::new();
-        assert_eq!(b.command(CAS_STANDBY, 40, true, 1000), Ok((CAS_NMEA, 0)), "NMEA off first");
+        assert_eq!(
+            b.command(CAS_STANDBY, 40, true, 1000),
+            Ok((CAS_NMEA, 0)),
+            "NMEA off first"
+        );
         assert!(b.in_standby());
         assert_eq!(b.step(1050), None);
-        assert!(b.command(CAS_NMEA, 1, false, 1050).is_err(), "nothing else in the gap");
+        assert!(
+            b.command(CAS_NMEA, 1, false, 1050).is_err(),
+            "nothing else in the gap"
+        );
         assert_eq!(b.step(1100), Some((CAS_STANDBY, 40)));
         assert_eq!(b.heard(1500), (None, None), "a sentence already on its way");
         assert_eq!(b.step(41_100), None, "its end: no NMEA on yet");
@@ -989,10 +1208,20 @@ mod tests {
     /// the spec's own example, `*02`), CR LF last.
     #[test]
     fn nmea_set_bytes() {
-        assert!(xor_ok(b"$PCAS03,1,1,1,1,1,1,1,1,0,1,0,0,1,0*02"), "the spec's example");
-        assert!(xor_ok(b"$PCAS03,5,0,0,0,0,3,7,60*35"), "stock V0.27's (0x0800CDE0)");
+        assert!(
+            xor_ok(b"$PCAS03,1,1,1,1,1,1,1,1,0,1,0,0,1,0*02"),
+            "the spec's example"
+        );
+        assert!(
+            xor_ok(b"$PCAS03,5,0,0,0,0,3,7,60*35"),
+            "stock V0.27's (0x0800CDE0)"
+        );
         let mut b = [0u8; CASIC_MAX];
-        for (arg, want) in [(0, &b"$PCAS03,0,0,0,0,0,0,0,0*02\r\n"[..]), (1, b"$PCAS03,1,0,5,5,1,0,0,0*02\r\n"), (2, b"$PCAS03,1,0,1,1,1,0,0,0*02\r\n")] {
+        for (arg, want) in [
+            (0, &b"$PCAS03,0,0,0,0,0,0,0,0*02\r\n"[..]),
+            (1, b"$PCAS03,1,0,5,5,1,0,0,0*02\r\n"),
+            (2, b"$PCAS03,1,0,1,1,1,0,0,0*02\r\n"),
+        ] {
             let n = casic(CAS_NMEA, arg, &mut b);
             assert_eq!(&b[..n], want, "CAS03 arg {arg}");
             assert!(xor_ok(&b[..n]));
@@ -1004,7 +1233,13 @@ mod tests {
             assert!(s.len() <= CASIC_MAX);
         }
         assert!(set_off(b"GNGLL,4525.2950,N*00") && set_off(b"GNVTG,1") && set_off(b"GPZDA,1"));
-        assert!(!set_off(b"GNGGA,1") && !set_off(b"GPGSV,1") && !set_off(b"GNGSA,1") && !set_off(b"GPTXT,01") && !set_off(b"GN"));
+        assert!(
+            !set_off(b"GNGGA,1")
+                && !set_off(b"GPGSV,1")
+                && !set_off(b"GNGSA,1")
+                && !set_off(b"GPTXT,01")
+                && !set_off(b"GN")
+        );
     }
 
     /// GPS-34.1, GPS-34.2, GPS-34.4, GPS-34.5: the set goes once the module is heard after a power-up and after each
@@ -1018,14 +1253,30 @@ mod tests {
         let d = ON;
         m.step(0, &d, false);
         m.powered(0, true);
-        assert_eq!(n.step(100, false, m.awake(), false), None, "powered, not heard yet");
+        assert_eq!(
+            n.step(100, false, m.awake(), false),
+            None,
+            "powered, not heard yet"
+        );
         m.sentence(900);
         assert!(m.awake());
-        assert_eq!(n.step(950, false, m.awake(), false), Some(false), "heard: the set");
+        assert_eq!(
+            n.step(950, false, m.awake(), false),
+            Some(false),
+            "heard: the set"
+        );
         assert_eq!(n.step(1000, false, m.awake(), false), None, "once");
         assert_eq!(n.step(1050, true, m.awake(), true), None, "keyed: waits");
-        assert_eq!(n.step(1100, true, m.awake(), false), Some(true), "a satellites screen: the sky variant");
-        assert_eq!(n.step(1150, false, m.awake(), false), Some(false), "closed: back");
+        assert_eq!(
+            n.step(1100, true, m.awake(), false),
+            Some(true),
+            "a satellites screen: the sky variant"
+        );
+        assert_eq!(
+            n.step(1150, false, m.awake(), false),
+            Some(false),
+            "closed: back"
+        );
         // Strays: none while settling; then sent again twice, then left (once reported).
         assert_eq!(n.stray(2000), Stray::None, "a GLL on its way already");
         assert_eq!(n.stray(3200), Stray::Again);
@@ -1036,7 +1287,11 @@ mod tests {
         assert_eq!(n.stray(9000), Stray::None, "reported once");
         assert_eq!(n.step(9050, false, m.awake(), false), None);
         // A wake: forgotten in standby, sent again once heard (tries afresh).
-        m.module = Module::Standby { at: 10_000, until: 70_000, ignored: false };
+        m.module = Module::Standby {
+            at: 10_000,
+            until: 70_000,
+            ignored: false,
+        };
         assert_eq!(n.step(10_050, false, m.awake(), false), None);
         m.step(70_000, &d, false);
         assert!(!m.awake(), "its own wake, not heard yet");
@@ -1075,7 +1330,14 @@ mod tests {
 
     #[test]
     fn phase_packs() {
-        for p in [GpsPhase::Off, GpsPhase::Searching, GpsPhase::Running, GpsPhase::Waking, GpsPhase::Standby(900), GpsPhase::Standby(65535)] {
+        for p in [
+            GpsPhase::Off,
+            GpsPhase::Searching,
+            GpsPhase::Running,
+            GpsPhase::Waking,
+            GpsPhase::Standby(900),
+            GpsPhase::Standby(65535),
+        ] {
             assert_eq!(GpsPhase::unpack(p.pack()), p);
         }
         assert!(core::mem::size_of::<GpsManager>() <= 40);
@@ -1089,25 +1351,47 @@ mod tests {
         assert!(m.step(0, &ON, false).power);
         m.powered(0, true);
         assert_eq!(m.phase(100), GpsPhase::Searching);
-        assert_eq!(m.step(SILENT_MS - 100, &ON, false), GpsOut { power: true, ..GpsOut::default() });
-        assert_eq!(m.step(SILENT_MS, &ON, true), GpsOut { power: true, ..GpsOut::default() }, "not while keyed (GPS-32)");
+        assert_eq!(
+            m.step(SILENT_MS - 100, &ON, false),
+            GpsOut {
+                power: true,
+                ..GpsOut::default()
+            }
+        );
+        assert_eq!(
+            m.step(SILENT_MS, &ON, true),
+            GpsOut {
+                power: true,
+                ..GpsOut::default()
+            },
+            "not while keyed (GPS-32)"
+        );
         let out = m.step(SILENT_MS + 100, &ON, false);
         assert!(out.cycled && !out.power);
         assert_eq!(m.phase(SILENT_MS + 200), GpsPhase::Waking);
-        assert!(m.step(SILENT_MS + 100 + CYCLE_OFF_MS, &ON, false).power, "on again after the off time");
+        assert!(
+            m.step(SILENT_MS + 100 + CYCLE_OFF_MS, &ON, false).power,
+            "on again after the off time"
+        );
         m.powered(SILENT_MS + 600, true);
         let t = SILENT_MS + 600 + SILENT_MS + 1_000;
         assert!(!m.step(t, &ON, false).cycled, "still silent: not again");
         m.sentence(t);
         m.powered(t, true);
-        assert!(m.step(t + SILENT_MS + 1_000, &ON, false).cycled, "heard since: it may cycle again");
+        assert!(
+            m.step(t + SILENT_MS + 1_000, &ON, false).cycled,
+            "heard since: it may cycle again"
+        );
     }
 
     /// A five-digit argument (a standby of hours) is written whole, checksum and all.
     #[test]
     fn casic_five_digits() {
         let cs = b"PCAS12,43200".iter().fold(0u8, |a, &c| a ^ c);
-        assert_eq!(cmd(CAS_STANDBY, 43_200), std::format!("$PCAS12,43200*{cs:02X}"));
+        assert_eq!(
+            cmd(CAS_STANDBY, 43_200),
+            std::format!("$PCAS12,43200*{cs:02X}")
+        );
     }
 
     /// TERM-28: the cable log shows CR and LF by name and other control bytes in hex, cut at its room.

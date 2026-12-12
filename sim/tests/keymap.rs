@@ -21,7 +21,18 @@ enum Act {
 }
 
 fn acts() -> Vec<Act> {
-    let mut keys = vec![Key::Menu, Key::Exit, Key::Up, Key::Down, Key::Left, Key::Right, Key::Slot, Key::VfoMem, Key::Star, Key::Hash];
+    let mut keys = vec![
+        Key::Menu,
+        Key::Exit,
+        Key::Up,
+        Key::Down,
+        Key::Left,
+        Key::Right,
+        Key::Slot,
+        Key::VfoMem,
+        Key::Star,
+        Key::Hash,
+    ];
     keys.extend((0..10).map(Key::Digit));
     keys.extend([Key::Side(1), Key::Side(2)]);
     let mut v: Vec<Act> = keys.iter().map(|&k| Act::Tap(k)).collect();
@@ -66,7 +77,12 @@ fn cmds(r: &mut Radio) -> String {
 
 /// The message on screen after the key: the readback's toast or popup line.
 fn message(r: &Radio) -> String {
-    r.sim.readback().lines().find(|l| l.starts_with("toast ") || l.starts_with("popup ")).unwrap_or("").to_string()
+    r.sim
+        .readback()
+        .lines()
+        .find(|l| l.starts_with("toast ") || l.starts_with("popup "))
+        .unwrap_or("")
+        .to_string()
 }
 
 /// The record for screens `from..to` of [`jump_names`].
@@ -98,7 +114,11 @@ fn record(from: usize, to: usize) -> String {
             }
             r.wait(300);
             let now = r.screen();
-            let to_ = if now == at { "=".to_string() } else { now.to_string() };
+            let to_ = if now == at {
+                "=".to_string()
+            } else {
+                now.to_string()
+            };
             let mut line = format!("{:<10} -> {to_}", name(a));
             let c = cmds(&mut r);
             if !c.is_empty() {
@@ -119,7 +139,8 @@ fn record(from: usize, to: usize) -> String {
 /// Compares part `from..to` with its record (`UPDATE_GOLDEN=1` writes it instead).
 fn check(from: usize, to: usize) {
     let got = record(from, to);
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("golden/keys/screens-{from:02}-{:02}.txt", to - 1));
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("golden/keys/screens-{from:02}-{:02}.txt", to - 1));
     if std::env::var("UPDATE_GOLDEN").is_ok() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, &got).unwrap();
@@ -127,8 +148,18 @@ fn check(from: usize, to: usize) {
     }
     let want = std::fs::read_to_string(&path).unwrap_or_default();
     if got != want {
-        let first = got.lines().zip(want.lines()).position(|(a, b)| a != b).unwrap_or(want.lines().count().min(got.lines().count()));
-        let ctx = |s: &str| s.lines().skip(first.saturating_sub(1)).take(3).collect::<Vec<_>>().join("\n    ");
+        let first = got
+            .lines()
+            .zip(want.lines())
+            .position(|(a, b)| a != b)
+            .unwrap_or(want.lines().count().min(got.lines().count()));
+        let ctx = |s: &str| {
+            s.lines()
+                .skip(first.saturating_sub(1))
+                .take(3)
+                .collect::<Vec<_>>()
+                .join("\n    ")
+        };
         panic!(
             "KEY-26: what a key does changed in {} (line {}):\n  now:\n    {}\n  record:\n    {}\nLook at it; if meant, UPDATE_GOLDEN=1 and review the diff.",
             path.display(),

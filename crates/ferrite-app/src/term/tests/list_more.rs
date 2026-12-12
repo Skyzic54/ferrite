@@ -4,7 +4,15 @@ use super::*;
 use core::cmp::Ordering;
 
 fn ch(num: u16, rx: Freq10) -> Channel {
-    Channel { num, zone: 0, rx, name: [0; 16], cfg: DEFAULT_CFG, flags: 0, tones: 0 }
+    Channel {
+        num,
+        zone: 0,
+        rx,
+        name: [0; 16],
+        cfg: DEFAULT_CFG,
+        flags: 0,
+        tones: 0,
+    }
 }
 
 /// TERM-14: each sort column's order (name any case, RX, TX, mode, tone, power, flags), the number breaking
@@ -27,7 +35,11 @@ fn sort_orders_by_each_column() {
     assert_eq!(tpl::order(6, &a, &b), Ordering::Less, "power");
     a.flags = crate::chan::FLAG_SKIP;
     assert_eq!(tpl::order(7, &a, &b), Ordering::Greater, "flags");
-    assert_eq!(tpl::order(99, &a, &b), Ordering::Less, "no column: the number");
+    assert_eq!(
+        tpl::order(99, &a, &b),
+        Ordering::Less,
+        "no column: the number"
+    );
     assert_eq!(tpl::order(2, &a, &a), Ordering::Equal);
 }
 
@@ -37,9 +49,19 @@ fn sort_orders_by_each_column() {
 fn sorted_list_scrolls() {
     let mut r = Rig::list();
     r.send(b"s"); // by name
-    let mut names: Vec<Vec<u8>> = r.nums().iter().map(|&n| r.store.get(n).unwrap().name().to_ascii_lowercase()).collect();
+    let mut names: Vec<Vec<u8>> = r
+        .nums()
+        .iter()
+        .map(|&n| r.store.get(n).unwrap().name().to_ascii_lowercase())
+        .collect();
     names.sort();
-    let sel = |r: &Rig| r.term.selected(&r.store).unwrap().name().to_ascii_lowercase();
+    let sel = |r: &Rig| {
+        r.term
+            .selected(&r.store)
+            .unwrap()
+            .name()
+            .to_ascii_lowercase()
+    };
     let n = names.len();
     assert!(n as u16 > r.term.page_rows(), "longer than a page");
     for want in names.iter().skip(1) {
@@ -75,7 +97,10 @@ fn sorted_list_of_one() {
     let mut r = Rig::main();
     let keep = r.store.get(0).unwrap();
     r.store.apply(ChanWrite::EraseAll);
-    r.store.apply(ChanWrite::Put { ch: keep, from: None });
+    r.store.apply(ChanWrite::Put {
+        ch: keep,
+        from: None,
+    });
     r.send(b"1s");
     r.send(b"\x1b[B\x1b[B");
     assert_eq!(r.term.selected(&r.store).unwrap().num, keep.num);
@@ -105,23 +130,58 @@ fn mark_all_unmark() {
 fn prompts_and_bad_answers() {
     let mut r = Rig::list();
     r.send(b"m");
-    assert!(r.vt.has("Move channel 1 to zone (number, name, or none): "), "{}", r.vt.text());
+    assert!(
+        r.vt.has("Move channel 1 to zone (number, name, or none): "),
+        "{}",
+        r.vt.text()
+    );
     r.send(b"nowhere\r");
-    assert!(r.bottom().contains("No such zone: a number, a name, or none"), "{}", r.bottom());
+    assert!(
+        r.bottom()
+            .contains("No such zone: a number, a name, or none"),
+        "{}",
+        r.bottom()
+    );
     r.send(b"  ");
     r.send(b"c");
-    assert!(r.vt.has("Copy 2 marked channels to free numbers from (Enter: first free): "), "{}", r.vt.text());
+    assert!(
+        r.vt.has("Copy 2 marked channels to free numbers from (Enter: first free): "),
+        "{}",
+        r.vt.text()
+    );
     r.send(b"x\r");
-    assert!(r.bottom().contains("Copy to: a channel number from 1 to 4000"), "{}", r.bottom());
+    assert!(
+        r.bottom()
+            .contains("Copy to: a channel number from 1 to 4000"),
+        "{}",
+        r.bottom()
+    );
     r.send(b"r");
-    assert!(r.vt.has("Renumber 2 marked channels from number: "), "{}", r.vt.text());
+    assert!(
+        r.vt.has("Renumber 2 marked channels from number: "),
+        "{}",
+        r.vt.text()
+    );
     r.send(b"0\r");
-    assert!(r.bottom().contains("Renumber from: a channel number from 1 to 4000"), "{}", r.bottom());
+    assert!(
+        r.bottom()
+            .contains("Renumber from: a channel number from 1 to 4000"),
+        "{}",
+        r.bottom()
+    );
     r.send(b"r4000\r");
-    assert!(r.bottom().contains("2 channels from 4000 would pass 4000"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("2 channels from 4000 would pass 4000"),
+        "{}",
+        r.bottom()
+    );
     r.send(b"m2\r");
     r.settle();
-    assert!(r.bottom().contains("2 channels moved") || r.store.get(r.nums()[0]).unwrap().zone == 1, "{}", r.bottom());
+    assert!(
+        r.bottom().contains("2 channels moved") || r.store.get(r.nums()[0]).unwrap().zone == 1,
+        "{}",
+        r.bottom()
+    );
 }
 
 /// TERM-14: find with nothing typed and nothing found before asks what to find.
@@ -129,7 +189,11 @@ fn prompts_and_bad_answers() {
 fn find_needs_text() {
     let mut r = Rig::list();
     r.send(b"/\r");
-    assert!(r.bottom().contains("Find what? Part of a name or MHz"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("Find what? Part of a name or MHz"),
+        "{}",
+        r.bottom()
+    );
 }
 
 /// TERM-14: find in a sorted list goes in the list's order from the row after the selection, wrapping; the
@@ -139,9 +203,15 @@ fn find_in_a_sorted_list() {
     let mut r = Rig::list();
     r.send(b"s"); // by name
     let names: Vec<String> = {
-        let mut v: Vec<Vec<u8>> = r.nums().iter().map(|&n| r.store.get(n).unwrap().name().to_vec()).collect();
+        let mut v: Vec<Vec<u8>> = r
+            .nums()
+            .iter()
+            .map(|&n| r.store.get(n).unwrap().name().to_vec())
+            .collect();
         v.sort_by_key(|n| n.to_ascii_lowercase());
-        v.iter().map(|n| String::from_utf8_lossy(n).into_owned()).collect()
+        v.iter()
+            .map(|n| String::from_utf8_lossy(n).into_owned())
+            .collect()
     };
     let last = names.last().unwrap().clone();
     r.send(b"/");
@@ -152,12 +222,19 @@ fn find_in_a_sorted_list() {
     r.send(b"/\r");
     assert_eq!(r.term.selected(&r.store).unwrap().name(), last.as_bytes());
     r.send(b"/zzqq\r");
-    assert!(r.bottom().contains("No channel here matches \"zzqq\""), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("No channel here matches \"zzqq\""),
+        "{}",
+        r.bottom()
+    );
     // the first name, found from the last row (wrapping)
     r.send(b"/");
     r.send(names[0].as_bytes());
     r.send(b"\r");
-    assert_eq!(r.term.selected(&r.store).unwrap().name(), names[0].as_bytes());
+    assert_eq!(
+        r.term.selected(&r.store).unwrap().name(),
+        names[0].as_bytes()
+    );
 }
 
 /// TERM-14: Esc while several channels change stops it; what was done stays done.
@@ -166,14 +243,20 @@ fn esc_stops_a_bulk_change() {
     let mut r = Rig::list();
     let before = r.nums().len();
     r.send(b"ad");
-    r.term.feed(&mut r.app, b'y', r.now, &r.store, &r.dev, &r.live);
+    r.term
+        .feed(&mut r.app, b'y', r.now, &r.store, &r.dev, &r.live);
     assert!(r.term.bulk_on());
     r.poll(); // one write
-    r.term.feed(&mut r.app, 0x1b, r.now, &r.store, &r.dev, &r.live);
+    r.term
+        .feed(&mut r.app, 0x1b, r.now, &r.store, &r.dev, &r.live);
     r.now += 1000;
     r.poll(); // the lone ESC is Esc
     assert!(!r.term.bulk_on());
-    assert!(r.bottom().contains("Stopped: what was done stays done"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("Stopped: what was done stays done"),
+        "{}",
+        r.bottom()
+    );
     let after = r.nums().len();
     assert!(after < before && after > 0, "{before} -> {after}");
 }
@@ -182,7 +265,10 @@ fn esc_stops_a_bulk_change() {
 fn full() -> Rig<Blank> {
     let b = Blank::default();
     for n in 0..crate::chan::MAX_CHANNELS {
-        b.apply(ChanWrite::Put { ch: ch(n, mhz(146) + n as u32 * 1250), from: None });
+        b.apply(ChanWrite::Put {
+            ch: ch(n, mhz(146) + n as u32 * 1250),
+            from: None,
+        });
     }
     let mut r = Rig::with(b);
     r.send(b"\r\r2");
@@ -194,14 +280,22 @@ fn full() -> Rig<Blank> {
 fn a_full_radio() {
     let mut r = full();
     r.send(b"n");
-    assert!(r.bottom().contains("All 1000 channels are in use"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("All 1000 channels are in use"),
+        "{}",
+        r.bottom()
+    );
     assert_eq!(r.term.page(), Page::Channels);
     r.send(b"c\r");
     for _ in 0..5 {
         r.poll();
     }
     assert!(!r.term.bulk_on());
-    assert!(r.bottom().contains("No free numbers left: copied 0 of 1"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("No free numbers left: copied 0 of 1"),
+        "{}",
+        r.bottom()
+    );
 }
 
 /// CHAN-22: N on a slot whose TX wouldn't fit a channel (a split TX outside every band) is refused with the
@@ -232,7 +326,11 @@ fn radio_editor_and_setting_paths() {
     r.app.open(Dest::ChannelEdit);
     assert_eq!(radio_channel(&r.app), Some(9));
     r.app.open(Dest::Value(crate::slot::Item::Squelch));
-    assert_eq!(radio_channel(&r.app), Some(9), "a value opened from the channel editor");
+    assert_eq!(
+        radio_channel(&r.app),
+        Some(9),
+        "a value opened from the channel editor"
+    );
     r.app.open(Dest::Sub(7, 3));
     let (p, n) = radio_setting(&r.app).expect("a third-level list");
     assert_eq!((&p[..n], n), (&[7, 3, 1][..], 3));

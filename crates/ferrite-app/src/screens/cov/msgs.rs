@@ -57,7 +57,11 @@ fn moving_in_an_open_message_reads_the_next() {
     assert_eq!(t.s.message(0).unwrap().state, MsgState::Unread);
     t.tap(Key::Up);
     assert_eq!(sel(&t), 0);
-    assert_eq!(t.s.message(0).unwrap().state, MsgState::Read, "read as it opens");
+    assert_eq!(
+        t.s.message(0).unwrap().state,
+        MsgState::Read,
+        "read as it opens"
+    );
     t.tap(Key::Exit);
     assert_eq!(t.name(), "APRS messages", "BACK: the list");
 }
@@ -70,26 +74,47 @@ fn stop_and_send_again() {
     t.open(Dest::AprsMessages);
     t.taps(&[Key::Down; 4]); // VA3RTX, retrying (DEC-22: two pages are newer)
     t.hold(Key::Menu);
-    assert!(matches!(t.screen(), Screen::Options(o) if o.of == crate::screens::opts::Of::MsgSending), "{}", t.name());
+    assert!(
+        matches!(t.screen(), Screen::Options(o) if o.of == crate::screens::opts::Of::MsgSending),
+        "{}",
+        t.name()
+    );
     t.tap(Key::Exit);
     // From the list: stop it.
-    t.app.screen = Screen::Msgs(Msgs { cur: crate::screens::lists::Cursor { sel: 4, top: 0 }, open: false });
+    t.app.screen = Screen::Msgs(Msgs {
+        cur: crate::screens::lists::Cursor { sel: 4, top: 0 },
+        open: false,
+    });
     msgs::stop_or_resend(&mut t.app, &t.s, true);
-    assert_eq!(t.toast(), "Not sending / VA3RTX", "the sample's own rows can't change");
+    assert_eq!(
+        t.toast(),
+        "Not sending / VA3RTX",
+        "the sample's own rows can't change"
+    );
     compose(&mut t, b"VE3KPW-9", b"Test");
     t.tap(Key::Menu);
     assert_eq!(t.toast(), "Message queued / VE3KPW-9");
-    t.app.screen = Screen::Msgs(Msgs { cur: Default::default(), open: false });
+    t.app.screen = Screen::Msgs(Msgs {
+        cur: Default::default(),
+        open: false,
+    });
     msgs::stop_or_resend(&mut t.app, &t.s, true);
     assert_eq!(t.toast(), "Sending stopped / VE3KPW-9");
     assert_eq!(t.s.message(0).unwrap().state, MsgState::Cancelled);
     t.draw();
     t.shows("cancelled");
     t.hold(Key::Menu);
-    assert!(matches!(t.screen(), Screen::Options(o) if o.of == crate::screens::opts::Of::MsgEnded), "{}", t.name());
+    assert!(
+        matches!(t.screen(), Screen::Options(o) if o.of == crate::screens::opts::Of::MsgEnded),
+        "{}",
+        t.name()
+    );
     t.tap(Key::Exit);
     // Send again: refused without a callsign, or while KISS holds APRS; then queued as the newest.
-    t.app.screen = Screen::Msgs(Msgs { cur: Default::default(), open: false });
+    t.app.screen = Screen::Msgs(Msgs {
+        cur: Default::default(),
+        open: false,
+    });
     t.s.call.set(None);
     msgs::stop_or_resend(&mut t.app, &t.s, false);
     assert_eq!(t.toast(), "Not sent / MENU 0 8 6 1");
@@ -170,7 +195,11 @@ fn predictive_case_pick_and_ok() {
     t.tap(Key::Menu); // the word goes in, then sends
     assert_eq!(t.s.messages(), n + 1);
     let m = t.s.message(0).unwrap();
-    assert!(m.text.as_bytes()[0].is_ascii_uppercase(), "a capital starts it: {:?}", core::str::from_utf8(m.text.as_bytes()));
+    assert!(
+        m.text.as_bytes()[0].is_ascii_uppercase(),
+        "a capital starts it: {:?}",
+        core::str::from_utf8(m.text.as_bytes())
+    );
 }
 
 /// TEXT-3: OK with keys that spell nothing doesn't send: "No word"; the same for PTT's send.
@@ -274,7 +303,11 @@ fn service_recipient_stays_multitap() {
         assert!(t.app.set.predictive, "the choice is kept");
     }
     // abc, ABC, 123, abc, ABC (the service's format shows where the mode would)
-    assert!(matches!(t.app.screen, Screen::Compose(c) if c.case == 1), "{:?}", t.app.screen);
+    assert!(
+        matches!(t.app.screen, Screen::Compose(c) if c.case == 1),
+        "{:?}",
+        t.app.screen
+    );
 }
 
 /// TEXT-10 (Daria, an alpha tester): # goes round T9, abc, ABC, 123 and back to T9 on a message, the hint bar
@@ -298,7 +331,12 @@ fn hash_cycles_t9_and_multitap() {
     t.tap(Key::Hash);
     assert!(!t.app.set.predictive && t.app.text.is_empty());
     let d = t.s.draft();
-    assert_eq!(d.text.len(), 4, "the word kept: {:?}", core::str::from_utf8(d.text.as_bytes()));
+    assert_eq!(
+        d.text.len(),
+        4,
+        "the word kept: {:?}",
+        core::str::from_utf8(d.text.as_bytes())
+    );
 }
 
 /// APRS-39: GWALL, the graffiti wall (suggested by Daria, an alpha tester): a service, its format shown.
@@ -358,7 +396,11 @@ fn delete_one() {
     let n = t.s.messages();
     t.app.inbox = 1;
     t.hold(Key::Menu); // the first row: VE3KPW-9, unread
-    assert!(matches!(t.screen(), Screen::Options(o) if o.of == crate::screens::opts::Of::Msg), "{}", t.name());
+    assert!(
+        matches!(t.screen(), Screen::Options(o) if o.of == crate::screens::opts::Of::Msg),
+        "{}",
+        t.name()
+    );
     t.shows("Delete message");
     t.tap(Key::Menu);
     assert_eq!(t.s.messages(), n, "asks first");
@@ -371,11 +413,18 @@ fn delete_one() {
     t.hides("On my way");
     // The last row, open: deleted, and the cursor on the new last one (DEC-22: the sample's three pages among them,
     // the oldest page now last).
-    t.app.screen = Screen::Msgs(Msgs { cur: crate::screens::lists::Cursor { sel: n + 1, top: 0 }, open: true });
+    t.app.screen = Screen::Msgs(Msgs {
+        cur: crate::screens::lists::Cursor { sel: n + 1, top: 0 },
+        open: true,
+    });
     t.hold(Key::Menu); // a failed one of ours: Send again, then Delete message
     t.taps(&[Key::Down, Key::Menu, Key::Menu]);
     assert_eq!(t.toast(), "Message deleted / VE3JLH");
-    assert!(matches!(t.screen(), Screen::Msgs(m) if m.cur.sel == n && !m.open), "{}", t.name());
+    assert!(
+        matches!(t.screen(), Screen::Msgs(m) if m.cur.sel == n && !m.open),
+        "{}",
+        t.name()
+    );
 }
 
 /// APRS-6.4: a message to everyone shows above the stored messages (its addressee as the tag, unread dot); OK opens
@@ -384,7 +433,13 @@ fn delete_one() {
 #[test]
 fn notices_above_the_inbox() {
     let mut t = T::new();
-    t.s.add_notice(crate::data::Notice { from: Buf::from(b"VE7GPL-7"), to: Buf::from(b"CQ"), text: Buf::from(b"anyone on?"), ago_s: 60, unread: true });
+    t.s.add_notice(crate::data::Notice {
+        from: Buf::from(b"VE7GPL-7"),
+        to: Buf::from(b"CQ"),
+        text: Buf::from(b"anyone on?"),
+        ago_s: 60,
+        unread: true,
+    });
     t.app.inbox = 1;
     t.open(Dest::AprsMessages);
     t.shows("anyone on?");
@@ -392,11 +447,19 @@ fn notices_above_the_inbox() {
     assert_eq!(sel(&t), 0);
     // Hold MENU on it: the messages' general options (nothing to stop, resend or delete)
     t.hold(Key::Menu);
-    assert!(matches!(t.screen(), Screen::Options(o) if o.of == crate::screens::opts::Of::Messages), "{}", t.name());
+    assert!(
+        matches!(t.screen(), Screen::Options(o) if o.of == crate::screens::opts::Of::Messages),
+        "{}",
+        t.name()
+    );
     t.tap(Key::Exit);
     // OK opens it, read; the envelope keeps its count (a notice isn't in it)
     t.tap(Key::Menu);
-    assert!(matches!(t.screen(), Screen::Msgs(m) if m.open), "{}", t.name());
+    assert!(
+        matches!(t.screen(), Screen::Msgs(m) if m.open),
+        "{}",
+        t.name()
+    );
     t.draw();
     t.shows("To CQ");
     t.shows("anyone on?");
@@ -412,7 +475,11 @@ fn notices_above_the_inbox() {
     t.tap(Key::Down);
     assert_eq!(sel(&t), 1);
     t.hold(Key::Menu);
-    assert!(matches!(t.screen(), Screen::Options(o) if o.of == crate::screens::opts::Of::Msg), "{}", t.name());
+    assert!(
+        matches!(t.screen(), Screen::Options(o) if o.of == crate::screens::opts::Of::Msg),
+        "{}",
+        t.name()
+    );
     t.taps(&[Key::Menu, Key::Menu]); // Delete message, asked first
     assert_eq!(t.toast(), "Message deleted / VE3KPW-9");
     assert_eq!(t.s.messages(), n - 1);

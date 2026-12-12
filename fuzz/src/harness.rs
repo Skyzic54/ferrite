@@ -18,7 +18,9 @@ use ufx25::{decode, rs::Rs, MODES};
 /// Input: one byte for the destination's length (low 3 bits, 0 to 7), the destination, then the information field.
 /// Every packet type is reached through the type byte; third-party packets are parsed again, a few levels deep.
 pub fn aprs_parse(data: &[u8]) {
-    let Some((&n, rest)) = data.split_first() else { return };
+    let Some((&n, rest)) = data.split_first() else {
+        return;
+    };
     let n = ((n & 7) as usize).min(rest.len());
     let (mut dest, mut info) = rest.split_at(n);
     let mut sink = String::new();
@@ -26,7 +28,9 @@ pub fn aprs_parse(data: &[u8]) {
         let Ok(p) = parse(dest, info) else { return };
         let _ = write!(sink, "{p:?}");
         match p {
-            Packet::Position { comment, .. } | Packet::Object { comment, .. } | Packet::Item { comment, .. } => {
+            Packet::Position { comment, .. }
+            | Packet::Object { comment, .. }
+            | Packet::Item { comment, .. } => {
                 let v: Vec<u8> = comment.bytes().collect();
                 assert_eq!(v.len(), comment.len());
                 assert_eq!(v.is_empty(), comment.is_empty());
@@ -117,7 +121,9 @@ pub fn kiss(data: &[u8]) {
 /// any bytes, any of the eleven codes, any tag error count. Input: one byte picking the code, then the block (padded
 /// or cut to the code's length).
 pub fn fx25_block(data: &[u8]) {
-    let Some((&sel, rest)) = data.split_first() else { return };
+    let Some((&sel, rest)) = data.split_first() else {
+        return;
+    };
     let mode = MODES[sel as usize % MODES.len()];
     let n = mode.n as usize;
     let mut block = [0u8; 255];
@@ -134,14 +140,20 @@ pub fn fx25_block(data: &[u8]) {
     let mut c = block;
     if rs.decode(&mut c[..n], mode.k as usize).is_ok() {
         let mut again = c;
-        assert_eq!(rs.decode(&mut again[..n], mode.k as usize).ok(), Some(0), "a corrected block has no errors left");
+        assert_eq!(
+            rs.decode(&mut again[..n], mode.k as usize).ok(),
+            Some(0),
+            "a corrected block has no errors left"
+        );
     }
 }
 
 /// The FX.25 receiver bit by bit (tag hunter, collector, correction, deframing): each input byte gives 8 bits, least
 /// significant first. The first byte sets the tag errors accepted (0 to 15).
 pub fn fx25_bits(data: &[u8]) {
-    let Some((&t, rest)) = data.split_first() else { return };
+    let Some((&t, rest)) = data.split_first() else {
+        return;
+    };
     let mut rx = Receiver::with_tag_errors(t & 15);
     for &byte in rest {
         for i in 0..8 {
@@ -158,7 +170,9 @@ pub fn fx25_bits(data: &[u8]) {
 /// The HDLC deframer (flags, bit stuffing, FCS, frame length) bit by bit, plain and with soft-decision repair. Each
 /// input byte gives one bit (bit 0) and a confidence (the other 7 bits); the first byte sets the repair depth.
 pub fn hdlc_bits(data: &[u8]) {
-    let Some((&k, rest)) = data.split_first() else { return };
+    let Some((&k, rest)) = data.split_first() else {
+        return;
+    };
     let mut plain = Deframer::new();
     let mut soft = Deframer::new();
     soft.set_repair(k & 7);
@@ -181,7 +195,12 @@ pub fn hdlc_bits(data: &[u8]) {
 /// slicers, repair, FX.25), on any audio: input bytes are little-endian 16-bit samples, fed in blocks. FX.25 blocks
 /// it hands over are corrected as the APRS task does.
 pub fn afsk_audio(data: &[u8]) {
-    let samples: Vec<i16> = data.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect();
+    let samples: Vec<i16> = data
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| i16::from_le_bytes(*c))
+        .collect();
     let mut d = ferrite_core::decoders::Decoder::afsk();
     for block in samples.chunks(96) {
         d.push(block, |f| match f {
@@ -242,7 +261,9 @@ pub fn acars(data: &[u8]) {
     live.tick(now + 60);
     assert!(live.len() as usize <= ferrite_app::acars::KEEP);
     for i in 0..live.len() {
-        let (m, n) = live.get(i, &mut text).expect("every message counted is there");
+        let (m, n) = live
+            .get(i, &mut text)
+            .expect("every message counted is there");
         assert!(n <= JOIN_MAX && m.blocks >= 1);
         let _ = (m.airline(), m.flight(), m.reg());
     }
@@ -269,7 +290,9 @@ impl AcarsUi {
         let set = Box::into_raw(Box::new(ferrite_app::settings::Settings::DEFAULT));
         let alert = Box::into_raw(Box::new(ferrite_app::screens::alert::AlertInfo::NONE));
         // SAFETY: both live until Drop, after the App that borrows them is gone
-        let app = Box::new(ferrite_app::App::new(unsafe { &mut *set }, unsafe { &mut *alert }));
+        let app = Box::new(ferrite_app::App::new(unsafe { &mut *set }, unsafe {
+            &mut *alert
+        }));
         let mut u = AcarsUi {
             app: Some(app),
             s: ferrite_app::sample::Sample::new(),
@@ -286,7 +309,10 @@ impl AcarsUi {
         if !samples {
             u.log().clear();
         }
-        u.app.as_deref_mut().unwrap().open(ferrite_app::screens::nav::Dest::Acars);
+        u.app
+            .as_deref_mut()
+            .unwrap()
+            .open(ferrite_app::screens::nav::Dest::Acars);
         u.wait(200);
         u
     }
@@ -308,14 +334,20 @@ impl AcarsUi {
         let step = (ms / 20).max(100);
         while self.t != end {
             self.t = self.t.wrapping_add(step.min(end.wrapping_sub(self.t)));
-            self.app.as_deref_mut().unwrap().tick(self.t, &self.live, &self.s);
+            self.app
+                .as_deref_mut()
+                .unwrap()
+                .tick(self.t, &self.live, &self.s);
             self.app.as_deref_mut().unwrap().acars_tick(&self.s);
         }
     }
 
     /// A key pressed and held `ms` (repeats past the hold time).
     pub fn key(&mut self, k: ferrite_core::keys::Key, ms: u32) {
-        self.app.as_deref_mut().unwrap().key_down(k, self.t, &self.s);
+        self.app
+            .as_deref_mut()
+            .unwrap()
+            .key_down(k, self.t, &self.s);
         self.wait(ms.max(50));
         self.app.as_deref_mut().unwrap().key_up(k, self.t, &self.s);
         self.wait(50);
@@ -330,13 +362,26 @@ impl AcarsUi {
     pub fn render(&mut self) {
         use ferrite_app::Screen;
         if !matches!(self.app.as_deref_mut().unwrap().screen(), Screen::Acars(_)) {
-            self.app.as_deref_mut().unwrap().open(ferrite_app::screens::nav::Dest::Acars);
+            self.app
+                .as_deref_mut()
+                .unwrap()
+                .open(ferrite_app::screens::nav::Dest::Acars);
             self.wait(50);
         }
-        self.app.as_deref_mut().unwrap().render(&mut self.fb, &self.live, &self.dev, &self.s);
+        self.app
+            .as_deref_mut()
+            .unwrap()
+            .render(&mut self.fb, &self.live, &self.dev, &self.s);
         let mut l = ferrite_app::term::cmd::Line::new();
         for i in 0..512 {
-            if !ferrite_app::uistate::line(self.app.as_deref().unwrap(), &self.s, &self.dev, &self.live, i, &mut l) {
+            if !ferrite_app::uistate::line(
+                self.app.as_deref().unwrap(),
+                &self.s,
+                &self.dev,
+                &self.live,
+                i,
+                &mut l,
+            ) {
                 break;
             }
         }
@@ -375,7 +420,18 @@ impl Drop for AcarsUi {
 /// The keys the ACARS screen takes, and a few it doesn't.
 const ACARS_KEYS: [ferrite_core::keys::Key; 10] = {
     use ferrite_core::keys::Key::*;
-    [Up, Down, Left, Right, Menu, Exit, Star, Hash, Digit(5), Slot]
+    [
+        Up,
+        Down,
+        Left,
+        Right,
+        Menu,
+        Exit,
+        Star,
+        Hash,
+        Digit(5),
+        Slot,
+    ]
 };
 
 /// ACARS-4, ACARS-7: the screen with anything heard while it's open. Input: a byte of flags (the sample traffic, *,
@@ -386,7 +442,9 @@ const ACARS_KEYS: [ferrite_core::keys::Key; 10] = {
 pub fn acars_screen(data: &[u8]) {
     use ferrite_core::acars::{encode, Fields};
     use ferrite_core::msg::ModeLive;
-    let Some((&flags, mut d)) = data.split_first() else { return };
+    let Some((&flags, mut d)) = data.split_first() else {
+        return;
+    };
     let mut u = AcarsUi::new(flags & 1 != 0, flags & 2 != 0);
     if flags & 4 != 0 {
         u.dev.clock_min = Some(19 * 60 + 6);
@@ -432,7 +490,14 @@ pub fn acars_screen(data: &[u8]) {
                 let n = encode(&f, &mut b);
                 u.heard(&b[..n.saturating_sub(1)]);
             }
-            2 => u.key(ACARS_KEYS[arg as usize % ACARS_KEYS.len()], if arg >= 0xC0 { (arg as u32 - 0xC0) * 40 } else { 50 }),
+            2 => u.key(
+                ACARS_KEYS[arg as usize % ACARS_KEYS.len()],
+                if arg >= 0xC0 {
+                    (arg as u32 - 0xC0) * 40
+                } else {
+                    50
+                },
+            ),
             3 => u.knob(arg as i8),
             4 => u.wait(match arg >> 6 {
                 0 => arg as u32 * 100,
@@ -444,14 +509,23 @@ pub fn acars_screen(data: &[u8]) {
             6 => {
                 u.live.mode = match arg % 3 {
                     0 => ModeLive::Off,
-                    k => ModeLive::Acars { freq: u.app.as_deref_mut().unwrap().acars_freq(), rssi: -(arg as i16), open: k == 2 },
+                    k => ModeLive::Acars {
+                        freq: u.app.as_deref_mut().unwrap().acars_freq(),
+                        rssi: -(arg as i16),
+                        open: k == 2,
+                    },
                 }
             }
             7 if arg == 0x5A => u.log().clear(),
             8 => u.dev.clock_min = (arg & 1 != 0).then_some(arg as u16 * 7 % 1440),
             9 => {
                 let now = u.t / 1000;
-                let _ = ferrite_app::acars::sample::feed(u.log(), arg as usize % 12, ferrite_app::acars::FREQS[arg as usize % ferrite_app::acars::FREQS.len()], now);
+                let _ = ferrite_app::acars::sample::feed(
+                    u.log(),
+                    arg as usize % 12,
+                    ferrite_app::acars::FREQS[arg as usize % ferrite_app::acars::FREQS.len()],
+                    now,
+                );
             }
             _ => {}
         }
@@ -466,22 +540,35 @@ pub fn acars_screen(data: &[u8]) {
 /// frame fits the DSP task's queue slot ([`ferrite_core::acarsrx::FRAME_MAX`]) and parses. Returns the frames.
 pub fn acars_audio(data: &[u8]) -> usize {
     use ferrite_core::acarsrx::{Demod, FRAME_MAX};
-    let Some((&cfg, rest)) = data.split_first() else { return 0 };
+    let Some((&cfg, rest)) = data.split_first() else {
+        return 0;
+    };
     let rate = [24_000, 12_000, 16_000, 48_000][(cfg & 3) as usize];
     let block = 1 + (cfg >> 2) as usize * 16;
-    let x: Vec<i16> = rest.as_chunks::<2>().0.iter().map(|&c| i16::from_le_bytes(c)).collect();
+    let x: Vec<i16> = rest
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&c| i16::from_le_bytes(c))
+        .collect();
     let mut dm = Demod::new(rate);
     let mut frames: Vec<Vec<u8>> = Vec::new();
     let mut got = |f: &[u8]| {
         assert!(f.len() <= FRAME_MAX, "a frame of {} bytes", f.len());
-        assert!(ferrite_core::acars::parse(f).is_ok(), "a frame that doesn't parse: {f:02x?}");
+        assert!(
+            ferrite_core::acars::parse(f).is_ok(),
+            "a frame that doesn't parse: {f:02x?}"
+        );
         frames.push(f.to_vec());
     };
     for b in x.chunks(block) {
         dm.feed(b, &mut got);
     }
     // quiet after: a held copy goes out within HOLD_BITS
-    dm.feed(&vec![0; (ferrite_core::acarsrx::HOLD_BITS as usize + 8) * rate as usize / 2400], &mut got);
+    dm.feed(
+        &vec![0; (ferrite_core::acarsrx::HOLD_BITS as usize + 8) * rate as usize / 2400],
+        &mut got,
+    );
     if frames.is_empty() {
         return 0;
     }

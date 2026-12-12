@@ -198,105 +198,798 @@ static UI_12_BITS: [u8; 3050] = [
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static UI_12_GLYPHS: [Glyph4; 99] = [
-    Glyph4 { off: 0, w: 0, h: 0, x: 0, y: 0, adv: 7 }, // ' '
-    Glyph4 { off: 0, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '!'
-    Glyph4 { off: 32, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '"'
-    Glyph4 { off: 64, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '#'
-    Glyph4 { off: 96, w: 7, h: 13, x: 0, y: -11, adv: 7 }, // '$'
-    Glyph4 { off: 142, w: 8, h: 9, x: 0, y: -9, adv: 7 }, // '%'
-    Glyph4 { off: 178, w: 8, h: 9, x: 0, y: -9, adv: 7 }, // '&'
-    Glyph4 { off: 214, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // "'"
-    Glyph4 { off: 246, w: 7, h: 13, x: 0, y: -11, adv: 7 }, // '('
-    Glyph4 { off: 292, w: 7, h: 13, x: 0, y: -11, adv: 7 }, // ')'
-    Glyph4 { off: 338, w: 7, h: 8, x: 0, y: -8, adv: 7 }, // '*'
-    Glyph4 { off: 366, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // '+'
-    Glyph4 { off: 391, w: 7, h: 4, x: 0, y: -2, adv: 7 }, // ','
-    Glyph4 { off: 405, w: 7, h: 5, x: 0, y: -5, adv: 7 }, // '-'
-    Glyph4 { off: 423, w: 7, h: 2, x: 0, y: -2, adv: 7 }, // '.'
-    Glyph4 { off: 430, w: 7, h: 12, x: 0, y: -11, adv: 7 }, // '/'
-    Glyph4 { off: 472, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '0'
-    Glyph4 { off: 504, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '1'
-    Glyph4 { off: 536, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '2'
-    Glyph4 { off: 568, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '3'
-    Glyph4 { off: 600, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '4'
-    Glyph4 { off: 632, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '5'
-    Glyph4 { off: 664, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '6'
-    Glyph4 { off: 696, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '7'
-    Glyph4 { off: 728, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '8'
-    Glyph4 { off: 760, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '9'
-    Glyph4 { off: 792, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // ':'
-    Glyph4 { off: 817, w: 7, h: 9, x: 0, y: -7, adv: 7 }, // ';'
-    Glyph4 { off: 849, w: 7, h: 8, x: 0, y: -8, adv: 7 }, // '<'
-    Glyph4 { off: 877, w: 7, h: 6, x: 0, y: -6, adv: 7 }, // '='
-    Glyph4 { off: 898, w: 7, h: 8, x: 0, y: -8, adv: 7 }, // '>'
-    Glyph4 { off: 926, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '?'
-    Glyph4 { off: 958, w: 7, h: 11, x: 0, y: -9, adv: 7 }, // '@'
-    Glyph4 { off: 997, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'A'
-    Glyph4 { off: 1029, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'B'
-    Glyph4 { off: 1061, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'C'
-    Glyph4 { off: 1093, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'D'
-    Glyph4 { off: 1125, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'E'
-    Glyph4 { off: 1157, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'F'
-    Glyph4 { off: 1189, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'G'
-    Glyph4 { off: 1221, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'H'
-    Glyph4 { off: 1253, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'I'
-    Glyph4 { off: 1285, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'J'
-    Glyph4 { off: 1317, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'K'
-    Glyph4 { off: 1349, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'L'
-    Glyph4 { off: 1381, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'M'
-    Glyph4 { off: 1413, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'N'
-    Glyph4 { off: 1445, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'O'
-    Glyph4 { off: 1477, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'P'
-    Glyph4 { off: 1509, w: 7, h: 11, x: 0, y: -9, adv: 7 }, // 'Q'
-    Glyph4 { off: 1548, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'R'
-    Glyph4 { off: 1580, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'S'
-    Glyph4 { off: 1612, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'T'
-    Glyph4 { off: 1644, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'U'
-    Glyph4 { off: 1676, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'V'
-    Glyph4 { off: 1708, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'W'
-    Glyph4 { off: 1740, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'X'
-    Glyph4 { off: 1772, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'Y'
-    Glyph4 { off: 1804, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'Z'
-    Glyph4 { off: 1836, w: 7, h: 12, x: 0, y: -11, adv: 7 }, // '['
-    Glyph4 { off: 1878, w: 7, h: 12, x: 0, y: -11, adv: 7 }, // '\\'
-    Glyph4 { off: 1920, w: 7, h: 12, x: 0, y: -11, adv: 7 }, // ']'
-    Glyph4 { off: 1962, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '^'
-    Glyph4 { off: 1994, w: 7, h: 1, x: 0, y: 0, adv: 7 }, // '_'
-    Glyph4 { off: 1998, w: 7, h: 10, x: 0, y: -10, adv: 7 }, // '`'
-    Glyph4 { off: 2033, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'a'
-    Glyph4 { off: 2058, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'b'
-    Glyph4 { off: 2090, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'c'
-    Glyph4 { off: 2115, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'd'
-    Glyph4 { off: 2147, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'e'
-    Glyph4 { off: 2172, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'f'
-    Glyph4 { off: 2204, w: 7, h: 9, x: 0, y: -7, adv: 7 }, // 'g'
-    Glyph4 { off: 2236, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'h'
-    Glyph4 { off: 2268, w: 7, h: 10, x: 0, y: -10, adv: 7 }, // 'i'
-    Glyph4 { off: 2303, w: 7, h: 12, x: 0, y: -10, adv: 7 }, // 'j'
-    Glyph4 { off: 2345, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'k'
-    Glyph4 { off: 2377, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'l'
-    Glyph4 { off: 2409, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'm'
-    Glyph4 { off: 2434, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'n'
-    Glyph4 { off: 2459, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'o'
-    Glyph4 { off: 2484, w: 7, h: 9, x: 0, y: -7, adv: 7 }, // 'p'
-    Glyph4 { off: 2516, w: 7, h: 9, x: 0, y: -7, adv: 7 }, // 'q'
-    Glyph4 { off: 2548, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'r'
-    Glyph4 { off: 2573, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 's'
-    Glyph4 { off: 2598, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 't'
-    Glyph4 { off: 2630, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'u'
-    Glyph4 { off: 2655, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'v'
-    Glyph4 { off: 2680, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'w'
-    Glyph4 { off: 2705, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'x'
-    Glyph4 { off: 2730, w: 7, h: 9, x: 0, y: -7, adv: 7 }, // 'y'
-    Glyph4 { off: 2762, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'z'
-    Glyph4 { off: 2787, w: 7, h: 12, x: 0, y: -11, adv: 7 }, // '{'
-    Glyph4 { off: 2829, w: 7, h: 12, x: 0, y: -11, adv: 7 }, // '|'
-    Glyph4 { off: 2871, w: 7, h: 12, x: 0, y: -11, adv: 7 }, // '}'
-    Glyph4 { off: 2913, w: 7, h: 6, x: 0, y: -6, adv: 7 }, // '~'
-    Glyph4 { off: 2934, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '°'
-    Glyph4 { off: 2966, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // '±'
-    Glyph4 { off: 2991, w: 7, h: 5, x: 0, y: -5, adv: 7 }, // '·'
-    Glyph4 { off: 3009, w: 9, h: 9, x: -1, y: -9, adv: 7 }, // '★'
+    Glyph4 {
+        off: 0,
+        w: 0,
+        h: 0,
+        x: 0,
+        y: 0,
+        adv: 7,
+    }, // ' '
+    Glyph4 {
+        off: 0,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '!'
+    Glyph4 {
+        off: 32,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '"'
+    Glyph4 {
+        off: 64,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '#'
+    Glyph4 {
+        off: 96,
+        w: 7,
+        h: 13,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '$'
+    Glyph4 {
+        off: 142,
+        w: 8,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '%'
+    Glyph4 {
+        off: 178,
+        w: 8,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '&'
+    Glyph4 {
+        off: 214,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // "'"
+    Glyph4 {
+        off: 246,
+        w: 7,
+        h: 13,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '('
+    Glyph4 {
+        off: 292,
+        w: 7,
+        h: 13,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // ')'
+    Glyph4 {
+        off: 338,
+        w: 7,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 7,
+    }, // '*'
+    Glyph4 {
+        off: 366,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // '+'
+    Glyph4 {
+        off: 391,
+        w: 7,
+        h: 4,
+        x: 0,
+        y: -2,
+        adv: 7,
+    }, // ','
+    Glyph4 {
+        off: 405,
+        w: 7,
+        h: 5,
+        x: 0,
+        y: -5,
+        adv: 7,
+    }, // '-'
+    Glyph4 {
+        off: 423,
+        w: 7,
+        h: 2,
+        x: 0,
+        y: -2,
+        adv: 7,
+    }, // '.'
+    Glyph4 {
+        off: 430,
+        w: 7,
+        h: 12,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '/'
+    Glyph4 {
+        off: 472,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '0'
+    Glyph4 {
+        off: 504,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '1'
+    Glyph4 {
+        off: 536,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '2'
+    Glyph4 {
+        off: 568,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '3'
+    Glyph4 {
+        off: 600,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '4'
+    Glyph4 {
+        off: 632,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '5'
+    Glyph4 {
+        off: 664,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '6'
+    Glyph4 {
+        off: 696,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '7'
+    Glyph4 {
+        off: 728,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '8'
+    Glyph4 {
+        off: 760,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '9'
+    Glyph4 {
+        off: 792,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // ':'
+    Glyph4 {
+        off: 817,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // ';'
+    Glyph4 {
+        off: 849,
+        w: 7,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 7,
+    }, // '<'
+    Glyph4 {
+        off: 877,
+        w: 7,
+        h: 6,
+        x: 0,
+        y: -6,
+        adv: 7,
+    }, // '='
+    Glyph4 {
+        off: 898,
+        w: 7,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 7,
+    }, // '>'
+    Glyph4 {
+        off: 926,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '?'
+    Glyph4 {
+        off: 958,
+        w: 7,
+        h: 11,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '@'
+    Glyph4 {
+        off: 997,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'A'
+    Glyph4 {
+        off: 1029,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'B'
+    Glyph4 {
+        off: 1061,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'C'
+    Glyph4 {
+        off: 1093,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'D'
+    Glyph4 {
+        off: 1125,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'E'
+    Glyph4 {
+        off: 1157,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'F'
+    Glyph4 {
+        off: 1189,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'G'
+    Glyph4 {
+        off: 1221,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'H'
+    Glyph4 {
+        off: 1253,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'I'
+    Glyph4 {
+        off: 1285,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'J'
+    Glyph4 {
+        off: 1317,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'K'
+    Glyph4 {
+        off: 1349,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'L'
+    Glyph4 {
+        off: 1381,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'M'
+    Glyph4 {
+        off: 1413,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'N'
+    Glyph4 {
+        off: 1445,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'O'
+    Glyph4 {
+        off: 1477,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'P'
+    Glyph4 {
+        off: 1509,
+        w: 7,
+        h: 11,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'Q'
+    Glyph4 {
+        off: 1548,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'R'
+    Glyph4 {
+        off: 1580,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'S'
+    Glyph4 {
+        off: 1612,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'T'
+    Glyph4 {
+        off: 1644,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'U'
+    Glyph4 {
+        off: 1676,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'V'
+    Glyph4 {
+        off: 1708,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'W'
+    Glyph4 {
+        off: 1740,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'X'
+    Glyph4 {
+        off: 1772,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'Y'
+    Glyph4 {
+        off: 1804,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'Z'
+    Glyph4 {
+        off: 1836,
+        w: 7,
+        h: 12,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '['
+    Glyph4 {
+        off: 1878,
+        w: 7,
+        h: 12,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '\\'
+    Glyph4 {
+        off: 1920,
+        w: 7,
+        h: 12,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // ']'
+    Glyph4 {
+        off: 1962,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '^'
+    Glyph4 {
+        off: 1994,
+        w: 7,
+        h: 1,
+        x: 0,
+        y: 0,
+        adv: 7,
+    }, // '_'
+    Glyph4 {
+        off: 1998,
+        w: 7,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 7,
+    }, // '`'
+    Glyph4 {
+        off: 2033,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'a'
+    Glyph4 {
+        off: 2058,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'b'
+    Glyph4 {
+        off: 2090,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'c'
+    Glyph4 {
+        off: 2115,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'd'
+    Glyph4 {
+        off: 2147,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'e'
+    Glyph4 {
+        off: 2172,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'f'
+    Glyph4 {
+        off: 2204,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'g'
+    Glyph4 {
+        off: 2236,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'h'
+    Glyph4 {
+        off: 2268,
+        w: 7,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 7,
+    }, // 'i'
+    Glyph4 {
+        off: 2303,
+        w: 7,
+        h: 12,
+        x: 0,
+        y: -10,
+        adv: 7,
+    }, // 'j'
+    Glyph4 {
+        off: 2345,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'k'
+    Glyph4 {
+        off: 2377,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'l'
+    Glyph4 {
+        off: 2409,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'm'
+    Glyph4 {
+        off: 2434,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'n'
+    Glyph4 {
+        off: 2459,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'o'
+    Glyph4 {
+        off: 2484,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'p'
+    Glyph4 {
+        off: 2516,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'q'
+    Glyph4 {
+        off: 2548,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'r'
+    Glyph4 {
+        off: 2573,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 's'
+    Glyph4 {
+        off: 2598,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 't'
+    Glyph4 {
+        off: 2630,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'u'
+    Glyph4 {
+        off: 2655,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'v'
+    Glyph4 {
+        off: 2680,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'w'
+    Glyph4 {
+        off: 2705,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'x'
+    Glyph4 {
+        off: 2730,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'y'
+    Glyph4 {
+        off: 2762,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'z'
+    Glyph4 {
+        off: 2787,
+        w: 7,
+        h: 12,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '{'
+    Glyph4 {
+        off: 2829,
+        w: 7,
+        h: 12,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '|'
+    Glyph4 {
+        off: 2871,
+        w: 7,
+        h: 12,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '}'
+    Glyph4 {
+        off: 2913,
+        w: 7,
+        h: 6,
+        x: 0,
+        y: -6,
+        adv: 7,
+    }, // '~'
+    Glyph4 {
+        off: 2934,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '°'
+    Glyph4 {
+        off: 2966,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // '±'
+    Glyph4 {
+        off: 2991,
+        w: 7,
+        h: 5,
+        x: 0,
+        y: -5,
+        adv: 7,
+    }, // '·'
+    Glyph4 {
+        off: 3009,
+        w: 9,
+        h: 9,
+        x: -1,
+        y: -9,
+        adv: 7,
+    }, // '★'
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static UI_12_CODES: [u16; 99] = [
@@ -308,7 +1001,14 @@ static UI_12_CODES: [u16; 99] = [
     0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x7B, 0x7C, 0x7D, 0x7E, 0xB0,
     0xB1, 0xB7, 0x2605,
 ];
-pub static UI_12: Font4 = Font4 { line_h: 17, ascent: 13, rle: false, codes: &UI_12_CODES, glyphs: &UI_12_GLYPHS, bits: &UI_12_BITS };
+pub static UI_12: Font4 = Font4 {
+    line_h: 17,
+    ascent: 13,
+    rle: false,
+    codes: &UI_12_CODES,
+    glyphs: &UI_12_GLYPHS,
+    bits: &UI_12_BITS,
+};
 
 // ui_12b: JetBrainsMono-Bold.ttf, 12 px, 99 characters
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
@@ -511,105 +1211,798 @@ static UI_12B_BITS: [u8; 3113] = [
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static UI_12B_GLYPHS: [Glyph4; 99] = [
-    Glyph4 { off: 0, w: 0, h: 0, x: 0, y: 0, adv: 7 }, // ' '
-    Glyph4 { off: 0, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '!'
-    Glyph4 { off: 32, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '"'
-    Glyph4 { off: 64, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '#'
-    Glyph4 { off: 96, w: 7, h: 13, x: 0, y: -11, adv: 7 }, // '$'
-    Glyph4 { off: 142, w: 8, h: 9, x: 0, y: -9, adv: 7 }, // '%'
-    Glyph4 { off: 178, w: 8, h: 9, x: 0, y: -9, adv: 7 }, // '&'
-    Glyph4 { off: 214, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // "'"
-    Glyph4 { off: 246, w: 7, h: 13, x: 0, y: -11, adv: 7 }, // '('
-    Glyph4 { off: 292, w: 7, h: 13, x: 0, y: -11, adv: 7 }, // ')'
-    Glyph4 { off: 338, w: 7, h: 8, x: 0, y: -8, adv: 7 }, // '*'
-    Glyph4 { off: 366, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // '+'
-    Glyph4 { off: 391, w: 7, h: 4, x: 0, y: -2, adv: 7 }, // ','
-    Glyph4 { off: 405, w: 7, h: 6, x: 0, y: -6, adv: 7 }, // '-'
-    Glyph4 { off: 426, w: 7, h: 3, x: 0, y: -3, adv: 7 }, // '.'
-    Glyph4 { off: 437, w: 7, h: 12, x: 0, y: -11, adv: 7 }, // '/'
-    Glyph4 { off: 479, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '0'
-    Glyph4 { off: 511, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '1'
-    Glyph4 { off: 543, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '2'
-    Glyph4 { off: 575, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '3'
-    Glyph4 { off: 607, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '4'
-    Glyph4 { off: 639, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '5'
-    Glyph4 { off: 671, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '6'
-    Glyph4 { off: 703, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '7'
-    Glyph4 { off: 735, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '8'
-    Glyph4 { off: 767, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '9'
-    Glyph4 { off: 799, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // ':'
-    Glyph4 { off: 824, w: 7, h: 9, x: 0, y: -7, adv: 7 }, // ';'
-    Glyph4 { off: 856, w: 7, h: 8, x: 0, y: -8, adv: 7 }, // '<'
-    Glyph4 { off: 884, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // '='
-    Glyph4 { off: 909, w: 7, h: 8, x: 0, y: -8, adv: 7 }, // '>'
-    Glyph4 { off: 937, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '?'
-    Glyph4 { off: 969, w: 7, h: 11, x: 0, y: -9, adv: 7 }, // '@'
-    Glyph4 { off: 1008, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'A'
-    Glyph4 { off: 1040, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'B'
-    Glyph4 { off: 1072, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'C'
-    Glyph4 { off: 1104, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'D'
-    Glyph4 { off: 1136, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'E'
-    Glyph4 { off: 1168, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'F'
-    Glyph4 { off: 1200, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'G'
-    Glyph4 { off: 1232, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'H'
-    Glyph4 { off: 1264, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'I'
-    Glyph4 { off: 1296, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'J'
-    Glyph4 { off: 1328, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'K'
-    Glyph4 { off: 1360, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'L'
-    Glyph4 { off: 1392, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'M'
-    Glyph4 { off: 1424, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'N'
-    Glyph4 { off: 1456, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'O'
-    Glyph4 { off: 1488, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'P'
-    Glyph4 { off: 1520, w: 7, h: 11, x: 0, y: -9, adv: 7 }, // 'Q'
-    Glyph4 { off: 1559, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'R'
-    Glyph4 { off: 1591, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'S'
-    Glyph4 { off: 1623, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'T'
-    Glyph4 { off: 1655, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'U'
-    Glyph4 { off: 1687, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'V'
-    Glyph4 { off: 1719, w: 8, h: 9, x: 0, y: -9, adv: 7 }, // 'W'
-    Glyph4 { off: 1755, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'X'
-    Glyph4 { off: 1787, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'Y'
-    Glyph4 { off: 1819, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'Z'
-    Glyph4 { off: 1851, w: 7, h: 13, x: 0, y: -11, adv: 7 }, // '['
-    Glyph4 { off: 1897, w: 7, h: 12, x: 0, y: -11, adv: 7 }, // '\\'
-    Glyph4 { off: 1939, w: 7, h: 13, x: 0, y: -11, adv: 7 }, // ']'
-    Glyph4 { off: 1985, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // '^'
-    Glyph4 { off: 2017, w: 7, h: 3, x: 0, y: -1, adv: 7 }, // '_'
-    Glyph4 { off: 2028, w: 7, h: 11, x: 0, y: -11, adv: 7 }, // '`'
-    Glyph4 { off: 2067, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'a'
-    Glyph4 { off: 2092, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'b'
-    Glyph4 { off: 2124, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'c'
-    Glyph4 { off: 2149, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'd'
-    Glyph4 { off: 2181, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'e'
-    Glyph4 { off: 2206, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'f'
-    Glyph4 { off: 2238, w: 7, h: 9, x: 0, y: -7, adv: 7 }, // 'g'
-    Glyph4 { off: 2270, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'h'
-    Glyph4 { off: 2302, w: 7, h: 11, x: 0, y: -11, adv: 7 }, // 'i'
-    Glyph4 { off: 2341, w: 7, h: 13, x: 0, y: -11, adv: 7 }, // 'j'
-    Glyph4 { off: 2387, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'k'
-    Glyph4 { off: 2419, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 'l'
-    Glyph4 { off: 2451, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'm'
-    Glyph4 { off: 2476, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'n'
-    Glyph4 { off: 2501, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'o'
-    Glyph4 { off: 2526, w: 7, h: 9, x: 0, y: -7, adv: 7 }, // 'p'
-    Glyph4 { off: 2558, w: 7, h: 9, x: 0, y: -7, adv: 7 }, // 'q'
-    Glyph4 { off: 2590, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'r'
-    Glyph4 { off: 2615, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 's'
-    Glyph4 { off: 2640, w: 7, h: 9, x: 0, y: -9, adv: 7 }, // 't'
-    Glyph4 { off: 2672, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'u'
-    Glyph4 { off: 2697, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'v'
-    Glyph4 { off: 2722, w: 8, h: 7, x: 0, y: -7, adv: 7 }, // 'w'
-    Glyph4 { off: 2750, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'x'
-    Glyph4 { off: 2775, w: 7, h: 9, x: 0, y: -7, adv: 7 }, // 'y'
-    Glyph4 { off: 2807, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // 'z'
-    Glyph4 { off: 2832, w: 7, h: 13, x: 0, y: -11, adv: 7 }, // '{'
-    Glyph4 { off: 2878, w: 7, h: 12, x: 0, y: -11, adv: 7 }, // '|'
-    Glyph4 { off: 2920, w: 7, h: 13, x: 0, y: -11, adv: 7 }, // '}'
-    Glyph4 { off: 2966, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // '~'
-    Glyph4 { off: 2991, w: 7, h: 10, x: 0, y: -10, adv: 7 }, // '°'
-    Glyph4 { off: 3026, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // '±'
-    Glyph4 { off: 3051, w: 7, h: 6, x: 0, y: -6, adv: 7 }, // '·'
-    Glyph4 { off: 3072, w: 9, h: 9, x: -1, y: -9, adv: 7 }, // '★'
+    Glyph4 {
+        off: 0,
+        w: 0,
+        h: 0,
+        x: 0,
+        y: 0,
+        adv: 7,
+    }, // ' '
+    Glyph4 {
+        off: 0,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '!'
+    Glyph4 {
+        off: 32,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '"'
+    Glyph4 {
+        off: 64,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '#'
+    Glyph4 {
+        off: 96,
+        w: 7,
+        h: 13,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '$'
+    Glyph4 {
+        off: 142,
+        w: 8,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '%'
+    Glyph4 {
+        off: 178,
+        w: 8,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '&'
+    Glyph4 {
+        off: 214,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // "'"
+    Glyph4 {
+        off: 246,
+        w: 7,
+        h: 13,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '('
+    Glyph4 {
+        off: 292,
+        w: 7,
+        h: 13,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // ')'
+    Glyph4 {
+        off: 338,
+        w: 7,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 7,
+    }, // '*'
+    Glyph4 {
+        off: 366,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // '+'
+    Glyph4 {
+        off: 391,
+        w: 7,
+        h: 4,
+        x: 0,
+        y: -2,
+        adv: 7,
+    }, // ','
+    Glyph4 {
+        off: 405,
+        w: 7,
+        h: 6,
+        x: 0,
+        y: -6,
+        adv: 7,
+    }, // '-'
+    Glyph4 {
+        off: 426,
+        w: 7,
+        h: 3,
+        x: 0,
+        y: -3,
+        adv: 7,
+    }, // '.'
+    Glyph4 {
+        off: 437,
+        w: 7,
+        h: 12,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '/'
+    Glyph4 {
+        off: 479,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '0'
+    Glyph4 {
+        off: 511,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '1'
+    Glyph4 {
+        off: 543,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '2'
+    Glyph4 {
+        off: 575,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '3'
+    Glyph4 {
+        off: 607,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '4'
+    Glyph4 {
+        off: 639,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '5'
+    Glyph4 {
+        off: 671,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '6'
+    Glyph4 {
+        off: 703,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '7'
+    Glyph4 {
+        off: 735,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '8'
+    Glyph4 {
+        off: 767,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '9'
+    Glyph4 {
+        off: 799,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // ':'
+    Glyph4 {
+        off: 824,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // ';'
+    Glyph4 {
+        off: 856,
+        w: 7,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 7,
+    }, // '<'
+    Glyph4 {
+        off: 884,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // '='
+    Glyph4 {
+        off: 909,
+        w: 7,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 7,
+    }, // '>'
+    Glyph4 {
+        off: 937,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '?'
+    Glyph4 {
+        off: 969,
+        w: 7,
+        h: 11,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '@'
+    Glyph4 {
+        off: 1008,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'A'
+    Glyph4 {
+        off: 1040,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'B'
+    Glyph4 {
+        off: 1072,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'C'
+    Glyph4 {
+        off: 1104,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'D'
+    Glyph4 {
+        off: 1136,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'E'
+    Glyph4 {
+        off: 1168,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'F'
+    Glyph4 {
+        off: 1200,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'G'
+    Glyph4 {
+        off: 1232,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'H'
+    Glyph4 {
+        off: 1264,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'I'
+    Glyph4 {
+        off: 1296,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'J'
+    Glyph4 {
+        off: 1328,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'K'
+    Glyph4 {
+        off: 1360,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'L'
+    Glyph4 {
+        off: 1392,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'M'
+    Glyph4 {
+        off: 1424,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'N'
+    Glyph4 {
+        off: 1456,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'O'
+    Glyph4 {
+        off: 1488,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'P'
+    Glyph4 {
+        off: 1520,
+        w: 7,
+        h: 11,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'Q'
+    Glyph4 {
+        off: 1559,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'R'
+    Glyph4 {
+        off: 1591,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'S'
+    Glyph4 {
+        off: 1623,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'T'
+    Glyph4 {
+        off: 1655,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'U'
+    Glyph4 {
+        off: 1687,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'V'
+    Glyph4 {
+        off: 1719,
+        w: 8,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'W'
+    Glyph4 {
+        off: 1755,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'X'
+    Glyph4 {
+        off: 1787,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'Y'
+    Glyph4 {
+        off: 1819,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'Z'
+    Glyph4 {
+        off: 1851,
+        w: 7,
+        h: 13,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '['
+    Glyph4 {
+        off: 1897,
+        w: 7,
+        h: 12,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '\\'
+    Glyph4 {
+        off: 1939,
+        w: 7,
+        h: 13,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // ']'
+    Glyph4 {
+        off: 1985,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // '^'
+    Glyph4 {
+        off: 2017,
+        w: 7,
+        h: 3,
+        x: 0,
+        y: -1,
+        adv: 7,
+    }, // '_'
+    Glyph4 {
+        off: 2028,
+        w: 7,
+        h: 11,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '`'
+    Glyph4 {
+        off: 2067,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'a'
+    Glyph4 {
+        off: 2092,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'b'
+    Glyph4 {
+        off: 2124,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'c'
+    Glyph4 {
+        off: 2149,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'd'
+    Glyph4 {
+        off: 2181,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'e'
+    Glyph4 {
+        off: 2206,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'f'
+    Glyph4 {
+        off: 2238,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'g'
+    Glyph4 {
+        off: 2270,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'h'
+    Glyph4 {
+        off: 2302,
+        w: 7,
+        h: 11,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // 'i'
+    Glyph4 {
+        off: 2341,
+        w: 7,
+        h: 13,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // 'j'
+    Glyph4 {
+        off: 2387,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'k'
+    Glyph4 {
+        off: 2419,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 'l'
+    Glyph4 {
+        off: 2451,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'm'
+    Glyph4 {
+        off: 2476,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'n'
+    Glyph4 {
+        off: 2501,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'o'
+    Glyph4 {
+        off: 2526,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'p'
+    Glyph4 {
+        off: 2558,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'q'
+    Glyph4 {
+        off: 2590,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'r'
+    Glyph4 {
+        off: 2615,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 's'
+    Glyph4 {
+        off: 2640,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 7,
+    }, // 't'
+    Glyph4 {
+        off: 2672,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'u'
+    Glyph4 {
+        off: 2697,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'v'
+    Glyph4 {
+        off: 2722,
+        w: 8,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'w'
+    Glyph4 {
+        off: 2750,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'x'
+    Glyph4 {
+        off: 2775,
+        w: 7,
+        h: 9,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'y'
+    Glyph4 {
+        off: 2807,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // 'z'
+    Glyph4 {
+        off: 2832,
+        w: 7,
+        h: 13,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '{'
+    Glyph4 {
+        off: 2878,
+        w: 7,
+        h: 12,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '|'
+    Glyph4 {
+        off: 2920,
+        w: 7,
+        h: 13,
+        x: 0,
+        y: -11,
+        adv: 7,
+    }, // '}'
+    Glyph4 {
+        off: 2966,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // '~'
+    Glyph4 {
+        off: 2991,
+        w: 7,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 7,
+    }, // '°'
+    Glyph4 {
+        off: 3026,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // '±'
+    Glyph4 {
+        off: 3051,
+        w: 7,
+        h: 6,
+        x: 0,
+        y: -6,
+        adv: 7,
+    }, // '·'
+    Glyph4 {
+        off: 3072,
+        w: 9,
+        h: 9,
+        x: -1,
+        y: -9,
+        adv: 7,
+    }, // '★'
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static UI_12B_CODES: [u16; 99] = [
@@ -621,7 +2014,14 @@ static UI_12B_CODES: [u16; 99] = [
     0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x7B, 0x7C, 0x7D, 0x7E, 0xB0,
     0xB1, 0xB7, 0x2605,
 ];
-pub static UI_12B: Font4 = Font4 { line_h: 17, ascent: 13, rle: false, codes: &UI_12B_CODES, glyphs: &UI_12B_GLYPHS, bits: &UI_12B_BITS };
+pub static UI_12B: Font4 = Font4 {
+    line_h: 17,
+    ascent: 13,
+    rle: false,
+    codes: &UI_12B_CODES,
+    glyphs: &UI_12B_GLYPHS,
+    bits: &UI_12B_BITS,
+};
 
 // ui_15b: JetBrainsMono-Bold.ttf, 15 px, 98 characters
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
@@ -942,104 +2342,790 @@ static UI_15B_BITS: [u8; 4994] = [
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static UI_15B_GLYPHS: [Glyph4; 98] = [
-    Glyph4 { off: 0, w: 0, h: 0, x: 0, y: 0, adv: 9 }, // ' '
-    Glyph4 { off: 0, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '!'
-    Glyph4 { off: 54, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '"'
-    Glyph4 { off: 108, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '#'
-    Glyph4 { off: 162, w: 9, h: 16, x: 0, y: -14, adv: 9 }, // '$'
-    Glyph4 { off: 234, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '%'
-    Glyph4 { off: 288, w: 10, h: 12, x: 0, y: -12, adv: 9 }, // '&'
-    Glyph4 { off: 348, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // "'"
-    Glyph4 { off: 402, w: 9, h: 15, x: 0, y: -13, adv: 9 }, // '('
-    Glyph4 { off: 470, w: 9, h: 15, x: 0, y: -13, adv: 9 }, // ')'
-    Glyph4 { off: 538, w: 9, h: 10, x: 0, y: -10, adv: 9 }, // '*'
-    Glyph4 { off: 583, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // '+'
-    Glyph4 { off: 624, w: 9, h: 5, x: 0, y: -2, adv: 9 }, // ','
-    Glyph4 { off: 647, w: 9, h: 6, x: 0, y: -6, adv: 9 }, // '-'
-    Glyph4 { off: 674, w: 9, h: 3, x: 0, y: -3, adv: 9 }, // '.'
-    Glyph4 { off: 688, w: 9, h: 15, x: 0, y: -13, adv: 9 }, // '/'
-    Glyph4 { off: 756, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '0'
-    Glyph4 { off: 810, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '1'
-    Glyph4 { off: 864, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '2'
-    Glyph4 { off: 918, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '3'
-    Glyph4 { off: 972, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '4'
-    Glyph4 { off: 1026, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '5'
-    Glyph4 { off: 1080, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '6'
-    Glyph4 { off: 1134, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '7'
-    Glyph4 { off: 1188, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '8'
-    Glyph4 { off: 1242, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '9'
-    Glyph4 { off: 1296, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // ':'
-    Glyph4 { off: 1337, w: 9, h: 12, x: 0, y: -9, adv: 9 }, // ';'
-    Glyph4 { off: 1391, w: 9, h: 10, x: 0, y: -10, adv: 9 }, // '<'
-    Glyph4 { off: 1436, w: 9, h: 8, x: 0, y: -8, adv: 9 }, // '='
-    Glyph4 { off: 1472, w: 9, h: 10, x: 0, y: -10, adv: 9 }, // '>'
-    Glyph4 { off: 1517, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '?'
-    Glyph4 { off: 1571, w: 9, h: 15, x: 0, y: -12, adv: 9 }, // '@'
-    Glyph4 { off: 1639, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'A'
-    Glyph4 { off: 1693, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'B'
-    Glyph4 { off: 1747, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'C'
-    Glyph4 { off: 1801, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'D'
-    Glyph4 { off: 1855, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'E'
-    Glyph4 { off: 1909, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'F'
-    Glyph4 { off: 1963, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'G'
-    Glyph4 { off: 2017, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'H'
-    Glyph4 { off: 2071, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'I'
-    Glyph4 { off: 2125, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'J'
-    Glyph4 { off: 2179, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'K'
-    Glyph4 { off: 2233, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'L'
-    Glyph4 { off: 2287, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'M'
-    Glyph4 { off: 2341, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'N'
-    Glyph4 { off: 2395, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'O'
-    Glyph4 { off: 2449, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'P'
-    Glyph4 { off: 2503, w: 9, h: 15, x: 0, y: -12, adv: 9 }, // 'Q'
-    Glyph4 { off: 2571, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'R'
-    Glyph4 { off: 2625, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'S'
-    Glyph4 { off: 2679, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'T'
-    Glyph4 { off: 2733, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'U'
-    Glyph4 { off: 2787, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'V'
-    Glyph4 { off: 2841, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'W'
-    Glyph4 { off: 2895, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'X'
-    Glyph4 { off: 2949, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'Y'
-    Glyph4 { off: 3003, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'Z'
-    Glyph4 { off: 3057, w: 9, h: 15, x: 0, y: -13, adv: 9 }, // '['
-    Glyph4 { off: 3125, w: 9, h: 15, x: 0, y: -13, adv: 9 }, // '\\'
-    Glyph4 { off: 3193, w: 9, h: 15, x: 0, y: -13, adv: 9 }, // ']'
-    Glyph4 { off: 3261, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '^'
-    Glyph4 { off: 3315, w: 9, h: 2, x: 0, y: 0, adv: 9 }, // '_'
-    Glyph4 { off: 3324, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '`'
-    Glyph4 { off: 3378, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // 'a'
-    Glyph4 { off: 3419, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'b'
-    Glyph4 { off: 3473, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // 'c'
-    Glyph4 { off: 3514, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'd'
-    Glyph4 { off: 3568, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // 'e'
-    Glyph4 { off: 3609, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'f'
-    Glyph4 { off: 3663, w: 9, h: 12, x: 0, y: -9, adv: 9 }, // 'g'
-    Glyph4 { off: 3717, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'h'
-    Glyph4 { off: 3771, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'i'
-    Glyph4 { off: 3825, w: 9, h: 15, x: 0, y: -12, adv: 9 }, // 'j'
-    Glyph4 { off: 3893, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'k'
-    Glyph4 { off: 3947, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 'l'
-    Glyph4 { off: 4001, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // 'm'
-    Glyph4 { off: 4042, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // 'n'
-    Glyph4 { off: 4083, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // 'o'
-    Glyph4 { off: 4124, w: 9, h: 12, x: 0, y: -9, adv: 9 }, // 'p'
-    Glyph4 { off: 4178, w: 9, h: 12, x: 0, y: -9, adv: 9 }, // 'q'
-    Glyph4 { off: 4232, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // 'r'
-    Glyph4 { off: 4273, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // 's'
-    Glyph4 { off: 4314, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // 't'
-    Glyph4 { off: 4368, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // 'u'
-    Glyph4 { off: 4409, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // 'v'
-    Glyph4 { off: 4450, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // 'w'
-    Glyph4 { off: 4491, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // 'x'
-    Glyph4 { off: 4532, w: 9, h: 12, x: 0, y: -9, adv: 9 }, // 'y'
-    Glyph4 { off: 4586, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // 'z'
-    Glyph4 { off: 4627, w: 9, h: 15, x: 0, y: -13, adv: 9 }, // '{'
-    Glyph4 { off: 4695, w: 9, h: 15, x: 0, y: -13, adv: 9 }, // '|'
-    Glyph4 { off: 4763, w: 9, h: 15, x: 0, y: -13, adv: 9 }, // '}'
-    Glyph4 { off: 4831, w: 9, h: 8, x: 0, y: -8, adv: 9 }, // '~'
-    Glyph4 { off: 4867, w: 9, h: 12, x: 0, y: -12, adv: 9 }, // '°'
-    Glyph4 { off: 4921, w: 9, h: 9, x: 0, y: -9, adv: 9 }, // '±'
-    Glyph4 { off: 4962, w: 9, h: 7, x: 0, y: -7, adv: 9 }, // '·'
+    Glyph4 {
+        off: 0,
+        w: 0,
+        h: 0,
+        x: 0,
+        y: 0,
+        adv: 9,
+    }, // ' '
+    Glyph4 {
+        off: 0,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '!'
+    Glyph4 {
+        off: 54,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '"'
+    Glyph4 {
+        off: 108,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '#'
+    Glyph4 {
+        off: 162,
+        w: 9,
+        h: 16,
+        x: 0,
+        y: -14,
+        adv: 9,
+    }, // '$'
+    Glyph4 {
+        off: 234,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '%'
+    Glyph4 {
+        off: 288,
+        w: 10,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '&'
+    Glyph4 {
+        off: 348,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // "'"
+    Glyph4 {
+        off: 402,
+        w: 9,
+        h: 15,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '('
+    Glyph4 {
+        off: 470,
+        w: 9,
+        h: 15,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // ')'
+    Glyph4 {
+        off: 538,
+        w: 9,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 9,
+    }, // '*'
+    Glyph4 {
+        off: 583,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // '+'
+    Glyph4 {
+        off: 624,
+        w: 9,
+        h: 5,
+        x: 0,
+        y: -2,
+        adv: 9,
+    }, // ','
+    Glyph4 {
+        off: 647,
+        w: 9,
+        h: 6,
+        x: 0,
+        y: -6,
+        adv: 9,
+    }, // '-'
+    Glyph4 {
+        off: 674,
+        w: 9,
+        h: 3,
+        x: 0,
+        y: -3,
+        adv: 9,
+    }, // '.'
+    Glyph4 {
+        off: 688,
+        w: 9,
+        h: 15,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '/'
+    Glyph4 {
+        off: 756,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '0'
+    Glyph4 {
+        off: 810,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '1'
+    Glyph4 {
+        off: 864,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '2'
+    Glyph4 {
+        off: 918,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '3'
+    Glyph4 {
+        off: 972,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '4'
+    Glyph4 {
+        off: 1026,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '5'
+    Glyph4 {
+        off: 1080,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '6'
+    Glyph4 {
+        off: 1134,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '7'
+    Glyph4 {
+        off: 1188,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '8'
+    Glyph4 {
+        off: 1242,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '9'
+    Glyph4 {
+        off: 1296,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // ':'
+    Glyph4 {
+        off: 1337,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // ';'
+    Glyph4 {
+        off: 1391,
+        w: 9,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 9,
+    }, // '<'
+    Glyph4 {
+        off: 1436,
+        w: 9,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 9,
+    }, // '='
+    Glyph4 {
+        off: 1472,
+        w: 9,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 9,
+    }, // '>'
+    Glyph4 {
+        off: 1517,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '?'
+    Glyph4 {
+        off: 1571,
+        w: 9,
+        h: 15,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '@'
+    Glyph4 {
+        off: 1639,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'A'
+    Glyph4 {
+        off: 1693,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'B'
+    Glyph4 {
+        off: 1747,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'C'
+    Glyph4 {
+        off: 1801,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'D'
+    Glyph4 {
+        off: 1855,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'E'
+    Glyph4 {
+        off: 1909,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'F'
+    Glyph4 {
+        off: 1963,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'G'
+    Glyph4 {
+        off: 2017,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'H'
+    Glyph4 {
+        off: 2071,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'I'
+    Glyph4 {
+        off: 2125,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'J'
+    Glyph4 {
+        off: 2179,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'K'
+    Glyph4 {
+        off: 2233,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'L'
+    Glyph4 {
+        off: 2287,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'M'
+    Glyph4 {
+        off: 2341,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'N'
+    Glyph4 {
+        off: 2395,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'O'
+    Glyph4 {
+        off: 2449,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'P'
+    Glyph4 {
+        off: 2503,
+        w: 9,
+        h: 15,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'Q'
+    Glyph4 {
+        off: 2571,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'R'
+    Glyph4 {
+        off: 2625,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'S'
+    Glyph4 {
+        off: 2679,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'T'
+    Glyph4 {
+        off: 2733,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'U'
+    Glyph4 {
+        off: 2787,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'V'
+    Glyph4 {
+        off: 2841,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'W'
+    Glyph4 {
+        off: 2895,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'X'
+    Glyph4 {
+        off: 2949,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'Y'
+    Glyph4 {
+        off: 3003,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'Z'
+    Glyph4 {
+        off: 3057,
+        w: 9,
+        h: 15,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '['
+    Glyph4 {
+        off: 3125,
+        w: 9,
+        h: 15,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '\\'
+    Glyph4 {
+        off: 3193,
+        w: 9,
+        h: 15,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // ']'
+    Glyph4 {
+        off: 3261,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '^'
+    Glyph4 {
+        off: 3315,
+        w: 9,
+        h: 2,
+        x: 0,
+        y: 0,
+        adv: 9,
+    }, // '_'
+    Glyph4 {
+        off: 3324,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '`'
+    Glyph4 {
+        off: 3378,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'a'
+    Glyph4 {
+        off: 3419,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'b'
+    Glyph4 {
+        off: 3473,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'c'
+    Glyph4 {
+        off: 3514,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'd'
+    Glyph4 {
+        off: 3568,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'e'
+    Glyph4 {
+        off: 3609,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'f'
+    Glyph4 {
+        off: 3663,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'g'
+    Glyph4 {
+        off: 3717,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'h'
+    Glyph4 {
+        off: 3771,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'i'
+    Glyph4 {
+        off: 3825,
+        w: 9,
+        h: 15,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'j'
+    Glyph4 {
+        off: 3893,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'k'
+    Glyph4 {
+        off: 3947,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 'l'
+    Glyph4 {
+        off: 4001,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'm'
+    Glyph4 {
+        off: 4042,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'n'
+    Glyph4 {
+        off: 4083,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'o'
+    Glyph4 {
+        off: 4124,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'p'
+    Glyph4 {
+        off: 4178,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'q'
+    Glyph4 {
+        off: 4232,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'r'
+    Glyph4 {
+        off: 4273,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 's'
+    Glyph4 {
+        off: 4314,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // 't'
+    Glyph4 {
+        off: 4368,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'u'
+    Glyph4 {
+        off: 4409,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'v'
+    Glyph4 {
+        off: 4450,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'w'
+    Glyph4 {
+        off: 4491,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'x'
+    Glyph4 {
+        off: 4532,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'y'
+    Glyph4 {
+        off: 4586,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // 'z'
+    Glyph4 {
+        off: 4627,
+        w: 9,
+        h: 15,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '{'
+    Glyph4 {
+        off: 4695,
+        w: 9,
+        h: 15,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '|'
+    Glyph4 {
+        off: 4763,
+        w: 9,
+        h: 15,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '}'
+    Glyph4 {
+        off: 4831,
+        w: 9,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 9,
+    }, // '~'
+    Glyph4 {
+        off: 4867,
+        w: 9,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 9,
+    }, // '°'
+    Glyph4 {
+        off: 4921,
+        w: 9,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 9,
+    }, // '±'
+    Glyph4 {
+        off: 4962,
+        w: 9,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 9,
+    }, // '·'
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static UI_15B_CODES: [u16; 98] = [
@@ -1051,7 +3137,14 @@ static UI_15B_CODES: [u16; 98] = [
     0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x7B, 0x7C, 0x7D, 0x7E, 0xB0,
     0xB1, 0xB7,
 ];
-pub static UI_15B: Font4 = Font4 { line_h: 21, ascent: 16, rle: false, codes: &UI_15B_CODES, glyphs: &UI_15B_GLYPHS, bits: &UI_15B_BITS };
+pub static UI_15B: Font4 = Font4 {
+    line_h: 21,
+    ascent: 16,
+    rle: false,
+    codes: &UI_15B_CODES,
+    glyphs: &UI_15B_GLYPHS,
+    bits: &UI_15B_BITS,
+};
 
 // ui_14: JetBrainsMono-Regular.ttf, 14 px, 99 characters
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
@@ -1303,105 +3396,798 @@ static UI_14_BITS: [u8; 3901] = [
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static UI_14_GLYPHS: [Glyph4; 99] = [
-    Glyph4 { off: 0, w: 0, h: 0, x: 0, y: 0, adv: 8 }, // ' '
-    Glyph4 { off: 0, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '!'
-    Glyph4 { off: 40, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '"'
-    Glyph4 { off: 80, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '#'
-    Glyph4 { off: 120, w: 8, h: 15, x: 0, y: -13, adv: 8 }, // '$'
-    Glyph4 { off: 180, w: 9, h: 10, x: 0, y: -10, adv: 8 }, // '%'
-    Glyph4 { off: 225, w: 9, h: 10, x: 0, y: -10, adv: 8 }, // '&'
-    Glyph4 { off: 270, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // "'"
-    Glyph4 { off: 310, w: 8, h: 14, x: 0, y: -12, adv: 8 }, // '('
-    Glyph4 { off: 366, w: 8, h: 14, x: 0, y: -12, adv: 8 }, // ')'
-    Glyph4 { off: 422, w: 8, h: 9, x: 0, y: -9, adv: 8 }, // '*'
-    Glyph4 { off: 458, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // '+'
-    Glyph4 { off: 490, w: 8, h: 4, x: 0, y: -1, adv: 8 }, // ','
-    Glyph4 { off: 506, w: 8, h: 5, x: 0, y: -5, adv: 8 }, // '-'
-    Glyph4 { off: 526, w: 8, h: 3, x: 0, y: -3, adv: 8 }, // '.'
-    Glyph4 { off: 538, w: 8, h: 14, x: 0, y: -12, adv: 8 }, // '/'
-    Glyph4 { off: 594, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '0'
-    Glyph4 { off: 634, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '1'
-    Glyph4 { off: 674, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '2'
-    Glyph4 { off: 714, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '3'
-    Glyph4 { off: 754, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '4'
-    Glyph4 { off: 794, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '5'
-    Glyph4 { off: 834, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '6'
-    Glyph4 { off: 874, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '7'
-    Glyph4 { off: 914, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '8'
-    Glyph4 { off: 954, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '9'
-    Glyph4 { off: 994, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // ':'
-    Glyph4 { off: 1026, w: 8, h: 11, x: 0, y: -8, adv: 8 }, // ';'
-    Glyph4 { off: 1070, w: 8, h: 9, x: 0, y: -9, adv: 8 }, // '<'
-    Glyph4 { off: 1106, w: 8, h: 7, x: 0, y: -7, adv: 8 }, // '='
-    Glyph4 { off: 1134, w: 8, h: 9, x: 0, y: -9, adv: 8 }, // '>'
-    Glyph4 { off: 1170, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '?'
-    Glyph4 { off: 1210, w: 8, h: 13, x: 0, y: -10, adv: 8 }, // '@'
-    Glyph4 { off: 1262, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'A'
-    Glyph4 { off: 1302, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'B'
-    Glyph4 { off: 1342, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'C'
-    Glyph4 { off: 1382, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'D'
-    Glyph4 { off: 1422, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'E'
-    Glyph4 { off: 1462, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'F'
-    Glyph4 { off: 1502, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'G'
-    Glyph4 { off: 1542, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'H'
-    Glyph4 { off: 1582, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'I'
-    Glyph4 { off: 1622, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'J'
-    Glyph4 { off: 1662, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'K'
-    Glyph4 { off: 1702, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'L'
-    Glyph4 { off: 1742, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'M'
-    Glyph4 { off: 1782, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'N'
-    Glyph4 { off: 1822, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'O'
-    Glyph4 { off: 1862, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'P'
-    Glyph4 { off: 1902, w: 8, h: 13, x: 0, y: -10, adv: 8 }, // 'Q'
-    Glyph4 { off: 1954, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'R'
-    Glyph4 { off: 1994, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'S'
-    Glyph4 { off: 2034, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'T'
-    Glyph4 { off: 2074, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'U'
-    Glyph4 { off: 2114, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'V'
-    Glyph4 { off: 2154, w: 9, h: 10, x: 0, y: -10, adv: 8 }, // 'W'
-    Glyph4 { off: 2199, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'X'
-    Glyph4 { off: 2239, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'Y'
-    Glyph4 { off: 2279, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'Z'
-    Glyph4 { off: 2319, w: 8, h: 14, x: 0, y: -12, adv: 8 }, // '['
-    Glyph4 { off: 2375, w: 8, h: 14, x: 0, y: -12, adv: 8 }, // '\\'
-    Glyph4 { off: 2431, w: 8, h: 14, x: 0, y: -12, adv: 8 }, // ']'
-    Glyph4 { off: 2487, w: 8, h: 11, x: 0, y: -11, adv: 8 }, // '^'
-    Glyph4 { off: 2531, w: 8, h: 2, x: 0, y: 0, adv: 8 }, // '_'
-    Glyph4 { off: 2539, w: 8, h: 11, x: 0, y: -11, adv: 8 }, // '`'
-    Glyph4 { off: 2583, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // 'a'
-    Glyph4 { off: 2615, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'b'
-    Glyph4 { off: 2655, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // 'c'
-    Glyph4 { off: 2687, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'd'
-    Glyph4 { off: 2727, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // 'e'
-    Glyph4 { off: 2759, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'f'
-    Glyph4 { off: 2799, w: 8, h: 11, x: 0, y: -8, adv: 8 }, // 'g'
-    Glyph4 { off: 2843, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'h'
-    Glyph4 { off: 2883, w: 8, h: 11, x: 0, y: -11, adv: 8 }, // 'i'
-    Glyph4 { off: 2927, w: 8, h: 14, x: 0, y: -11, adv: 8 }, // 'j'
-    Glyph4 { off: 2983, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'k'
-    Glyph4 { off: 3023, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 'l'
-    Glyph4 { off: 3063, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // 'm'
-    Glyph4 { off: 3095, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // 'n'
-    Glyph4 { off: 3127, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // 'o'
-    Glyph4 { off: 3159, w: 8, h: 11, x: 0, y: -8, adv: 8 }, // 'p'
-    Glyph4 { off: 3203, w: 8, h: 11, x: 0, y: -8, adv: 8 }, // 'q'
-    Glyph4 { off: 3247, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // 'r'
-    Glyph4 { off: 3279, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // 's'
-    Glyph4 { off: 3311, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // 't'
-    Glyph4 { off: 3351, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // 'u'
-    Glyph4 { off: 3383, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // 'v'
-    Glyph4 { off: 3415, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // 'w'
-    Glyph4 { off: 3447, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // 'x'
-    Glyph4 { off: 3479, w: 8, h: 11, x: 0, y: -8, adv: 8 }, // 'y'
-    Glyph4 { off: 3523, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // 'z'
-    Glyph4 { off: 3555, w: 8, h: 14, x: 0, y: -12, adv: 8 }, // '{'
-    Glyph4 { off: 3611, w: 8, h: 14, x: 0, y: -12, adv: 8 }, // '|'
-    Glyph4 { off: 3667, w: 8, h: 14, x: 0, y: -12, adv: 8 }, // '}'
-    Glyph4 { off: 3723, w: 8, h: 7, x: 0, y: -7, adv: 8 }, // '~'
-    Glyph4 { off: 3751, w: 8, h: 10, x: 0, y: -10, adv: 8 }, // '°'
-    Glyph4 { off: 3791, w: 8, h: 8, x: 0, y: -8, adv: 8 }, // '±'
-    Glyph4 { off: 3823, w: 8, h: 7, x: 0, y: -7, adv: 8 }, // '·'
-    Glyph4 { off: 3851, w: 10, h: 10, x: -1, y: -10, adv: 8 }, // '★'
+    Glyph4 {
+        off: 0,
+        w: 0,
+        h: 0,
+        x: 0,
+        y: 0,
+        adv: 8,
+    }, // ' '
+    Glyph4 {
+        off: 0,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '!'
+    Glyph4 {
+        off: 40,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '"'
+    Glyph4 {
+        off: 80,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '#'
+    Glyph4 {
+        off: 120,
+        w: 8,
+        h: 15,
+        x: 0,
+        y: -13,
+        adv: 8,
+    }, // '$'
+    Glyph4 {
+        off: 180,
+        w: 9,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '%'
+    Glyph4 {
+        off: 225,
+        w: 9,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '&'
+    Glyph4 {
+        off: 270,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // "'"
+    Glyph4 {
+        off: 310,
+        w: 8,
+        h: 14,
+        x: 0,
+        y: -12,
+        adv: 8,
+    }, // '('
+    Glyph4 {
+        off: 366,
+        w: 8,
+        h: 14,
+        x: 0,
+        y: -12,
+        adv: 8,
+    }, // ')'
+    Glyph4 {
+        off: 422,
+        w: 8,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 8,
+    }, // '*'
+    Glyph4 {
+        off: 458,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // '+'
+    Glyph4 {
+        off: 490,
+        w: 8,
+        h: 4,
+        x: 0,
+        y: -1,
+        adv: 8,
+    }, // ','
+    Glyph4 {
+        off: 506,
+        w: 8,
+        h: 5,
+        x: 0,
+        y: -5,
+        adv: 8,
+    }, // '-'
+    Glyph4 {
+        off: 526,
+        w: 8,
+        h: 3,
+        x: 0,
+        y: -3,
+        adv: 8,
+    }, // '.'
+    Glyph4 {
+        off: 538,
+        w: 8,
+        h: 14,
+        x: 0,
+        y: -12,
+        adv: 8,
+    }, // '/'
+    Glyph4 {
+        off: 594,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '0'
+    Glyph4 {
+        off: 634,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '1'
+    Glyph4 {
+        off: 674,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '2'
+    Glyph4 {
+        off: 714,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '3'
+    Glyph4 {
+        off: 754,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '4'
+    Glyph4 {
+        off: 794,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '5'
+    Glyph4 {
+        off: 834,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '6'
+    Glyph4 {
+        off: 874,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '7'
+    Glyph4 {
+        off: 914,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '8'
+    Glyph4 {
+        off: 954,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '9'
+    Glyph4 {
+        off: 994,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // ':'
+    Glyph4 {
+        off: 1026,
+        w: 8,
+        h: 11,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // ';'
+    Glyph4 {
+        off: 1070,
+        w: 8,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 8,
+    }, // '<'
+    Glyph4 {
+        off: 1106,
+        w: 8,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 8,
+    }, // '='
+    Glyph4 {
+        off: 1134,
+        w: 8,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 8,
+    }, // '>'
+    Glyph4 {
+        off: 1170,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '?'
+    Glyph4 {
+        off: 1210,
+        w: 8,
+        h: 13,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '@'
+    Glyph4 {
+        off: 1262,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'A'
+    Glyph4 {
+        off: 1302,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'B'
+    Glyph4 {
+        off: 1342,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'C'
+    Glyph4 {
+        off: 1382,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'D'
+    Glyph4 {
+        off: 1422,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'E'
+    Glyph4 {
+        off: 1462,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'F'
+    Glyph4 {
+        off: 1502,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'G'
+    Glyph4 {
+        off: 1542,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'H'
+    Glyph4 {
+        off: 1582,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'I'
+    Glyph4 {
+        off: 1622,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'J'
+    Glyph4 {
+        off: 1662,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'K'
+    Glyph4 {
+        off: 1702,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'L'
+    Glyph4 {
+        off: 1742,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'M'
+    Glyph4 {
+        off: 1782,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'N'
+    Glyph4 {
+        off: 1822,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'O'
+    Glyph4 {
+        off: 1862,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'P'
+    Glyph4 {
+        off: 1902,
+        w: 8,
+        h: 13,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'Q'
+    Glyph4 {
+        off: 1954,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'R'
+    Glyph4 {
+        off: 1994,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'S'
+    Glyph4 {
+        off: 2034,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'T'
+    Glyph4 {
+        off: 2074,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'U'
+    Glyph4 {
+        off: 2114,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'V'
+    Glyph4 {
+        off: 2154,
+        w: 9,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'W'
+    Glyph4 {
+        off: 2199,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'X'
+    Glyph4 {
+        off: 2239,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'Y'
+    Glyph4 {
+        off: 2279,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'Z'
+    Glyph4 {
+        off: 2319,
+        w: 8,
+        h: 14,
+        x: 0,
+        y: -12,
+        adv: 8,
+    }, // '['
+    Glyph4 {
+        off: 2375,
+        w: 8,
+        h: 14,
+        x: 0,
+        y: -12,
+        adv: 8,
+    }, // '\\'
+    Glyph4 {
+        off: 2431,
+        w: 8,
+        h: 14,
+        x: 0,
+        y: -12,
+        adv: 8,
+    }, // ']'
+    Glyph4 {
+        off: 2487,
+        w: 8,
+        h: 11,
+        x: 0,
+        y: -11,
+        adv: 8,
+    }, // '^'
+    Glyph4 {
+        off: 2531,
+        w: 8,
+        h: 2,
+        x: 0,
+        y: 0,
+        adv: 8,
+    }, // '_'
+    Glyph4 {
+        off: 2539,
+        w: 8,
+        h: 11,
+        x: 0,
+        y: -11,
+        adv: 8,
+    }, // '`'
+    Glyph4 {
+        off: 2583,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'a'
+    Glyph4 {
+        off: 2615,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'b'
+    Glyph4 {
+        off: 2655,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'c'
+    Glyph4 {
+        off: 2687,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'd'
+    Glyph4 {
+        off: 2727,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'e'
+    Glyph4 {
+        off: 2759,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'f'
+    Glyph4 {
+        off: 2799,
+        w: 8,
+        h: 11,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'g'
+    Glyph4 {
+        off: 2843,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'h'
+    Glyph4 {
+        off: 2883,
+        w: 8,
+        h: 11,
+        x: 0,
+        y: -11,
+        adv: 8,
+    }, // 'i'
+    Glyph4 {
+        off: 2927,
+        w: 8,
+        h: 14,
+        x: 0,
+        y: -11,
+        adv: 8,
+    }, // 'j'
+    Glyph4 {
+        off: 2983,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'k'
+    Glyph4 {
+        off: 3023,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 'l'
+    Glyph4 {
+        off: 3063,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'm'
+    Glyph4 {
+        off: 3095,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'n'
+    Glyph4 {
+        off: 3127,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'o'
+    Glyph4 {
+        off: 3159,
+        w: 8,
+        h: 11,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'p'
+    Glyph4 {
+        off: 3203,
+        w: 8,
+        h: 11,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'q'
+    Glyph4 {
+        off: 3247,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'r'
+    Glyph4 {
+        off: 3279,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 's'
+    Glyph4 {
+        off: 3311,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // 't'
+    Glyph4 {
+        off: 3351,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'u'
+    Glyph4 {
+        off: 3383,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'v'
+    Glyph4 {
+        off: 3415,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'w'
+    Glyph4 {
+        off: 3447,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'x'
+    Glyph4 {
+        off: 3479,
+        w: 8,
+        h: 11,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'y'
+    Glyph4 {
+        off: 3523,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // 'z'
+    Glyph4 {
+        off: 3555,
+        w: 8,
+        h: 14,
+        x: 0,
+        y: -12,
+        adv: 8,
+    }, // '{'
+    Glyph4 {
+        off: 3611,
+        w: 8,
+        h: 14,
+        x: 0,
+        y: -12,
+        adv: 8,
+    }, // '|'
+    Glyph4 {
+        off: 3667,
+        w: 8,
+        h: 14,
+        x: 0,
+        y: -12,
+        adv: 8,
+    }, // '}'
+    Glyph4 {
+        off: 3723,
+        w: 8,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 8,
+    }, // '~'
+    Glyph4 {
+        off: 3751,
+        w: 8,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 8,
+    }, // '°'
+    Glyph4 {
+        off: 3791,
+        w: 8,
+        h: 8,
+        x: 0,
+        y: -8,
+        adv: 8,
+    }, // '±'
+    Glyph4 {
+        off: 3823,
+        w: 8,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 8,
+    }, // '·'
+    Glyph4 {
+        off: 3851,
+        w: 10,
+        h: 10,
+        x: -1,
+        y: -10,
+        adv: 8,
+    }, // '★'
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static UI_14_CODES: [u16; 99] = [
@@ -1413,7 +4199,14 @@ static UI_14_CODES: [u16; 99] = [
     0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x7B, 0x7C, 0x7D, 0x7E, 0xB0,
     0xB1, 0xB7, 0x2605,
 ];
-pub static UI_14: Font4 = Font4 { line_h: 20, ascent: 15, rle: false, codes: &UI_14_CODES, glyphs: &UI_14_GLYPHS, bits: &UI_14_BITS };
+pub static UI_14: Font4 = Font4 {
+    line_h: 20,
+    ascent: 15,
+    rle: false,
+    codes: &UI_14_CODES,
+    glyphs: &UI_14_GLYPHS,
+    bits: &UI_14_BITS,
+};
 
 // name_26: JetBrainsMono-Bold.ttf, 26 px, 74 characters, run-length encoded
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
@@ -2036,80 +4829,598 @@ static NAME_26_BITS: [u8; 9829] = [
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static NAME_26_GLYPHS: [Glyph4; 74] = [
-    Glyph4 { off: 0, w: 0, h: 0, x: 0, y: 0, adv: 16 }, // ' '
-    Glyph4 { off: 0, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // '!'
-    Glyph4 { off: 87, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // '#'
-    Glyph4 { off: 240, w: 17, h: 20, x: 0, y: -20, adv: 16 }, // '&'
-    Glyph4 { off: 410, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // "'"
-    Glyph4 { off: 462, w: 16, h: 26, x: 0, y: -22, adv: 16 }, // '('
-    Glyph4 { off: 604, w: 16, h: 26, x: 0, y: -22, adv: 16 }, // ')'
-    Glyph4 { off: 744, w: 16, h: 15, x: 0, y: -15, adv: 16 }, // '+'
-    Glyph4 { off: 815, w: 16, h: 10, x: 0, y: -10, adv: 16 }, // '-'
-    Glyph4 { off: 844, w: 16, h: 5, x: 0, y: -5, adv: 16 }, // '.'
-    Glyph4 { off: 872, w: 16, h: 25, x: 0, y: -22, adv: 16 }, // '/'
-    Glyph4 { off: 1007, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // '0'
-    Glyph4 { off: 1179, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // '1'
-    Glyph4 { off: 1305, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // '2'
-    Glyph4 { off: 1440, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // '3'
-    Glyph4 { off: 1580, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // '4'
-    Glyph4 { off: 1714, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // '5'
-    Glyph4 { off: 1850, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // '6'
-    Glyph4 { off: 2000, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // '7'
-    Glyph4 { off: 2129, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // '8'
-    Glyph4 { off: 2296, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // '9'
-    Glyph4 { off: 2444, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'A'
-    Glyph4 { off: 2599, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'B'
-    Glyph4 { off: 2761, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'C'
-    Glyph4 { off: 2897, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'D'
-    Glyph4 { off: 3067, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'E'
-    Glyph4 { off: 3191, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'F'
-    Glyph4 { off: 3307, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'G'
-    Glyph4 { off: 3467, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'H'
-    Glyph4 { off: 3639, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'I'
-    Glyph4 { off: 3755, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'J'
-    Glyph4 { off: 3877, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'K'
-    Glyph4 { off: 4046, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'L'
-    Glyph4 { off: 4152, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'M'
-    Glyph4 { off: 4332, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'N'
-    Glyph4 { off: 4512, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'O'
-    Glyph4 { off: 4684, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'P'
-    Glyph4 { off: 4822, w: 16, h: 25, x: 0, y: -20, adv: 16 }, // 'Q'
-    Glyph4 { off: 5021, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'R'
-    Glyph4 { off: 5189, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'S'
-    Glyph4 { off: 5340, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'T'
-    Glyph4 { off: 5444, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'U'
-    Glyph4 { off: 5620, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'V'
-    Glyph4 { off: 5779, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'W'
-    Glyph4 { off: 5959, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'X'
-    Glyph4 { off: 6118, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'Y'
-    Glyph4 { off: 6256, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'Z'
-    Glyph4 { off: 6384, w: 16, h: 4, x: 0, y: 0, adv: 16 }, // '_'
-    Glyph4 { off: 6404, w: 16, h: 15, x: 0, y: -15, adv: 16 }, // 'a'
-    Glyph4 { off: 6531, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'b'
-    Glyph4 { off: 6689, w: 16, h: 15, x: 0, y: -15, adv: 16 }, // 'c'
-    Glyph4 { off: 6800, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'd'
-    Glyph4 { off: 6960, w: 16, h: 15, x: 0, y: -15, adv: 16 }, // 'e'
-    Glyph4 { off: 7077, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'f'
-    Glyph4 { off: 7190, w: 16, h: 20, x: 0, y: -15, adv: 16 }, // 'g'
-    Glyph4 { off: 7356, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'h'
-    Glyph4 { off: 7515, w: 16, h: 21, x: 0, y: -21, adv: 16 }, // 'i'
-    Glyph4 { off: 7632, w: 16, h: 26, x: 0, y: -21, adv: 16 }, // 'j'
-    Glyph4 { off: 7766, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'k'
-    Glyph4 { off: 7919, w: 16, h: 20, x: 0, y: -20, adv: 16 }, // 'l'
-    Glyph4 { off: 8030, w: 16, h: 15, x: 0, y: -15, adv: 16 }, // 'm'
-    Glyph4 { off: 8165, w: 16, h: 15, x: 0, y: -15, adv: 16 }, // 'n'
-    Glyph4 { off: 8299, w: 16, h: 15, x: 0, y: -15, adv: 16 }, // 'o'
-    Glyph4 { off: 8426, w: 16, h: 20, x: 0, y: -15, adv: 16 }, // 'p'
-    Glyph4 { off: 8584, w: 16, h: 20, x: 0, y: -15, adv: 16 }, // 'q'
-    Glyph4 { off: 8744, w: 16, h: 15, x: 0, y: -15, adv: 16 }, // 'r'
-    Glyph4 { off: 8847, w: 16, h: 15, x: 0, y: -15, adv: 16 }, // 's'
-    Glyph4 { off: 8966, w: 16, h: 19, x: 0, y: -19, adv: 16 }, // 't'
-    Glyph4 { off: 9087, w: 16, h: 15, x: 0, y: -15, adv: 16 }, // 'u'
-    Glyph4 { off: 9218, w: 16, h: 15, x: 0, y: -15, adv: 16 }, // 'v'
-    Glyph4 { off: 9338, w: 16, h: 15, x: 0, y: -15, adv: 16 }, // 'w'
-    Glyph4 { off: 9473, w: 16, h: 15, x: 0, y: -15, adv: 16 }, // 'x'
-    Glyph4 { off: 9592, w: 16, h: 20, x: 0, y: -15, adv: 16 }, // 'y'
-    Glyph4 { off: 9734, w: 16, h: 15, x: 0, y: -15, adv: 16 }, // 'z'
+    Glyph4 {
+        off: 0,
+        w: 0,
+        h: 0,
+        x: 0,
+        y: 0,
+        adv: 16,
+    }, // ' '
+    Glyph4 {
+        off: 0,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // '!'
+    Glyph4 {
+        off: 87,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // '#'
+    Glyph4 {
+        off: 240,
+        w: 17,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // '&'
+    Glyph4 {
+        off: 410,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // "'"
+    Glyph4 {
+        off: 462,
+        w: 16,
+        h: 26,
+        x: 0,
+        y: -22,
+        adv: 16,
+    }, // '('
+    Glyph4 {
+        off: 604,
+        w: 16,
+        h: 26,
+        x: 0,
+        y: -22,
+        adv: 16,
+    }, // ')'
+    Glyph4 {
+        off: 744,
+        w: 16,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // '+'
+    Glyph4 {
+        off: 815,
+        w: 16,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 16,
+    }, // '-'
+    Glyph4 {
+        off: 844,
+        w: 16,
+        h: 5,
+        x: 0,
+        y: -5,
+        adv: 16,
+    }, // '.'
+    Glyph4 {
+        off: 872,
+        w: 16,
+        h: 25,
+        x: 0,
+        y: -22,
+        adv: 16,
+    }, // '/'
+    Glyph4 {
+        off: 1007,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // '0'
+    Glyph4 {
+        off: 1179,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // '1'
+    Glyph4 {
+        off: 1305,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // '2'
+    Glyph4 {
+        off: 1440,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // '3'
+    Glyph4 {
+        off: 1580,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // '4'
+    Glyph4 {
+        off: 1714,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // '5'
+    Glyph4 {
+        off: 1850,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // '6'
+    Glyph4 {
+        off: 2000,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // '7'
+    Glyph4 {
+        off: 2129,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // '8'
+    Glyph4 {
+        off: 2296,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // '9'
+    Glyph4 {
+        off: 2444,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'A'
+    Glyph4 {
+        off: 2599,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'B'
+    Glyph4 {
+        off: 2761,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'C'
+    Glyph4 {
+        off: 2897,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'D'
+    Glyph4 {
+        off: 3067,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'E'
+    Glyph4 {
+        off: 3191,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'F'
+    Glyph4 {
+        off: 3307,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'G'
+    Glyph4 {
+        off: 3467,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'H'
+    Glyph4 {
+        off: 3639,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'I'
+    Glyph4 {
+        off: 3755,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'J'
+    Glyph4 {
+        off: 3877,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'K'
+    Glyph4 {
+        off: 4046,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'L'
+    Glyph4 {
+        off: 4152,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'M'
+    Glyph4 {
+        off: 4332,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'N'
+    Glyph4 {
+        off: 4512,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'O'
+    Glyph4 {
+        off: 4684,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'P'
+    Glyph4 {
+        off: 4822,
+        w: 16,
+        h: 25,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'Q'
+    Glyph4 {
+        off: 5021,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'R'
+    Glyph4 {
+        off: 5189,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'S'
+    Glyph4 {
+        off: 5340,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'T'
+    Glyph4 {
+        off: 5444,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'U'
+    Glyph4 {
+        off: 5620,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'V'
+    Glyph4 {
+        off: 5779,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'W'
+    Glyph4 {
+        off: 5959,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'X'
+    Glyph4 {
+        off: 6118,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'Y'
+    Glyph4 {
+        off: 6256,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'Z'
+    Glyph4 {
+        off: 6384,
+        w: 16,
+        h: 4,
+        x: 0,
+        y: 0,
+        adv: 16,
+    }, // '_'
+    Glyph4 {
+        off: 6404,
+        w: 16,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'a'
+    Glyph4 {
+        off: 6531,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'b'
+    Glyph4 {
+        off: 6689,
+        w: 16,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'c'
+    Glyph4 {
+        off: 6800,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'd'
+    Glyph4 {
+        off: 6960,
+        w: 16,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'e'
+    Glyph4 {
+        off: 7077,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'f'
+    Glyph4 {
+        off: 7190,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'g'
+    Glyph4 {
+        off: 7356,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'h'
+    Glyph4 {
+        off: 7515,
+        w: 16,
+        h: 21,
+        x: 0,
+        y: -21,
+        adv: 16,
+    }, // 'i'
+    Glyph4 {
+        off: 7632,
+        w: 16,
+        h: 26,
+        x: 0,
+        y: -21,
+        adv: 16,
+    }, // 'j'
+    Glyph4 {
+        off: 7766,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'k'
+    Glyph4 {
+        off: 7919,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 16,
+    }, // 'l'
+    Glyph4 {
+        off: 8030,
+        w: 16,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'm'
+    Glyph4 {
+        off: 8165,
+        w: 16,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'n'
+    Glyph4 {
+        off: 8299,
+        w: 16,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'o'
+    Glyph4 {
+        off: 8426,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'p'
+    Glyph4 {
+        off: 8584,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'q'
+    Glyph4 {
+        off: 8744,
+        w: 16,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'r'
+    Glyph4 {
+        off: 8847,
+        w: 16,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 's'
+    Glyph4 {
+        off: 8966,
+        w: 16,
+        h: 19,
+        x: 0,
+        y: -19,
+        adv: 16,
+    }, // 't'
+    Glyph4 {
+        off: 9087,
+        w: 16,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'u'
+    Glyph4 {
+        off: 9218,
+        w: 16,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'v'
+    Glyph4 {
+        off: 9338,
+        w: 16,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'w'
+    Glyph4 {
+        off: 9473,
+        w: 16,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'x'
+    Glyph4 {
+        off: 9592,
+        w: 16,
+        h: 20,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'y'
+    Glyph4 {
+        off: 9734,
+        w: 16,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 16,
+    }, // 'z'
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static NAME_26_CODES: [u16; 74] = [
@@ -2119,7 +5430,14 @@ static NAME_26_CODES: [u16; 74] = [
     0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F, 0x70,
     0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A,
 ];
-pub static NAME_26: Font4 = Font4 { line_h: 35, ascent: 27, rle: true, codes: &NAME_26_CODES, glyphs: &NAME_26_GLYPHS, bits: &NAME_26_BITS };
+pub static NAME_26: Font4 = Font4 {
+    line_h: 35,
+    ascent: 27,
+    rle: true,
+    codes: &NAME_26_CODES,
+    glyphs: &NAME_26_GLYPHS,
+    bits: &NAME_26_BITS,
+};
 
 // name_22: JetBrainsMono-Bold.ttf, 22 px, 76 characters, run-length encoded
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
@@ -2589,82 +5907,614 @@ static NAME_22_BITS: [u8; 7382] = [
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static NAME_22_GLYPHS: [Glyph4; 76] = [
-    Glyph4 { off: 0, w: 0, h: 0, x: 0, y: 0, adv: 13 }, // ' '
-    Glyph4 { off: 0, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // '!'
-    Glyph4 { off: 74, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // '"'
-    Glyph4 { off: 132, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // '#'
-    Glyph4 { off: 239, w: 14, h: 16, x: 0, y: -16, adv: 13 }, // '&'
-    Glyph4 { off: 358, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // "'"
-    Glyph4 { off: 398, w: 13, h: 22, x: 0, y: -19, adv: 13 }, // '('
-    Glyph4 { off: 512, w: 13, h: 22, x: 0, y: -19, adv: 13 }, // ')'
-    Glyph4 { off: 627, w: 13, h: 12, x: 0, y: -12, adv: 13 }, // '+'
-    Glyph4 { off: 682, w: 13, h: 9, x: 0, y: -9, adv: 13 }, // '-'
-    Glyph4 { off: 709, w: 13, h: 4, x: 0, y: -4, adv: 13 }, // '.'
-    Glyph4 { off: 731, w: 13, h: 20, x: 0, y: -18, adv: 13 }, // '/'
-    Glyph4 { off: 831, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // '0'
-    Glyph4 { off: 957, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // '1'
-    Glyph4 { off: 1051, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // '2'
-    Glyph4 { off: 1153, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // '3'
-    Glyph4 { off: 1258, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // '4'
-    Glyph4 { off: 1355, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // '5'
-    Glyph4 { off: 1458, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // '6'
-    Glyph4 { off: 1567, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // '7'
-    Glyph4 { off: 1659, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // '8'
-    Glyph4 { off: 1782, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // '9'
-    Glyph4 { off: 1890, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'A'
-    Glyph4 { off: 2001, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'B'
-    Glyph4 { off: 2119, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'C'
-    Glyph4 { off: 2227, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'D'
-    Glyph4 { off: 2349, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'E'
-    Glyph4 { off: 2440, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'F'
-    Glyph4 { off: 2526, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'G'
-    Glyph4 { off: 2646, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'H'
-    Glyph4 { off: 2768, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'I'
-    Glyph4 { off: 2850, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'J'
-    Glyph4 { off: 2943, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'K'
-    Glyph4 { off: 3067, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'L'
-    Glyph4 { off: 3152, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'M'
-    Glyph4 { off: 3274, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'N'
-    Glyph4 { off: 3402, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'O'
-    Glyph4 { off: 3528, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'P'
-    Glyph4 { off: 3632, w: 13, h: 20, x: 0, y: -16, adv: 13 }, // 'Q'
-    Glyph4 { off: 3779, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'R'
-    Glyph4 { off: 3900, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'S'
-    Glyph4 { off: 4015, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'T'
-    Glyph4 { off: 4096, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'U'
-    Glyph4 { off: 4223, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'V'
-    Glyph4 { off: 4342, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'W'
-    Glyph4 { off: 4470, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'X'
-    Glyph4 { off: 4589, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'Y'
-    Glyph4 { off: 4693, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'Z'
-    Glyph4 { off: 4783, w: 13, h: 3, x: 0, y: 0, adv: 13 }, // '_'
-    Glyph4 { off: 4801, w: 13, h: 12, x: 0, y: -12, adv: 13 }, // 'a'
-    Glyph4 { off: 4892, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'b'
-    Glyph4 { off: 5008, w: 13, h: 12, x: 0, y: -12, adv: 13 }, // 'c'
-    Glyph4 { off: 5096, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'd'
-    Glyph4 { off: 5212, w: 13, h: 12, x: 0, y: -12, adv: 13 }, // 'e'
-    Glyph4 { off: 5297, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'f'
-    Glyph4 { off: 5384, w: 13, h: 16, x: 0, y: -12, adv: 13 }, // 'g'
-    Glyph4 { off: 5507, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'h'
-    Glyph4 { off: 5623, w: 13, h: 17, x: 0, y: -17, adv: 13 }, // 'i'
-    Glyph4 { off: 5709, w: 13, h: 21, x: 0, y: -17, adv: 13 }, // 'j'
-    Glyph4 { off: 5814, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'k'
-    Glyph4 { off: 5927, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // 'l'
-    Glyph4 { off: 6014, w: 13, h: 12, x: 0, y: -12, adv: 13 }, // 'm'
-    Glyph4 { off: 6110, w: 13, h: 12, x: 0, y: -12, adv: 13 }, // 'n'
-    Glyph4 { off: 6206, w: 13, h: 12, x: 0, y: -12, adv: 13 }, // 'o'
-    Glyph4 { off: 6300, w: 13, h: 16, x: 0, y: -12, adv: 13 }, // 'p'
-    Glyph4 { off: 6416, w: 13, h: 16, x: 0, y: -12, adv: 13 }, // 'q'
-    Glyph4 { off: 6532, w: 13, h: 12, x: 0, y: -12, adv: 13 }, // 'r'
-    Glyph4 { off: 6609, w: 13, h: 12, x: 0, y: -12, adv: 13 }, // 's'
-    Glyph4 { off: 6697, w: 13, h: 15, x: 0, y: -15, adv: 13 }, // 't'
-    Glyph4 { off: 6779, w: 13, h: 12, x: 0, y: -12, adv: 13 }, // 'u'
-    Glyph4 { off: 6874, w: 13, h: 12, x: 0, y: -12, adv: 13 }, // 'v'
-    Glyph4 { off: 6964, w: 13, h: 12, x: 0, y: -12, adv: 13 }, // 'w'
-    Glyph4 { off: 7060, w: 13, h: 12, x: 0, y: -12, adv: 13 }, // 'x'
-    Glyph4 { off: 7150, w: 13, h: 16, x: 0, y: -12, adv: 13 }, // 'y'
-    Glyph4 { off: 7256, w: 13, h: 12, x: 0, y: -12, adv: 13 }, // 'z'
-    Glyph4 { off: 7325, w: 13, h: 16, x: 0, y: -16, adv: 13 }, // '°'
+    Glyph4 {
+        off: 0,
+        w: 0,
+        h: 0,
+        x: 0,
+        y: 0,
+        adv: 13,
+    }, // ' '
+    Glyph4 {
+        off: 0,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '!'
+    Glyph4 {
+        off: 74,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '"'
+    Glyph4 {
+        off: 132,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '#'
+    Glyph4 {
+        off: 239,
+        w: 14,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '&'
+    Glyph4 {
+        off: 358,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // "'"
+    Glyph4 {
+        off: 398,
+        w: 13,
+        h: 22,
+        x: 0,
+        y: -19,
+        adv: 13,
+    }, // '('
+    Glyph4 {
+        off: 512,
+        w: 13,
+        h: 22,
+        x: 0,
+        y: -19,
+        adv: 13,
+    }, // ')'
+    Glyph4 {
+        off: 627,
+        w: 13,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // '+'
+    Glyph4 {
+        off: 682,
+        w: 13,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 13,
+    }, // '-'
+    Glyph4 {
+        off: 709,
+        w: 13,
+        h: 4,
+        x: 0,
+        y: -4,
+        adv: 13,
+    }, // '.'
+    Glyph4 {
+        off: 731,
+        w: 13,
+        h: 20,
+        x: 0,
+        y: -18,
+        adv: 13,
+    }, // '/'
+    Glyph4 {
+        off: 831,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '0'
+    Glyph4 {
+        off: 957,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '1'
+    Glyph4 {
+        off: 1051,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '2'
+    Glyph4 {
+        off: 1153,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '3'
+    Glyph4 {
+        off: 1258,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '4'
+    Glyph4 {
+        off: 1355,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '5'
+    Glyph4 {
+        off: 1458,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '6'
+    Glyph4 {
+        off: 1567,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '7'
+    Glyph4 {
+        off: 1659,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '8'
+    Glyph4 {
+        off: 1782,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '9'
+    Glyph4 {
+        off: 1890,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'A'
+    Glyph4 {
+        off: 2001,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'B'
+    Glyph4 {
+        off: 2119,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'C'
+    Glyph4 {
+        off: 2227,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'D'
+    Glyph4 {
+        off: 2349,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'E'
+    Glyph4 {
+        off: 2440,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'F'
+    Glyph4 {
+        off: 2526,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'G'
+    Glyph4 {
+        off: 2646,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'H'
+    Glyph4 {
+        off: 2768,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'I'
+    Glyph4 {
+        off: 2850,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'J'
+    Glyph4 {
+        off: 2943,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'K'
+    Glyph4 {
+        off: 3067,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'L'
+    Glyph4 {
+        off: 3152,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'M'
+    Glyph4 {
+        off: 3274,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'N'
+    Glyph4 {
+        off: 3402,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'O'
+    Glyph4 {
+        off: 3528,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'P'
+    Glyph4 {
+        off: 3632,
+        w: 13,
+        h: 20,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'Q'
+    Glyph4 {
+        off: 3779,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'R'
+    Glyph4 {
+        off: 3900,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'S'
+    Glyph4 {
+        off: 4015,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'T'
+    Glyph4 {
+        off: 4096,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'U'
+    Glyph4 {
+        off: 4223,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'V'
+    Glyph4 {
+        off: 4342,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'W'
+    Glyph4 {
+        off: 4470,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'X'
+    Glyph4 {
+        off: 4589,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'Y'
+    Glyph4 {
+        off: 4693,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'Z'
+    Glyph4 {
+        off: 4783,
+        w: 13,
+        h: 3,
+        x: 0,
+        y: 0,
+        adv: 13,
+    }, // '_'
+    Glyph4 {
+        off: 4801,
+        w: 13,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'a'
+    Glyph4 {
+        off: 4892,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'b'
+    Glyph4 {
+        off: 5008,
+        w: 13,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'c'
+    Glyph4 {
+        off: 5096,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'd'
+    Glyph4 {
+        off: 5212,
+        w: 13,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'e'
+    Glyph4 {
+        off: 5297,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'f'
+    Glyph4 {
+        off: 5384,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'g'
+    Glyph4 {
+        off: 5507,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'h'
+    Glyph4 {
+        off: 5623,
+        w: 13,
+        h: 17,
+        x: 0,
+        y: -17,
+        adv: 13,
+    }, // 'i'
+    Glyph4 {
+        off: 5709,
+        w: 13,
+        h: 21,
+        x: 0,
+        y: -17,
+        adv: 13,
+    }, // 'j'
+    Glyph4 {
+        off: 5814,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'k'
+    Glyph4 {
+        off: 5927,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // 'l'
+    Glyph4 {
+        off: 6014,
+        w: 13,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'm'
+    Glyph4 {
+        off: 6110,
+        w: 13,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'n'
+    Glyph4 {
+        off: 6206,
+        w: 13,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'o'
+    Glyph4 {
+        off: 6300,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'p'
+    Glyph4 {
+        off: 6416,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'q'
+    Glyph4 {
+        off: 6532,
+        w: 13,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'r'
+    Glyph4 {
+        off: 6609,
+        w: 13,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 's'
+    Glyph4 {
+        off: 6697,
+        w: 13,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 13,
+    }, // 't'
+    Glyph4 {
+        off: 6779,
+        w: 13,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'u'
+    Glyph4 {
+        off: 6874,
+        w: 13,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'v'
+    Glyph4 {
+        off: 6964,
+        w: 13,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'w'
+    Glyph4 {
+        off: 7060,
+        w: 13,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'x'
+    Glyph4 {
+        off: 7150,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'y'
+    Glyph4 {
+        off: 7256,
+        w: 13,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 13,
+    }, // 'z'
+    Glyph4 {
+        off: 7325,
+        w: 13,
+        h: 16,
+        x: 0,
+        y: -16,
+        adv: 13,
+    }, // '°'
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static NAME_22_CODES: [u16; 76] = [
@@ -2674,7 +6524,14 @@ static NAME_22_CODES: [u16; 76] = [
     0x5F, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69, 0x6A, 0x6B, 0x6C, 0x6D, 0x6E, 0x6F,
     0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0xB0,
 ];
-pub static NAME_22: Font4 = Font4 { line_h: 30, ascent: 23, rle: true, codes: &NAME_22_CODES, glyphs: &NAME_22_GLYPHS, bits: &NAME_22_BITS };
+pub static NAME_22: Font4 = Font4 {
+    line_h: 30,
+    ascent: 23,
+    rle: true,
+    codes: &NAME_22_CODES,
+    glyphs: &NAME_22_GLYPHS,
+    bits: &NAME_22_BITS,
+};
 
 // dig_46: FerriteMonoTight-Bold.ttf, 46 px, 13 characters, run-length encoded
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
@@ -2858,25 +6715,123 @@ static DIG_46_BITS: [u8; 2806] = [
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static DIG_46_GLYPHS: [Glyph4; 13] = [
-    Glyph4 { off: 0, w: 0, h: 0, x: 0, y: 0, adv: 13 }, // ' '
-    Glyph4 { off: 0, w: 19, h: 19, x: 0, y: -19, adv: 19 }, // '-'
-    Glyph4 { off: 39, w: 13, h: 9, x: 0, y: -9, adv: 13 }, // '.'
-    Glyph4 { off: 98, w: 25, h: 34, x: 0, y: -34, adv: 25 }, // '0'
-    Glyph4 { off: 428, w: 25, h: 34, x: 0, y: -34, adv: 25 }, // '1'
-    Glyph4 { off: 637, w: 25, h: 34, x: 0, y: -34, adv: 25 }, // '2'
-    Glyph4 { off: 891, w: 25, h: 34, x: 0, y: -34, adv: 25 }, // '3'
-    Glyph4 { off: 1136, w: 25, h: 34, x: 0, y: -34, adv: 25 }, // '4'
-    Glyph4 { off: 1385, w: 25, h: 34, x: 0, y: -34, adv: 25 }, // '5'
-    Glyph4 { off: 1621, w: 25, h: 34, x: 0, y: -34, adv: 25 }, // '6'
-    Glyph4 { off: 1923, w: 25, h: 34, x: 0, y: -34, adv: 25 }, // '7'
-    Glyph4 { off: 2169, w: 25, h: 34, x: 0, y: -34, adv: 25 }, // '8'
-    Glyph4 { off: 2507, w: 25, h: 34, x: 0, y: -34, adv: 25 }, // '9'
+    Glyph4 {
+        off: 0,
+        w: 0,
+        h: 0,
+        x: 0,
+        y: 0,
+        adv: 13,
+    }, // ' '
+    Glyph4 {
+        off: 0,
+        w: 19,
+        h: 19,
+        x: 0,
+        y: -19,
+        adv: 19,
+    }, // '-'
+    Glyph4 {
+        off: 39,
+        w: 13,
+        h: 9,
+        x: 0,
+        y: -9,
+        adv: 13,
+    }, // '.'
+    Glyph4 {
+        off: 98,
+        w: 25,
+        h: 34,
+        x: 0,
+        y: -34,
+        adv: 25,
+    }, // '0'
+    Glyph4 {
+        off: 428,
+        w: 25,
+        h: 34,
+        x: 0,
+        y: -34,
+        adv: 25,
+    }, // '1'
+    Glyph4 {
+        off: 637,
+        w: 25,
+        h: 34,
+        x: 0,
+        y: -34,
+        adv: 25,
+    }, // '2'
+    Glyph4 {
+        off: 891,
+        w: 25,
+        h: 34,
+        x: 0,
+        y: -34,
+        adv: 25,
+    }, // '3'
+    Glyph4 {
+        off: 1136,
+        w: 25,
+        h: 34,
+        x: 0,
+        y: -34,
+        adv: 25,
+    }, // '4'
+    Glyph4 {
+        off: 1385,
+        w: 25,
+        h: 34,
+        x: 0,
+        y: -34,
+        adv: 25,
+    }, // '5'
+    Glyph4 {
+        off: 1621,
+        w: 25,
+        h: 34,
+        x: 0,
+        y: -34,
+        adv: 25,
+    }, // '6'
+    Glyph4 {
+        off: 1923,
+        w: 25,
+        h: 34,
+        x: 0,
+        y: -34,
+        adv: 25,
+    }, // '7'
+    Glyph4 {
+        off: 2169,
+        w: 25,
+        h: 34,
+        x: 0,
+        y: -34,
+        adv: 25,
+    }, // '8'
+    Glyph4 {
+        off: 2507,
+        w: 25,
+        h: 34,
+        x: 0,
+        y: -34,
+        adv: 25,
+    }, // '9'
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static DIG_46_CODES: [u16; 13] = [
     0x20, 0x2D, 0x2E, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39,
 ];
-pub static DIG_46: Font4 = Font4 { line_h: 61, ascent: 47, rle: true, codes: &DIG_46_CODES, glyphs: &DIG_46_GLYPHS, bits: &DIG_46_BITS };
+pub static DIG_46: Font4 = Font4 {
+    line_h: 61,
+    ascent: 47,
+    rle: true,
+    codes: &DIG_46_CODES,
+    glyphs: &DIG_46_GLYPHS,
+    bits: &DIG_46_BITS,
+};
 
 // dig_28: FerriteMonoTight-Bold.ttf, 28 px, 13 characters, run-length encoded
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
@@ -2977,25 +6932,123 @@ static DIG_28_BITS: [u8; 1473] = [
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static DIG_28_GLYPHS: [Glyph4; 13] = [
-    Glyph4 { off: 0, w: 0, h: 0, x: 0, y: 0, adv: 8 }, // ' '
-    Glyph4 { off: 0, w: 11, h: 12, x: 0, y: -12, adv: 11 }, // '-'
-    Glyph4 { off: 25, w: 7, h: 5, x: 0, y: -5, adv: 7 }, // '.'
-    Glyph4 { off: 50, w: 15, h: 21, x: 0, y: -21, adv: 15 }, // '0'
-    Glyph4 { off: 227, w: 15, h: 21, x: 0, y: -21, adv: 15 }, // '1'
-    Glyph4 { off: 340, w: 15, h: 21, x: 0, y: -21, adv: 15 }, // '2'
-    Glyph4 { off: 478, w: 15, h: 21, x: 0, y: -21, adv: 15 }, // '3'
-    Glyph4 { off: 609, w: 15, h: 21, x: 0, y: -21, adv: 15 }, // '4'
-    Glyph4 { off: 743, w: 15, h: 21, x: 0, y: -21, adv: 15 }, // '5'
-    Glyph4 { off: 877, w: 15, h: 21, x: 0, y: -21, adv: 15 }, // '6'
-    Glyph4 { off: 1032, w: 15, h: 21, x: 0, y: -21, adv: 15 }, // '7'
-    Glyph4 { off: 1159, w: 15, h: 21, x: 0, y: -21, adv: 15 }, // '8'
-    Glyph4 { off: 1325, w: 15, h: 21, x: 0, y: -21, adv: 15 }, // '9'
+    Glyph4 {
+        off: 0,
+        w: 0,
+        h: 0,
+        x: 0,
+        y: 0,
+        adv: 8,
+    }, // ' '
+    Glyph4 {
+        off: 0,
+        w: 11,
+        h: 12,
+        x: 0,
+        y: -12,
+        adv: 11,
+    }, // '-'
+    Glyph4 {
+        off: 25,
+        w: 7,
+        h: 5,
+        x: 0,
+        y: -5,
+        adv: 7,
+    }, // '.'
+    Glyph4 {
+        off: 50,
+        w: 15,
+        h: 21,
+        x: 0,
+        y: -21,
+        adv: 15,
+    }, // '0'
+    Glyph4 {
+        off: 227,
+        w: 15,
+        h: 21,
+        x: 0,
+        y: -21,
+        adv: 15,
+    }, // '1'
+    Glyph4 {
+        off: 340,
+        w: 15,
+        h: 21,
+        x: 0,
+        y: -21,
+        adv: 15,
+    }, // '2'
+    Glyph4 {
+        off: 478,
+        w: 15,
+        h: 21,
+        x: 0,
+        y: -21,
+        adv: 15,
+    }, // '3'
+    Glyph4 {
+        off: 609,
+        w: 15,
+        h: 21,
+        x: 0,
+        y: -21,
+        adv: 15,
+    }, // '4'
+    Glyph4 {
+        off: 743,
+        w: 15,
+        h: 21,
+        x: 0,
+        y: -21,
+        adv: 15,
+    }, // '5'
+    Glyph4 {
+        off: 877,
+        w: 15,
+        h: 21,
+        x: 0,
+        y: -21,
+        adv: 15,
+    }, // '6'
+    Glyph4 {
+        off: 1032,
+        w: 15,
+        h: 21,
+        x: 0,
+        y: -21,
+        adv: 15,
+    }, // '7'
+    Glyph4 {
+        off: 1159,
+        w: 15,
+        h: 21,
+        x: 0,
+        y: -21,
+        adv: 15,
+    }, // '8'
+    Glyph4 {
+        off: 1325,
+        w: 15,
+        h: 21,
+        x: 0,
+        y: -21,
+        adv: 15,
+    }, // '9'
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static DIG_28_CODES: [u16; 13] = [
     0x20, 0x2D, 0x2E, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39,
 ];
-pub static DIG_28: Font4 = Font4 { line_h: 38, ascent: 29, rle: true, codes: &DIG_28_CODES, glyphs: &DIG_28_GLYPHS, bits: &DIG_28_BITS };
+pub static DIG_28: Font4 = Font4 {
+    line_h: 38,
+    ascent: 29,
+    rle: true,
+    codes: &DIG_28_CODES,
+    glyphs: &DIG_28_GLYPHS,
+    bits: &DIG_28_BITS,
+};
 
 // dig_26: FerriteMonoTight-Bold.ttf, 26 px, 13 characters
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
@@ -3095,25 +7148,123 @@ static DIG_26_BITS: [u8; 1468] = [
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static DIG_26_GLYPHS: [Glyph4; 13] = [
-    Glyph4 { off: 0, w: 0, h: 0, x: 0, y: 0, adv: 7 }, // ' '
-    Glyph4 { off: 0, w: 10, h: 10, x: 0, y: -10, adv: 10 }, // '-'
-    Glyph4 { off: 50, w: 7, h: 5, x: 0, y: -5, adv: 7 }, // '.'
-    Glyph4 { off: 68, w: 14, h: 20, x: 0, y: -20, adv: 14 }, // '0'
-    Glyph4 { off: 208, w: 14, h: 20, x: 0, y: -20, adv: 14 }, // '1'
-    Glyph4 { off: 348, w: 14, h: 20, x: 0, y: -20, adv: 14 }, // '2'
-    Glyph4 { off: 488, w: 14, h: 20, x: 0, y: -20, adv: 14 }, // '3'
-    Glyph4 { off: 628, w: 14, h: 20, x: 0, y: -20, adv: 14 }, // '4'
-    Glyph4 { off: 768, w: 14, h: 20, x: 0, y: -20, adv: 14 }, // '5'
-    Glyph4 { off: 908, w: 14, h: 20, x: 0, y: -20, adv: 14 }, // '6'
-    Glyph4 { off: 1048, w: 14, h: 20, x: 0, y: -20, adv: 14 }, // '7'
-    Glyph4 { off: 1188, w: 14, h: 20, x: 0, y: -20, adv: 14 }, // '8'
-    Glyph4 { off: 1328, w: 14, h: 20, x: 0, y: -20, adv: 14 }, // '9'
+    Glyph4 {
+        off: 0,
+        w: 0,
+        h: 0,
+        x: 0,
+        y: 0,
+        adv: 7,
+    }, // ' '
+    Glyph4 {
+        off: 0,
+        w: 10,
+        h: 10,
+        x: 0,
+        y: -10,
+        adv: 10,
+    }, // '-'
+    Glyph4 {
+        off: 50,
+        w: 7,
+        h: 5,
+        x: 0,
+        y: -5,
+        adv: 7,
+    }, // '.'
+    Glyph4 {
+        off: 68,
+        w: 14,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 14,
+    }, // '0'
+    Glyph4 {
+        off: 208,
+        w: 14,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 14,
+    }, // '1'
+    Glyph4 {
+        off: 348,
+        w: 14,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 14,
+    }, // '2'
+    Glyph4 {
+        off: 488,
+        w: 14,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 14,
+    }, // '3'
+    Glyph4 {
+        off: 628,
+        w: 14,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 14,
+    }, // '4'
+    Glyph4 {
+        off: 768,
+        w: 14,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 14,
+    }, // '5'
+    Glyph4 {
+        off: 908,
+        w: 14,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 14,
+    }, // '6'
+    Glyph4 {
+        off: 1048,
+        w: 14,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 14,
+    }, // '7'
+    Glyph4 {
+        off: 1188,
+        w: 14,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 14,
+    }, // '8'
+    Glyph4 {
+        off: 1328,
+        w: 14,
+        h: 20,
+        x: 0,
+        y: -20,
+        adv: 14,
+    }, // '9'
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static DIG_26_CODES: [u16; 13] = [
     0x20, 0x2D, 0x2E, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39,
 ];
-pub static DIG_26: Font4 = Font4 { line_h: 35, ascent: 27, rle: false, codes: &DIG_26_CODES, glyphs: &DIG_26_GLYPHS, bits: &DIG_26_BITS };
+pub static DIG_26: Font4 = Font4 {
+    line_h: 35,
+    ascent: 27,
+    rle: false,
+    codes: &DIG_26_CODES,
+    glyphs: &DIG_26_GLYPHS,
+    bits: &DIG_26_BITS,
+};
 
 // dig_17: FerriteMonoTight-Bold.ttf, 17 px, 13 characters
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
@@ -3162,25 +7313,123 @@ static DIG_17_BITS: [u8; 647] = [
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static DIG_17_GLYPHS: [Glyph4; 13] = [
-    Glyph4 { off: 0, w: 0, h: 0, x: 0, y: 0, adv: 5 }, // ' '
-    Glyph4 { off: 0, w: 7, h: 7, x: 0, y: -7, adv: 7 }, // '-'
-    Glyph4 { off: 25, w: 5, h: 3, x: 0, y: -3, adv: 5 }, // '.'
-    Glyph4 { off: 33, w: 9, h: 13, x: 0, y: -13, adv: 9 }, // '0'
-    Glyph4 { off: 92, w: 9, h: 13, x: 0, y: -13, adv: 9 }, // '1'
-    Glyph4 { off: 151, w: 9, h: 13, x: 0, y: -13, adv: 9 }, // '2'
-    Glyph4 { off: 210, w: 9, h: 13, x: 0, y: -13, adv: 9 }, // '3'
-    Glyph4 { off: 269, w: 9, h: 13, x: 0, y: -13, adv: 9 }, // '4'
-    Glyph4 { off: 328, w: 9, h: 13, x: 0, y: -13, adv: 9 }, // '5'
-    Glyph4 { off: 387, w: 10, h: 13, x: 0, y: -13, adv: 9 }, // '6'
-    Glyph4 { off: 452, w: 10, h: 13, x: 0, y: -13, adv: 9 }, // '7'
-    Glyph4 { off: 517, w: 10, h: 13, x: 0, y: -13, adv: 9 }, // '8'
-    Glyph4 { off: 582, w: 10, h: 13, x: 0, y: -13, adv: 9 }, // '9'
+    Glyph4 {
+        off: 0,
+        w: 0,
+        h: 0,
+        x: 0,
+        y: 0,
+        adv: 5,
+    }, // ' '
+    Glyph4 {
+        off: 0,
+        w: 7,
+        h: 7,
+        x: 0,
+        y: -7,
+        adv: 7,
+    }, // '-'
+    Glyph4 {
+        off: 25,
+        w: 5,
+        h: 3,
+        x: 0,
+        y: -3,
+        adv: 5,
+    }, // '.'
+    Glyph4 {
+        off: 33,
+        w: 9,
+        h: 13,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '0'
+    Glyph4 {
+        off: 92,
+        w: 9,
+        h: 13,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '1'
+    Glyph4 {
+        off: 151,
+        w: 9,
+        h: 13,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '2'
+    Glyph4 {
+        off: 210,
+        w: 9,
+        h: 13,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '3'
+    Glyph4 {
+        off: 269,
+        w: 9,
+        h: 13,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '4'
+    Glyph4 {
+        off: 328,
+        w: 9,
+        h: 13,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '5'
+    Glyph4 {
+        off: 387,
+        w: 10,
+        h: 13,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '6'
+    Glyph4 {
+        off: 452,
+        w: 10,
+        h: 13,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '7'
+    Glyph4 {
+        off: 517,
+        w: 10,
+        h: 13,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '8'
+    Glyph4 {
+        off: 582,
+        w: 10,
+        h: 13,
+        x: 0,
+        y: -13,
+        adv: 9,
+    }, // '9'
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static DIG_17_CODES: [u16; 13] = [
     0x20, 0x2D, 0x2E, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39,
 ];
-pub static DIG_17: Font4 = Font4 { line_h: 24, ascent: 18, rle: false, codes: &DIG_17_CODES, glyphs: &DIG_17_GLYPHS, bits: &DIG_17_BITS };
+pub static DIG_17: Font4 = Font4 {
+    line_h: 24,
+    ascent: 18,
+    rle: false,
+    codes: &DIG_17_CODES,
+    glyphs: &DIG_17_GLYPHS,
+    bits: &DIG_17_BITS,
+};
 
 // word_40: BarlowSemiCondensed-SemiBold.ttf, 40 px, 13 characters, run-length encoded
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
@@ -3343,25 +7592,123 @@ static WORD_40_BITS: [u8; 2469] = [
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static WORD_40_GLYPHS: [Glyph4; 13] = [
-    Glyph4 { off: 0, w: 0, h: 0, x: 0, y: 0, adv: 8 }, // ' '
-    Glyph4 { off: 0, w: 15, h: 15, x: 0, y: -15, adv: 15 }, // '-'
-    Glyph4 { off: 31, w: 20, h: 28, x: 0, y: -28, adv: 20 }, // '0'
-    Glyph4 { off: 309, w: 19, h: 28, x: 0, y: -28, adv: 19 }, // '5'
-    Glyph4 { off: 515, w: 19, h: 28, x: 0, y: -28, adv: 19 }, // '9'
-    Glyph4 { off: 768, w: 22, h: 28, x: 0, y: -28, adv: 22 }, // 'D'
-    Glyph4 { off: 1050, w: 21, h: 28, x: 0, y: -28, adv: 21 }, // 'E'
-    Glyph4 { off: 1218, w: 20, h: 28, x: 0, y: -28, adv: 20 }, // 'F'
-    Glyph4 { off: 1386, w: 10, h: 28, x: 0, y: -28, adv: 10 }, // 'I'
-    Glyph4 { off: 1554, w: 21, h: 28, x: 0, y: -28, adv: 21 }, // 'P'
-    Glyph4 { off: 1770, w: 21, h: 28, x: 0, y: -28, adv: 21 }, // 'R'
-    Glyph4 { off: 2042, w: 21, h: 28, x: 0, y: -28, adv: 21 }, // 'T'
-    Glyph4 { off: 2206, w: 22, h: 28, x: 0, y: -28, adv: 22 }, // 'V'
+    Glyph4 {
+        off: 0,
+        w: 0,
+        h: 0,
+        x: 0,
+        y: 0,
+        adv: 8,
+    }, // ' '
+    Glyph4 {
+        off: 0,
+        w: 15,
+        h: 15,
+        x: 0,
+        y: -15,
+        adv: 15,
+    }, // '-'
+    Glyph4 {
+        off: 31,
+        w: 20,
+        h: 28,
+        x: 0,
+        y: -28,
+        adv: 20,
+    }, // '0'
+    Glyph4 {
+        off: 309,
+        w: 19,
+        h: 28,
+        x: 0,
+        y: -28,
+        adv: 19,
+    }, // '5'
+    Glyph4 {
+        off: 515,
+        w: 19,
+        h: 28,
+        x: 0,
+        y: -28,
+        adv: 19,
+    }, // '9'
+    Glyph4 {
+        off: 768,
+        w: 22,
+        h: 28,
+        x: 0,
+        y: -28,
+        adv: 22,
+    }, // 'D'
+    Glyph4 {
+        off: 1050,
+        w: 21,
+        h: 28,
+        x: 0,
+        y: -28,
+        adv: 21,
+    }, // 'E'
+    Glyph4 {
+        off: 1218,
+        w: 20,
+        h: 28,
+        x: 0,
+        y: -28,
+        adv: 20,
+    }, // 'F'
+    Glyph4 {
+        off: 1386,
+        w: 10,
+        h: 28,
+        x: 0,
+        y: -28,
+        adv: 10,
+    }, // 'I'
+    Glyph4 {
+        off: 1554,
+        w: 21,
+        h: 28,
+        x: 0,
+        y: -28,
+        adv: 21,
+    }, // 'P'
+    Glyph4 {
+        off: 1770,
+        w: 21,
+        h: 28,
+        x: 0,
+        y: -28,
+        adv: 21,
+    }, // 'R'
+    Glyph4 {
+        off: 2042,
+        w: 21,
+        h: 28,
+        x: 0,
+        y: -28,
+        adv: 21,
+    }, // 'T'
+    Glyph4 {
+        off: 2206,
+        w: 22,
+        h: 28,
+        x: 0,
+        y: -28,
+        adv: 22,
+    }, // 'V'
 ];
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static WORD_40_CODES: [u16; 13] = [
     0x20, 0x2D, 0x30, 0x35, 0x39, 0x44, 0x45, 0x46, 0x49, 0x50, 0x52, 0x54, 0x56,
 ];
-pub static WORD_40: Font4 = Font4 { line_h: 48, ascent: 40, rle: true, codes: &WORD_40_CODES, glyphs: &WORD_40_GLYPHS, bits: &WORD_40_BITS };
+pub static WORD_40: Font4 = Font4 {
+    line_h: 48,
+    ascent: 40,
+    rle: true,
+    codes: &WORD_40_CODES,
+    glyphs: &WORD_40_GLYPHS,
+    bits: &WORD_40_BITS,
+};
 
 #[cfg(not(target_os = "none"))]
 static LOGO112_RING_BITS: [u8; 862] = [
@@ -3421,7 +7768,12 @@ static LOGO112_RING_BITS: [u8; 862] = [
     0x3F, 0x2F, 0x3F, 0x2F, 0x3F, 0x2F, 0x3F, 0x2F, 0x3F, 0x2F, 0x3F, 0x2F, 0x3F, 0x2F,
 ];
 #[cfg(not(target_os = "none"))]
-pub static LOGO112_RING: Mask4 = Mask4 { w: 112, h: 112, rle: true, bits: &LOGO112_RING_BITS };
+pub static LOGO112_RING: Mask4 = Mask4 {
+    w: 112,
+    h: 112,
+    rle: true,
+    bits: &LOGO112_RING_BITS,
+};
 #[cfg(test)]
 pub static LOGO112_RING_RAW: [u8; 6272] = [
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -3924,7 +8276,12 @@ static LOGO112_WIND_BITS: [u8; 1620] = [
     0x3F, 0x2F, 0x3F, 0x2F,
 ];
 #[cfg(not(target_os = "none"))]
-pub static LOGO112_WIND: Mask4 = Mask4 { w: 112, h: 112, rle: true, bits: &LOGO112_WIND_BITS };
+pub static LOGO112_WIND: Mask4 = Mask4 {
+    w: 112,
+    h: 112,
+    rle: true,
+    bits: &LOGO112_WIND_BITS,
+};
 #[cfg(test)]
 pub static LOGO112_WIND_RAW: [u8; 6272] = [
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -4331,7 +8688,12 @@ static ICON_LOCK_BITS: [u8; 98] = [
     0xAA, 0xAA, 0xF6, 0x00, 0x00, 0x19, 0xCC, 0xCC, 0xCC, 0x91, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00,
 ];
-pub static ICON_LOCK: Mask4 = Mask4 { w: 14, h: 14, rle: false, bits: &ICON_LOCK_BITS };
+pub static ICON_LOCK: Mask4 = Mask4 {
+    w: 14,
+    h: 14,
+    rle: false,
+    bits: &ICON_LOCK_BITS,
+};
 
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static ICON_GPS_BITS: [u8; 72] = [
@@ -4341,7 +8703,12 @@ static ICON_GPS_BITS: [u8; 72] = [
     0x00, 0x04, 0xEE, 0xDE, 0x40, 0x00, 0x00, 0x00, 0x1A, 0xC1, 0x00, 0x00, 0x00, 0x00, 0x08, 0xC0,
     0x00, 0x00, 0x00, 0x00, 0x08, 0xC0, 0x00, 0x00,
 ];
-pub static ICON_GPS: Mask4 = Mask4 { w: 12, h: 12, rle: false, bits: &ICON_GPS_BITS };
+pub static ICON_GPS: Mask4 = Mask4 {
+    w: 12,
+    h: 12,
+    rle: false,
+    bits: &ICON_GPS_BITS,
+};
 
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
 static ICON_BT_BITS: [u8; 61] = [
@@ -4350,4 +8717,9 @@ static ICON_BT_BITS: [u8; 61] = [
     0x00, 0x00, 0x18, 0xCD, 0xD7, 0x00, 0x00, 0x04, 0xA2, 0xC1, 0xD9, 0x00, 0x00, 0x00, 0x1C, 0x8D,
     0x40, 0x00, 0x00, 0x01, 0xFD, 0x20, 0x00, 0x00, 0x00, 0x06, 0x10, 0x00, 0x00,
 ];
-pub static ICON_BT: Mask4 = Mask4 { w: 11, h: 11, rle: false, bits: &ICON_BT_BITS };
+pub static ICON_BT: Mask4 = Mask4 {
+    w: 11,
+    h: 11,
+    rle: false,
+    bits: &ICON_BT_BITS,
+};

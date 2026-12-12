@@ -43,7 +43,11 @@ impl Pin {
 
     #[inline(always)]
     pub fn write(self, v: bool) {
-        if v { self.set() } else { self.clr() }
+        if v {
+            self.set()
+        } else {
+            self.clr()
+        }
     }
 
     pub fn read(self) -> bool {
@@ -118,5 +122,8 @@ pub fn sync(port: u32) {
 /// As [`write_high_byte`], and clears the low-byte pins in `clear` in the same atomic write.
 #[inline(always)]
 pub fn write_high_byte_clear(port: u32, b: u8, clear: u8) {
-    wr(port + GPIO_SCR, (b as u32) << 8 | ((!b) as u32) << 24 | (clear as u32) << 16);
+    wr(
+        port + GPIO_SCR,
+        (b as u32) << 8 | ((!b) as u32) << 24 | (clear as u32) << 16,
+    );
 }

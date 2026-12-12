@@ -10,9 +10,20 @@ use std::os::fd::FromRawFd;
 
 pub enum Port {
     /// The master side, and the slave kept open so the master never reads EIO while no program has it.
-    Pty { master: File, _slave: File, name: String, pending: Vec<u8> },
+    Pty {
+        master: File,
+        _slave: File,
+        name: String,
+        pending: Vec<u8>,
+    },
     /// `bt`: the BT513's serial side (a phone's link or terminal) instead of the cable.
-    Tcp { listener: TcpListener, client: Option<TcpStream>, port: u16, pending: Vec<u8>, bt: bool },
+    Tcp {
+        listener: TcpListener,
+        client: Option<TcpStream>,
+        port: u16,
+        pending: Vec<u8>,
+        bt: bool,
+    },
 }
 
 impl Port {
@@ -22,7 +33,14 @@ impl Port {
         let mut name = [0 as libc::c_char; 128];
         // SAFETY: plain libc calls with valid pointers; the fds are owned by the Files made from them.
         unsafe {
-            if libc::openpty(&mut m, &mut s, name.as_mut_ptr(), core::ptr::null_mut(), core::ptr::null_mut()) != 0 {
+            if libc::openpty(
+                &mut m,
+                &mut s,
+                name.as_mut_ptr(),
+                core::ptr::null_mut(),
+                core::ptr::null_mut(),
+            ) != 0
+            {
                 return Err(std::io::Error::last_os_error());
             }
             let mut t: libc::termios = core::mem::zeroed();
@@ -32,8 +50,15 @@ impl Port {
             libc::tcsetattr(s, libc::TCSANOW, &t);
             let fl = libc::fcntl(m, libc::F_GETFL);
             libc::fcntl(m, libc::F_SETFL, fl | libc::O_NONBLOCK);
-            let name = std::ffi::CStr::from_ptr(name.as_ptr()).to_string_lossy().into_owned();
-            Ok(Port::Pty { master: File::from_raw_fd(m), _slave: File::from_raw_fd(s), name, pending: Vec::new() })
+            let name = std::ffi::CStr::from_ptr(name.as_ptr())
+                .to_string_lossy()
+                .into_owned();
+            Ok(Port::Pty {
+                master: File::from_raw_fd(m),
+                _slave: File::from_raw_fd(s),
+                name,
+                pending: Vec::new(),
+            })
         }
     }
 
@@ -51,15 +76,25 @@ impl Port {
     fn tcp_on(port: u16, bt: bool) -> std::io::Result<Port> {
         let listener = TcpListener::bind(("127.0.0.1", port))?;
         listener.set_nonblocking(true)?;
-        Ok(Port::Tcp { listener, client: None, port, pending: Vec::new(), bt })
+        Ok(Port::Tcp {
+            listener,
+            client: None,
+            port,
+            pending: Vec::new(),
+            bt,
+        })
     }
 
     /// How to connect, for the console.
     pub fn describe(&self) -> String {
         match self {
-            Port::Pty { name, .. } => format!("Terminal: screen {name} 115200   (press Enter; Ctrl-A K leaves screen)"),
+            Port::Pty { name, .. } => {
+                format!("Terminal: screen {name} 115200   (press Enter; Ctrl-A K leaves screen)")
+            }
             Port::Tcp { port, bt: true, .. } => format!("Bluetooth: tcp:127.0.0.1:{port}"),
-            Port::Tcp { port, .. } => format!("Terminal: stty raw -echo; nc 127.0.0.1 {port}; stty sane   (press Enter)"),
+            Port::Tcp { port, .. } => {
+                format!("Terminal: stty raw -echo; nc 127.0.0.1 {port}; stty sane   (press Enter)")
+            }
         }
     }
 
@@ -67,7 +102,9 @@ impl Port {
     pub fn pump(&mut self, sim: &mut SimCore) {
         let mut buf = [0u8; 256];
         match self {
-            Port::Pty { master, pending, .. } => {
+            Port::Pty {
+                master, pending, ..
+            } => {
                 while let Ok(n) = master.read(&mut buf) {
                     if n == 0 {
                         break;
@@ -77,7 +114,13 @@ impl Port {
                 pending.extend(sim.term_take());
                 send(master, pending);
             }
-            Port::Tcp { listener, client, pending, bt, .. } => {
+            Port::Tcp {
+                listener,
+                client,
+                pending,
+                bt,
+                ..
+            } => {
                 let bt = *bt;
                 let take = |sim: &mut SimCore| if bt { sim.bt_take() } else { sim.term_take() };
                 if client.is_none() {

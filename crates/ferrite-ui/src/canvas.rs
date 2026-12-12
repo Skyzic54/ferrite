@@ -44,10 +44,18 @@ impl Band<'_> {
             let a = x.max(self.x);
             let b = (x + take as i32).min(self.x + self.w);
             if b > a {
-                inside = Some((((y - self.y) * self.w + (a - self.x)) as usize, (a - x) as usize, (b - a) as usize));
+                inside = Some((
+                    ((y - self.y) * self.w + (a - self.x)) as usize,
+                    (a - x) as usize,
+                    (b - a) as usize,
+                ));
             }
         }
-        self.cur = if x + take as i32 > x1 { (x0, y + 1) } else { (x + take as i32, y) };
+        self.cur = if x + take as i32 > x1 {
+            (x0, y + 1)
+        } else {
+            (x + take as i32, y)
+        };
         (inside, take)
     }
 }
@@ -110,7 +118,8 @@ impl Panel for Band<'_> {
         // the host's pass for text hints knows its region: a text crossing its left or right edge lost that part (its
         // line box may pass the top or bottom: the font's room above and below the ink)
         #[cfg(feature = "clipcheck")]
-        if !self.thru && self.fwd.is_some() && self.w > 0 && (x0 < self.x || x1 >= self.x + self.w) {
+        if !self.thru && self.fwd.is_some() && self.w > 0 && (x0 < self.x || x1 >= self.x + self.w)
+        {
             crate::clipcheck::note("region", s, self.w, x1 - x0 + 1);
         }
         if let Some(p) = &mut self.fwd {
@@ -173,7 +182,18 @@ impl Panel for Band<'_> {
 
 /// Inside another canvas's band: draw straight into it (a second band on the stack would cost 3.75 KB more).
 fn thru(lcd: &mut dyn Panel) -> Band<'_> {
-    Band { buf: &mut [], x: 0, y: 0, w: 0, h: 0, win: (0, 0, 0, 0), cur: (0, 0), fwd: Some(lcd), thru: true, mask: None }
+    Band {
+        buf: &mut [],
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+        win: (0, 0, 0, 0),
+        cur: (0, 0),
+        fwd: Some(lcd),
+        thru: true,
+        mask: None,
+    }
 }
 
 /// A band that passes everything straight to `lcd`, the panel or another band, and is what `lcd` is (on screen
@@ -302,12 +322,27 @@ impl dyn Record + '_ {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn text(&mut self, x: i32, baseline: i32, s: &[u8], f: &'static Font4, fg: u16, bg: u16, y0: i32, y1: i32) {
+    pub(crate) fn text(
+        &mut self,
+        x: i32,
+        baseline: i32,
+        s: &[u8],
+        f: &'static Font4,
+        fg: u16,
+        bg: u16,
+        y0: i32,
+        y1: i32,
+    ) {
         let Ok(len) = u8::try_from(s.len()) else {
             return self.fail();
         };
         self.put(&[OP_TEXT]);
-        self.put_i(&[x, baseline, y0.clamp(-32768, 32767), y1.clamp(-32768, 32767)]);
+        self.put_i(&[
+            x,
+            baseline,
+            y0.clamp(-32768, 32767),
+            y1.clamp(-32768, 32767),
+        ]);
         self.put(&fg.to_le_bytes());
         self.put(&bg.to_le_bytes());
         self.put(&(f as *const Font4 as usize).to_ne_bytes());
@@ -315,7 +350,15 @@ impl dyn Record + '_ {
         self.put(s);
     }
 
-    pub(crate) fn mask(&mut self, x: i32, y: i32, m1: &'static Mask4, c1: u16, m2: Option<(&'static Mask4, u16)>, bg: u16) {
+    pub(crate) fn mask(
+        &mut self,
+        x: i32,
+        y: i32,
+        m1: &'static Mask4,
+        c1: u16,
+        m2: Option<(&'static Mask4, u16)>,
+        bg: u16,
+    ) {
         self.put(&[OP_MASK]);
         self.put_i(&[x, y]);
         self.put(&(m1 as *const Mask4 as usize).to_ne_bytes());
@@ -361,7 +404,14 @@ enum Op<'a> {
     Fill(i32, i32, i32, i32, u16),
     Rounded(bool, i32, i32, i32, i32, i32, u16),
     Text(i32, i32, &'a [u8], &'static Font4, u16, u16, i32, i32),
-    Mask(i32, i32, &'static Mask4, u16, Option<(&'static Mask4, u16)>, u16),
+    Mask(
+        i32,
+        i32,
+        &'static Mask4,
+        u16,
+        Option<(&'static Mask4, u16)>,
+        u16,
+    ),
     /// A nested region and its recording.
     Band(i32, i32, i32, i32, u16, &'a [u8]),
 }
@@ -398,9 +448,24 @@ impl<'a> Rd<'a> {
         }
         Some(match self.u8() {
             OP_FILL => Op::Fill(self.i(), self.i(), self.i(), self.i(), self.u16()),
-            op @ (OP_FILL_R | OP_FRAME_R) => Op::Rounded(op == OP_FRAME_R, self.i(), self.i(), self.i(), self.i(), self.i(), self.u16()),
+            op @ (OP_FILL_R | OP_FRAME_R) => Op::Rounded(
+                op == OP_FRAME_R,
+                self.i(),
+                self.i(),
+                self.i(),
+                self.i(),
+                self.i(),
+                self.u16(),
+            ),
             OP_TEXT => {
-                let (x, baseline, y0, y1, fg, bg) = (self.i(), self.i(), self.i(), self.i(), self.u16(), self.u16());
+                let (x, baseline, y0, y1, fg, bg) = (
+                    self.i(),
+                    self.i(),
+                    self.i(),
+                    self.i(),
+                    self.u16(),
+                    self.u16(),
+                );
                 // SAFETY: recorded from a `&'static Font4` (`text` above).
                 let f = unsafe { &*(self.ptr() as *const Font4) };
                 let n = self.u8() as usize;
@@ -437,7 +502,9 @@ fn replay(rec: &[u8], p: &mut dyn Panel, bands: bool, at: &mut RleCache) {
     let mut r = Rd(rec);
     while let Some(op) = r.op() {
         let skip = match op {
-            Op::Fill(_, y, _, h, _) | Op::Rounded(_, _, y, _, h, _, _) | Op::Band(_, y, _, h, _, _) => out(y, y + h),
+            Op::Fill(_, y, _, h, _)
+            | Op::Rounded(_, _, y, _, h, _, _)
+            | Op::Band(_, y, _, h, _, _) => out(y, y + h),
             Op::Text(_, baseline, _, f, _, _, y0, y1) => {
                 let top = baseline - f.ascent as i32;
                 out(y0.max(top), y1.min(top + f.line_h as i32))
@@ -512,7 +579,15 @@ impl RleCache {
 /// once, recorded, and the recording is replayed into each band (DISP-29); a drawing too big to record runs once
 /// per band. On the host (`std`) a last pass hands the text hints to the panel, for the simulator's screen reading.
 #[inline]
-pub fn banded<P: Panel>(lcd: &mut P, x: i32, y: i32, w: i32, h: i32, bg: u16, mut draw: impl FnMut(&mut Band)) {
+pub fn banded<P: Panel>(
+    lcd: &mut P,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    bg: u16,
+    mut draw: impl FnMut(&mut Band),
+) {
     region(lcd, x, y, w, h, bg, &mut draw);
 }
 
@@ -520,7 +595,15 @@ pub fn banded<P: Panel>(lcd: &mut P, x: i32, y: i32, w: i32, h: i32, bg: u16, mu
 /// more than the region, and is meant to be cut at its edges. The same as [`banded`] on the radio; the host's
 /// `clipcheck` doesn't count those cuts.
 #[inline]
-pub fn banded_part<P: Panel>(lcd: &mut P, x: i32, y: i32, w: i32, h: i32, bg: u16, draw: impl FnMut(&mut Band)) {
+pub fn banded_part<P: Panel>(
+    lcd: &mut P,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    bg: u16,
+    draw: impl FnMut(&mut Band),
+) {
     #[cfg(feature = "clipcheck")]
     let _part = crate::clipcheck::PartCut::new();
     banded(lcd, x, y, w, h, bg, draw);
@@ -529,7 +612,15 @@ pub fn banded_part<P: Panel>(lcd: &mut P, x: i32, y: i32, w: i32, h: i32, bg: u1
 /// [`banded`]'s body, one copy for every caller: generic, it was copied into each call site, and DISP-29's recording
 /// branch made those copies 18 KB of slow flash (Oct 23, 2026).
 #[inline(never)]
-fn region(lcd: &mut dyn Panel, x: i32, y: i32, w: i32, h: i32, bg: u16, draw: &mut dyn FnMut(&mut Band)) {
+fn region(
+    lcd: &mut dyn Panel,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    bg: u16,
+    draw: &mut dyn FnMut(&mut Band),
+) {
     if w <= 0 || h <= 0 {
         return;
     }
@@ -557,11 +648,25 @@ enum Src<'a> {
 
 /// [`banded`]'s bands: the buffer, and the recording at its start, live in this frame alone.
 #[inline(never)]
-fn band_out(lcd: &mut dyn Panel, x: i32, y: i32, w: i32, h: i32, bg: u16, draw: &mut dyn FnMut(&mut Band)) {
+fn band_out(
+    lcd: &mut dyn Panel,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    bg: u16,
+    draw: &mut dyn FnMut(&mut Band),
+) {
     let mut buf = [0u16; BAND_PX];
     // SAFETY: the first REC_MAX_PX pixels as bytes (u8 has no alignment, and any bytes are valid u16s after).
-    let bytes = unsafe { core::slice::from_raw_parts_mut(buf.as_mut_ptr().cast::<u8>(), REC_MAX_PX * 2) };
-    let mut rec = Rec { buf: bytes, n: 0, over: !single_pass(), pending: false };
+    let bytes =
+        unsafe { core::slice::from_raw_parts_mut(buf.as_mut_ptr().cast::<u8>(), REC_MAX_PX * 2) };
+    let mut rec = Rec {
+        buf: bytes,
+        n: 0,
+        over: !single_pass(),
+        pending: false,
+    };
     if !rec.over {
         ran();
         let t0 = crate::prof::now();
@@ -610,7 +715,16 @@ fn band_hook() {
 
 /// The region in bands of `px`, each sent to `lcd` once; on the host a last pass for the text hints.
 #[allow(clippy::too_many_arguments)]
-fn bands(lcd: &mut dyn Panel, px: &mut [u16], x: i32, y: i32, w: i32, h: i32, bg: u16, mut src: Src) {
+fn bands(
+    lcd: &mut dyn Panel,
+    px: &mut [u16],
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    bg: u16,
+    mut src: Src,
+) {
     let w = w.min(px.len() as i32);
     let rows = (px.len() as i32 / w).max(1);
     let bg = crate::theme::map_bg(bg);
@@ -624,7 +738,18 @@ fn bands(lcd: &mut dyn Panel, px: &mut [u16], x: i32, y: i32, w: i32, h: i32, bg
         px[..n].fill(bg);
         crate::prof::add(crate::prof::PUSH, t0);
         {
-            let mut band = Band { buf: &mut px[..n], x, y: by, w, h: bh, win: (0, 0, 0, 0), cur: (0, 0), fwd: None, thru: false, mask: None };
+            let mut band = Band {
+                buf: &mut px[..n],
+                x,
+                y: by,
+                w,
+                h: bh,
+                win: (0, 0, 0, 0),
+                cur: (0, 0),
+                fwd: None,
+                thru: false,
+                mask: None,
+            };
             match &mut src {
                 Src::Rec(r) => replay(r, &mut band, false, &mut at),
                 Src::Draw(d) => {
@@ -643,7 +768,18 @@ fn bands(lcd: &mut dyn Panel, px: &mut [u16], x: i32, y: i32, w: i32, h: i32, bg
     crate::prof::add(crate::prof::BANDS, tb);
     if cfg!(feature = "std") {
         // the text hints: windows and hints to the panel, pixels nowhere
-        let mut band = Band { buf: &mut [], x, y, w, h, win: (0, 0, 0, 0), cur: (0, 0), fwd: Some(lcd), thru: false, mask: None };
+        let mut band = Band {
+            buf: &mut [],
+            x,
+            y,
+            w,
+            h,
+            win: (0, 0, 0, 0),
+            cur: (0, 0),
+            fwd: Some(lcd),
+            thru: false,
+            mask: None,
+        };
         match &mut src {
             Src::Rec(r) => replay(r, &mut band, false, &mut RleCache::default()),
             Src::Draw(d) => d(&mut band),
@@ -662,12 +798,25 @@ const COVER_ROWS: i32 = 16;
 /// fit the recording (or writes pixels itself): the caller then puts back what the drawing changed and clears
 /// and draws as before.
 #[inline(never)]
-pub fn fresh(lcd: &mut dyn Panel, x: i32, y: i32, w: i32, h: i32, bg: u16, draw: &mut dyn FnMut(&mut Band)) -> bool {
+pub fn fresh(
+    lcd: &mut dyn Panel,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    bg: u16,
+    draw: &mut dyn FnMut(&mut Band),
+) -> bool {
     if lcd.offscreen() || !single_pass() {
         return false;
     }
     let mut buf = [0u8; BAND_PX * 2];
-    let mut rec = Rec { buf: &mut buf, n: 0, over: false, pending: lcd.input_pending() };
+    let mut rec = Rec {
+        buf: &mut buf,
+        n: 0,
+        over: false,
+        pending: lcd.input_pending(),
+    };
     ran();
     let t0 = crate::prof::now();
     draw(&mut thru(&mut rec));
@@ -725,7 +874,9 @@ fn cover(lcd: &mut dyn Panel, rec: &[u8], x: i32, y: i32, w: i32, h: i32, bg: u1
         let mut r = Rd(rec);
         while let Some(op) = r.op() {
             match op {
-                Op::Fill(ax, ay, aw, ah, _) | Op::Band(ax, ay, aw, ah, _, _) => mark(ax, ay, aw, ah),
+                Op::Fill(ax, ay, aw, ah, _) | Op::Band(ax, ay, aw, ah, _, _) => {
+                    mark(ax, ay, aw, ah)
+                }
                 Op::Rounded(false, ax, ay, aw, ah, rad, _) => {
                     // the corners show what is under them: only the cross is opaque
                     let rad = rad.min(aw / 2).min(ah / 2).max(0);
@@ -786,7 +937,14 @@ fn next_bit(b: &[u32], mut c: i32, end: i32, set: bool) -> i32 {
 /// As [`banded`], for a shape drawn over what is already on screen (a popup with rounded corners): only the
 /// pixels `draw` paints go to the panel, a run at a time, so the rest keeps what was under it.
 #[inline]
-pub fn banded_over<P: Panel>(lcd: &mut P, x: i32, y: i32, w: i32, h: i32, mut draw: impl FnMut(&mut Band)) {
+pub fn banded_over<P: Panel>(
+    lcd: &mut P,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    mut draw: impl FnMut(&mut Band),
+) {
     over(lcd, x, y, w, h, &mut draw);
 }
 
@@ -815,8 +973,18 @@ fn band_over(lcd: &mut dyn Panel, x: i32, y: i32, w: i32, h: i32, draw: &mut dyn
         let n = (w * bh) as usize;
         mask.fill(0);
         {
-            let mut band =
-                Band { buf: &mut buf[..n], x, y: by, w, h: bh, win: (0, 0, 0, 0), cur: (0, 0), fwd: None, thru: false, mask: Some(&mut mask) };
+            let mut band = Band {
+                buf: &mut buf[..n],
+                x,
+                y: by,
+                w,
+                h: bh,
+                win: (0, 0, 0, 0),
+                cur: (0, 0),
+                fwd: None,
+                thru: false,
+                mask: Some(&mut mask),
+            };
             draw(&mut band);
         }
         for r in 0..bh {
@@ -828,7 +996,9 @@ fn band_over(lcd: &mut dyn Panel, x: i32, y: i32, w: i32, h: i32, draw: &mut dyn
                     continue;
                 }
                 let start = c;
-                while c < w && mask[((r * w + c) as usize) / 8] & 1 << ((r * w + c) as usize % 8) != 0 {
+                while c < w
+                    && mask[((r * w + c) as usize) / 8] & 1 << ((r * w + c) as usize % 8) != 0
+                {
                     c += 1;
                 }
                 lcd.window(x + start, by + r, x + c - 1, by + r);
@@ -839,7 +1009,18 @@ fn band_over(lcd: &mut dyn Panel, x: i32, y: i32, w: i32, h: i32, draw: &mut dyn
         by += bh;
     }
     if cfg!(feature = "std") {
-        let mut band = Band { buf: &mut [], x, y, w, h, win: (0, 0, 0, 0), cur: (0, 0), fwd: Some(lcd), thru: false, mask: None };
+        let mut band = Band {
+            buf: &mut [],
+            x,
+            y,
+            w,
+            h,
+            win: (0, 0, 0, 0),
+            cur: (0, 0),
+            fwd: Some(lcd),
+            thru: false,
+            mask: None,
+        };
         draw(&mut band);
     }
 }
@@ -865,7 +1046,9 @@ mod tests {
         fb.window(0, 0, 239, 319);
         fb.push(0x7777, 240 * 320);
         fb.begin_pass();
-        banded(&mut fb, 10, 20, 100, 30, 0, |b| draw(&mut |x, y, w, h, c| b.fill(x, y, w, h, c)));
+        banded(&mut fb, 10, 20, 100, 30, 0, |b| {
+            draw(&mut |x, y, w, h, c| b.fill(x, y, w, h, c))
+        });
         let r = fb.end_pass(true);
         assert_eq!(r.flicker, 0);
         assert_eq!(r.writes, 3000, "each pixel of the region once");
@@ -881,7 +1064,9 @@ mod tests {
     /// A screen of noise: what a region is drawn over.
     fn noisy() -> FrameBuffer {
         let mut fb = FrameBuffer::new();
-        let px: std::vec::Vec<u16> = (0..240 * 320u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 16) as u16).collect();
+        let px: std::vec::Vec<u16> = (0..240 * 320u32)
+            .map(|i| (i.wrapping_mul(2_654_435_761) >> 16) as u16)
+            .collect();
         fb.window(0, 0, 239, 319);
         fb.push_buf(&px);
         fb
@@ -918,7 +1103,14 @@ mod tests {
     #[test]
     fn recorded_or_not_a_region_draws_the_same() {
         let shapes = |p: &mut dyn Panel| {
-            p.mask4(64, 40, &LOGO112_RING, 0xFFFF, Some((&LOGO112_WIND, 0x001F)), 0x0841);
+            p.mask4(
+                64,
+                40,
+                &LOGO112_RING,
+                0xFFFF,
+                Some((&LOGO112_WIND, 0x001F)),
+                0x0841,
+            );
             p.fill_r(10, 60, 50, 40, 8, 0xF800);
             p.frame_r(70, 60, 50, 40, 8, 0x07E0);
             for (i, t) in [&b"12"[..], b"34", b"56", b"78", b"90"].iter().enumerate() {
@@ -941,7 +1133,11 @@ mod tests {
             p.window(5, 45, 6, 46);
             p.push(0x1234, 4);
         };
-        for (what, d) in [("wide", &wide as &dyn Fn(&mut dyn Panel)), ("long text", &text), ("pixels", &pixels)] {
+        for (what, d) in [
+            ("wide", &wide as &dyn Fn(&mut dyn Panel)),
+            ("long text", &text),
+            ("pixels", &pixels),
+        ] {
             assert!(banded_vs_direct(what, d) > 2, "{what}: drawn per band");
         }
     }
@@ -963,12 +1159,24 @@ mod tests {
         let mut want = noisy();
         Gfx::fill(&mut want as &mut dyn Panel, 0, 20, 240, 280, 0x0841);
         draw(&mut want);
-        banded(&mut want, 30, 270, 100, 20, 0x2104, |b| b.fill(40, 275, 20, 10, 0xFFFF));
+        banded(&mut want, 30, 270, 100, 20, 0x2104, |b| {
+            b.fill(40, 275, 20, 10, 0xFFFF)
+        });
         let mut fb = noisy();
-        assert!(fresh(&mut fb, 0, 20, 240, 280, 0x0841, &mut |b: &mut Band| {
-            draw(b);
-            banded(b, 30, 270, 100, 20, 0x2104, |b| b.fill(40, 275, 20, 10, 0xFFFF));
-        }));
+        assert!(fresh(
+            &mut fb,
+            0,
+            20,
+            240,
+            280,
+            0x0841,
+            &mut |b: &mut Band| {
+                draw(b);
+                banded(b, 30, 270, 100, 20, 0x2104, |b| {
+                    b.fill(40, 275, 20, 10, 0xFFFF)
+                });
+            }
+        ));
         assert_same(&fb, &want, "fresh");
         let before = fb.px.clone();
         assert!(!fresh(&mut fb, 0, 20, 240, 280, 0, &mut |b: &mut Band| {
@@ -982,8 +1190,12 @@ mod tests {
     #[test]
     fn empty_regions_draw_nothing() {
         let mut fb = FrameBuffer::new();
-        banded(&mut fb, 0, 0, 0, 10, 0xFFFF, |b| b.fill(0, 0, 10, 10, 0xFFFF));
-        banded(&mut fb, 0, 0, 10, -1, 0xFFFF, |b| b.fill(0, 0, 10, 10, 0xFFFF));
+        banded(&mut fb, 0, 0, 0, 10, 0xFFFF, |b| {
+            b.fill(0, 0, 10, 10, 0xFFFF)
+        });
+        banded(&mut fb, 0, 0, 10, -1, 0xFFFF, |b| {
+            b.fill(0, 0, 10, 10, 0xFFFF)
+        });
         banded_over(&mut fb, 0, 0, 10, 0, |b| b.fill(0, 0, 10, 10, 0xFFFF));
         assert!(fb.writes.iter().all(|&w| w == 0));
     }

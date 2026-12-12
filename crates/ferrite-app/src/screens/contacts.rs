@@ -53,7 +53,13 @@ pub(crate) struct Book {
 
 impl Book {
     pub(crate) fn new(d: &dyn Data) -> Self {
-        let mut b = Book { saved: d.contacts(), recent: [Buf::new(); RECENT], nr: 0, heard: [0; HEARD], nh: 0 };
+        let mut b = Book {
+            saved: d.contacts(),
+            recent: [Buf::new(); RECENT],
+            nr: 0,
+            heard: [0; HEARD],
+            nh: 0,
+        };
         let saved = |c: &[u8]| d.contact_of(c).is_some();
         for i in 0..d.messages().min(RECENT_FROM) {
             if b.nr as usize == RECENT {
@@ -61,7 +67,10 @@ impl Book {
             }
             if let Some(m) = d.message(i) {
                 let p = m.peer.as_bytes();
-                if !p.is_empty() && !b.recent[..b.nr as usize].iter().any(|r| r.as_bytes() == p) && !saved(p) {
+                if !p.is_empty()
+                    && !b.recent[..b.nr as usize].iter().any(|r| r.as_bytes() == p)
+                    && !saved(p)
+                {
                     b.recent[b.nr as usize] = m.peer;
                     b.nr += 1;
                 }
@@ -83,7 +92,12 @@ impl Book {
     }
 
     fn sizes(&self) -> [u16; 4] {
-        [self.saved, self.nr as u16, self.nh as u16, SERVICES.len() as u16]
+        [
+            self.saved,
+            self.nr as u16,
+            self.nh as u16,
+            SERVICES.len() as u16,
+        ]
     }
 
     pub(crate) fn len(&self) -> u16 {
@@ -184,7 +198,9 @@ impl View for Contacts {
         use Press::*;
         let d = store.data();
         match (e.key, e.press) {
-            (Key::Up | Key::Down, Short | Repeat) => self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store),
+            (Key::Up | Key::Down, Short | Repeat) => {
+                self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store)
+            }
             (Key::Menu, Short) => {
                 if let Some(c) = d.contact(self.cur.sel) {
                     write_to(app, d, c.call.as_bytes());
@@ -223,7 +239,9 @@ impl View for Contacts {
                 let st = heard_at(data, c.call.as_bytes()).and_then(|k| data.station(k));
                 let mut dist = Buf::<12>::new();
                 match (st.and_then(|s| s.pos), fix) {
-                    (Some(p), Some(f)) => dist_text(dist_bearing(f.pos, p).0, app.set.units, &mut dist),
+                    (Some(p), Some(f)) => {
+                        dist_text(dist_bearing(f.pos, p).0, app.set.units, &mut dist)
+                    }
                     _ => dist.set(b"-"),
                 }
                 let r2 = Row2 {
@@ -279,7 +297,11 @@ pub(crate) fn sel(app: &mut App, s: Sel, store: &impl ChannelStore) {
         (Sel::Fixed, Screen::Gps(g)) => match d.waypoint(g.cur.sel) {
             Some(w) => {
                 (app.set.fixed, app.set.fixed_on, app.set.fixed_alt) = (w.pos, true, 0);
-                let note: &[u8] = if app.set.aprs_fixed { w.name.as_bytes() } else { b"used when there's no fix" };
+                let note: &[u8] = if app.set.aprs_fixed {
+                    w.name.as_bytes()
+                } else {
+                    b"used when there's no fix"
+                };
                 app.show_toast(b"Fixed position set", note, false);
             }
             None => app.show_toast(b"Waypoint", b"none selected", false),
@@ -292,8 +314,15 @@ pub(crate) fn sel(app: &mut App, s: Sel, store: &impl ChannelStore) {
                 Some(w) => (w.name, d.request(Op::DeleteWaypoint(i))),
                 None => (Buf::from(&b"Waypoint"[..]), false),
             };
-            app.screen = Screen::Gps(super::gps::Gps { page: super::gps::Page::Waypoints, ..g });
-            app.show_toast(name.as_bytes(), if done { b"deleted" } else { b"not deleted" }, false);
+            app.screen = Screen::Gps(super::gps::Gps {
+                page: super::gps::Page::Waypoints,
+                ..g
+            });
+            app.show_toast(
+                name.as_bytes(),
+                if done { b"deleted" } else { b"not deleted" },
+                false,
+            );
         }
         (_, _) if call.is_none() => app.show_toast(b"Contacts", b"nothing selected", false),
         (Sel::Message, _) => write_to(app, d, call.unwrap_or_default().as_bytes()),
@@ -303,12 +332,23 @@ pub(crate) fn sel(app: &mut App, s: Sel, store: &impl ChannelStore) {
         }
         (Sel::Delete, _) => {
             let c = call.unwrap_or_default();
-            let done: &[u8] = if d.request(Op::DeleteContact(c)) { b"deleted" } else { b"not deleted" };
+            let done: &[u8] = if d.request(Op::DeleteContact(c)) {
+                b"deleted"
+            } else {
+                b"not deleted"
+            };
             app.show_toast(c.as_bytes(), done, false);
         }
         (Sel::Station, _) => match heard_at(d, call.unwrap_or_default().as_bytes()) {
-            Some(i) => app.open_screen(Screen::Aprs(super::aprs::Aprs::station_at(i, call.unwrap_or_default().as_bytes()))),
-            None => app.show_toast(call.unwrap_or_default().as_bytes(), b"not in the heard list", false),
+            Some(i) => app.open_screen(Screen::Aprs(super::aprs::Aprs::station_at(
+                i,
+                call.unwrap_or_default().as_bytes(),
+            ))),
+            None => app.show_toast(
+                call.unwrap_or_default().as_bytes(),
+                b"not in the heard list",
+                false,
+            ),
         },
         _ => {}
     }
@@ -317,7 +357,9 @@ pub(crate) fn sel(app: &mut App, s: Sel, store: &impl ChannelStore) {
 /// Text entry's end for a contact (APRS-37): the callsign checked, then its name typed; or the name saved.
 pub(crate) fn typed(app: &mut App, to: TextFor, t: &[u8], store: &impl ChannelStore) {
     if to == TextFor::ContactCall {
-        let ok = t.len() >= 3 && t.iter().all(|&c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'-');
+        let ok = t.len() >= 3
+            && t.iter()
+                .all(|&c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'-');
         if !ok {
             return app.show_toast(b"Callsign", b"like VE3KPW-9", false);
         }
@@ -325,7 +367,10 @@ pub(crate) fn typed(app: &mut App, to: TextFor, t: &[u8], store: &impl ChannelSt
         app.back();
         return super::text::open(app, TextFor::ContactName, store);
     }
-    let c = Contact { call: app.contact_call, name: Buf::from(t) };
+    let c = Contact {
+        call: app.contact_call,
+        name: Buf::from(t),
+    };
     app.back();
     if store.data().request(Op::SaveContact(c)) {
         app.show_toast(b"Contact saved", c.call.as_bytes(), false);

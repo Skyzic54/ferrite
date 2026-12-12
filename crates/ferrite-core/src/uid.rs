@@ -40,9 +40,17 @@ mod tests {
     #[test]
     fn base32_text() {
         assert_eq!(&text([0; 3]), b"00000000000000000000");
-        assert_eq!(&text([u32::MAX; 3]), b"ZZZZZZZZZZZZZZZZZZZG", "the last digit: one bit of the ID, four of padding");
+        assert_eq!(
+            &text([u32::MAX; 3]),
+            b"ZZZZZZZZZZZZZZZZZZZG",
+            "the last digit: one bit of the ID, four of padding"
+        );
         let uid = [0x3F2A_91C0, 0x7D44_0123, 0x89AB_CDEF];
-        assert_eq!(bytes(uid)[..4], [0xC0, 0x91, 0x2A, 0x3F], "little-endian words, lowest first");
+        assert_eq!(
+            bytes(uid)[..4],
+            [0xC0, 0x91, 0x2A, 0x3F],
+            "little-endian words, lowest first"
+        );
         let t = text(uid);
         // decode back
         let mut bits = std::vec::Vec::new();

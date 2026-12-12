@@ -54,11 +54,19 @@ pub(super) fn zone_name<S: ChannelStore>(z: ZoneId, st: &S) -> Buf<16> {
 }
 
 pub(super) fn list_len<S: ChannelStore>(z: ZoneId, st: &S) -> u16 {
-    if z == ALL { st.count() } else { st.zone_len(z) }
+    if z == ALL {
+        st.count()
+    } else {
+        st.zone_len(z)
+    }
 }
 
 pub(super) fn chan_at<S: ChannelStore>(z: ZoneId, i: u16, st: &S) -> Option<Channel> {
-    if z == ALL { st.by_number(i) } else { st.zone_at(z, i) }
+    if z == ALL {
+        st.by_number(i)
+    } else {
+        st.zone_at(z, i)
+    }
 }
 
 // ---- Writing a row ----
@@ -114,7 +122,13 @@ pub(super) struct W<'a> {
 
 impl<'a> W<'a> {
     fn new(o: &'a mut dyn Out, cols: u8) -> Self {
-        W { o, col: 0, cols: cols as u16, capt: None, was: (0, 0) }
+        W {
+            o,
+            col: 0,
+            cols: cols as u16,
+            capt: None,
+            was: (0, 0),
+        }
     }
 
     pub(super) fn put(&mut self, b: &[u8]) {
@@ -176,12 +190,23 @@ impl<'a> W<'a> {
 impl Term {
     /// What it shows now ([`Page::Off`] until it has been started).
     pub fn page(&self) -> Page {
-        if self.vt && self.page != Page::Off { PAGES[self.pg.v[V_PAGE] as usize % PAGES.len()] } else { self.page }
+        if self.vt && self.page != Page::Off {
+            PAGES[self.pg.v[V_PAGE] as usize % PAGES.len()]
+        } else {
+            self.page
+        }
     }
 
     /// A key on the page (after the console, the command line, Ctrl-C and Ctrl-L): a value being typed takes every
     /// key until Enter or Esc; the program has the rest.
-    pub(super) fn page_key<S: ChannelStore>(&mut self, app: &mut App, k: K, store: &S, dev: &Device, live: &LiveAll) {
+    pub(super) fn page_key<S: ChannelStore>(
+        &mut self,
+        app: &mut App,
+        k: K,
+        store: &S,
+        dev: &Device,
+        live: &LiveAll,
+    ) {
         let p = &mut self.pg;
         let code = if p.typing {
             match k {
@@ -213,7 +238,16 @@ impl Term {
             }
         };
         p.typing &= code < 0xA0;
-        self.run(tpl::E_KEY, code as i32, &mut Cx { app, store, dev, live });
+        self.run(
+            tpl::E_KEY,
+            code as i32,
+            &mut Cx {
+                app,
+                store,
+                dev,
+                live,
+            },
+        );
     }
 
     /// Runs one of the lib's entries with the lib and this page read from the part; then, when it asked for
@@ -223,7 +257,9 @@ impl Term {
         let mut seg = self.pg.v[V_PAGE];
         for _ in 0..2 {
             self.pg.v[V_CHAIN] = -1;
-            let Some(mut code) = tpl::Code::open(seg) else { return };
+            let Some(mut code) = tpl::Code::open(seg) else {
+                return;
+            };
             self.vm(&mut code, entry, arg, cx, &mut W::new(&mut Null, self.cols));
             seg = self.pg.v[V_CHAIN];
             if seg < 0 {
@@ -245,7 +281,14 @@ impl Term {
 
     /// The pages' part of a poll: the screen cleared, a change to several channels stepped; false when the sink is
     /// full.
-    pub(super) fn page_poll<S: ChannelStore>(&mut self, app: &mut App, store: &S, dev: &Device, live: &LiveAll, out: &mut impl Sink) -> bool {
+    pub(super) fn page_poll<S: ChannelStore>(
+        &mut self,
+        app: &mut App,
+        store: &S,
+        dev: &Device,
+        live: &LiveAll,
+        out: &mut impl Sink,
+    ) -> bool {
         if self.clear && self.con == Con::Off {
             if out.room() < 16 {
                 return false;
@@ -253,7 +296,12 @@ impl Term {
             out.put(b"\x1b[0m\x1b[2J");
             self.clear = false;
         }
-        let cx = &mut Cx { app, store, dev, live };
+        let cx = &mut Cx {
+            app,
+            store,
+            dev,
+            live,
+        };
         if self.bulk_on() && !cx.app.write_pending() && !store.data().busy() {
             self.run(tpl::E_POLL, 0, cx);
         }
@@ -262,22 +310,48 @@ impl Term {
 
     /// Each row whose text changed, while the sink has room: the program draws it once into a hash, and again
     /// into the sink when the hash isn't what was sent.
-    pub(super) fn draw<S: ChannelStore>(&mut self, app: &mut App, store: &S, dev: &Device, live: &LiveAll, out: &mut impl Sink) {
+    pub(super) fn draw<S: ChannelStore>(
+        &mut self,
+        app: &mut App,
+        store: &S,
+        dev: &Device,
+        live: &LiveAll,
+        out: &mut impl Sink,
+    ) {
         if self.dirty == 0 {
             return;
         }
         // the lib and the page through their windows, once a redraw (about once a second, and per key)
         // while the help shows, the page's help segment instead of the page
         let seg = self.pg.v[V_PAGE] + if self.pg.v[V_HELP] != 0 { NPAGES } else { 0 };
-        let Some(mut code) = tpl::Code::open(seg) else { return };
-        let cx = &mut Cx { app, store, dev, live };
-        self.vm(&mut code, tpl::E_PREP, 0, cx, &mut W::new(&mut Null, self.cols));
+        let Some(mut code) = tpl::Code::open(seg) else {
+            return;
+        };
+        let cx = &mut Cx {
+            app,
+            store,
+            dev,
+            live,
+        };
+        self.vm(
+            &mut code,
+            tpl::E_PREP,
+            0,
+            cx,
+            &mut W::new(&mut Null, self.cols),
+        );
         for r in 0..self.rows {
             if self.dirty & (1 << r) == 0 {
                 continue;
             }
             let mut h = Hash(0x811C_9DC5);
-            self.vm(&mut code, tpl::E_FRAME, r as i32, cx, &mut W::new(&mut h, self.cols));
+            self.vm(
+                &mut code,
+                tpl::E_FRAME,
+                r as i32,
+                cx,
+                &mut W::new(&mut h, self.cols),
+            );
             let h = h.0 | 1;
             if h != self.hash[r as usize] {
                 if out.room() < ROW_MAX {
@@ -286,7 +360,13 @@ impl Term {
                 let mut p = Buf::<12>::new();
                 put!(p, "\x1b[{};1H", r as u16 + 1);
                 out.put(p.as_bytes());
-                self.vm(&mut code, tpl::E_FRAME, r as i32, cx, &mut W::new(&mut SinkOut(out), self.cols));
+                self.vm(
+                    &mut code,
+                    tpl::E_FRAME,
+                    r as i32,
+                    cx,
+                    &mut W::new(&mut SinkOut(out), self.cols),
+                );
                 out.put(b"\x1b[0m\x1b[K");
                 self.hash[r as usize] = h;
             }
@@ -297,7 +377,16 @@ impl Term {
 
 /// What the main menu's entries open (tests).
 #[cfg(test)]
-pub(super) const MAIN: [Page; 8] = [Page::Radio, Page::Channels, Page::Zones, Page::Settings, Page::Aprs, Page::Gps, Page::Monitor, Page::About];
+pub(super) const MAIN: [Page; 8] = [
+    Page::Radio,
+    Page::Channels,
+    Page::Zones,
+    Page::Settings,
+    Page::Aprs,
+    Page::Gps,
+    Page::Monitor,
+    Page::About,
+];
 #[cfg(test)]
 pub(super) use crate::chan::NO_ZONE;
 
@@ -337,7 +426,11 @@ impl Term {
     }
 
     pub(super) fn set_settings(&mut self, g: u8, sub: u8, sel: u8) {
-        (self.pg.v[tpl::V_G], self.pg.v[tpl::V_SUB], self.pg.v[tpl::V_SSEL]) = (g as i16, sub as i16, sel as i16);
+        (
+            self.pg.v[tpl::V_G],
+            self.pg.v[tpl::V_SUB],
+            self.pg.v[tpl::V_SSEL],
+        ) = (g as i16, sub as i16, sel as i16);
     }
 
     pub(super) fn zone(&self) -> ZoneId {
@@ -366,7 +459,10 @@ impl Term {
         if self.var(tpl::V_SORT) == 0 {
             return chan_at(self.zone(), self.chan_sel(), st);
         }
-        let (srow, n) = (self.var(tpl::V_SROW) as usize, self.var(tpl::V_VISN) as usize);
+        let (srow, n) = (
+            self.var(tpl::V_SROW) as usize,
+            self.var(tpl::V_VISN) as usize,
+        );
         self.pg.vis[..n].get(srow).and_then(|&x| st.get(x))
     }
 
@@ -380,7 +476,15 @@ impl Term {
     }
 
     /// A word of this page's program, run with `arg` on the stack: what it wrote.
-    pub(super) fn call<S: ChannelStore>(&mut self, word: usize, arg: i32, app: &mut App, store: &S, dev: &Device, live: &LiveAll) -> std::vec::Vec<u8> {
+    pub(super) fn call<S: ChannelStore>(
+        &mut self,
+        word: usize,
+        arg: i32,
+        app: &mut App,
+        store: &S,
+        dev: &Device,
+        live: &LiveAll,
+    ) -> std::vec::Vec<u8> {
         struct V(std::vec::Vec<u8>);
         impl Out for V {
             fn out(&mut self, b: &[u8]) {
@@ -389,7 +493,18 @@ impl Term {
         }
         let mut code = tpl::Code::open(self.pg.v[V_PAGE]).unwrap();
         let mut v = V(std::vec::Vec::new());
-        self.vm(&mut code, word, arg, &mut Cx { app, store, dev, live }, &mut W::new(&mut v, self.cols));
+        self.vm(
+            &mut code,
+            word,
+            arg,
+            &mut Cx {
+                app,
+                store,
+                dev,
+                live,
+            },
+            &mut W::new(&mut v, self.cols),
+        );
         v.0
     }
 }

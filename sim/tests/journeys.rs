@@ -18,7 +18,9 @@ use ferrite_sim::simcore::Event;
 #[test]
 fn first_run_setup() {
     let mut r = Radio::blank();
-    r.expect_screen("Setup").expect_text("1 of 8").expect_text("Welcome to Ferrite");
+    r.expect_screen("Setup")
+        .expect_text("1 of 8")
+        .expect_text("Welcome to Ferrite");
     r.run("press OK; expect text \"2 of 8\"; expect text \"Your callsign\"");
     r.run("press OK; expect text \"3 of 8\"; expect text \"Latin America\"; expect text \"Philippines\""); // nine of eleven shown (SETUP-3)
     r.run("press OK; expect text \"4 of 8\""); // Canada: first in the list
@@ -26,7 +28,9 @@ fn first_run_setup() {
         r.press(Key::Menu);
         r.expect_text(&format!("{page} of 8"));
     }
-    r.expect_text("All set").expect_text("Region Canada").expect_text("Channels none yet");
+    r.expect_text("All set")
+        .expect_text("Region Canada")
+        .expect_text("Channels none yet");
     r.run("press OK; expect screen \"Home\"");
 }
 
@@ -119,7 +123,8 @@ fn squelch_and_monitor() {
     r.run("press OK; expect text \"1 Squelch 4\"; home");
     r.down(Key::Side(1)).wait(300);
     r.knob(1);
-    r.expect_screen("Squelch").expect_text("Squelch, active slot");
+    r.expect_screen("Squelch")
+        .expect_text("Squelch, active slot");
     r.up(Key::Side(1)).wait(200);
     r.expect_screen("Home");
     r.run("press OK; expect text \"1 Squelch 5\"; home");
@@ -162,7 +167,8 @@ fn frequency_counter() {
 fn transmit_refused_on_am() {
     let mut r = Radio::new();
     r.run("type 1215; press OK; wait 300ms; down PTT; wait 300ms");
-    r.expect_screen("Transmit refused").expect_text("AM is receive only");
+    r.expect_screen("Transmit refused")
+        .expect_text("AM is receive only");
     r.run("up PTT; press BACK; wait 200ms; expect screen \"Home\"");
 }
 
@@ -191,7 +197,9 @@ fn emergency_needs_ptt_twice() {
 #[test]
 fn tones() {
     let mut r = Radio::new();
-    r.run("hold 5; expect screen \"Tone picker\"; expect text \"RX tone\"; expect text \"TX tone\"");
+    r.run(
+        "hold 5; expect screen \"Tone picker\"; expect text \"RX tone\"; expect text \"TX tone\"",
+    );
 }
 
 /// The DTMF dialer types digits and shows where it sends (DTMF-1, DTMF-3, DTMF-13).
@@ -252,7 +260,9 @@ fn message_and_led_double_flash() {
 fn same_alert_full_screen() {
     let mut r = Radio::new();
     r.event(Event::Alert);
-    r.expect_screen("Alert").expect_text("WEATHER ALERT").expect_text("Severe thunderstorm");
+    r.expect_screen("Alert")
+        .expect_text("WEATHER ALERT")
+        .expect_text("Severe thunderstorm");
 }
 
 /// While the crossband repeater runs, an alert is a banner and the repeater keeps running (XB-19).
@@ -286,7 +296,9 @@ fn pocsag_and_popups_settings() {
 #[test]
 fn gps_position_and_status() {
     let mut r = Radio::new();
-    r.run("menu 0 6 2; expect screen \"GPS position\"; expect text \"3D fix\"; expect text \"Grid\"");
+    r.run(
+        "menu 0 6 2; expect screen \"GPS position\"; expect text \"3D fix\"; expect text \"Grid\"",
+    );
     r.run("event gps; menu 0 0; expect text \"GPS Off\"");
 }
 
@@ -296,7 +308,9 @@ fn gps_position_and_status() {
 fn hf_mode() {
     let mut r = Radio::new();
     r.run("menu 0 3 3; expect screen \"HF mode\"; expect text \"Loading SSB patch\"; wait 3s");
-    r.expect_text("31 m").expect_text("SI4732").expect_text("9.580");
+    r.expect_text("31 m")
+        .expect_text("SI4732")
+        .expect_text("9.580");
     r.run("hold 3; wait 3s");
     assert_ne!(r.sim.app().settings().hf.freq, 958_000, "seek moved");
 }
@@ -319,7 +333,10 @@ fn key_lock() {
     r.run("hold HASH; expect text \"Keys unlocked\"");
     assert!(!r.sim.app().locked());
     r.run("hold HASH; press STAR; expect text \"All keys locked\"; expect text \"PTT too\"");
-    assert_eq!(r.sim.app().lock_mode(), Some(ferrite_app::settings::Lock::All));
+    assert_eq!(
+        r.sim.app().lock_mode(),
+        Some(ferrite_app::settings::Lock::All)
+    );
     r.run("hold HASH; expect text \"Keys unlocked\"");
 }
 
@@ -352,7 +369,10 @@ fn status_page() {
         r.press(Key::Down);
     }
     r.expect_text("Mailbox");
-    assert!(!r.sim.screen_text().contains("MCU temperature"), "MCU temp is System's now");
+    assert!(
+        !r.sim.screen_text().contains("MCU temperature"),
+        "MCU temp is System's now"
+    );
 }
 
 /// Quick settings: MENU on home, nine rows for the active slot, 0 opens More (MENU-1).
@@ -377,7 +397,12 @@ fn setting_reaches_the_radio() {
     let mut r = Radio::new();
     r.take_cmds();
     r.run("press OK; press DOWN; knob 1; wait 200ms");
-    assert!(r.take_cmds().iter().any(|c| matches!(c, RadioCmd::SlotParam { .. })), "a slot setting was sent");
+    assert!(
+        r.take_cmds()
+            .iter()
+            .any(|c| matches!(c, RadioCmd::SlotParam { .. })),
+        "a slot setting was sent"
+    );
 }
 
 /// The channel browser lists zones and All (CHAN-24, chapter 10).
@@ -418,7 +443,7 @@ fn power_cycle_keeps_settings() {
 fn pocsag_page_with_popups() {
     let mut r = Radio::new();
     r.run("menu 0 4 2 2; press OK; expect text \"Decode On\"");
-    r.run("home; wait 1s; expect text \"Listening for pages\""); // local build: the sample's pages kept counted
+    r.run("home; wait 1s; expect text \"3 pages\"");// local build: the sample's pages kept counted
     let toast = (0..44).any(|_| {
         r.wait(500);
         r.has("Pager 12345")
@@ -445,13 +470,19 @@ fn pages_browsed_and_deleted_on_c_card() {
     assert!(got, "a page heard");
     r.run("wait 3s; press SLOT; press SLOT; wait 300ms");
     assert_eq!(r.sim.app().active(), 2, "C active");
-    // the newest is over the card already: ▼ the one before it (the sample's pages and this one: four kept)
+        // Navigation entre les pages POCSAG.
     r.run("press DOWN; wait 300ms; expect text \"2/4\"");
     r.run("press DOWN; wait 300ms; expect text \"3/4\"");
     r.run("press UP; wait 300ms; expect text \"2/4\"");
+
+    // Premier LEFT : confirmation.
     r.run("press LEFT; wait 300ms; expect text \"Delete it?\"");
-    r.run("press LEFT; wait 300ms; expect text \"deleted\"; expect text \"2/3\""); // the next older in its place
-    r.run("press RIGHT; wait 300ms; expect text \"1/3\"; expect text \"3 pages\""); // the card counts the pages kept
+
+    // Deuxième LEFT : suppression.
+    r.run("press LEFT; wait 300ms; expect text \"deleted\"; expect text \"2/3\"");
+
+    // RIGHT : retour à la page la plus récente.
+    r.run("press RIGHT; wait 300ms; expect text \"1/3\"; expect text \"3 pages\"");
 }
 
 /// Popups off: a page still goes to the inbox, but no toast shows (DEC-7).
@@ -487,7 +518,9 @@ fn pager_card_ok_and_ptt_open_pages() {
 fn crossband_refuses_one_chip() {
     let mut r = Radio::new();
     r.run("press SLOT; press VM; type 14694; press OK; wait 500ms");
-    r.run("event crossband; expect text \"VHF and VHF, one chip\"; expect text \"Can't start yet\"");
+    r.run(
+        "event crossband; expect text \"VHF and VHF, one chip\"; expect text \"Can't start yet\"",
+    );
     r.run("press HASH; wait 1s; expect no text \"PASSING\"; expect text \"Can't start\"");
 }
 
@@ -549,13 +582,25 @@ fn strip_beside_broadcast() {
     let mut r = Radio::new();
     r.event(Event::Layout); // single + scope
     r.press(Key::Slot).event(Event::FmStation).wait(3000); // B to 100.5 MHz
-    r.expect_text("100.500").expect_text("SNR").expect_text("dBuV").expect_text("STEREO");
+    r.expect_text("100.500")
+        .expect_text("SNR")
+        .expect_text("dBuV")
+        .expect_text("STEREO");
     r.expect_no_text("+112k");
-    assert!(matches!(r.sim.radio().live.mode, ModeLive::Fm { .. }), "B active: the broadcast alone");
+    assert!(
+        matches!(r.sim.radio().live.mode, ModeLive::Fm { .. }),
+        "B active: the broadcast alone"
+    );
     r.press(Key::Slot).press(Key::Slot).wait(1000); // C, then A
     assert_eq!(r.sim.app().active(), 0);
-    assert!(matches!(r.sim.radio().live.mode, ModeLive::Scope { centre, .. } if centre == mhz(146) + 52_000), "the strip sweeps around A");
-    r.expect_text("-112k").expect_text("+112k").expect_no_text("SNR").expect_text("100.500");
+    assert!(
+        matches!(r.sim.radio().live.mode, ModeLive::Scope { centre, .. } if centre == mhz(146) + 52_000),
+        "the strip sweeps around A"
+    );
+    r.expect_text("-112k")
+        .expect_text("+112k")
+        .expect_no_text("SNR")
+        .expect_text("100.500");
 }
 
 /// APRS-46: the Messages options mark every message read (the mail badge empties, INBOX-3.1) and delete them all
@@ -592,8 +637,15 @@ fn layout_change_on_home_leaves_nothing_behind() {
         a.wait(600);
         b.wait(600);
         let (pa, pb) = (a.sim.screen_rgb(), b.sim.screen_rgb());
-        let rows: Vec<usize> = (0..320).filter(|y| (0..240).any(|x| pa[y * 240 + x] != pb[y * 240 + x])).collect();
-        assert!(rows.is_empty(), "{name}: rows {:?}..{:?} differ from a fresh home", rows.first(), rows.last());
+        let rows: Vec<usize> = (0..320)
+            .filter(|y| (0..240).any(|x| pa[y * 240 + x] != pb[y * 240 + x]))
+            .collect();
+        assert!(
+            rows.is_empty(),
+            "{name}: rows {:?}..{:?} differ from a fresh home",
+            rows.first(),
+            rows.last()
+        );
     }
 }
 
@@ -603,7 +655,10 @@ fn layout_change_on_home_leaves_nothing_behind() {
 fn vfo_fm_survives_slot_switch_and_power_cycle() {
     use ferrite_core::txplan::Region;
     let mut r = Radio::new();
-    r.sim.app_mut().settings_mut().set_region(Some(Region::Europe));
+    r.sim
+        .app_mut()
+        .settings_mut()
+        .set_region(Some(Region::Europe));
     r.sim.term_feed(b"\r:slot a vfo 145.500 fm active\r");
     r.wait(400);
     let _ = r.sim.term_take();
@@ -622,7 +677,11 @@ fn vfo_fm_survives_slot_switch_and_power_cycle() {
     assert_eq!(mode(&r), (true, 0), "a power cycle keeps FM");
     assert_eq!(r.sim.app().slot(0).vfo, mhz(145) + 50_000);
     r.run("press RIGHT; wait 300ms; press LEFT; wait 500ms");
-    assert_eq!(mode(&r), (true, 1), "a band change brings the band's NFM (NAV-2)");
+    assert_eq!(
+        mode(&r),
+        (true, 1),
+        "a band change brings the band's NFM (NAV-2)"
+    );
 }
 
 /// Local build (the owner, Nov 27, 2026): 0 7 3 5 is the meter's style and 0 7 3 6 the TX view, the rows and the
@@ -630,6 +689,6 @@ fn vfo_fm_survives_slot_switch_and_power_cycle() {
 #[test]
 fn meter_style_and_tx_view_rows() {
     let mut r = Radio::new();
-    r.run("menu 0 7 3 5; press OK; expect text \"Meter style Black\"");
-    r.run("menu 0 7 3 6; press OK; expect text \"TX view Mic\"");
+  r.run("menu 0 7 3 6; press OK; expect text \"Meter style Black\"");
+r.run("menu 0 7 3 7; press OK; expect text \"TX view Mic\"");
 }

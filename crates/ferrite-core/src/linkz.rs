@@ -113,7 +113,11 @@ impl<const W: usize> Default for LzEnc<W> {
 
 impl<const W: usize> LzEnc<W> {
     pub const fn new() -> Self {
-        LzEnc { win: [0; W], n: 0, heads: [0; HEADS] }
+        LzEnc {
+            win: [0; W],
+            n: 0,
+            heads: [0; HEADS],
+        }
     }
 
     /// Starts over (a new session, an error).
@@ -132,7 +136,8 @@ impl<const W: usize> LzEnc<W> {
         self.n = self.n.wrapping_add(1);
         if self.n >= 3 {
             let p = self.n - 3;
-            self.heads[hash(self.at(p), self.at(p + 1), self.at(p + 2))] = (p as u16).wrapping_add(1);
+            self.heads[hash(self.at(p), self.at(p + 1), self.at(p + 2))] =
+                (p as u16).wrapping_add(1);
         }
     }
 
@@ -171,7 +176,11 @@ impl<const W: usize> LzEnc<W> {
                     if off > 0 && off <= W {
                         let mut len = 0;
                         while len < max && i + len < data.len() {
-                            let src = if len < off { self.at(p + len as u32) } else { data[i + len - off] };
+                            let src = if len < off {
+                                self.at(p + len as u32)
+                            } else {
+                                data[i + len - off]
+                            };
                             if src != data[i + len] {
                                 break;
                             }
@@ -247,9 +256,15 @@ mod tests {
             let n = e2.encode(f, &mut b).unwrap();
             assert_eq!(&b[..n], *v, "and this encoder makes the same bytes");
         }
-        assert!(LzDec::<DOWN>::new().decode(&[1, 5, 0], &mut back).is_none(), "nothing before the start");
+        assert!(
+            LzDec::<DOWN>::new().decode(&[1, 5, 0], &mut back).is_none(),
+            "nothing before the start"
+        );
         let mut small = [0u8; 4];
-        assert!(e.encode(SAMPLES[0], &mut small).is_none(), "too small: sent plain");
+        assert!(
+            e.encode(SAMPLES[0], &mut small).is_none(),
+            "too small: sent plain"
+        );
     }
 
     /// LINK-51: a frame both ends have `seen` codes as matches into it; after both reset (a new session) they
@@ -262,7 +277,11 @@ mod tests {
         e.seen(f);
         d.seen(f);
         let n = e.encode(f, &mut b).unwrap();
-        assert!(n * 4 < f.len(), "a frame already seen is nearly all match: {n} of {}", f.len());
+        assert!(
+            n * 4 < f.len(),
+            "a frame already seen is nearly all match: {n} of {}",
+            f.len()
+        );
         let m = d.decode(&b[..n], &mut back).unwrap();
         assert_eq!(&back[..m], f);
         e.reset();
@@ -270,11 +289,22 @@ mod tests {
         let n = e.encode(f, &mut b).unwrap();
         let m = d.decode(&b[..n], &mut back).unwrap();
         assert_eq!(&back[..m], f, "in step again from an empty window");
-        assert!(LzDec::<UP>::new().decode(&[1, 5], &mut back).is_none(), "a match's second byte missing");
-        assert!(LzDec::<UP>::new().decode(&[0, b'a', b'b'], &mut [0u8; 1]).is_none(), "no room for a literal");
+        assert!(
+            LzDec::<UP>::new().decode(&[1, 5], &mut back).is_none(),
+            "a match's second byte missing"
+        );
+        assert!(
+            LzDec::<UP>::new()
+                .decode(&[0, b'a', b'b'], &mut [0u8; 1])
+                .is_none(),
+            "no room for a literal"
+        );
         let mut d2 = LzDec::<UP>::new();
         d2.seen(b"abcabc");
-        assert!(d2.clone().decode(&[1, 2, 0], &mut [0u8; 2]).is_none(), "no room for the match");
+        assert!(
+            d2.clone().decode(&[1, 2, 0], &mut [0u8; 2]).is_none(),
+            "no room for the match"
+        );
         let mut out = [0u8; 3];
         assert_eq!(d2.decode(&[1, 2, 0], &mut out), Some(3));
         assert_eq!(&out, b"abc");

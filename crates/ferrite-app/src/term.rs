@@ -38,9 +38,9 @@ macro_rules! put {
 pub mod cmd;
 pub mod debug;
 #[cfg(feature = "vt100")]
-mod pages;
-#[cfg(feature = "vt100")]
 mod natx;
+#[cfg(feature = "vt100")]
+mod pages;
 #[cfg(feature = "vt100")]
 mod tpl;
 #[cfg(feature = "vt100")]
@@ -146,7 +146,12 @@ enum Body {
     List(cmd::List, u16),
     Dump(cmd::DumpPos),
     /// Lines read, applied and refused; `end` 1 when it ended, 2 when it was stopped.
-    Load { line: u16, ok: u16, bad: u16, end: u8 },
+    Load {
+        line: u16,
+        ok: u16,
+        bad: u16,
+        end: u8,
+    },
     /// A debug command waiting on, or printing, the firmware's answers (TERM-21).
     Debug(debug::Job),
 }
@@ -287,7 +292,13 @@ impl Term {
     /// Rows are still waiting for room in the sink, a line waits to run, or the console is streaming: poll
     /// again soon.
     pub fn busy(&self) -> bool {
-        self.page != Page::Off && (self.dirty != 0 || self.clear || self.bye || self.pending || self.bulk_on() || matches!(self.con, Con::Start(_) | Con::Run(_)))
+        self.page != Page::Off
+            && (self.dirty != 0
+                || self.clear
+                || self.bye
+                || self.pending
+                || self.bulk_on()
+                || matches!(self.con, Con::Start(_) | Con::Run(_)))
     }
 
     /// It takes another byte now. False while a whole line waits to run (a load waits for the store between
@@ -367,11 +378,21 @@ impl Term {
     }
 
     fn all_dirty(&mut self) {
-        self.dirty = if self.rows >= 64 { u64::MAX } else { (1u64 << self.rows) - 1 };
+        self.dirty = if self.rows >= 64 {
+            u64::MAX
+        } else {
+            (1u64 << self.rows) - 1
+        };
     }
 
     fn start(&mut self) {
-        *self = Term { cols: self.cols, rows: self.rows, bt: self.bt, pin_need: self.pin_need, ..Term::new() };
+        *self = Term {
+            cols: self.cols,
+            rows: self.rows,
+            bt: self.bt,
+            pin_need: self.pin_need,
+            ..Term::new()
+        };
         #[cfg(feature = "vt100")]
         {
             #[cfg(test)]
@@ -401,7 +422,15 @@ impl Term {
 
     /// One byte from the cable, `now` in ms. Call the App's `pop_write` after each byte: a channel edit writes
     /// one channel per key.
-    pub fn feed<S: ChannelStore>(&mut self, app: &mut App, b: u8, now: u32, store: &S, dev: &Device, live: &LiveAll) {
+    pub fn feed<S: ChannelStore>(
+        &mut self,
+        app: &mut App,
+        b: u8,
+        now: u32,
+        store: &S,
+        dev: &Device,
+        live: &LiveAll,
+    ) {
         if self.page == Page::Off {
             // TERM-2: auto starts on a typed Enter; terminal on any byte; link and KISS never. COBS link frames
             // (the 0x00 delimiter) select the link protocol in milestone 3.
@@ -442,7 +471,9 @@ impl Term {
             }
             (Seq::Csi, b'0'..=b'9') => {
                 let i = (self.nn as usize).min(1);
-                self.num[i] = self.num[i].saturating_mul(10).saturating_add((b - b'0') as u16);
+                self.num[i] = self.num[i]
+                    .saturating_mul(10)
+                    .saturating_add((b - b'0') as u16);
                 return;
             }
             (Seq::Csi, b';') => {
@@ -504,8 +535,17 @@ impl Term {
 
     /// A byte of a load (TERM-13): lines, not keys. Ctrl-C stops, Ctrl-D or a line `end` finishes.
     fn load_byte(&mut self, b: u8) {
-        let Con::Run(Body::Load { line, ok, bad, .. }) = self.con else { return };
-        let end = |t: &mut Term, how: u8| t.con = Con::Run(Body::Load { line, ok, bad, end: how });
+        let Con::Run(Body::Load { line, ok, bad, .. }) = self.con else {
+            return;
+        };
+        let end = |t: &mut Term, how: u8| {
+            t.con = Con::Run(Body::Load {
+                line,
+                ok,
+                bad,
+                end: how,
+            })
+        };
         let was_cr = core::mem::replace(&mut self.cr, b == b'\r');
         match b {
             0x03 => end(self, 2),
@@ -568,7 +608,14 @@ impl Term {
         }
     }
 
-    fn key<S: ChannelStore>(&mut self, app: &mut App, k: K, store: &S, dev: &Device, live: &LiveAll) {
+    fn key<S: ChannelStore>(
+        &mut self,
+        app: &mut App,
+        k: K,
+        store: &S,
+        dev: &Device,
+        live: &LiveAll,
+    ) {
         self.all_dirty();
         if self.con != Con::Off {
             return self.con_key(k);
@@ -614,7 +661,15 @@ impl Term {
 
     /// Sends what changed while the sink has room: the goodbye, a clear, then each row whose text changed.
     #[inline(never)] // its own stack frame, not the caller's for its whole run (SBAR-23)
-    pub fn poll<S: ChannelStore>(&mut self, app: &mut App, store: &S, dev: &Device, live: &LiveAll, now: u32, out: &mut impl Sink) {
+    pub fn poll<S: ChannelStore>(
+        &mut self,
+        app: &mut App,
+        store: &S,
+        dev: &Device,
+        live: &LiveAll,
+        now: u32,
+        out: &mut impl Sink,
+    ) {
         self.now = now;
         if self.esc == Seq::Started && now.wrapping_sub(self.esc_at) >= ESC_MS {
             self.esc = Seq::None;
@@ -629,7 +684,11 @@ impl Term {
             }
             out.put(b"\x1b[0m\x1b[2J\x1b[H");
             out.put("Ferrite terminal closed. Press Enter to open it again.\r\n".as_bytes());
-            *self = Term { cols: self.cols, rows: self.rows, ..Term::new() };
+            *self = Term {
+                cols: self.cols,
+                rows: self.rows,
+                ..Term::new()
+            };
             return;
         }
         #[cfg(feature = "vt100")]
@@ -651,7 +710,8 @@ impl Term {
             return;
         }
         // A whole line: run it once the store has taken the last one's writes (TERM-13 never drops a line).
-        if self.pending && !app.write_pending() && !store.data().busy() && out.room() >= 2 * ROW_MAX {
+        if self.pending && !app.write_pending() && !store.data().busy() && out.room() >= 2 * ROW_MAX
+        {
             self.pending = false;
             self.exec(app, store, dev, out);
         }
@@ -667,16 +727,32 @@ impl Term {
     }
 
     /// Runs the line in the buffer: a typed command, or a load's next line (its result and the count go out).
-    fn exec<S: ChannelStore>(&mut self, app: &mut App, store: &S, dev: &Device, out: &mut impl Sink) {
+    fn exec<S: ChannelStore>(
+        &mut self,
+        app: &mut App,
+        store: &S,
+        dev: &Device,
+        out: &mut impl Sink,
+    ) {
         let n = self.clen as usize;
         self.clen = if self.con == Con::Off { self.clen } else { 0 };
-        if let Con::Run(Body::Load { mut line, mut ok, mut bad, end }) = self.con {
+        if let Con::Run(Body::Load {
+            mut line,
+            mut ok,
+            mut bad,
+            end,
+        }) = self.con
+        {
             line += 1;
             let r = if core::mem::take(&mut self.lost) {
                 self.long = false;
-                Err(cmd::Msg::from("bytes lost on the way: send slower (XON/XOFF, or a delay per line)".as_bytes()))
+                Err(cmd::Msg::from(
+                    "bytes lost on the way: send slower (XON/XOFF, or a delay per line)".as_bytes(),
+                ))
             } else if core::mem::take(&mut self.long) {
-                Err(cmd::Msg::from("too long: 255 characters at most".as_bytes()))
+                Err(cmd::Msg::from(
+                    "too long: 255 characters at most".as_bytes(),
+                ))
             } else if let Some(p) = self.sat.as_mut() {
                 cmd::sat_line(store, p, &self.cbuf[..n])
             } else {
@@ -696,7 +772,13 @@ impl Term {
             }
             self.con = Con::Run(Body::Load { line, ok, bad, end });
             let mut l = Buf::<64>::new();
-            put!(l, "\r\x1b[K  {} lines read: {} applied, {} refused", line, ok, bad);
+            put!(
+                l,
+                "\r\x1b[K  {} lines read: {} applied, {} refused",
+                line,
+                ok,
+                bad
+            );
             out.put(l.as_bytes());
             return;
         }
@@ -704,13 +786,21 @@ impl Term {
             Ok(cmd::Done::Nothing) => return,
             Ok(cmd::Done::Said(m)) => (m, false),
             Ok(cmd::Done::List(l)) => return self.con = Con::Start(Body::List(l, 0)),
-            Ok(cmd::Done::Dump) => return self.con = Con::Start(Body::Dump(cmd::DumpPos::default())),
+            Ok(cmd::Done::Dump) => {
+                return self.con = Con::Start(Body::Dump(cmd::DumpPos::default()))
+            }
             Ok(cmd::Done::Debug(j)) => return self.con = Con::Start(Body::Debug(j)),
             Ok(d @ (cmd::Done::Load | cmd::Done::SatPaste)) => {
                 // The buffer takes the load's lines from here: the command that started it is gone.
-                (self.clen, self.clast, self.cr, self.long, self.lost) = (0, 0, false, false, false);
+                (self.clen, self.clast, self.cr, self.long, self.lost) =
+                    (0, 0, false, false, false);
                 self.sat = matches!(d, cmd::Done::SatPaste).then(cmd::SatPaste::default);
-                return self.con = Con::Start(Body::Load { line: 0, ok: 0, bad: 0, end: 0 });
+                return self.con = Con::Start(Body::Load {
+                    line: 0,
+                    ok: 0,
+                    bad: 0,
+                    end: 0,
+                });
             }
             Err(m) => (m, true),
         };
@@ -730,7 +820,14 @@ impl Term {
     }
 
     /// The console: a clear screen, then lines while the sink has room; then "Enter returns".
-    fn console<S: ChannelStore>(&mut self, app: &App, store: &S, dev: &Device, live: &LiveAll, out: &mut impl Sink) {
+    fn console<S: ChannelStore>(
+        &mut self,
+        app: &App,
+        store: &S,
+        dev: &Device,
+        live: &LiveAll,
+        out: &mut impl Sink,
+    ) {
         const LINE_ROOM: usize = 300;
         match self.con {
             Con::Off | Con::Done => {}
@@ -738,7 +835,11 @@ impl Term {
                 if out.room() < LINE_ROOM {
                     return;
                 }
-                out.put(if self.vt { b"\x1b[0m\x1b[2J\x1b[H" } else { b"\r\x1b[K" });
+                out.put(if self.vt {
+                    b"\x1b[0m\x1b[2J\x1b[H"
+                } else {
+                    b"\r\x1b[K"
+                });
                 if let (Body::Load { .. }, Some(_)) = (b, self.sat) {
                     out.put(crate::text::load(txt!("Paste satellites: a TLE (name, line 1, line 2) or OMM CSV lines. One with a catalogue number\r\nheld gets the new elements; another is added. It ends at \"end\" or Ctrl-D; Ctrl-C stops.\r\n\r\n")).as_bytes());
                 } else if let Body::Load { .. } = b {
@@ -752,7 +853,14 @@ impl Term {
                     let mut l = cmd::Line::new();
                     let how = if end == 2 { "Stopped" } else { "Done" };
                     self.sat = None;
-                    put!(l, "\r\x1b[K  {}: {} lines read, {} applied, {} refused.\r\n", how, line, ok, bad);
+                    put!(
+                        l,
+                        "\r\x1b[K  {}: {} lines read, {} applied, {} refused.\r\n",
+                        how,
+                        line,
+                        ok,
+                        bad
+                    );
                     out.put(l.as_bytes());
                     self.done(out);
                 }
@@ -802,7 +910,6 @@ impl Term {
             self.all_dirty(); // the prompt again
         }
     }
-
 }
 
 // ---- Helpers ----
@@ -831,7 +938,11 @@ use crate::screens::Screen;
 /// The channel open in one of the radio's editors (TERM-17): the active slot's channel while its channel
 /// editor, or an editor opened from it, is on the radio's screen.
 pub(crate) fn radio_channel(app: &App) -> Option<u16> {
-    let from_editor = app.back.iter().flatten().any(|s| matches!(s, Screen::ChEdit(_)));
+    let from_editor = app
+        .back
+        .iter()
+        .flatten()
+        .any(|s| matches!(s, Screen::ChEdit(_)));
     let open = match app.screen {
         Screen::ChEdit(_) => true,
         Screen::Value(_) | Screen::Tones(_) | Screen::Text(_) | Screen::Entry(_) => from_editor,
@@ -871,8 +982,8 @@ pub(crate) fn digits(mut n: u32, d: &mut [u8; 10]) -> &[u8] {
 
 #[cfg(all(test, feature = "vt100"))]
 mod tests;
-#[cfg(test)]
-mod tests_line;
 /// The command line and the keystrokes fuzzed (ferrite-fuzzkit).
 #[cfg(test)]
 mod tests_fuzz;
+#[cfg(test)]
+mod tests_line;

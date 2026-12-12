@@ -9,7 +9,16 @@ fn fm_live(t: &mut T, rt: &[u8], ps: &[u8; 8]) {
     let mut r = [0u8; 64];
     r[..rt.len()].copy_from_slice(rt);
     let f = t.app.fm_freq();
-    t.live.mode = ModeLive::Fm { freq: f, ps: *ps, rt: r, rssi: 45, snr: 22, stereo: true, pty: 0, heard: true };
+    t.live.mode = ModeLive::Fm {
+        freq: f,
+        ps: *ps,
+        rt: r,
+        rssi: 45,
+        snr: 22,
+        stereo: true,
+        pty: 0,
+        heard: true,
+    };
     t.wait(200);
 }
 
@@ -21,7 +30,11 @@ fn playing_with_rds() {
     crate::screens::entry::tune_vfo(&mut t.app, 0, ferrite_core::freq::mhz(100) + 50_000);
     t.wait(200);
     assert_eq!(t.app.bcast_slot(), Some(0));
-    fm_live(&mut t, b"Morning show with news at the top of every hour", b"CBC     ");
+    fm_live(
+        &mut t,
+        b"Morning show with news at the top of every hour",
+        b"CBC     ",
+    );
     assert!(t.app.radio.fm_on, "the reconciler started it");
     t.shows("STEREO");
     t.shows("Morning show");

@@ -6,7 +6,10 @@ use ferrite_core::gpspower::GpsPhase;
 use ferrite_core::msg::{CalState, SlotLive};
 
 fn status(t: &mut T, row: u8) -> String {
-    t.app.screen = Screen::Status(Status { row, from_menu: false });
+    t.app.screen = Screen::Status(Status {
+        row,
+        from_menu: false,
+    });
     t.draw();
     t.texts()
 }
@@ -32,13 +35,21 @@ fn upper_rows() {
     t.dev.selftest.mcu_ok = true;
     t.dev.selftest.cal = CalState::Ok;
     t.app.inbox = 3;
-    t.live.slots[1] = SlotLive { freq: ferrite_core::freq::mhz(446), scanning: true, ..Default::default() };
+    t.live.slots[1] = SlotLive {
+        freq: ferrite_core::freq::mhz(446),
+        scanning: true,
+        ..Default::default()
+    };
     t.wait(100);
     let s = status(&mut t, 0);
     has(&s, "Ready");
     has(&s, "3 unread");
     has(&s, "B: 446.000 \u{b7} UHF");
-    t.live.slots[0] = SlotLive { freq: ferrite_core::freq::mhz(146), scanning: true, ..Default::default() };
+    t.live.slots[0] = SlotLive {
+        freq: ferrite_core::freq::mhz(146),
+        scanning: true,
+        ..Default::default()
+    };
     t.wait(100);
     let s = status(&mut t, 0);
     has(&s, "A: 146.000, B: 446.000");
@@ -72,16 +83,23 @@ fn lower_rows() {
     has(&s, "Not measured yet");
     has(&s, "Key lock");
     has(&s, "Mailbox");
-    assert!(t.px(20, 300, ferrite_ui::gfx::AMBER) > 0, "a low battery in amber");
+    assert!(
+        t.px(20, 300, ferrite_ui::gfx::AMBER) > 0,
+        "a low battery in amber"
+    );
     t.dev.battery_cutoff = true;
     status(&mut t, 19);
-    assert!(t.px(20, 300, ferrite_ui::gfx::RED) > 0, "at the cut-off in red");
+    assert!(
+        t.px(20, 300, ferrite_ui::gfx::RED) > 0,
+        "at the cut-off in red"
+    );
     // Weather alerts: US with SAME on; then off; then outside the US and Canada.
     t.app.set.same = true;
     has(&status(&mut t, 18), "Weather alerts On");
     t.app.set.same = false;
     has(&status(&mut t, 18), "Weather alerts Off");
-    t.app.set_region(Some(ferrite_core::txplan::Region::Europe), false);
+    t.app
+        .set_region(Some(ferrite_core::txplan::Region::Europe), false);
     has(&status(&mut t, 18), "Not in region");
 }
 
@@ -105,9 +123,20 @@ fn hf_mode_pauses() {
 fn beacon_row_follows_the_mode() {
     let mut t = open();
     let rows: std::vec::Vec<&str> = super::super::status::row_names().collect();
-    let row = rows.iter().position(|n| *n == "Beacon").expect("a Beacon row") as u8;
-    for (mode, want) in [(0u8, "Off"), (1, "Manual"), (5, "Every 10 min"), (crate::aprs::SMART as u8, "Smart")] {
-        let c = crate::aprs::AprsCfg { beacon: mode, ..*t.app.aprs_cfg() };
+    let row = rows
+        .iter()
+        .position(|n| *n == "Beacon")
+        .expect("a Beacon row") as u8;
+    for (mode, want) in [
+        (0u8, "Off"),
+        (1, "Manual"),
+        (5, "Every 10 min"),
+        (crate::aprs::SMART as u8, "Smart"),
+    ] {
+        let c = crate::aprs::AprsCfg {
+            beacon: mode,
+            ..*t.app.aprs_cfg()
+        };
         t.app.set_aprs(c);
         let s = status(&mut t, row);
         has(&s, want);

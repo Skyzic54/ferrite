@@ -4,28 +4,46 @@
 #[derive(Clone, Copy)]
 pub struct Rds {
     pub pi: u16,
-    pub pty: u8,      // programme type 0-31 (0: none), from block B when it had few errors
-    pub ps: [u8; 8],  // space padded
+    pub pty: u8,     // programme type 0-31 (0: none), from block B when it had few errors
+    pub ps: [u8; 8], // space padded
     pub rt: [u8; 64], // NUL ends it, like the C string it mirrors
-    pub groups: u32,  // groups accepted
-    pub ps_seen: u8,  // bit per 2-character segment received
-    pub rt_ab: u8,    // text A/B flag: a change means new text
+    pub groups: u32, // groups accepted
+    pub ps_seen: u8, // bit per 2-character segment received
+    pub rt_ab: u8,   // text A/B flag: a change means new text
     pub rt_seen: u16, // bit per radio text segment received since the last A/B change
-    pub rt_end: u8,   // the segment holding the end (0x0D), 0xFF none yet
+    pub rt_end: u8,  // the segment holding the end (0x0D), 0xFF none yet
 }
 
 fn clean(c: u8) -> u8 {
-    if (0x20..0x7F).contains(&c) { c } else { b' ' }
+    if (0x20..0x7F).contains(&c) {
+        c
+    } else {
+        b' '
+    }
 }
 
 impl Rds {
     /// All zero, as the status starts; `init()` is the state after a retune.
     pub const fn zeroed() -> Self {
-        Rds { pi: 0, pty: 0, ps: [0; 8], rt: [0; 64], groups: 0, ps_seen: 0, rt_ab: 0, rt_seen: 0, rt_end: 0xFF }
+        Rds {
+            pi: 0,
+            pty: 0,
+            ps: [0; 8],
+            rt: [0; 64],
+            groups: 0,
+            ps_seen: 0,
+            rt_ab: 0,
+            rt_seen: 0,
+            rt_end: 0xFF,
+        }
     }
 
     pub const fn init() -> Self {
-        Rds { ps: [b' '; 8], rt_ab: 0xFF, ..Self::zeroed() }
+        Rds {
+            ps: [b' '; 8],
+            rt_ab: 0xFF,
+            ..Self::zeroed()
+        }
     }
 
     /// The radio text up to its end (0x0D, stored as NUL).
@@ -40,7 +58,11 @@ impl Rds {
     /// The whole radio text is in: every segment up to the one with the end (0x0D), or all 16 segments (64
     /// characters in 2A, 32 in 2B) when the station sends no end.
     pub fn rt_complete(&self) -> bool {
-        let need = if self.rt_end < 16 { (2u32 << self.rt_end) - 1 } else { 0xFFFF } as u16;
+        let need = if self.rt_end < 16 {
+            (2u32 << self.rt_end) - 1
+        } else {
+            0xFFFF
+        } as u16;
         self.rt_seen != 0 && self.rt_seen & need == need
     }
 
@@ -114,4 +136,3 @@ impl Rds {
 pub fn cstr(b: &[u8]) -> &[u8] {
     &b[..b.iter().position(|&c| c == 0).unwrap_or(b.len())]
 }
-

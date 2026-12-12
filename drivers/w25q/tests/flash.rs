@@ -69,8 +69,17 @@ fn device(chip: Rc<RefCell<Chip>>) -> impl FnMut(&[u8], u8) -> u8 {
 const WRITABLE: &[std::ops::Range<u32>] = &[0x02C000..0x090000, 0x200000..0x300000];
 
 #[allow(clippy::type_complexity)] // the mock device is a closure; naming it is not possible here
-fn setup() -> (W25q<MockSpi<impl FnMut(&[u8], u8) -> u8>>, Rc<RefCell<Chip>>, MockDelay) {
-    let chip = Rc::new(RefCell::new(Chip { mem: vec![0xFF; 4 << 20], wel: false, busy_reads: 0, stuck: false }));
+fn setup() -> (
+    W25q<MockSpi<impl FnMut(&[u8], u8) -> u8>>,
+    Rc<RefCell<Chip>>,
+    MockDelay,
+) {
+    let chip = Rc::new(RefCell::new(Chip {
+        mem: vec![0xFF; 4 << 20],
+        wel: false,
+        busy_reads: 0,
+        stuck: false,
+    }));
     let mut delay = MockDelay::default();
     let f = W25q::new(MockSpi::new(device(chip.clone())), &mut delay, WRITABLE).unwrap();
     (f, chip, delay)
@@ -81,7 +90,10 @@ fn identifies_and_sizes() {
     let (mut f, _, _) = setup();
     assert_eq!(f.jedec_id(), 0xEF4016);
     assert_eq!(f.size(), 4 << 20);
-    assert_eq!(f.unique_id(), [0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7]);
+    assert_eq!(
+        f.unique_id(),
+        [0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7]
+    );
 }
 
 #[test]
@@ -110,7 +122,9 @@ fn erase_without_blocking() {
         polls += 1;
     }
     assert_eq!(polls, 5);
-    assert!(chip.borrow().mem[0x02F000..0x02F000 + SECTOR as usize].iter().all(|&b| b == 0xFF));
+    assert!(chip.borrow().mem[0x02F000..0x02F000 + SECTOR as usize]
+        .iter()
+        .all(|&b| b == 0xFF));
 }
 
 #[test]
@@ -122,13 +136,23 @@ fn refuses_protected_and_bad_addresses() {
     assert_eq!(f.program(0x000100, &[0], &mut delay), Err(Error::Protected));
     assert_eq!(f.start_erase(0x300000), Err(Error::Protected));
     // Straddling the end of a writable range is refused too.
-    assert_eq!(f.program(0x08FFFF, &[0, 0], &mut delay), Err(Error::Protected));
+    assert_eq!(
+        f.program(0x08FFFF, &[0, 0], &mut delay),
+        Err(Error::Protected)
+    );
     assert_eq!(f.start_erase(0x02C001), Err(Error::Unaligned));
     assert_eq!(f.read(0x3FFFFF, &mut [0, 0]), Err(Error::OutOfRange));
     assert_eq!(f.read(u32::MAX, &mut [0]), Err(Error::OutOfRange));
-    assert!(chip.borrow().mem.iter().all(|&b| b == 0xFF), "nothing was written");
+    assert!(
+        chip.borrow().mem.iter().all(|&b| b == 0xFF),
+        "nothing was written"
+    );
     // And no program or erase opcode ever reached the bus.
-    assert!(!f.release().txns.iter().any(|t| matches!(t.out[0], 0x02 | 0x20 | 0x06)));
+    assert!(!f
+        .release()
+        .txns
+        .iter()
+        .any(|t| matches!(t.out[0], 0x02 | 0x20 | 0x06)));
 }
 
 #[test]
@@ -157,14 +181,25 @@ fn read_only_build_sends_only_reads() {
     f.unique_id();
     f.status();
     assert_eq!(f.read(0x3FFFFF, &mut [0, 0]), Err(Error::OutOfRange));
-    assert!(f.release().txns.iter().all(|t| matches!(t.out[0], 0x03 | 0x9F | 0x4B | 0x05 | 0xAB)));
+    assert!(f
+        .release()
+        .txns
+        .iter()
+        .all(|t| matches!(t.out[0], 0x03 | 0x9F | 0x4B | 0x05 | 0xAB)));
 }
 
 /// Start-up wakes the chip (ABh alone, then at least tRES1 = 3 us) and reads the JEDEC ID; a bus with no chip
 /// (all ones or all zeros) or a capacity byte out of 0x10..=0x19 is refused.
 #[test]
 fn start_up_wakes_then_refuses_unknown_chips() {
-    for (id, ok) in [([0xFF, 0xFF, 0xFF], None), ([0, 0, 0], None), ([0xEF, 0x40, 0x0F], None), ([0xEF, 0x40, 0x1A], None), ([0xC8, 0x40, 0x10], Some(64 << 10)), ([0xC8, 0x40, 0x19], Some(32 << 20))] {
+    for (id, ok) in [
+        ([0xFF, 0xFF, 0xFF], None),
+        ([0, 0, 0], None),
+        ([0xEF, 0x40, 0x0F], None),
+        ([0xEF, 0x40, 0x1A], None),
+        ([0xC8, 0x40, 0x10], Some(64 << 10)),
+        ([0xC8, 0x40, 0x19], Some(32 << 20)),
+    ] {
         let mut delay = MockDelay::default();
         let spi = MockSpi::new(move |sent: &[u8], _| match sent.first() {
             Some(0x9F) => id[sent.len() - 1],
@@ -175,7 +210,10 @@ fn start_up_wakes_then_refuses_unknown_chips() {
                 assert_eq!(Some(f.size()), ok, "{id:02X?}");
                 let t = f.release().txns;
                 assert_eq!(t.len(), 2);
-                assert_eq!((t[0].out.as_slice(), t[1].out.as_slice()), (&[0xAB][..], &[0x9F, 0, 0, 0][..]));
+                assert_eq!(
+                    (t[0].out.as_slice(), t[1].out.as_slice()),
+                    (&[0xAB][..], &[0x9F, 0, 0, 0][..])
+                );
             }
             Err(e) => assert!(e == Error::UnknownChip && ok.is_none(), "{id:02X?}"),
         }
@@ -193,7 +231,10 @@ fn power_down_and_wake() {
     assert!(delay.total_us >= 3);
     let t = f.release().txns;
     let n = t.len();
-    assert_eq!((t[n - 2].out.as_slice(), t[n - 1].out.as_slice()), (&[0xB9][..], &[0xAB][..]));
+    assert_eq!(
+        (t[n - 2].out.as_slice(), t[n - 1].out.as_slice()),
+        (&[0xB9][..], &[0xAB][..])
+    );
 }
 
 #[test]
@@ -201,15 +242,24 @@ fn power_down_and_wake() {
 fn program_and_erase_past_the_end_or_stuck() {
     let (mut f, chip, mut delay) = setup();
     // Past the chip's end: out of range before the writable ranges are looked at.
-    assert_eq!(f.program(0x3FFFFF, &[0, 0], &mut delay), Err(Error::OutOfRange));
+    assert_eq!(
+        f.program(0x3FFFFF, &[0, 0], &mut delay),
+        Err(Error::OutOfRange)
+    );
     assert_eq!(f.erase(0x400000, &mut delay), Err(Error::OutOfRange));
     assert_eq!(f.erase(0x000000, &mut delay), Err(Error::Protected));
     assert_eq!(delay.total_us, 50); // only the start-up wake's
-    // A chip that stays busy after a page program: given up after 3 ms (tPP max), the rest not sent.
+                                    // A chip that stays busy after a page program: given up after 3 ms (tPP max), the rest not sent.
     chip.borrow_mut().stuck = true;
-    assert_eq!(f.program(0x02C0F0, &[0; 32], &mut delay), Err(Error::Timeout));
+    assert_eq!(
+        f.program(0x02C0F0, &[0; 32], &mut delay),
+        Err(Error::Timeout)
+    );
     assert_eq!(delay.total_us, 50 + 3_000);
-    assert_eq!(f.release().txns.iter().filter(|t| t.out[0] == 0x02).count(), 1);
+    assert_eq!(
+        f.release().txns.iter().filter(|t| t.out[0] == 0x02).count(),
+        1
+    );
 }
 
 /// A blocking erase: write enable, 20h with the address, then status polls until the chip is idle.

@@ -23,7 +23,12 @@ impl Radio {
     pub(super) fn suite_start(&mut self, n: u8, setup: &radio_chip::TxSetup) {
         let regs = radio_chip::suite_begin(&mut self.chip(n), setup.tone, setup.tone_dev);
         let now = now_ms();
-        self.tx.suite = Some(SuiteRun { chip: n, next: 0, due: Some(now), regs });
+        self.tx.suite = Some(SuiteRun {
+            chip: n,
+            next: 0,
+            due: Some(now),
+            regs,
+        });
         self.tx.test_playing = true;
         self.suite_next();
     }
@@ -60,7 +65,14 @@ impl Radio {
             let t = next.src.subtone();
             let dev = self.tx.cal.map_or(0, |c| c.tone_dev(t, 1)); // the calibration's byte for its kind (F7)
             let narrow = self.tx.narrow;
-            radio_chip::suite_step(&mut self.chip(n), &run.regs, prev.as_ref(), &next, narrow, dev);
+            radio_chip::suite_step(
+                &mut self.chip(n),
+                &run.regs,
+                prev.as_ref(),
+                &next,
+                narrow,
+                dev,
+            );
             if next.src == Src::BkFlags {
                 self.afsk_bk_timer(n);
             }
@@ -83,7 +95,9 @@ impl Radio {
     /// At the release or any unkey (before its steps): TMR5 stopped, the chip's registers back as the key-up left
     /// them. DAC1 is stopped by the caller with the rest of the test audio.
     pub(super) fn suite_stop(&mut self) {
-        let Some(run) = self.tx.suite.take() else { return };
+        let Some(run) = self.tx.suite.take() else {
+            return;
+        };
         self.afsk_bk_halt();
         if self.has(run.chip) {
             radio_chip::suite_end(&mut self.chip(run.chip), &run.regs);

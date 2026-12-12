@@ -82,21 +82,36 @@ fn range_edges() {
     entry::open_setting(&mut t.app, FreqSet::RangeEnd(0));
     t.draw();
     t.shows("Range end, MHz");
-    t.shows(&String::from_utf8_lossy(ferrite_ui::widgets::freq3(p.end).as_bytes()));
+    t.shows(&String::from_utf8_lossy(
+        ferrite_ui::widgets::freq3(p.end).as_bytes(),
+    ));
     let f = p.start + 100_000;
     t.app.screen = Screen::Entry(Entry::with_freq(EntryFor::Setting(FreqSet::RangeEnd(0)), f));
     t.tap(Key::Menu);
     assert_eq!(t.s.preset(0).unwrap().end, f);
-    assert_eq!(FreqSet::RangeStart(0).set_setting(&mut t.app, f), Err("Not a setting: a range edge is in the store"));
+    assert_eq!(
+        FreqSet::RangeStart(0).set_setting(&mut t.app, f),
+        Err("Not a setting: a range edge is in the store")
+    );
     // A start under 64 MHz with the end above: refused.
-    t.app.open_screen(Screen::Entry(Entry::with_freq(EntryFor::Setting(FreqSet::RangeStart(0)), mhz(50))));
+    t.app.open_screen(Screen::Entry(Entry::with_freq(
+        EntryFor::Setting(FreqSet::RangeStart(0)),
+        mhz(50),
+    )));
     t.tap(Key::Menu);
-    assert_eq!(t.toast(), "Can't span 64 MHz / one side only", "the whole head, as the knob's (SCAN-14)");
+    assert_eq!(
+        t.toast(),
+        "Can't span 64 MHz / one side only",
+        "the whole head, as the knob's (SCAN-14)"
+    );
     // No preset 15.
     entry::open_setting(&mut t.app, FreqSet::RangeEnd(15));
     t.draw();
     t.shows("Now -");
-    t.app.screen = Screen::Entry(Entry::with_freq(EntryFor::Setting(FreqSet::RangeEnd(15)), mhz(150)));
+    t.app.screen = Screen::Entry(Entry::with_freq(
+        EntryFor::Setting(FreqSet::RangeEnd(15)),
+        mhz(150),
+    ));
     t.tap(Key::Menu);
     assert_eq!(t.toast(), "No preset / deleted meanwhile");
 }
@@ -125,12 +140,23 @@ fn channel_frequency_below_64() {
     let mut t = T::ready();
     let a = t.app.active;
     t.app.set_channel(a, 0, 0, &t.s);
-    t.app.open_screen(Screen::Entry(Entry::with_freq(EntryFor::ChannelFreq, mhz(7) + 20_000)));
+    t.app.open_screen(Screen::Entry(Entry::with_freq(
+        EntryFor::ChannelFreq,
+        mhz(7) + 20_000,
+    )));
     t.tap(Key::Menu);
     assert_eq!(t.toast(), "< 18 MHz / HF mode, MENU 0 3 3");
-    t.app.open_screen(Screen::Entry(Entry::with_freq(EntryFor::ChannelFreq, mhz(29) + 62_000)));
+    t.app.open_screen(Screen::Entry(Entry::with_freq(
+        EntryFor::ChannelFreq,
+        mhz(29) + 62_000,
+    )));
     t.tap(Key::Menu);
-    assert_eq!(t.app.slots[a as usize].ch.map(|c| c.rx), Some(mhz(29) + 62_000), "{}", t.toast());
+    assert_eq!(
+        t.app.slots[a as usize].ch.map(|c| c.rx),
+        Some(mhz(29) + 62_000),
+        "{}",
+        t.toast()
+    );
 }
 
 /// VFO-26.5, VFO-26.6: hold 8's ▲ makes the amount +, ▼ makes it -, its Shift and TX rows following; hold 7's

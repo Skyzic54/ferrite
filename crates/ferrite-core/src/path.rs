@@ -37,7 +37,14 @@ pub enum Sel {
 }
 
 impl Sel {
-    pub const ALL: [Sel; 6] = [Sel::VhfRx, Sel::VhfTx, Sel::UhfRx, Sel::UhfTx, Sel::HfRx, Sel::HfTx];
+    pub const ALL: [Sel; 6] = [
+        Sel::VhfRx,
+        Sel::VhfTx,
+        Sel::UhfRx,
+        Sel::UhfTx,
+        Sel::HfRx,
+        Sel::HfTx,
+    ];
 
     /// The receive select for a frequency. The 200-300 MHz band's own path is not known yet: it uses the VHF
     /// front end, as chip 0 does.
@@ -149,7 +156,10 @@ pub struct Steps {
 
 impl Default for Steps {
     fn default() -> Self {
-        Steps { a: [Act::Wait(0); 16], n: 0 }
+        Steps {
+            a: [Act::Wait(0); 16],
+            n: 0,
+        }
     }
 }
 
@@ -258,7 +268,15 @@ impl Default for Path {
 impl Path {
     /// After [`Path::safe`] at start-up: everything low, relay released.
     pub const fn new() -> Self {
-        Path { rx: Rx::Off, tx: None, relay: false, times: [0; GUARD_SWITCHES], nt: 0, flags: 0, xb: 0 }
+        Path {
+            rx: Rx::Off,
+            tx: None,
+            relay: false,
+            times: [0; GUARD_SWITCHES],
+            nt: 0,
+            flags: 0,
+            xb: 0,
+        }
     }
 
     pub fn rx_now(&self) -> Rx {
@@ -333,7 +351,10 @@ impl Path {
 
     /// Whether `n` more relay switches fit in the guard's minute; trips the alarm if not.
     fn room(&mut self, n: usize, now: u32) -> bool {
-        let used = self.times[..self.nt as usize].iter().filter(|&&t| now.wrapping_sub(t) < GUARD_WINDOW_MS).count();
+        let used = self.times[..self.nt as usize]
+            .iter()
+            .filter(|&&t| now.wrapping_sub(t) < GUARD_WINDOW_MS)
+            .count();
         if used + n > GUARD_SWITCHES {
             self.flags |= F_ALARM;
             return false;
@@ -459,7 +480,13 @@ impl Path {
 
     /// [`Path::key_up`], with the microphone kept off (`mic_off`, TONE-21.1): [`Act::MicOff`] after the chip's
     /// key and read-back, before the PA ramp, so no RF goes out with the microphone live.
-    pub fn key_up_gated(&mut self, tx: Sel, mic_off: bool, _now: u32, out: &mut Steps) -> Result<(), Blocked> {
+    pub fn key_up_gated(
+        &mut self,
+        tx: Sel,
+        mic_off: bool,
+        _now: u32,
+        out: &mut Steps,
+    ) -> Result<(), Blocked> {
         if self.tx.is_some() {
             return Err(Blocked::Keyed);
         }
@@ -496,7 +523,13 @@ impl Path {
     /// chip (the TX chip). So the receive path goes to `rx` first (no relay move: refused before any pin if `rx`
     /// needs the other relay state), then the other chip keys; the pass listens on `rx` until it ends (decision
     /// 163; black radio, Oct 15, 2026: every pass refused as RelayMismatch).
-    pub fn key_up_xb(&mut self, rx: Sel, tx: Sel, now: u32, out: &mut Steps) -> Result<(), Blocked> {
+    pub fn key_up_xb(
+        &mut self,
+        rx: Sel,
+        tx: Sel,
+        now: u32,
+        out: &mut Steps,
+    ) -> Result<(), Blocked> {
         if self.tx.is_some() {
             return Err(Blocked::Keyed);
         }
@@ -523,7 +556,13 @@ impl Path {
     /// a different chip from the receive select and on the relay state as it is (both ends on 2 m and 70 cm,
     /// SAT-13, SAFE-20). The unkey is the crossband's (the receive select cleared while keyed, the next tick
     /// selects it again): `xb` 1 is "keyed with the microphone selected".
-    pub fn key_up_fd(&mut self, rx: Sel, tx: Sel, now: u32, out: &mut Steps) -> Result<(), Blocked> {
+    pub fn key_up_fd(
+        &mut self,
+        rx: Sel,
+        tx: Sel,
+        now: u32,
+        out: &mut Steps,
+    ) -> Result<(), Blocked> {
         if self.tx.is_some() {
             return Err(Blocked::Keyed);
         }
@@ -658,11 +697,20 @@ mod tests {
         p.safe(0, &mut s);
         assert!(s.as_slice().contains(&Act::Mute(true)));
         let mut s = Steps::default();
-        p.rx(Rx::Bk(Sel::VhfRx), Cause::ActiveSlot, 1000, &mut s).unwrap();
-        assert_eq!(s.as_slice().last(), Some(&Act::Mute(false)), "receive selected: unmuted");
+        p.rx(Rx::Bk(Sel::VhfRx), Cause::ActiveSlot, 1000, &mut s)
+            .unwrap();
+        assert_eq!(
+            s.as_slice().last(),
+            Some(&Act::Mute(false)),
+            "receive selected: unmuted"
+        );
         let mut s = Steps::default();
         p.rx(Rx::Bk(Sel::UhfRx), Cause::Auto, 2000, &mut s).unwrap();
-        assert!(!s.as_slice().iter().any(|a| matches!(a, Act::Mute(_))), "already unmuted: {:?}", s.as_slice());
+        assert!(
+            !s.as_slice().iter().any(|a| matches!(a, Act::Mute(_))),
+            "already unmuted: {:?}",
+            s.as_slice()
+        );
     }
     use crate::freq::mhz;
 
@@ -728,15 +776,23 @@ mod tests {
         p.set_both(true, &mut s).unwrap();
         assert!(s.is_empty(), "already on");
         p.set_both(false, &mut s).unwrap();
-        assert_eq!(s.as_slice(), [Act::Sel(Sel::VhfRx, false)], "the receiving one (UHF) stays");
+        assert_eq!(
+            s.as_slice(),
+            [Act::Sel(Sel::VhfRx, false)],
+            "the receiving one (UHF) stays"
+        );
         assert!(!p.both() && !p.relay());
         // Asked for with nothing receiving: the next receive path sets both.
         let mut p = Path::new();
         let mut s = Steps::default();
         p.set_both(true, &mut s).unwrap();
         assert!(s.is_empty());
-        p.rx(Rx::Bk(Sel::UhfRx), Cause::ActiveSlot, 0, &mut s).unwrap();
-        assert_eq!(s.as_slice(), [Act::Sel(Sel::UhfRx, true), Act::Sel(Sel::VhfRx, true)]);
+        p.rx(Rx::Bk(Sel::UhfRx), Cause::ActiveSlot, 0, &mut s)
+            .unwrap();
+        assert_eq!(
+            s.as_slice(),
+            [Act::Sel(Sel::UhfRx, true), Act::Sel(Sel::VhfRx, true)]
+        );
     }
 
     /// SAFE-24: every key-up clears both before any TX select; the unkey sets both again (the hold stays asked
@@ -744,35 +800,71 @@ mod tests {
     #[test]
     fn both_held_cleared_before_key_up() {
         // HF TX needs the energised relay, never moved at key-up (TX-37): refused from the held pair.
-        assert_eq!(both_on().key_up(Sel::HfTx, 0, &mut Steps::default()), Err(Blocked::NeedsRelay));
+        assert_eq!(
+            both_on().key_up(Sel::HfTx, 0, &mut Steps::default()),
+            Err(Blocked::NeedsRelay)
+        );
         for tx in [Sel::VhfTx, Sel::UhfTx] {
             let mut p = both_on();
             let mut s = Steps::default();
             p.key_up(tx, 0, &mut s).unwrap();
             let a = s.as_slice();
             let make = a.iter().position(|x| *x == Act::Sel(tx, true)).unwrap();
-            assert!(a[..make].contains(&Act::Sel(Sel::VhfRx, false)) && a[..make].contains(&Act::Sel(Sel::UhfRx, false)), "{tx:?}: {a:?}");
-            assert!(!a.iter().any(|x| matches!(x, Act::Sel(r, true) if !r.is_tx())), "{tx:?}: no RX select while keyed");
-            assert_eq!(p.set_both(false, &mut Steps::default()), Err(Blocked::Keyed));
+            assert!(
+                a[..make].contains(&Act::Sel(Sel::VhfRx, false))
+                    && a[..make].contains(&Act::Sel(Sel::UhfRx, false)),
+                "{tx:?}: {a:?}"
+            );
+            assert!(
+                !a.iter()
+                    .any(|x| matches!(x, Act::Sel(r, true) if !r.is_tx())),
+                "{tx:?}: no RX select while keyed"
+            );
+            assert_eq!(
+                p.set_both(false, &mut Steps::default()),
+                Err(Blocked::Keyed)
+            );
             let mut s = Steps::default();
             p.unkey(0, &mut s);
             let a = s.as_slice();
             let brk = a.iter().position(|x| *x == Act::Sel(tx, false)).unwrap();
-            assert!(a[brk..].contains(&Act::Sel(Sel::VhfRx, true)) && a[brk..].contains(&Act::Sel(Sel::UhfRx, true)), "{tx:?}: {a:?}");
+            assert!(
+                a[brk..].contains(&Act::Sel(Sel::VhfRx, true))
+                    && a[brk..].contains(&Act::Sel(Sel::UhfRx, true)),
+                "{tx:?}: {a:?}"
+            );
             assert!(p.both() && !p.relay());
         }
         let mut p = both_on();
-        p.rx(Rx::Bk(Sel::UhfRx), Cause::Auto, 0, &mut Steps::default()).unwrap();
+        p.rx(Rx::Bk(Sel::UhfRx), Cause::Auto, 0, &mut Steps::default())
+            .unwrap();
         let mut s = Steps::default();
         p.key_up_xb(Sel::UhfRx, Sel::VhfTx, 0, &mut s).unwrap();
-        assert_eq!(s.as_slice()[..2], [Act::Sel(Sel::VhfRx, false), Act::PaZero]);
-        assert!(!s.as_slice().contains(&Act::Sel(Sel::UhfRx, false)), "the receiving select stays (XB-6)");
+        assert_eq!(
+            s.as_slice()[..2],
+            [Act::Sel(Sel::VhfRx, false), Act::PaZero]
+        );
+        assert!(
+            !s.as_slice().contains(&Act::Sel(Sel::UhfRx, false)),
+            "the receiving select stays (XB-6)"
+        );
         let mut s = Steps::default();
         p.unkey(0, &mut s);
-        assert_eq!(s.as_slice().iter().filter(|x| **x == Act::Sel(Sel::VhfRx, false)).count(), 0, "cleared once only");
+        assert_eq!(
+            s.as_slice()
+                .iter()
+                .filter(|x| **x == Act::Sel(Sel::VhfRx, false))
+                .count(),
+            0,
+            "cleared once only"
+        );
         let mut s = Steps::default();
         p.rx(Rx::Bk(Sel::UhfRx), Cause::Auto, 0, &mut s).unwrap();
-        assert_eq!(s.as_slice(), [Act::Sel(Sel::UhfRx, true), Act::Sel(Sel::VhfRx, true)], "the next tick: both again");
+        assert_eq!(
+            s.as_slice(),
+            [Act::Sel(Sel::UhfRx, true), Act::Sel(Sel::VhfRx, true)],
+            "the next tick: both again"
+        );
     }
 
     /// SAFE-24: the safe state and HF mode drop the hold; HF and the relay refuse it.
@@ -782,27 +874,56 @@ mod tests {
         let mut s = Steps::default();
         p.safe(0, &mut s);
         assert!(!p.both());
-        assert!(s.as_slice().contains(&Act::Sel(Sel::VhfRx, false)) && s.as_slice().contains(&Act::Sel(Sel::UhfRx, false)));
+        assert!(
+            s.as_slice().contains(&Act::Sel(Sel::VhfRx, false))
+                && s.as_slice().contains(&Act::Sel(Sel::UhfRx, false))
+        );
         let mut p = both_on();
         let mut s = Steps::default();
         p.rx(Rx::Si, Cause::HfReceiver, 0, &mut s).unwrap();
-        assert_eq!(s.as_slice()[..3], [Act::Sel(Sel::VhfRx, false), Act::Sel(Sel::UhfRx, false), Act::SiInput(true)]);
+        assert_eq!(
+            s.as_slice()[..3],
+            [
+                Act::Sel(Sel::VhfRx, false),
+                Act::Sel(Sel::UhfRx, false),
+                Act::SiInput(true)
+            ]
+        );
         assert!(!p.both());
-        assert_eq!(p.set_both(true, &mut s), Err(Blocked::NeedsRelay), "HF mode refuses it");
+        assert_eq!(
+            p.set_both(true, &mut s),
+            Err(Blocked::NeedsRelay),
+            "HF mode refuses it"
+        );
         let mut p = both_on();
         let mut s = Steps::default();
-        p.rx(Rx::Bk(Sel::HfRx), Cause::ActiveSlot, 0, &mut s).unwrap();
-        assert_eq!(s.as_slice()[..3], [Act::Mute(true), Act::Sel(Sel::VhfRx, false), Act::Sel(Sel::UhfRx, false)]);
+        p.rx(Rx::Bk(Sel::HfRx), Cause::ActiveSlot, 0, &mut s)
+            .unwrap();
+        assert_eq!(
+            s.as_slice()[..3],
+            [
+                Act::Mute(true),
+                Act::Sel(Sel::VhfRx, false),
+                Act::Sel(Sel::UhfRx, false)
+            ]
+        );
         assert!(!p.both() && !s.as_slice().contains(&Act::Sel(Sel::VhfRx, true)));
         let mut s = Steps::default();
-        assert_eq!(p.set_both(true, &mut s), Err(Blocked::NeedsRelay), "never with the relay energised");
+        assert_eq!(
+            p.set_both(true, &mut s),
+            Err(Blocked::NeedsRelay),
+            "never with the relay energised"
+        );
         assert!(s.is_empty());
         // Only the deliberate relay move was the HF slot's own: the hold never moves it.
         let mut p = both_on();
         let mut s = Steps::default();
         p.set_both(false, &mut s).unwrap();
         p.set_both(true, &mut s).unwrap();
-        assert!(!s.as_slice().iter().any(|a| matches!(a, Act::Relay(_) | Act::Sel(Sel::HfRx | Sel::HfTx, _))));
+        assert!(!s
+            .as_slice()
+            .iter()
+            .any(|a| matches!(a, Act::Relay(_) | Act::Sel(Sel::HfRx | Sel::HfTx, _))));
     }
 
     #[test]
@@ -811,7 +932,10 @@ mod tests {
         assert_eq!(Sel::rx(mhz(223)), Sel::VhfRx);
         assert_eq!(Sel::tx(mhz(446)), Sel::UhfTx);
         assert_eq!(Sel::rx(mhz(28)), Sel::HfRx);
-        assert_eq!((Sel::VhfTx.chip(), Sel::UhfRx.chip(), Sel::HfTx.chip()), (0, 1, 1));
+        assert_eq!(
+            (Sel::VhfTx.chip(), Sel::UhfRx.chip(), Sel::HfTx.chip()),
+            (0, 1, 1)
+        );
         assert!(Sel::HfRx.relay() && !Sel::UhfTx.relay());
     }
 
@@ -820,7 +944,10 @@ mod tests {
         let (mut p, _) = plan(|p, s| p.rx(Rx::Bk(Sel::VhfRx), Cause::ActiveSlot, 0, s).unwrap());
         let mut s = Steps::default();
         p.rx(Rx::Bk(Sel::UhfRx), Cause::Auto, 0, &mut s).unwrap();
-        assert_eq!(s.as_slice(), [Act::Sel(Sel::VhfRx, false), Act::Sel(Sel::UhfRx, true)]);
+        assert_eq!(
+            s.as_slice(),
+            [Act::Sel(Sel::VhfRx, false), Act::Sel(Sel::UhfRx, true)]
+        );
         let mut s = Steps::default();
         p.rx(Rx::Bk(Sel::UhfRx), Cause::Auto, 0, &mut s).unwrap();
         assert!(s.is_empty(), "already there");
@@ -830,12 +957,23 @@ mod tests {
     fn relay_order_and_causes() {
         let (mut p, _) = plan(|p, s| p.rx(Rx::Bk(Sel::VhfRx), Cause::ActiveSlot, 0, s).unwrap());
         let mut s = Steps::default();
-        assert_eq!(p.rx(Rx::Bk(Sel::HfRx), Cause::Auto, 0, &mut s), Err(Blocked::NeedsRelay));
+        assert_eq!(
+            p.rx(Rx::Bk(Sel::HfRx), Cause::Auto, 0, &mut s),
+            Err(Blocked::NeedsRelay)
+        );
         assert!(s.is_empty());
-        p.rx(Rx::Bk(Sel::HfRx), Cause::ActiveSlot, 0, &mut s).unwrap();
+        p.rx(Rx::Bk(Sel::HfRx), Cause::ActiveSlot, 0, &mut s)
+            .unwrap();
         assert_eq!(
             s.as_slice(),
-            [Act::Mute(true), Act::Sel(Sel::VhfRx, false), Act::Relay(true), Act::Wait(10), Act::Sel(Sel::HfRx, true), Act::Mute(false)]
+            [
+                Act::Mute(true),
+                Act::Sel(Sel::VhfRx, false),
+                Act::Relay(true),
+                Act::Wait(10),
+                Act::Sel(Sel::HfRx, true),
+                Act::Mute(false)
+            ]
         );
         // HF mode: chip 1 to the SI4732 releases the relay (HF-11).
         let mut s = Steps::default();
@@ -850,20 +988,36 @@ mod tests {
         let mut t = 0;
         for i in 0..GUARD_SWITCHES {
             let sel = if i % 2 == 0 { Sel::HfRx } else { Sel::VhfRx };
-            p.rx(Rx::Bk(sel), Cause::ActiveSlot, t, &mut Steps::default()).unwrap();
+            p.rx(Rx::Bk(sel), Cause::ActiveSlot, t, &mut Steps::default())
+                .unwrap();
             t += 1000;
         }
         assert!(!p.take_alarm());
         let mut s = Steps::default();
-        assert_eq!(p.rx(Rx::Bk(Sel::HfRx), Cause::ActiveSlot, t, &mut s), Err(Blocked::TooOften));
+        assert_eq!(
+            p.rx(Rx::Bk(Sel::HfRx), Cause::ActiveSlot, t, &mut s),
+            Err(Blocked::TooOften)
+        );
         assert!(s.is_empty() && !p.relay(), "held where it is");
         assert!(p.take_alarm() && !p.take_alarm());
         // A path on the same relay state is still fine.
-        p.rx(Rx::Bk(Sel::UhfRx), Cause::ActiveSlot, t, &mut Steps::default()).unwrap();
+        p.rx(
+            Rx::Bk(Sel::UhfRx),
+            Cause::ActiveSlot,
+            t,
+            &mut Steps::default(),
+        )
+        .unwrap();
         // The safe state always goes.
         p.safe(t, &mut Steps::default());
         // A minute after the first switch there is room again.
-        p.rx(Rx::Bk(Sel::HfRx), Cause::ActiveSlot, GUARD_WINDOW_MS + 1, &mut Steps::default()).unwrap();
+        p.rx(
+            Rx::Bk(Sel::HfRx),
+            Cause::ActiveSlot,
+            GUARD_WINDOW_MS + 1,
+            &mut Steps::default(),
+        )
+        .unwrap();
         assert!(p.relay());
     }
 
@@ -873,16 +1027,39 @@ mod tests {
         let (mut p, _) = plan(|p, s| p.rx(Rx::Bk(Sel::VhfRx), Cause::ActiveSlot, 0, s).unwrap());
         let mut s = Steps::default();
         p.key_up(Sel::VhfTx, 0, &mut s).unwrap();
-        assert_eq!(s.as_slice(), [Act::PaZero, Act::Mute(true), Act::Sel(Sel::VhfRx, false), Act::Sel(Sel::VhfTx, true), Act::ChipTx(0), Act::PaRamp]);
-        assert!(!p.may_sleep(), "TX-29: no Battery Save sleep while keyed (TX audit F12)");
+        assert_eq!(
+            s.as_slice(),
+            [
+                Act::PaZero,
+                Act::Mute(true),
+                Act::Sel(Sel::VhfRx, false),
+                Act::Sel(Sel::VhfTx, true),
+                Act::ChipTx(0),
+                Act::PaRamp
+            ]
+        );
+        assert!(
+            !p.may_sleep(),
+            "TX-29: no Battery Save sleep while keyed (TX audit F12)"
+        );
         let mut s = Steps::default();
-        assert_eq!(p.rx(Rx::Bk(Sel::UhfRx), Cause::ActiveSlot, 0, &mut s), Err(Blocked::Keyed));
+        assert_eq!(
+            p.rx(Rx::Bk(Sel::UhfRx), Cause::ActiveSlot, 0, &mut s),
+            Err(Blocked::Keyed)
+        );
         assert_eq!(p.rx_off(false, &mut s), Err(Blocked::Keyed));
         assert_eq!(p.key_up(Sel::VhfTx, 0, &mut s), Err(Blocked::Keyed));
         p.unkey(0, &mut s);
         assert_eq!(
             s.as_slice(),
-            [Act::PaZero, Act::Wait(100), Act::ChipRx(0), Act::Sel(Sel::VhfTx, false), Act::Sel(Sel::VhfRx, true), Act::Mute(false)]
+            [
+                Act::PaZero,
+                Act::Wait(100),
+                Act::ChipRx(0),
+                Act::Sel(Sel::VhfTx, false),
+                Act::Sel(Sel::VhfRx, true),
+                Act::Mute(false)
+            ]
         );
         assert_eq!(p.rx_now(), Rx::Bk(Sel::VhfRx));
         assert!(p.may_sleep());
@@ -895,10 +1072,15 @@ mod tests {
         let (mut p, _) = plan(|p, s| p.rx(Rx::Bk(Sel::UhfRx), Cause::ActiveSlot, 0, s).unwrap());
         let mut s = Steps::default();
         assert_eq!(p.key_up(Sel::HfTx, 0, &mut s), Err(Blocked::NeedsRelay));
-        assert!(s.is_empty() && p.keyed().is_none() && !p.relay() && p.rx_now() == Rx::Bk(Sel::UhfRx));
+        assert!(
+            s.is_empty() && p.keyed().is_none() && !p.relay() && p.rx_now() == Rx::Bk(Sel::UhfRx)
+        );
         // HF mode with the SI4732 on the antenna (relay released): chip 1's HF TX path is refused too.
         let (mut p, _) = plan(|p, s| p.rx(Rx::Si, Cause::HfReceiver, 0, s).unwrap());
-        assert_eq!(p.key_up(Sel::HfTx, 0, &mut Steps::default()), Err(Blocked::NeedsRelay));
+        assert_eq!(
+            p.key_up(Sel::HfTx, 0, &mut Steps::default()),
+            Err(Blocked::NeedsRelay)
+        );
         // On the energised relay (chip 1 receiving HF), HF TX keys.
         let (mut p, _) = plan(|p, s| p.rx(Rx::Bk(Sel::HfRx), Cause::ActiveSlot, 0, s).unwrap());
         assert!(p.key_up(Sel::HfTx, 0, &mut Steps::default()).is_ok());
@@ -920,14 +1102,29 @@ mod tests {
     fn crossband_keeps_the_receiver() {
         let (mut p, _) = plan(|p, s| p.rx(Rx::Bk(Sel::UhfRx), Cause::ActiveSlot, 0, s).unwrap());
         let mut s = Steps::default();
-        assert_eq!(p.key_up_xb(Sel::UhfRx, Sel::UhfTx, 0, &mut s), Err(Blocked::NeedsRelay), "never the receiving chip");
-        assert_eq!(p.key_up_xb(Sel::UhfRx, Sel::HfTx, 0, &mut s), Err(Blocked::NeedsRelay), "never the relay");
+        assert_eq!(
+            p.key_up_xb(Sel::UhfRx, Sel::UhfTx, 0, &mut s),
+            Err(Blocked::NeedsRelay),
+            "never the receiving chip"
+        );
+        assert_eq!(
+            p.key_up_xb(Sel::UhfRx, Sel::HfTx, 0, &mut s),
+            Err(Blocked::NeedsRelay),
+            "never the relay"
+        );
         assert!(s.is_empty(), "refused before any pin");
         p.key_up_xb(Sel::UhfRx, Sel::VhfTx, 0, &mut s).unwrap();
         // Decision 95, stock's order: the PA up, then 10-20 ms (PTT state 1), then the repeat audio.
         assert_eq!(
             s.as_slice(),
-            [Act::PaZero, Act::Sel(Sel::VhfTx, true), Act::ChipTx(0), Act::PaRamp, Act::Wait(XB_AUDIO_DELAY_MS), Act::RepeatAudio(true)]
+            [
+                Act::PaZero,
+                Act::Sel(Sel::VhfTx, true),
+                Act::ChipTx(0),
+                Act::PaRamp,
+                Act::Wait(XB_AUDIO_DELAY_MS),
+                Act::RepeatAudio(true)
+            ]
         );
         assert_eq!(p.rx_now(), Rx::Bk(Sel::UhfRx));
         // The receive drop while keyed: the mic back (PA15 high) with the PA up; a return resumes the audio.
@@ -941,21 +1138,38 @@ mod tests {
         // The unkey: stock's RX end (mic, receive select off) while keyed, then PA 0, the wait, the chip, the path.
         let mut s = Steps::default();
         p.xb_rx_end(&mut s);
-        assert_eq!(s.as_slice(), [Act::RepeatAudio(false), Act::Sel(Sel::UhfRx, false)]);
+        assert_eq!(
+            s.as_slice(),
+            [Act::RepeatAudio(false), Act::Sel(Sel::UhfRx, false)]
+        );
         assert!(p.keyed().is_some() && p.rx_now() == Rx::Off);
         let mut s = Steps::default();
         p.unkey(0, &mut s);
-        assert_eq!(s.as_slice(), [Act::PaZero, Act::Wait(100), Act::ChipRx(0), Act::Sel(Sel::VhfTx, false)]);
+        assert_eq!(
+            s.as_slice(),
+            [
+                Act::PaZero,
+                Act::Wait(100),
+                Act::ChipRx(0),
+                Act::Sel(Sel::VhfTx, false)
+            ]
+        );
         assert!(p.keyed().is_none() && !p.keyed_xb());
         // Without the sequencer's call first, the unkey does the RX end itself.
         let (mut p, _) = plan(|p, s| p.rx(Rx::Bk(Sel::UhfRx), Cause::ActiveSlot, 0, s).unwrap());
-        p.key_up_xb(Sel::UhfRx, Sel::VhfTx, 0, &mut Steps::default()).unwrap();
+        p.key_up_xb(Sel::UhfRx, Sel::VhfTx, 0, &mut Steps::default())
+            .unwrap();
         let mut s = Steps::default();
         p.unkey(0, &mut s);
-        assert_eq!(s.as_slice()[..2], [Act::RepeatAudio(false), Act::Sel(Sel::UhfRx, false)]);
+        assert_eq!(
+            s.as_slice()[..2],
+            [Act::RepeatAudio(false), Act::Sel(Sel::UhfRx, false)]
+        );
         // The safe state from a crossband pass puts the mic back too.
-        p.rx(Rx::Bk(Sel::UhfRx), Cause::Auto, 0, &mut Steps::default()).unwrap();
-        p.key_up_xb(Sel::UhfRx, Sel::VhfTx, 0, &mut Steps::default()).unwrap();
+        p.rx(Rx::Bk(Sel::UhfRx), Cause::Auto, 0, &mut Steps::default())
+            .unwrap();
+        p.key_up_xb(Sel::UhfRx, Sel::VhfTx, 0, &mut Steps::default())
+            .unwrap();
         let mut s = Steps::default();
         p.safe(0, &mut s);
         assert!(s.as_slice().contains(&Act::RepeatAudio(false)));
@@ -967,23 +1181,53 @@ mod tests {
     fn full_duplex_keeps_the_downlink() {
         let (mut p, _) = plan(|p, s| p.rx(Rx::Bk(Sel::UhfRx), Cause::ActiveSlot, 0, s).unwrap());
         let mut s = Steps::default();
-        assert_eq!(p.key_up_fd(Sel::UhfRx, Sel::UhfTx, 0, &mut s), Err(Blocked::NeedsRelay), "never the receiving chip");
-        assert_eq!(p.key_up_fd(Sel::UhfRx, Sel::HfTx, 0, &mut s), Err(Blocked::NeedsRelay), "never the relay");
+        assert_eq!(
+            p.key_up_fd(Sel::UhfRx, Sel::UhfTx, 0, &mut s),
+            Err(Blocked::NeedsRelay),
+            "never the receiving chip"
+        );
+        assert_eq!(
+            p.key_up_fd(Sel::UhfRx, Sel::HfTx, 0, &mut s),
+            Err(Blocked::NeedsRelay),
+            "never the relay"
+        );
         assert!(s.is_empty());
         p.key_up_fd(Sel::UhfRx, Sel::VhfTx, 0, &mut s).unwrap();
-        assert_eq!(s.as_slice(), [Act::PaZero, Act::Sel(Sel::VhfTx, true), Act::ChipTx(0), Act::PaRamp]);
+        assert_eq!(
+            s.as_slice(),
+            [
+                Act::PaZero,
+                Act::Sel(Sel::VhfTx, true),
+                Act::ChipTx(0),
+                Act::PaRamp
+            ]
+        );
         assert_eq!(p.rx_now(), Rx::Bk(Sel::UhfRx));
-        assert!(!s.as_slice().iter().any(|a| matches!(a, Act::Mute(true) | Act::RepeatAudio(_))));
+        assert!(!s
+            .as_slice()
+            .iter()
+            .any(|a| matches!(a, Act::Mute(true) | Act::RepeatAudio(_))));
         let mut s = Steps::default();
         p.xb_drop(&mut s);
         assert!(s.is_empty(), "no repeat audio to drop");
         let mut s = Steps::default();
         p.unkey(0, &mut s);
-        assert_eq!(s.as_slice(), [Act::Sel(Sel::UhfRx, false), Act::PaZero, Act::Wait(100), Act::ChipRx(0), Act::Sel(Sel::VhfTx, false)]);
+        assert_eq!(
+            s.as_slice(),
+            [
+                Act::Sel(Sel::UhfRx, false),
+                Act::PaZero,
+                Act::Wait(100),
+                Act::ChipRx(0),
+                Act::Sel(Sel::VhfTx, false)
+            ]
+        );
         assert!(p.keyed().is_none() && !p.keyed_xb());
         // the safe state from it: no repeat audio to switch off
-        p.rx(Rx::Bk(Sel::UhfRx), Cause::Auto, 0, &mut Steps::default()).unwrap();
-        p.key_up_fd(Sel::UhfRx, Sel::VhfTx, 0, &mut Steps::default()).unwrap();
+        p.rx(Rx::Bk(Sel::UhfRx), Cause::Auto, 0, &mut Steps::default())
+            .unwrap();
+        p.key_up_fd(Sel::UhfRx, Sel::VhfTx, 0, &mut Steps::default())
+            .unwrap();
         let mut s = Steps::default();
         p.safe(0, &mut s);
         assert!(!s.as_slice().contains(&Act::RepeatAudio(false)));
@@ -996,30 +1240,56 @@ mod tests {
     fn crossband_keys_from_the_side_heard_while_hopped_away() {
         for both in [false, true] {
             // Listening to UHF (side B, the hop) when VHF's (side A's) open passes: UHF's chip transmits.
-            let (mut p, _) = plan(|p, s| p.rx(Rx::Bk(Sel::UhfRx), Cause::ActiveSlot, 0, s).unwrap());
+            let (mut p, _) =
+                plan(|p, s| p.rx(Rx::Bk(Sel::UhfRx), Cause::ActiveSlot, 0, s).unwrap());
             if both {
                 p.set_both(true, &mut Steps::default()).unwrap();
             }
             let mut s = Steps::default();
             p.key_up_xb(Sel::VhfRx, Sel::UhfTx, 10, &mut s).unwrap();
             let a = s.as_slice();
-            assert_eq!(p.rx_now(), Rx::Bk(Sel::VhfRx), "the pass listens on the side it repeats (XB-7)");
+            assert_eq!(
+                p.rx_now(),
+                Rx::Bk(Sel::VhfRx),
+                "the pass listens on the side it repeats (XB-7)"
+            );
             assert_eq!(p.keyed(), Some(Sel::UhfTx));
             let pa0 = a.iter().position(|x| *x == Act::PaZero).unwrap();
-            assert!(both || a[..pa0].contains(&Act::Sel(Sel::VhfRx, true)), "the receiving select first: {a:?}");
-            assert!(a[..pa0].contains(&Act::Sel(Sel::UhfRx, false)), "the TX chip's receive select off: {a:?}");
-            assert!(!a.iter().any(|x| matches!(x, Act::Relay(_))), "never the relay (XB-2)");
-            assert_eq!(a[a.len() - 4..], [Act::ChipTx(1), Act::PaRamp, Act::Wait(XB_AUDIO_DELAY_MS), Act::RepeatAudio(true)]);
+            assert!(
+                both || a[..pa0].contains(&Act::Sel(Sel::VhfRx, true)),
+                "the receiving select first: {a:?}"
+            );
+            assert!(
+                a[..pa0].contains(&Act::Sel(Sel::UhfRx, false)),
+                "the TX chip's receive select off: {a:?}"
+            );
+            assert!(
+                !a.iter().any(|x| matches!(x, Act::Relay(_))),
+                "never the relay (XB-2)"
+            );
+            assert_eq!(
+                a[a.len() - 4..],
+                [
+                    Act::ChipTx(1),
+                    Act::PaRamp,
+                    Act::Wait(XB_AUDIO_DELAY_MS),
+                    Act::RepeatAudio(true)
+                ]
+            );
             // The pass ends; the receive path is free to hop again.
             let mut s = Steps::default();
             p.unkey(0, &mut s);
             assert!(p.keyed().is_none() && !p.keyed_xb());
-            p.rx(Rx::Bk(Sel::UhfRx), Cause::Auto, 0, &mut Steps::default()).unwrap();
+            p.rx(Rx::Bk(Sel::UhfRx), Cause::Auto, 0, &mut Steps::default())
+                .unwrap();
         }
         // TX-37 kept: a receiving side on the relay (HF) is refused before any pin.
         let (mut p, _) = plan(|p, s| p.rx(Rx::Bk(Sel::UhfRx), Cause::ActiveSlot, 0, s).unwrap());
         let mut s = Steps::default();
-        assert_eq!(p.key_up_xb(Sel::HfRx, Sel::UhfTx, 0, &mut s), Err(Blocked::NeedsRelay));
+        assert_eq!(
+            p.key_up_xb(Sel::HfRx, Sel::UhfTx, 0, &mut s),
+            Err(Blocked::NeedsRelay)
+        );
         assert!(s.is_empty() && p.rx_now() == Rx::Bk(Sel::UhfRx));
     }
 
@@ -1035,9 +1305,13 @@ mod tests {
         p.xb_rx_end(&mut s);
         p.unkey(0, &mut s);
         assert!(s.is_empty() && !p.keyed_xb(), "{:?}", s.as_slice());
-        p.key_up_xb(Sel::UhfRx, Sel::VhfTx, 0, &mut Steps::default()).unwrap();
+        p.key_up_xb(Sel::UhfRx, Sel::VhfTx, 0, &mut Steps::default())
+            .unwrap();
         let mut s = Steps::default();
-        assert_eq!(p.key_up_xb(Sel::UhfRx, Sel::VhfTx, 0, &mut s), Err(Blocked::Keyed));
+        assert_eq!(
+            p.key_up_xb(Sel::UhfRx, Sel::VhfTx, 0, &mut s),
+            Err(Blocked::Keyed)
+        );
         p.xb_reopen(&mut s);
         assert!(s.is_empty(), "already repeating");
         assert!(p.keyed_xb());

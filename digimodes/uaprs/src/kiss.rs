@@ -53,7 +53,13 @@ impl<const N: usize> Default for Decoder<N> {
 impl<const N: usize> Decoder<N> {
     pub const fn new() -> Self {
         const { assert!(N <= u16::MAX as usize, "buffer up to 65535 bytes") };
-        Decoder { buf: [0; N], len: 0, in_frame: false, escape: false, overflow: false }
+        Decoder {
+            buf: [0; N],
+            len: 0,
+            in_frame: false,
+            escape: false,
+            overflow: false,
+        }
     }
 
     /// Feed one byte. Returns a frame when one ends; frames that overflowed the buffer are dropped.
@@ -68,7 +74,11 @@ impl<const N: usize> Decoder<N> {
             self.overflow = false;
             if done {
                 // The first byte is the type: port in the high nibble, command in the low.
-                return Some(Received { port: self.buf[0] >> 4, command: self.buf[0] & 15, data: &self.buf[1..len] });
+                return Some(Received {
+                    port: self.buf[0] >> 4,
+                    command: self.buf[0] & 15,
+                    data: &self.buf[1..len],
+                });
             }
             return None;
         }
@@ -118,7 +128,13 @@ pub struct Params {
 
 impl Default for Params {
     fn default() -> Self {
-        Params { tx_delay: 50, persistence: 63, slot_time: 10, tx_tail: 0, full_duplex: false }
+        Params {
+            tx_delay: 50,
+            persistence: 63,
+            slot_time: 10,
+            tx_tail: 0,
+            full_duplex: false,
+        }
     }
 }
 

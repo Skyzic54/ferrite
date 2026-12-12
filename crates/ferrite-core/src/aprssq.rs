@@ -42,12 +42,30 @@ pub struct AprsSq {
 }
 
 impl AprsSq {
-    pub const NEW: AprsSq = AprsSq { tuned_at: 0, run: 0, open_at: None, chip_was: false, seen_at: 0, lag_ms: 0, counts: Counts { opens: 0, short: 0, spikes: 0, settle: 0 } };
+    pub const NEW: AprsSq = AprsSq {
+        tuned_at: 0,
+        run: 0,
+        open_at: None,
+        chip_was: false,
+        seen_at: 0,
+        lag_ms: 0,
+        counts: Counts {
+            opens: 0,
+            short: 0,
+            spikes: 0,
+            settle: 0,
+        },
+    };
 
     /// The chip was retuned (or the slot came to it) at `now`: closed, settling.
     pub fn retuned(&mut self, now: u32) {
         let (c, lag_ms) = (self.counts, self.lag_ms);
-        *self = AprsSq { tuned_at: now, counts: c, lag_ms, ..Default::default() };
+        *self = AprsSq {
+            tuned_at: now,
+            counts: c,
+            lag_ms,
+            ..Default::default()
+        };
     }
 
     /// APRS-56.5: the chip read open on this tick's run of readings but the slot isn't open yet (fewer than
@@ -104,7 +122,10 @@ mod tests {
     use super::*;
 
     fn run(sq: &mut AprsSq, from: u32, chip: &[bool]) -> std::vec::Vec<bool> {
-        chip.iter().enumerate().map(|(i, &c)| sq.step(from + i as u32 * 10, c).0).collect()
+        chip.iter()
+            .enumerate()
+            .map(|(i, &c)| sq.step(from + i as u32 * 10, c).0)
+            .collect()
     }
 
     /// SQL-19.1: a single tick's open is a spike, two in a row open the slot.
@@ -112,7 +133,10 @@ mod tests {
     fn spike_filtered_two_ticks_open() {
         let mut s = AprsSq::default();
         s.retuned(0);
-        assert_eq!(run(&mut s, 100, &[true, false, true, true, true]), [false, false, false, true, true]);
+        assert_eq!(
+            run(&mut s, 100, &[true, false, true, true, true]),
+            [false, false, false, true, true]
+        );
         assert_eq!((s.counts.spikes, s.counts.opens), (1, 1));
     }
 
@@ -154,7 +178,10 @@ mod tests {
     fn settle_after_retune() {
         let mut s = AprsSq::default();
         s.retuned(1000);
-        assert_eq!(run(&mut s, 1000, &[true, true, true, true, true]), [false, false, false, false, true]);
+        assert_eq!(
+            run(&mut s, 1000, &[true, true, true, true, true]),
+            [false, false, false, false, true]
+        );
         assert_eq!(s.counts.settle, 1, "one open edge inside the window");
         // an open slot is closed by a retune
         s.retuned(2000);

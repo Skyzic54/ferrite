@@ -48,7 +48,12 @@ pub struct Cycle {
 /// Low Power Mode (Alex, Oct 21, 2026: "all about the squeeze"): level 3's 180/800 ms, 10 s fully on after
 /// activity, then 1 minute of 300/300 instead of 30, then level 3. A named static: the Radio task reads it from
 /// interrupt context (slowcheck).
-pub static LOW_POWER: Cycle = Cycle { on_ms: 180, off_ms: 800, hold_ms: 10_000, recent_ms: 60_000 };
+pub static LOW_POWER: Cycle = Cycle {
+    on_ms: 180,
+    off_ms: 800,
+    hold_ms: 10_000,
+    recent_ms: 60_000,
+};
 
 /// What the Radio task must do to the chips now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,7 +79,14 @@ pub struct RxSleep {
 impl RxSleep {
     /// Starts awake, as after activity.
     pub fn new(level: Level, now: u64) -> Self {
-        RxSleep { level, asleep: false, until: now + HOLD_MS, recent_until: now + HOLD_MS + RECENT_MS, sq: false, cycle: None }
+        RxSleep {
+            level,
+            asleep: false,
+            until: now + HOLD_MS,
+            recent_until: now + HOLD_MS + RECENT_MS,
+            sq: false,
+            cycle: None,
+        }
     }
 
     pub fn cycle(&self) -> Option<Cycle> {
@@ -113,10 +125,16 @@ impl RxSleep {
     pub fn activity(&mut self, now: u64) -> Action {
         let was = self.asleep;
         self.asleep = false;
-        let (hold, recent) = self.cycle.map_or((HOLD_MS, RECENT_MS), |c| (c.hold_ms as u64, c.recent_ms as u64));
+        let (hold, recent) = self.cycle.map_or((HOLD_MS, RECENT_MS), |c| {
+            (c.hold_ms as u64, c.recent_ms as u64)
+        });
         self.until = now + hold;
         self.recent_until = self.until + recent;
-        if was { Action::Wake } else { Action::None }
+        if was {
+            Action::Wake
+        } else {
+            Action::None
+        }
     }
 
     /// SQL-8: any slot's squelch, each receive tick before [`RxSleep::tick`]. Opening or closing is activity: the
@@ -144,10 +162,18 @@ impl RxSleep {
         if now < self.until {
             return Action::None;
         }
-        let (on, off) = if now < self.recent_until { RECENT } else { (on, off) };
+        let (on, off) = if now < self.recent_until {
+            RECENT
+        } else {
+            (on, off)
+        };
         self.asleep = !self.asleep;
         self.until = now + if self.asleep { off } else { on } as u64;
-        if self.asleep { Action::Sleep } else { Action::Wake }
+        if self.asleep {
+            Action::Sleep
+        } else {
+            Action::Wake
+        }
     }
 
     fn wake_if_asleep(&mut self) -> Action {
@@ -211,13 +237,20 @@ mod tests {
             s.tick(s.deadline().unwrap(), false);
         }
         assert_eq!(s.activity(t + 5_000), Action::Wake);
-        assert_eq!(s.tick(t + 5_010, false), Action::None, "held after activity");
+        assert_eq!(
+            s.tick(t + 5_010, false),
+            Action::None,
+            "held after activity"
+        );
         // Busy: never sleeps.
         let mut s = RxSleep::new(Level::L3, 0);
         assert_eq!(run(&mut s, 0, 5 * 60_000, true), 5 * 60_000);
         // Off: never sleeps.
         let mut s = RxSleep::new(Level::Off, 0);
-        assert_eq!(run(&mut s, 0, HOLD_MS + RECENT_MS + 60_000, false), HOLD_MS + RECENT_MS + 60_000);
+        assert_eq!(
+            run(&mut s, 0, HOLD_MS + RECENT_MS + 60_000, false),
+            HOLD_MS + RECENT_MS + 60_000
+        );
     }
 
     /// PWR-1: Battery Save off keeps the receivers on.
@@ -260,13 +293,22 @@ mod tests {
         assert!((29_000..=31_000).contains(&a), "1 min of 300/300: {a}");
         let a = run(&mut s, 70_000, 98_000, false);
         assert!((17_000..=19_000).contains(&a), "then 180/800: {a}");
-        let c = Cycle { on_ms: 100, off_ms: 900, hold_ms: 0, recent_ms: 0 };
+        let c = Cycle {
+            on_ms: 100,
+            off_ms: 900,
+            hold_ms: 0,
+            recent_ms: 0,
+        };
         s.set_cycle(Some(c), 200_000);
         let a = run(&mut s, 200_000, 100_000, false);
         assert!((9_000..=11_000).contains(&a), "any cycle: {a}");
         s.set_cycle(None, 300_000);
         assert_eq!(s.cycle(), None);
-        assert_eq!(run(&mut s, 300_000, HOLD_MS, false), HOLD_MS, "the level's hold again");
+        assert_eq!(
+            run(&mut s, 300_000, HOLD_MS, false),
+            HOLD_MS,
+            "the level's hold again"
+        );
     }
 
     /// SQL-8: opening or closing the squelch holds the receiver on for 10 s; an open squelch (busy) keeps it awake.
@@ -286,10 +328,18 @@ mod tests {
         assert_eq!(run(&mut s, t + 10, 4_000, true), 4_000, "awake while open");
         let closed = t + 4_010;
         assert_eq!(s.squelch(closed, false), Action::None);
-        assert_eq!(run(&mut s, closed, HOLD_MS, false), HOLD_MS, "held 10 s after the close");
+        assert_eq!(
+            run(&mut s, closed, HOLD_MS, false),
+            HOLD_MS,
+            "held 10 s after the close"
+        );
         let a = run(&mut s, closed + HOLD_MS, 5_000, false);
         assert!(a < 5_000, "then the cycle again: {a}");
-        assert_eq!(s.squelch(closed + HOLD_MS + 5_000, false), Action::None, "no change, no activity");
+        assert_eq!(
+            s.squelch(closed + HOLD_MS + 5_000, false),
+            Action::None,
+            "no change, no activity"
+        );
     }
 
     /// Something busy (needing the receiver on throughout) wakes a sleeping receiver at once, mid off-phase.

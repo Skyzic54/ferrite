@@ -124,13 +124,23 @@ impl Default for Packer {
 
 impl Packer {
     pub const fn new() -> Self {
-        Packer { hist: [0; 2 * HB_TAPS], at: 0, odd: false, n: 0, block: [0; BLOCK] }
+        Packer {
+            hist: [0; 2 * HB_TAPS],
+            at: 0,
+            odd: false,
+            n: 0,
+            block: [0; BLOCK],
+        }
     }
 
     /// A 24 kHz sample in; a whole block out through `out` every [`BLOCK`] 12 kHz samples.
     #[inline]
     pub fn push(&mut self, x: i16, mut out: impl FnMut(&Block)) {
-        self.at = if self.at as usize + 1 == HB_TAPS { 0 } else { self.at + 1 };
+        self.at = if self.at as usize + 1 == HB_TAPS {
+            0
+        } else {
+            self.at + 1
+        };
         let a = self.at as usize;
         self.hist[a] = x;
         self.hist[a + HB_TAPS] = x;
@@ -164,9 +174,18 @@ mod tests {
     /// LINK-13.7, decision 290: a slot heard comes first, then the broadcast playing, then HF mode; else nothing.
     #[test]
     fn source_picks_what_is_heard() {
-        assert_eq!(unpack_source(source([false, true, true], Some(0), true)), (1, SQ_OPEN));
-        assert_eq!(unpack_source(source([false; 3], Some(0), false)), (0, SQ_OPEN | BCAST));
-        assert_eq!(unpack_source(source([false; 3], None, true)), (NO_SLOT, SQ_OPEN | HF));
+        assert_eq!(
+            unpack_source(source([false, true, true], Some(0), true)),
+            (1, SQ_OPEN)
+        );
+        assert_eq!(
+            unpack_source(source([false; 3], Some(0), false)),
+            (0, SQ_OPEN | BCAST)
+        );
+        assert_eq!(
+            unpack_source(source([false; 3], None, true)),
+            (NO_SLOT, SQ_OPEN | HF)
+        );
         assert_eq!(unpack_source(source([false; 3], None, false)), (NO_SLOT, 0));
     }
 
@@ -183,7 +202,9 @@ mod tests {
     }
 
     fn tone(hz: f64, n: usize, amp: f64) -> Vec<i16> {
-        (0..n).map(|i| (amp * (2.0 * core::f64::consts::PI * hz * i as f64 / 24_000.0).sin()) as i16).collect()
+        (0..n)
+            .map(|i| (amp * (2.0 * core::f64::consts::PI * hz * i as f64 / 24_000.0).sin()) as i16)
+            .collect()
     }
 
     fn power(x: &[i16]) -> f64 {
@@ -202,7 +223,16 @@ mod tests {
         (1..x.len())
             .step_by(2)
             .map(|i| {
-                let acc: i32 = (0..HB_TAPS).map(|t| taps[t] * if i + 1 >= HB_TAPS - t { x[i + 1 + t - HB_TAPS] as i32 } else { 0 }).sum();
+                let acc: i32 = (0..HB_TAPS)
+                    .map(|t| {
+                        taps[t]
+                            * if i + 1 >= HB_TAPS - t {
+                                x[i + 1 + t - HB_TAPS] as i32
+                            } else {
+                                0
+                            }
+                    })
+                    .sum();
                 (acc >> 15).clamp(-32768, 32767) as i16
             })
             .collect()
@@ -218,11 +248,17 @@ mod tests {
     }
 
     fn samples(b: &[Block]) -> Vec<i16> {
-        b.iter().flat_map(|b| b.iter().map(|&u| ulaw_decode(u))).collect()
+        b.iter()
+            .flat_map(|b| b.iter().map(|&u| ulaw_decode(u)))
+            .collect()
     }
 
     fn snr(got: &[i16], refx: &[i16]) -> f64 {
-        let err: Vec<i16> = got.iter().zip(refx).map(|(a, b)| a.saturating_sub(*b)).collect();
+        let err: Vec<i16> = got
+            .iter()
+            .zip(refx)
+            .map(|(a, b)| a.saturating_sub(*b))
+            .collect();
         10.0 * (power(refx) / power(&err)).log10()
     }
 
@@ -230,12 +266,26 @@ mod tests {
     /// itself (bar the two zeros), and the coding error stays within half a step of its segment.
     #[test]
     fn ulaw_is_g711() {
-        assert_eq!((ulaw_encode(0), ulaw_encode(-1), ulaw_encode(32767), ulaw_encode(-32768)), (0xFF, 0x7F, 0x80, 0x00));
-        assert_eq!((ulaw_decode(0xFF), ulaw_decode(0x80), ulaw_decode(0x00)), (0, 32124, -32124));
+        assert_eq!(
+            (
+                ulaw_encode(0),
+                ulaw_encode(-1),
+                ulaw_encode(32767),
+                ulaw_encode(-32768)
+            ),
+            (0xFF, 0x7F, 0x80, 0x00)
+        );
+        assert_eq!(
+            (ulaw_decode(0xFF), ulaw_decode(0x80), ulaw_decode(0x00)),
+            (0, 32124, -32124)
+        );
         for u in 0..=255u8 {
             let x = ulaw_decode(u);
             let back = ulaw_encode(x);
-            assert!(back == u || (x == 0 && (back == 0xFF || back == 0x7F)), "{u:#x} -> {x} -> {back:#x}");
+            assert!(
+                back == u || (x == 0 && (back == 0xFF || back == 0x7F)),
+                "{u:#x} -> {x} -> {back:#x}"
+            );
         }
         for x in (-32768i32..=32767).step_by(7) {
             let y = ulaw_decode(ulaw_encode(x as i16)) as i32;
@@ -275,14 +325,25 @@ mod tests {
         for hz in [300.0, 1000.0, 2000.0, 3000.0, 4000.0, 4500.0] {
             assert!(level(hz).abs() < 0.2, "{hz} Hz at {:.2} dB", level(hz));
         }
-        assert!(level(5000.0).abs() < 0.5, "5 kHz at {:.2} dB", level(5000.0));
+        assert!(
+            level(5000.0).abs() < 0.5,
+            "5 kHz at {:.2} dB",
+            level(5000.0)
+        );
         assert!(level(7000.0) < -25.0, "7 kHz at {:.1} dB", level(7000.0));
         assert!(level(8000.0) < -55.0, "8 kHz at {:.1} dB", level(8000.0));
-        assert!(level(10_000.0) < -60.0, "10 kHz at {:.1} dB", level(10_000.0));
+        assert!(
+            level(10_000.0) < -60.0,
+            "10 kHz at {:.1} dB",
+            level(10_000.0)
+        );
         let x = tone(3000.0, 4_800, 12_000.0);
         let got = samples(&blocks(&x));
         let refx = halfband_ref(&x);
-        assert!(got.iter().zip(&refx).all(|(a, b)| *a == ulaw_decode(ulaw_encode(*b))));
+        assert!(got
+            .iter()
+            .zip(&refx)
+            .all(|(a, b)| *a == ulaw_decode(ulaw_encode(*b))));
     }
 
     /// LINK-13.4, LINK-13.6 (decision 330): a block goes out as one link frame (196 bytes of payload, within the
@@ -305,7 +366,11 @@ mod tests {
         assert_eq!(get(&p[..k]), Some((9, NO_SLOT, 0, &[][..])));
         assert_eq!(get(&p[..HEAD - 1]), None);
         let mut w = [0u8; 8];
-        assert_eq!(frame(1, 0, 0, Some(&b[0]), &mut w), None, "too small for the wire");
+        assert_eq!(
+            frame(1, 0, 0, Some(&b[0]), &mut w),
+            None,
+            "too small for the wire"
+        );
     }
 
     /// A fresh packer gives silence for silence, a block every 384 inputs.

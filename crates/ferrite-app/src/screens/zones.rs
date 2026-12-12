@@ -18,7 +18,7 @@
 use super::lists::*;
 use super::shared::*;
 use super::{Cx, Hints, View};
-use crate::chan::{Channel, ChannelStore, FLAG_HIDDEN, MAX_CHANNELS, NO_ZONE, ZoneId};
+use crate::chan::{Channel, ChannelStore, ZoneId, FLAG_HIDDEN, MAX_CHANNELS, NO_ZONE};
 use crate::data::{Op, Pos, ZoneCfg};
 use crate::keys::{KeyEvent, Press};
 use crate::local::LOCAL;
@@ -43,7 +43,10 @@ pub struct Zones {
 
 impl Zones {
     pub fn new() -> Self {
-        Zones { cur: Cursor::default(), mode: 0 }
+        Zones {
+            cur: Cursor::default(),
+            mode: 0,
+        }
     }
 
     /// The editor's row, when the editor is up.
@@ -96,10 +99,19 @@ pub struct NearCache {
 }
 
 impl NearCache {
-    pub const NONE: NearCache = NearCache { key: 0, m: 0, num: u16::MAX, deg: 0 };
+    pub const NONE: NearCache = NearCache {
+        key: 0,
+        m: 0,
+        num: u16::MAX,
+        deg: 0,
+    };
 
     fn near(&self) -> Option<Near> {
-        (self.num != u16::MAX).then_some(Near { num: self.num, m: self.m, deg: self.deg })
+        (self.num != u16::MAX).then_some(Near {
+            num: self.num,
+            m: self.m,
+            deg: self.deg,
+        })
     }
 }
 
@@ -118,11 +130,17 @@ pub struct NearList {
 pub const NEAR_MAX: usize = 32;
 
 impl NearList {
-    pub const NONE: NearList = NearList { key: 0, n: 0, nums: [0; NEAR_MAX] };
+    pub const NONE: NearList = NearList {
+        key: 0,
+        n: 0,
+        nums: [0; NEAR_MAX],
+    };
 
     /// The list for the fix and records now, found again only when they changed.
     pub(crate) fn fresh(&mut self, store: &impl ChannelStore, hidden: bool) -> NearList {
-        let Some(here) = here(store) else { return NearList::NONE };
+        let Some(here) = here(store) else {
+            return NearList::NONE;
+        };
         let key = near_key(here, store, hidden);
         if self.key != key {
             *self = Self::find(store, here, hidden);
@@ -135,7 +153,10 @@ impl NearList {
     fn find(store: &impl ChannelStore, here: Pos, hidden: bool) -> NearList {
         let mut buf = [None; NEAR_MAX];
         let total = nearest(store, here, hidden, &mut buf);
-        let mut l = NearList { n: total.min(NEAR_MAX as u16) as u8, ..NearList::NONE };
+        let mut l = NearList {
+            n: total.min(NEAR_MAX as u16) as u8,
+            ..NearList::NONE
+        };
         for (o, b) in l.nums.iter_mut().zip(buf.iter()) {
             *o = b.map_or(0, |b| b.num);
         }
@@ -145,7 +166,12 @@ impl NearList {
 
 /// What the Nearby answer depends on: the fix to about 100 m (0.001 degree), the records, show hidden.
 fn near_key(here: Pos, store: &impl ChannelStore, hidden: bool) -> u32 {
-    Mix::new().h(&(here.lat / 10_000)).h(&(here.lon / 10_000)).h(&(store.data().version())).h(&hidden).get()
+    Mix::new()
+        .h(&(here.lat / 10_000))
+        .h(&(here.lon / 10_000))
+        .h(&(store.data().version()))
+        .h(&hidden)
+        .get()
 }
 
 /// The place the zones page measures from: the fix, or the fixed position standing in (GPS-3).
@@ -160,12 +186,19 @@ fn listed(c: &Channel, hidden: bool) -> bool {
 
 /// The `k` nearest listed channels with a position, by (distance, number), into `out`; how many have one. One
 /// pass over the channels, a record read each (CHAN-15, CHAN-29).
-pub(crate) fn nearest(store: &impl ChannelStore, here: Pos, hidden: bool, out: &mut [Option<Near>]) -> u16 {
+pub(crate) fn nearest(
+    store: &impl ChannelStore,
+    here: Pos,
+    hidden: bool,
+    out: &mut [Option<Near>],
+) -> u16 {
     out.iter_mut().for_each(|o| *o = None);
     let mut n = 0u16;
     for num in 0..MAX_CHANNELS {
         // one look at an empty number, one record read for a channel (decision 333: no zone map to skip by)
-        let Some((c, p)) = store.located(num) else { continue };
+        let Some((c, p)) = store.located(num) else {
+            continue;
+        };
         if !listed(&c, hidden) {
             continue;
         }
@@ -173,7 +206,10 @@ pub(crate) fn nearest(store: &impl ChannelStore, here: Pos, hidden: bool, out: &
         let (m, deg) = dist_bearing(here, p);
         let new = Near { num, m, deg };
         // insert in order; a tie goes to the lower number, which came first
-        if let Some(i) = out.iter().position(|o| o.is_none_or(|o| (m, num) < (o.m, o.num))) {
+        if let Some(i) = out
+            .iter()
+            .position(|o| o.is_none_or(|o| (m, num) < (o.m, o.num)))
+        {
             for j in (i + 1..out.len()).rev() {
                 out[j] = out[j - 1];
             }
@@ -191,8 +227,17 @@ pub(crate) fn nearby(app: &mut App, store: &impl ChannelStore) -> Option<Near> {
     if app.near.key != key {
         let mut one = [None];
         nearest(store, here, app.set.show_hidden, &mut one);
-        let n = one[0].unwrap_or(Near { num: u16::MAX, m: 0, deg: 0 });
-        app.near = NearCache { key, m: n.m, num: n.num, deg: n.deg };
+        let n = one[0].unwrap_or(Near {
+            num: u16::MAX,
+            m: 0,
+            deg: 0,
+        });
+        app.near = NearCache {
+            key,
+            m: n.m,
+            num: n.num,
+            deg: n.deg,
+        };
     }
     app.near.near()
 }
@@ -242,14 +287,26 @@ impl ZoneRow {
         if z == LOCAL {
             // CHAN-34: no settings of its own, so no SCAN or HID; dimmed while empty (no position, none in range)
             let chip = (s.on_channel() && s.zone == LOCAL).then_some(Chip::Slot(app.active));
-            return ZoneRow { name: crate::chan::Name::from(b"Local".as_slice()), chips: [chip, None, None], count: app.local.len() };
+            return ZoneRow {
+                name: crate::chan::Name::from(b"Local".as_slice()),
+                chips: [chip, None, None],
+                count: app.local.len(),
+            };
         }
         // CHAN-37: the implicit zone has no settings of its own either
-        let c = if z == NO_ZONE { DEFAULT } else { store.data().zone_cfg(z) };
+        let c = if z == NO_ZONE {
+            DEFAULT
+        } else {
+            store.data().zone_cfg(z)
+        };
         ZoneRow {
             name: store.zone_label(z, NO_ZONE_NAME, b""),
             // only the active slot's: B and C on a zone say nothing here (decision 155)
-            chips: [(s.on_channel() && s.zone == z).then_some(Chip::Slot(app.active)), c.scan_all.then_some(Chip::Scan), (!c.shown).then_some(Chip::Hidden)],
+            chips: [
+                (s.on_channel() && s.zone == z).then_some(Chip::Slot(app.active)),
+                c.scan_all.then_some(Chip::Scan),
+                (!c.shown).then_some(Chip::Hidden),
+            ],
             count: store.zone_len(z),
         }
     }
@@ -277,14 +334,42 @@ fn chip(lcd: &mut impl Panel, x: i32, y: i32, c: Chip, selected: bool, bg: u16) 
     let (cy, h) = (y + 3, 15);
     match c {
         Chip::Slot(s) => {
-            let (fill, fg) = if selected { (BLUE_FG, w::slot_colour(s)) } else { (w::slot_colour(s), BLUE_FG) };
+            let (fill, fg) = if selected {
+                (BLUE_FG, w::slot_colour(s))
+            } else {
+                (w::slot_colour(s), BLUE_FG)
+            };
             lcd.fill_r(x, cy, wd, h, 2, fill);
             lcd.fill_r(x + 4, cy + 5, 6, 6, 3, fg);
-            lcd.text4_rows(x + 13, cy + 12, c.text().as_bytes(), &UI_12B, fg, fill, cy + 1, cy + h - 1);
+            lcd.text4_rows(
+                x + 13,
+                cy + 12,
+                c.text().as_bytes(),
+                &UI_12B,
+                fg,
+                fill,
+                cy + 1,
+                cy + h - 1,
+            );
         }
         _ => {
-            let fg = if selected { BLUE_FG } else if c == Chip::Scan { AMBER } else { DIM };
-            lcd.text4_rows(x + 4, cy + 12, c.text().as_bytes(), &UI_12B, fg, bg, cy + 1, cy + h - 1);
+            let fg = if selected {
+                BLUE_FG
+            } else if c == Chip::Scan {
+                AMBER
+            } else {
+                DIM
+            };
+            lcd.text4_rows(
+                x + 4,
+                cy + 12,
+                c.text().as_bytes(),
+                &UI_12B,
+                fg,
+                bg,
+                cy + 1,
+                cy + h - 1,
+            );
             lcd.frame_r(x, cy, wd, h, 2, fg);
         }
     }
@@ -293,11 +378,24 @@ fn chip(lcd: &mut impl Panel, x: i32, y: i32, c: Chip, selected: bool, bg: u16) 
 
 /// One zone's line (CHAN-27): name, chips after it, the count at the right; an empty zone dimmed. In bands, with its
 /// part of the scroll cue (DISP-25). The channel browser's zone list draws its zones with it too, `h` tall.
-pub(crate) fn zone_row(lcd: &mut impl Panel, y: i32, h: i32, r: &ZoneRow, selected: bool, cue: w::Cue) {
+pub(crate) fn zone_row(
+    lcd: &mut impl Panel,
+    y: i32,
+    h: i32,
+    r: &ZoneRow,
+    selected: bool,
+    cue: w::Cue,
+) {
     ferrite_ui::canvas::banded(lcd, 0, y, 240, h, BG, |b| {
         let bg = if selected { BLUE } else { BG };
         let grey = r.count == 0;
-        let (fg, sub) = if selected { (BLUE_FG, BLUE_FG) } else if grey { (DIM, DIM) } else { (TEXT, SUB) };
+        let (fg, sub) = if selected {
+            (BLUE_FG, BLUE_FG)
+        } else if grey {
+            (DIM, DIM)
+        } else {
+            (TEXT, SUB)
+        };
         b.fill(0, y, 240, h, bg);
         let base = y + h / 2 + 5;
         let mut cnt = Buf::<8>::new();
@@ -320,7 +418,11 @@ pub(crate) fn zone_row(lcd: &mut impl Panel, y: i32, h: i32, r: &ZoneRow, select
 fn nearby_row(lcd: &mut impl Panel, y: i32, place: &[u8], selected: bool, cue: w::Cue) {
     ferrite_ui::canvas::banded(lcd, 0, y, 240, ZROW_H, BG, |b| {
         let bg = if selected { BLUE } else { BG };
-        let (fg, sub, mark) = if selected { (BLUE_FG, BLUE_FG, BLUE_FG) } else { (TEXT, SUB, GREEN) };
+        let (fg, sub, mark) = if selected {
+            (BLUE_FG, BLUE_FG, BLUE_FG)
+        } else {
+            (TEXT, SUB, GREEN)
+        };
         b.fill(0, y, 240, ZROW_H, bg);
         let base = y + ZROW_H / 2 + 5;
         b.mask4(8, y + 4, &ICON_GPS, mark, None, bg);
@@ -372,7 +474,10 @@ const BAND_LABELS: [(&str, Freq10, Freq10); 9] = [
 
 fn band_bit(f: Freq10) -> u16 {
     // the first label that holds it: a ham or service band before the plain VHF and UHF
-    BAND_LABELS.iter().position(|&(_, lo, hi)| f >= lo && f < hi).map_or(0, |i| 1 << i)
+    BAND_LABELS
+        .iter()
+        .position(|&(_, lo, hi)| f >= lo && f < hi)
+        .map_or(0, |i| 1 << i)
 }
 
 /// "2m · 70cm": at most three, then "+N".
@@ -401,8 +506,17 @@ fn caps(s: &[u8]) -> crate::chan::Name {
 }
 
 /// A previewed row for channel `c`: its place from `here` when both it and the fix have a position.
-fn pv_row(app: &App, store: &impl ChannelStore, c: &Channel, here: Option<Pos>, near: Option<Near>) -> PvRow {
-    let mut r = PvRow { name: crate::chan::Name::from(c.name()), ..PvRow::default() };
+fn pv_row(
+    app: &App,
+    store: &impl ChannelStore,
+    c: &Channel,
+    here: Option<Pos>,
+    near: Option<Near>,
+) -> PvRow {
+    let mut r = PvRow {
+        name: crate::chan::Name::from(c.name()),
+        ..PvRow::default()
+    };
     if r.name.is_empty() {
         let mut l = Buf::<32>::new();
         chan_label(c.num, &mut l);
@@ -411,7 +525,9 @@ fn pv_row(app: &App, store: &impl ChannelStore, c: &Channel, here: Option<Pos>, 
     mhz_text(c.rx, &mut r.freq);
     let place = match near {
         Some(n) => Some((n.m, n.deg)),
-        None => here.zip(store.position(c.num)).map(|(h, p)| dist_bearing(h, p)),
+        None => here
+            .zip(store.position(c.num))
+            .map(|(h, p)| dist_bearing(h, p)),
     };
     if let Some((m, deg)) = place {
         place_text(m, deg, app.set.units, &mut r.place);
@@ -429,12 +545,21 @@ pub(crate) fn preview_zone(app: &App, store: &impl ChannelStore, z: ZoneId) -> P
     }
     let hidden = app.set.show_hidden;
     let here = here(store);
-    let cfg = if z == NO_ZONE { DEFAULT } else { store.data().zone_cfg(z) }; // CHAN-37: no settings of its own
-    let mut p = Preview { head: caps(store.zone_label(z, NO_ZONE_NAME, b"").as_bytes()), ..Preview::default() };
+    let cfg = if z == NO_ZONE {
+        DEFAULT
+    } else {
+        store.data().zone_cfg(z)
+    }; // CHAN-37: no settings of its own
+    let mut p = Preview {
+        head: caps(store.zone_label(z, NO_ZONE_NAME, b"").as_bytes()),
+        ..Preview::default()
+    };
     let (mut bits, mut listed_n, mut filled) = (0u16, 0u16, 0usize);
     // the zone's own channels in order (decision 333: a slot's list, or paged through flash)
     for i in 0..store.zone_len(z) {
-        let Some(c) = store.zone_at(z, i) else { continue };
+        let Some(c) = store.zone_at(z, i) else {
+            continue;
+        };
         bits |= band_bit(c.rx);
         if !listed(&c, hidden) {
             continue;
@@ -480,7 +605,10 @@ pub(crate) fn preview_zone(app: &App, store: &impl ChannelStore, z: ZoneId) -> P
 /// without a position "no position" and what it needs; none in range says so.
 fn preview_local(app: &App, store: &impl ChannelStore) -> Preview {
     let l = app.local;
-    let mut p = Preview { head: crate::chan::Name::from(b"LOCAL".as_slice()), ..Preview::default() };
+    let mut p = Preview {
+        head: crate::chan::Name::from(b"LOCAL".as_slice()),
+        ..Preview::default()
+    };
     let km = crate::local::range_km(app);
     match l.state() {
         crate::local::State::Ready => _ = uwrite!(p.state, "within {} km", km),
@@ -492,7 +620,10 @@ fn preview_local(app: &App, store: &impl ChannelStore) -> Preview {
     }
     let here = here(store);
     let mut filled = 0;
-    for c in (0..l.len()).filter_map(|i| app.zat(store, LOCAL, i)).filter(|c| listed(c, app.set.show_hidden)) {
+    for c in (0..l.len())
+        .filter_map(|i| app.zat(store, LOCAL, i))
+        .filter(|c| listed(c, app.set.show_hidden))
+    {
         if filled < PV_ROWS {
             p.rows[filled] = Some(pv_row(app, store, &c, here, None));
         }
@@ -510,12 +641,20 @@ fn preview_local(app: &App, store: &impl ChannelStore) -> Preview {
 
 /// The preview of Nearby (CHAN-29): the four nearest channels with a position, "+N more" for the rest.
 pub(crate) fn preview_nearby(app: &App, store: &impl ChannelStore) -> Preview {
-    let mut p = Preview { head: crate::chan::Name::from(b"NEARBY".as_slice()), state: Buf::from(b"nearest first".as_slice()), ..Preview::default() };
+    let mut p = Preview {
+        head: crate::chan::Name::from(b"NEARBY".as_slice()),
+        state: Buf::from(b"nearest first".as_slice()),
+        ..Preview::default()
+    };
     let Some(here) = here(store) else { return p };
     let mut best = [None; PV_ROWS];
     let n = nearest(store, here, app.set.show_hidden, &mut best);
     for (slot, b) in p.rows.iter_mut().zip(best) {
-        *slot = b.and_then(|b| store.get(b.num).map(|c| pv_row(app, store, &c, None, Some(b))));
+        *slot = b.and_then(|b| {
+            store
+                .get(b.num)
+                .map(|c| pv_row(app, store, &c, None, Some(b)))
+        });
     }
     let shown = p.rows.iter().flatten().count() as u16;
     if n > shown {
@@ -530,7 +669,11 @@ pub(crate) fn pv_columns(r: &PvRow, dist_col: bool) -> (&[u8], i32, i32) {
     let fw = text4_width(r.freq.as_bytes(), &UI_12);
     let fx = 232 - fw.max(FREQ_W);
     let dx = if dist_col { fx - GAP - DIST_W } else { fx };
-    (w::fit(r.name.as_bytes(), &UI_12, dx - GAP - 8), dx, 232 - fw)
+    (
+        w::fit(r.name.as_bytes(), &UI_12, dx - GAP - 8),
+        dx,
+        232 - fw,
+    )
 }
 
 fn pv_row_draw(lcd: &mut impl Panel, y: i32, r: Option<&PvRow>, dist_col: bool) {
@@ -544,7 +687,16 @@ fn pv_row_draw(lcd: &mut impl Panel, y: i32, r: Option<&PvRow>, dist_col: bool) 
             let place = w::fit(r.place.as_bytes(), &UI_12, fx - GAP - dx);
             b.text4_rows(dx, base, place, &UI_12, GREEN, SURFACE, y, y + PV_ROW_H);
         }
-        b.text4_rows(fx, base, r.freq.as_bytes(), &UI_12, SUB, SURFACE, y, y + PV_ROW_H);
+        b.text4_rows(
+            fx,
+            base,
+            r.freq.as_bytes(),
+            &UI_12,
+            SUB,
+            SURFACE,
+            y,
+            y + PV_ROW_H,
+        );
     });
 }
 
@@ -558,22 +710,54 @@ impl App {
                 b.fill(0, PV_Y, 240, PV_HEAD_H, PV_BAND);
                 b.fill(0, PV_Y, 240, 2, DIM);
                 let sw = text4_width(p.state.as_bytes(), &UI_12);
-                b.text4_rows(232 - sw, PV_Y + 16, p.state.as_bytes(), &UI_12, SUB, PV_BAND, PV_Y + 2, PV_Y + PV_HEAD_H);
+                b.text4_rows(
+                    232 - sw,
+                    PV_Y + 16,
+                    p.state.as_bytes(),
+                    &UI_12,
+                    SUB,
+                    PV_BAND,
+                    PV_Y + 2,
+                    PV_Y + PV_HEAD_H,
+                );
                 let name = w::fit(p.head.as_bytes(), &UI_12B, 232 - sw - 8 - 8);
-                b.text4_rows(8, PV_Y + 16, name, &UI_12B, TEXT, PV_BAND, PV_Y + 2, PV_Y + PV_HEAD_H);
+                b.text4_rows(
+                    8,
+                    PV_Y + 16,
+                    name,
+                    &UI_12B,
+                    TEXT,
+                    PV_BAND,
+                    PV_Y + 2,
+                    PV_Y + PV_HEAD_H,
+                );
             });
         }
         let dist = p.dist_col();
         for (i, r) in p.rows.iter().enumerate() {
             if self.dirty(R_PV + 1 + i, Mix::new().any(&r).h(&dist).get()) {
-                pv_row_draw(lcd, PV_Y + PV_HEAD_H + i as i32 * PV_ROW_H, r.as_ref(), dist);
+                pv_row_draw(
+                    lcd,
+                    PV_Y + PV_HEAD_H + i as i32 * PV_ROW_H,
+                    r.as_ref(),
+                    dist,
+                );
             }
         }
         let fy = PV_Y + PV_HEAD_H + PV_ROWS as i32 * PV_ROW_H;
         if self.dirty(R_PV + 1 + PV_ROWS, Mix::new().h(&p.foot).get()) {
             ferrite_ui::canvas::banded(lcd, 0, fy, 240, w::HINT_Y - fy, SURFACE, |b| {
                 b.fill(0, fy, 240, w::HINT_Y - fy, SURFACE);
-                b.text4_rows(8, fy + 14, w::fit(p.foot.as_bytes(), &UI_12, 224), &UI_12, DIM, SURFACE, fy, w::HINT_Y);
+                b.text4_rows(
+                    8,
+                    fy + 14,
+                    w::fit(p.foot.as_bytes(), &UI_12, 224),
+                    &UI_12,
+                    DIM,
+                    SURFACE,
+                    fy,
+                    w::HINT_Y,
+                );
             });
         }
     }
@@ -581,28 +765,45 @@ impl App {
 
 /// "6 zones · 21 ch": the zones shown and every channel stored.
 pub(crate) fn head_text(store: &impl ChannelStore) -> Buf<32> {
-    let n = (0..store.zones()).filter(|&i| keep(store, false)(i)).count();
+    let n = (0..store.zones())
+        .filter(|&i| keep(store, false)(i))
+        .count();
     let mut l = Buf::<32>::new();
     if n == 0 {
         let _ = uwrite!(l, "No zones \u{b7} {} ch", store.count()); // CHAN-37: the implicit zone isn't counted
     } else {
-        let _ = uwrite!(l, "{} {} \u{b7} {} ch", n, if n == 1 { "zone" } else { "zones" }, store.count());
+        let _ = uwrite!(
+            l,
+            "{} {} \u{b7} {} ch",
+            n,
+            if n == 1 { "zone" } else { "zones" },
+            store.count()
+        );
     }
     l
 }
 
 /// The zone list's page: with the Nearby row, one row fewer for zones.
 pub(crate) fn zone_rows(near: bool) -> u16 {
-    if near { ZROWS - 1 } else { ZROWS }
+    if near {
+        ZROWS - 1
+    } else {
+        ZROWS
+    }
 }
-
 
 /// The editor's rows: label and help (layout as data; values from [`value`]).
 const ROWS: [(&str, crate::text::Txt); 8] = [
     ("Name", txt!("Up to 16 characters")),
     ("Scan all", txt!("In the set \"zones in scan all\" scans")),
-    ("Shown on home", txt!("Home's left and right stop on it (CHAN-11)")),
-    ("Sort by distance", txt!("Nearest channel first, with a GPS fix")),
+    (
+        "Shown on home",
+        txt!("Home's left and right stop on it (CHAN-11)"),
+    ),
+    (
+        "Sort by distance",
+        txt!("Nearest channel first, with a GPS fix"),
+    ),
     ("Resume", txt!("After a hit; the radio's rule unless set")),
     ("Dwell", txt!("Wait before resuming")),
     ("Priority 1", txt!("Checked during scans (SCAN-12)")),
@@ -613,18 +814,35 @@ const ROWS: [(&str, crate::text::Txt); 8] = [
 pub(crate) const NO_ZONE_NAME: &[u8] = b"No zone";
 
 /// The defaults, for the dot (MENU-12) and # (MENU-18).
-const DEFAULT: ZoneCfg = ZoneCfg { scan_all: false, shown: true, by_distance: false, resume: 0, dwell: 255, pri: [None, None] };
+const DEFAULT: ZoneCfg = ZoneCfg {
+    scan_all: false,
+    shown: true,
+    by_distance: false,
+    resume: 0,
+    dwell: 255,
+    pri: [None, None],
+};
 
 /// How many list rows the zones take before Local: the stored zones, or with none the implicit "No zone" (CHAN-37).
 fn zone_n(store: &impl ChannelStore) -> u16 {
-    if crate::chan::implicit_zone(store) { 1 } else { store.zones() }
+    if crate::chan::implicit_zone(store) {
+        1
+    } else {
+        store.zones()
+    }
 }
 
 /// The list's rows that exist: the stored zones (or the implicit one, CHAN-37), and Local after them when it is on
 /// (CHAN-34).
 pub(crate) fn keep(store: &impl ChannelStore, local: bool) -> impl Fn(u16) -> bool + '_ {
     let (n, implicit) = (zone_n(store), crate::chan::implicit_zone(store));
-    move |i| if i < n { implicit || store.zone_name(i).is_some() } else { local && i == n }
+    move |i| {
+        if i < n {
+            implicit || store.zone_name(i).is_some()
+        } else {
+            local && i == n
+        }
+    }
 }
 
 /// The list's length and whether Local is in it (after the stored zones, CHAN-34).
@@ -648,7 +866,12 @@ fn value(store: &impl ChannelStore, z: ZoneId, c: &ZoneCfg, row: usize, b: &mut 
     b.clear();
     let _ = match row {
         0 => {
-            b.set(store.zone_name(z).unwrap_or_else(|| crate::chan::Name::from(b"")).as_bytes());
+            b.set(
+                store
+                    .zone_name(z)
+                    .unwrap_or_else(|| crate::chan::Name::from(b""))
+                    .as_bytes(),
+            );
             Ok(())
         }
         1 => uwrite!(b, "{}", on(c.scan_all)),
@@ -664,7 +887,11 @@ fn value(store: &impl ChannelStore, z: ZoneId, c: &ZoneCfg, row: usize, b: &mut 
             255 => uwrite!(b, "Radio's"),
             s => uwrite!(b, "{} s", s),
         },
-        _ => match c.pri[row - 6].and_then(|n| (0..store.zone_len(z)).filter_map(|i| store.zone_at(z, i)).find(|ch| ch.num == n)) {
+        _ => match c.pri[row - 6].and_then(|n| {
+            (0..store.zone_len(z))
+                .filter_map(|i| store.zone_at(z, i))
+                .find(|ch| ch.num == n)
+        }) {
             // the channel's name (the number and name together didn't fit beside "Priority 1" at 14 px); the
             // number when it has none
             Some(ch) if !ch.name().is_empty() => {
@@ -686,7 +913,11 @@ fn value(store: &impl ChannelStore, z: ZoneId, c: &ZoneCfg, row: usize, b: &mut 
 pub(crate) const EDITOR_ROWS: usize = ROWS.len();
 
 /// Editor row `i`: its label, value and whether it differs from the default (MENU-12).
-pub(crate) fn editor_row(store: &impl ChannelStore, z: ZoneId, i: usize) -> (&'static str, Buf<24>, bool) {
+pub(crate) fn editor_row(
+    store: &impl ChannelStore,
+    z: ZoneId,
+    i: usize,
+) -> (&'static str, Buf<24>, bool) {
     let c = store.data().zone_cfg(z);
     let (mut v, mut dv) = (Buf::<24>::new(), Buf::<24>::new());
     value(store, z, &c, i, &mut v);
@@ -703,15 +934,27 @@ fn change(store: &impl ChannelStore, z: ZoneId, c: &mut ZoneCfg, row: usize, d: 
         4 => c.resume = (c.resume as i32 + d).rem_euclid(13) as u8,
         5 => {
             // the radio's, then 0-5 s
-            let i = (if c.dwell == 255 { 0 } else { c.dwell as i32 + 1 } + d).rem_euclid(7);
+            let i = (if c.dwell == 255 {
+                0
+            } else {
+                c.dwell as i32 + 1
+            } + d)
+                .rem_euclid(7);
             c.dwell = if i == 0 { 255 } else { i as u8 - 1 };
         }
         6 | 7 => {
             // None, then the zone's channels in order
             let n = store.zone_len(z) as i32;
-            let at = c.pri[row - 6].and_then(|num| (0..store.zone_len(z)).position(|i| store.zone_at(z, i).is_some_and(|ch| ch.num == num)));
+            let at = c.pri[row - 6].and_then(|num| {
+                (0..store.zone_len(z))
+                    .position(|i| store.zone_at(z, i).is_some_and(|ch| ch.num == num))
+            });
             let i = (at.map_or(-1, |p| p as i32) + d + 1).rem_euclid(n + 1) - 1;
-            c.pri[row - 6] = if i < 0 { None } else { store.zone_at(z, i as u16).map(|ch| ch.num) };
+            c.pri[row - 6] = if i < 0 {
+                None
+            } else {
+                store.zone_at(z, i as u16).map(|ch| ch.num)
+            };
         }
         _ => {}
     }
@@ -727,29 +970,52 @@ impl Zones {
         let last = (0..n).rev().find(|&i| k(i));
         if self.on_nearby() && near {
             return match if dir > 0 { first } else { last } {
-                Some(i) => Zones { cur: Cursor { sel: i, top: self.cur.top }.shown(n, vis, &k), mode: 0 },
+                Some(i) => Zones {
+                    cur: Cursor {
+                        sel: i,
+                        top: self.cur.top,
+                    }
+                    .shown(n, vis, &k),
+                    mode: 0,
+                },
                 None => self,
             };
         }
-        if near && (dir < 0 && Some(self.cur.sel) == first || dir > 0 && Some(self.cur.sel) == last) {
+        if near && (dir < 0 && Some(self.cur.sel) == first || dir > 0 && Some(self.cur.sel) == last)
+        {
             return Zones { mode: 1, ..self };
         }
-        Zones { cur: self.cur.step(dir, n, vis, &k).shown(n, vis, &k), mode: 0 }
+        Zones {
+            cur: self.cur.step(dir, n, vis, &k).shown(n, vis, &k),
+            mode: 0,
+        }
     }
 
     /// The list as it shows now: off the Nearby row when it has gone.
     fn settled(self, near: bool) -> Zones {
-        if self.on_nearby() && !near { Zones { mode: 0, ..self } } else { self }
+        if self.on_nearby() && !near {
+            Zones { mode: 0, ..self }
+        } else {
+            self
+        }
     }
 }
 
 impl View for Zones {
     fn name(self) -> &'static str {
-        if self.edit().is_some() { "Zone editor" } else { "Zones" }
+        if self.edit().is_some() {
+            "Zone editor"
+        } else {
+            "Zones"
+        }
     }
 
     fn title(self, _: &App, b: &mut Buf<10>) {
-        b.set(if self.edit().is_some() { b"Zone" } else { b"Zones" });
+        b.set(if self.edit().is_some() {
+            b"Zone"
+        } else {
+            b"Zones"
+        });
     }
 
     fn timeout(self) -> Option<u32> {
@@ -760,7 +1026,11 @@ impl View for Zones {
         use Press::*;
         let near = self.edit().is_none() && nearby(app, store).is_some();
         let mut s = self.settled(near);
-        let z = if s.edit().is_some() { s.cur.sel }  else { zid(store, s.cur.sel) };
+        let z = if s.edit().is_some() {
+            s.cur.sel
+        } else {
+            zid(store, s.cur.sel)
+        };
         let d = store.data();
         match (e.key, e.press, s.edit()) {
             (Key::Up | Key::Down, Short | Repeat, _) => {
@@ -776,19 +1046,41 @@ impl View for Zones {
                 return app.open_screen(Screen::Browse(b));
             }
             // OK on a zone: the active slot takes it and home shows it (CHAN-27, decision 178)
-            (Key::Menu, Short, None) if store.zone_name(z).is_some() || z == LOCAL || z == NO_ZONE => return accept(app, store, z),
+            (Key::Menu, Short, None)
+                if store.zone_name(z).is_some() || z == LOCAL || z == NO_ZONE =>
+            {
+                return accept(app, store, z)
+            }
             // SLOT on Local: its setting, MENU 0 2 5 (CHAN-34: Local has no zone settings); BACK returns here
-            (Key::Slot, Short, None) if z == LOCAL && !s.on_nearby() => return app.open_screen(Screen::Group(super::groups::Group { g: 2, sub: 0, row: 4 })),
+            (Key::Slot, Short, None) if z == LOCAL && !s.on_nearby() => {
+                return app.open_screen(Screen::Group(super::groups::Group {
+                    g: 2,
+                    sub: 0,
+                    row: 4,
+                }))
+            }
             // SLOT on a zone: its editor (A12); SLOT edits, as hold SLOT on home and EDIT-6
-            (Key::Slot, Short, None) if !s.on_nearby() && store.zone_name(z).is_some() => s.mode = 2,
-            (Key::Menu, Short, Some(0)) => return super::text::open(app, super::text::TextFor::Zone(z), store), // rename (A7)
+            (Key::Slot, Short, None) if !s.on_nearby() && store.zone_name(z).is_some() => {
+                s.mode = 2
+            }
+            (Key::Menu, Short, Some(0)) => {
+                return super::text::open(app, super::text::TextFor::Zone(z), store)
+            } // rename (A7)
             (Key::Hash, Short, None) => {
                 if d.request(Op::NewZone) {
                     let (n, local) = list_n(app, store);
                     let made = store.zones() - 1;
-                    s.cur = Cursor { sel: made, top: s.cur.top }.shown(n, zone_rows(near), &keep(store, local));
+                    s.cur = Cursor {
+                        sel: made,
+                        top: s.cur.top,
+                    }
+                    .shown(n, zone_rows(near), &keep(store, local));
                     s.mode = 0;
-                    app.show_toast(b"New zone", store.zone_name(made).unwrap_or_default().as_bytes(), false);
+                    app.show_toast(
+                        b"New zone",
+                        store.zone_name(made).unwrap_or_default().as_bytes(),
+                        false,
+                    );
                 } else {
                     let mut m = Buf::<24>::new();
                     let _ = uwrite!(m, "{} zones at most", crate::chan::MAX_ZONES);
@@ -796,7 +1088,9 @@ impl View for Zones {
                 }
             }
             // CHAN-12, MENU-23: the shared confirm asks.
-            (Key::Star, Short, None) if !s.on_nearby() && store.zone_name(z).is_some() => return super::confirm::ask(app, super::confirm::Ask::DeleteZone(z)),
+            (Key::Star, Short, None) if !s.on_nearby() && store.zone_name(z).is_some() => {
+                return super::confirm::ask(app, super::confirm::Ask::DeleteZone(z))
+            }
             (Key::Hash, Short, Some(r)) => {
                 // MENU-18: back to the default
                 let mut c = d.zone_cfg(z);
@@ -848,7 +1142,15 @@ impl View for Zones {
         let s = app.slot(app.active);
         let at = (app.active, s.on_channel().then_some(s.zone));
         let fix = here(store).map(|p| (p.lat / 10_000, p.lon / 10_000));
-        if !app.gate((self, data.version(), fix, at, app.set.units, app.set.show_hidden, app.local)) {
+        if !app.gate((
+            self,
+            data.version(),
+            fix,
+            at,
+            app.set.units,
+            app.set.show_hidden,
+            app.local,
+        )) {
             return;
         }
         let z = self.cur.sel;
@@ -856,13 +1158,25 @@ impl View for Zones {
             let c = data.zone_cfg(z);
             let mut r = Buf::<16>::new();
             let _ = uwrite!(r, "{} channels", store.zone_len(z));
-            app.list_head(lcd, store.zone_name(z).unwrap_or_default().as_bytes(), r.as_bytes());
+            app.list_head(
+                lcd,
+                store.zone_name(z).unwrap_or_default().as_bytes(),
+                r.as_bytes(),
+            );
             for (i, (label, _)) in ROWS.iter().enumerate() {
                 let mut v = Buf::<24>::new();
                 value(store, z, &c, i, &mut v);
                 let mut dv = Buf::<24>::new();
                 value(store, z, &DEFAULT, i, &mut dv);
-                app.row1(lcd, i, label.as_bytes(), v.as_bytes(), i > 0 && v != dv, i as u8 == row, false);
+                app.row1(
+                    lcd,
+                    i,
+                    label.as_bytes(),
+                    v.as_bytes(),
+                    i > 0 && v != dv,
+                    i as u8 == row,
+                    false,
+                );
             }
             let mut p = Buf::<16>::new();
             let _ = uwrite!(p, "MENU 0 2 3");
@@ -899,7 +1213,16 @@ impl View for Zones {
             }
         }
         let more = cur.more(n, vis, rows, &k);
-        app.scroll_cue(lcd, (first, vis as usize), LIST_Y + first as i32 * ZROW_H, vis as i32 * ZROW_H, more, cur.top as u32, vis as u32, n as u32);
+        app.scroll_cue(
+            lcd,
+            (first, vis as usize),
+            LIST_Y + first as i32 * ZROW_H,
+            vis as i32 * ZROW_H,
+            more,
+            cur.top as u32,
+            vis as u32,
+            n as u32,
+        );
         if rows == 0 {
             app.empty(lcd, b"No zones", b"# makes one");
         } else {
@@ -918,7 +1241,9 @@ impl View for Zones {
     fn hints(self, _: &App) -> Hints {
         match self.edit() {
             Some(_) => Hints::new(&[(ARROWS_UD, "Move"), ("Knob", "Change"), ("#", "Reset")]),
-            None if self.on_nearby() => Hints::new(&[("OK", "Open"), ("#", "New"), ("BACK", "Back")]),
+            None if self.on_nearby() => {
+                Hints::new(&[("OK", "Open"), ("#", "New"), ("BACK", "Back")])
+            }
             None => Hints::new(&[("OK", "Use"), ("ABC", "Edit"), ("#", "New")]), // KEY-9: three; \* still deletes (CHAN-12)
         }
     }
@@ -931,7 +1256,10 @@ impl View for Zones {
 /// not one below 18 MHz (CHAN-26). None: no such channel.
 pub(crate) fn accept_pos(app: &App, store: &impl ChannelStore, z: ZoneId) -> Option<u16> {
     let hidden = app.set.show_hidden;
-    let usable = |p: u16| app.zat(store, z, p).is_some_and(|c| !c.hf_mode_only() && listed(&c, hidden));
+    let usable = |p: u16| {
+        app.zat(store, z, p)
+            .is_some_and(|c| !c.hf_mode_only() && listed(&c, hidden))
+    };
     let s = app.slot(app.active);
     if s.zone == z && s.ch.is_some() && usable(s.pos) {
         return Some(s.pos);
@@ -968,12 +1296,19 @@ fn accept(app: &mut App, store: &impl ChannelStore, z: ZoneId) {
     app.go_home();
     let mut h = Buf::<20>::new();
     let _ = uwrite!(h, "Slot {}", w::LETTERS[a as usize] as char);
-    app.show_toast(h.as_bytes(), store.zone_label(z, NO_ZONE_NAME, b"").as_bytes(), false);
+    app.show_toast(
+        h.as_bytes(),
+        store.zone_label(z, NO_ZONE_NAME, b"").as_bytes(),
+        false,
+    );
 }
 
 /// After the shared confirm deleted a zone: the list again from its first zone.
 pub(crate) fn after_delete(store: &impl ChannelStore) -> Zones {
-    Zones { mode: 0, cur: Cursor::first(zone_n(store), &keep(store, false)) }
+    Zones {
+        mode: 0,
+        cur: Cursor::first(zone_n(store), &keep(store, false)),
+    }
 }
 
 #[cfg(test)]

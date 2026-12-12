@@ -57,8 +57,13 @@ impl Radio {
         let mut sim = SimCore::with_flash(1, false, stored);
         sim.set_clock(1_791_400_000); // a fixed clock: Oct 8, 2026, 19:06 UTC
         sim.log_cmds(true);
-        let mut r = Radio { sim, t: 0, rec: None };
-        #[cfg(test)] // the tests, not the video recorder (tools/promo), which builds this file without clipcheck
+        let mut r = Radio {
+            sim,
+            t: 0,
+            rec: None,
+        };
+        #[cfg(test)]
+        // the tests, not the video recorder (tools/promo), which builds this file without clipcheck
         ferrite_ui::clipcheck::start(); // text cut off fails the test (Drop below)
         r.wait(3000);
         r
@@ -168,13 +173,23 @@ impl Radio {
 
     #[track_caller]
     pub fn expect_text(&mut self, s: &str) -> &mut Self {
-        assert!(self.has(s), "{s:?} not on {} ; on it:\n{}", self.screen(), self.text());
+        assert!(
+            self.has(s),
+            "{s:?} not on {} ; on it:\n{}",
+            self.screen(),
+            self.text()
+        );
         self
     }
 
     #[track_caller]
     pub fn expect_no_text(&mut self, s: &str) -> &mut Self {
-        assert!(!self.has(s), "{s:?} on {} ; on it:\n{}", self.screen(), self.text());
+        assert!(
+            !self.has(s),
+            "{s:?} on {} ; on it:\n{}",
+            self.screen(),
+            self.text()
+        );
         self
     }
 
@@ -186,7 +201,11 @@ impl Radio {
     /// Runs a script (see the module comment).
     #[track_caller]
     pub fn run(&mut self, script: &str) -> &mut Self {
-        for step in script.split([';', '\n']).map(str::trim).filter(|s| !s.is_empty()) {
+        for step in script
+            .split([';', '\n'])
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             let (cmd, arg) = step.split_once(' ').unwrap_or((step, ""));
             let arg = arg.trim();
             match cmd {

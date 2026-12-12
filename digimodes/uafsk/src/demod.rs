@@ -78,7 +78,11 @@ impl Miss {
     pub fn header(&self, mut out: impl FnMut(u8)) {
         fn put(a: &[u8], out: &mut impl FnMut(u8)) {
             for c in a[..6].iter().map(|c| c >> 1).filter(|&c| c != b' ') {
-                out(if c.is_ascii_uppercase() || c.is_ascii_digit() { c } else { b'?' });
+                out(if c.is_ascii_uppercase() || c.is_ascii_digit() {
+                    c
+                } else {
+                    b'?'
+                });
             }
             let ssid = a[6] >> 1 & 0x0F;
             if ssid != 0 {
@@ -131,7 +135,13 @@ impl Fx25Block {
         let plain = self.plain;
         let check = self.rx.mode()?.check() as u8;
         let d = self.rx.decode()?;
-        Some(Fx25Frame { frame: d.frame, fcs: d.fcs, corrected: d.corrected, check, duplicate: plain == Some(d.fcs) })
+        Some(Fx25Frame {
+            frame: d.frame,
+            fcs: d.fcs,
+            corrected: d.corrected,
+            check,
+            duplicate: plain == Some(d.fcs),
+        })
     }
 }
 
@@ -192,7 +202,10 @@ impl<const S: usize, const C: usize> Demodulator<S, C> {
             hunters: [[Hunter::new(); S]; C],
             owner: 0,
             skipped: 0,
-            fx: Fx25Block { plain: None, rx: Collector::new() },
+            fx: Fx25Block {
+                plain: None,
+                rx: Collector::new(),
+            },
             good_at: 0,
             pend: None,
             ready: None,
@@ -207,7 +220,22 @@ impl<const S: usize, const C: usize> Demodulator<S, C> {
         if matches!(self.pend, Some((_, at)) if self.age.wrapping_sub(at) > window) {
             self.ready = self.pend.take().map(|(m, _)| m);
         }
-        let Demodulator { fsk, deframers, last_mark, last, age, fx_on, spb, hunters, owner, skipped, fx, good_at, pend, .. } = self;
+        let Demodulator {
+            fsk,
+            deframers,
+            last_mark,
+            last,
+            age,
+            fx_on,
+            spb,
+            hunters,
+            owner,
+            skipped,
+            fx,
+            good_at,
+            pend,
+            ..
+        } = self;
         fsk.push_soft(x, |i, mark, margin| {
             let (c, k) = (i / S, i % S);
             let bit = (mark == last_mark[c][k]) as u8;
@@ -321,13 +349,21 @@ fn claim(tag: Tag, i: u8, owner: &mut u8, skipped: &mut u16, fx: &mut Fx25Block)
 #[cold]
 #[inline(never)]
 fn missed(b: &[u8], fx25: bool, age: u32, window: u32, pend: &mut Option<(Miss, u32)>) {
-    let mut m = Miss { len: b.len() as u16, addresses: crate::hdlc::ax25_addresses_ok(&b[..b.len() - 2]), fx25, head: [0; MISS_HEAD] };
+    let mut m = Miss {
+        len: b.len() as u16,
+        addresses: crate::hdlc::ax25_addresses_ok(&b[..b.len() - 2]),
+        fx25,
+        head: [0; MISS_HEAD],
+    };
     let n = b.len().min(MISS_HEAD);
     m.head[..n].copy_from_slice(&b[..n]);
     match pend {
         Some((p, at)) if age.wrapping_sub(*at) <= window => {
             if (m.addresses, m.len) > (p.addresses, p.len) {
-                *p = Miss { fx25: m.fx25 || p.fx25, ..m };
+                *p = Miss {
+                    fx25: m.fx25 || p.fx25,
+                    ..m
+                };
             }
         }
         _ => *pend = Some((m, age)),
@@ -339,5 +375,7 @@ fn missed(b: &[u8], fx25: bool, age: u32, window: u32, pend: &mut Option<(Miss, 
 #[inline(never)]
 fn completed(mode: Mode, last: Option<(u16, u32)>, age: u32, spb: u16, fx: &mut Fx25Block) {
     let span = (mode.n as u32 * 8 + 64 + 32) * spb as u32;
-    fx.plain = last.filter(|&(_, at)| age.wrapping_sub(at) < span).map(|(f, _)| f);
+    fx.plain = last
+        .filter(|&(_, at)| age.wrapping_sub(at) < span)
+        .map(|(f, _)| f);
 }

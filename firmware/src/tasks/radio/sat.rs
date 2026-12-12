@@ -44,7 +44,16 @@ impl Radio {
             }
             return;
         }
-        let was = self.sat.replace(SatRun { down: f, ..self.sat.unwrap_or(SatRun { down: 0, up: 0, tone: 0, hd: false, power: 0 }) });
+        let was = self.sat.replace(SatRun {
+            down: f,
+            ..self.sat.unwrap_or(SatRun {
+                down: 0,
+                up: 0,
+                tone: 0,
+                hd: false,
+                power: 0,
+            })
+        });
         if was.is_none() {
             // SAT-14: Battery Save's receivers awake (the tick steps it as busy); watch and scans don't run.
             let a = self.save.activity(now_ms());
@@ -106,13 +115,20 @@ impl Radio {
             self.sat_tune().await; // back after an unkey (the unkey cleared `tuned`)
         }
         let n = Sel::rx(r.down).chip();
-        if r.down == ferrite_core::msg::SAT_IDLE || !self.has(n) || self.tx_chip() == Some(n) || self.tuned[n as usize] != Some((SAT_TUNED, r.down)) {
+        if r.down == ferrite_core::msg::SAT_IDLE
+            || !self.has(n)
+            || self.tx_chip() == Some(n)
+            || self.tuned[n as usize] != Some((SAT_TUNED, r.down))
+        {
             // SAT-1 (decision 503): nothing heard with no downlink (the pass list after a pass page: the amp the
             // pass left on stayed on, as `sat_rx` turns it off only at the mode's start)
             if !keyed && SPEAKER_ON.load(core::sync::atomic::Ordering::Relaxed) {
                 speaker(false);
             }
-            self.live.mode = ModeLive::Sat { rssi: -127, open: false };
+            self.live.mode = ModeLive::Sat {
+                rssi: -127,
+                open: false,
+            };
             return;
         }
         let mut bk = self.chip(n);
@@ -122,7 +138,8 @@ impl Radio {
         let monitored = self.monitor & 1 << self.active != 0;
         let open = st.squelch_open || monitored;
         let hear = open && !(keyed && r.hd) && !self.muted;
-        self.chip(n).af_out(if hear { AfOut::Normal } else { AfOut::Mute });
+        self.chip(n)
+            .af_out(if hear { AfOut::Normal } else { AfOut::Mute });
         if keyed {
             // SAT-11.1 (decision 433): PB8 on silences the radio's own mic (decision 431), so full duplex keeps it as
             // any key-up has it (off, or held for a speaker mic, SND-12) and hears the downlink on PE4 alone.
@@ -134,7 +151,11 @@ impl Radio {
         self.live.mode = ModeLive::Sat { rssi, open };
         // SAT-APRS (local build): the AFSK capture follows the downlink's squelch (PWR-26.9 runs it only while the
         // APRS slot's is open, and no slot listens in satellite mode); the UI decides whether the decoder runs.
-        if open != self.aprs_open_sent && crate::chan::DSP.try_send(ferrite_core::msg::DspCmd::Squelch(open)).is_ok() {
+        if open != self.aprs_open_sent
+            && crate::chan::DSP
+                .try_send(ferrite_core::msg::DspCmd::Squelch(open))
+                .is_ok()
+        {
             self.aprs_open_sent = open;
         }
     }
@@ -147,9 +168,16 @@ impl Radio {
         let Some(r) = self.sat.as_mut() else { return };
         r.up = f;
         #[cfg(feature = "tx")]
-        if let (Some(n), true) = (self.tx.chip, self.tx.slot == SAT_SLOT && self.path.keyed().is_some()) {
+        if let (Some(n), true) = (
+            self.tx.chip,
+            self.tx.slot == SAT_SLOT && self.path.keyed().is_some(),
+        ) {
             if self.tuned[n as usize].is_some_and(|(_, was)| was != f) {
-                if let Err(why) = self.retune_ok(f).and(if Sel::tx(f).chip() == n { Ok(()) } else { Err(Refusal::OutOfBand) }) {
+                if let Err(why) = self.retune_ok(f).and(if Sel::tx(f).chip() == n {
+                    Ok(())
+                } else {
+                    Err(Refusal::OutOfBand)
+                }) {
                     log(b"sat: uplink retune refused ", why as u32);
                     self.transmit_cut().await;
                     return self.refuse(SAT_SLOT, why);
@@ -166,8 +194,15 @@ impl Radio {
     #[cfg(feature = "tx")]
     fn retune_ok(&self, f: Freq10) -> Result<(), Refusal> {
         let (region, extend) = self.tx.region.ok_or(Refusal::Locked)?;
-        let power = self.tx.data.unwrap_or(self.tx.power[self.tx.slot as usize % 4]).min(2);
-        self.tx.cal.ok_or(Refusal::NotCalibrated)?.keyed_retune(f, region, extend, power)
+        let power = self
+            .tx
+            .data
+            .unwrap_or(self.tx.power[self.tx.slot as usize % 4])
+            .min(2);
+        self.tx
+            .cal
+            .ok_or(Refusal::NotCalibrated)?
+            .keyed_retune(f, region, extend, power)
     }
 
     /// SAT-10, SAT-11: the uplink's tone (keyed: on the transmitting chip now, the arming tone giving way to the
@@ -177,7 +212,10 @@ impl Radio {
         let changed = r.tone != tone;
         (r.tone, r.hd, r.power) = (tone, hd, power.min(2));
         #[cfg(feature = "tx")]
-        if let (Some(n), true) = (self.tx.chip, changed && self.tx.slot == SAT_SLOT && self.path.keyed().is_some()) {
+        if let (Some(n), true) = (
+            self.tx.chip,
+            changed && self.tx.slot == SAT_SLOT && self.path.keyed().is_some(),
+        ) {
             self.chip(n).ctcss_tx(tone);
             if tone != 0 {
                 radio_chip::tx_hpf_in(&mut self.chip(n)); // SND-15.1: the high-pass in with a sub-tone
@@ -197,7 +235,9 @@ impl Radio {
         if let Some(c) = crate::chan::TX_CAL.try_take() {
             (self.tx.cal, self.tx.gauge) = c;
         }
-        let Some(r) = self.sat else { return self.refuse(SAT_SLOT, Refusal::Locked) };
+        let Some(r) = self.sat else {
+            return self.refuse(SAT_SLOT, Refusal::Locked);
+        };
         let Some((f, region, extend, _)) = self.tx.plan.take() else {
             return self.refuse(SAT_SLOT, Refusal::Locked);
         };
@@ -236,7 +276,10 @@ impl Radio {
         if !self.has(n) {
             return self.refuse(SAT_SLOT, Refusal::Locked);
         }
-        crate::chan::RF_STATE.fetch_or(crate::chan::RF_BUSY_KEYED, core::sync::atomic::Ordering::Relaxed);
+        crate::chan::RF_STATE.fetch_or(
+            crate::chan::RF_BUSY_KEYED,
+            core::sync::atomic::Ordering::Relaxed,
+        );
         crate::tasks::gps::pb10_low_now();
         if !fd {
             speaker(false);
@@ -251,9 +294,23 @@ impl Radio {
         self.tx.fault = false;
         (self.tx.data, self.tx.slot, self.tx.dialled) = (Some(r.power), SAT_SLOT, false);
         let mic_src = self.mic_route(); // SND-12.7
-        self.live.tx = TxLive { keyed: false, slot: SAT_SLOT, mic: 0, refused: None, refusals: self.live.tx.refusals, dtmf_sent: self.live.tx.dtmf_sent, voice: self.live.tx.voice, ptt_stuck: self.live.tx.ptt_stuck, mic_src };
+        self.live.tx = TxLive {
+            keyed: false,
+            slot: SAT_SLOT,
+            mic: 0,
+            refused: None,
+            refusals: self.live.tx.refusals,
+            dtmf_sent: self.live.tx.dtmf_sent,
+            voice: self.live.tx.voice,
+            ptt_stuck: self.live.tx.ptt_stuck,
+            mic_src,
+        };
         let mut st = Steps::default();
-        let k = if fd { self.tx.seq.key_fd(&req, &mut self.path, now, &mut st) } else { self.tx.seq.key(&req, &mut self.path, now, &mut st) };
+        let k = if fd {
+            self.tx.seq.key_fd(&req, &mut self.path, now, &mut st)
+        } else {
+            self.tx.seq.key(&req, &mut self.path, now, &mut st)
+        };
         if let Err(why) = k {
             self.unkeyed();
             return self.refuse(SAT_SLOT, why);
@@ -268,7 +325,14 @@ impl Radio {
         }
         self.tx.chip = Some(n);
         self.live.tx.keyed = true;
-        log(if fd { b"sat key fd, khz " } else { b"sat key hd, khz " }, f / 100);
+        log(
+            if fd {
+                b"sat key fd, khz "
+            } else {
+                b"sat key hd, khz "
+            },
+            f / 100,
+        );
     }
 
     /// The uplink unkeyed: no end tone or tail (a satellite repeats them to everyone), CW ID as set; the downlink

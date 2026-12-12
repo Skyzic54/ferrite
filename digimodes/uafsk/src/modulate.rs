@@ -20,7 +20,12 @@ pub struct TxConfig {
 
 impl Default for TxConfig {
     fn default() -> Self {
-        TxConfig { rate_hz: 9600, preamble: 30, postamble: 3, amp: 16000 }
+        TxConfig {
+            rate_hz: 9600,
+            preamble: 30,
+            postamble: 3,
+            amp: 16000,
+        }
     }
 }
 
@@ -41,7 +46,10 @@ pub struct Modulator<B> {
 impl<'a> Modulator<Framer<'a>> {
     /// At least one flag goes before and after the frame, whatever `cfg` asks for.
     pub fn new(frame: &'a [u8], cfg: TxConfig) -> Self {
-        Modulator::from_bits(Framer::new(frame, cfg.preamble.max(1), cfg.postamble.max(1)), cfg)
+        Modulator::from_bits(
+            Framer::new(frame, cfg.preamble.max(1), cfg.postamble.max(1)),
+            cfg,
+        )
     }
 }
 
@@ -83,7 +91,11 @@ impl<B: Iterator<Item = u8>> Iterator for Modulator<B> {
             return None;
         }
         let (_, s) = cos_sin_phase(self.phase);
-        self.phase = self.phase.wrapping_add(if self.mark { self.step_mark } else { self.step_space });
+        self.phase = self.phase.wrapping_add(if self.mark {
+            self.step_mark
+        } else {
+            self.step_space
+        });
         let before = self.bit_phase;
         self.bit_phase = self.bit_phase.wrapping_add(self.bit_step);
         if self.bit_phase < before {

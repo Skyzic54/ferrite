@@ -63,7 +63,7 @@ pub const SI_IN: [Pin; 2] = [pin(GPIOA, 7), pin(GPIOC, 5)];
 // GPS on USART3 (PB10 TX, PB11 RX); Bluetooth module on USART1 (PA9 TX, PA10 RX)
 pub const GPS_PWR_N: Pin = pin(GPIOA, 8); // low = GPS powered
 pub const BT_PWR: Pin = pin(GPIOB, 9); // (L) high = module powered. A GPIO output always: it's TMR4 CH4's pin, the audio
-// capture's ADC trigger (`hal::audio`), whose output must never reach it.
+                                       // capture's ADC trigger (`hal::audio`), whose output must never reach it.
 
 // Display: ST7789V, 8080 8-bit, data on PD8-PD15
 pub const LCD_WR: Pin = pin(GPIOD, 0);
@@ -88,9 +88,9 @@ pub const KEY_DRIVE: [Pin; 4] = [pin(GPIOC, 0), pin(GPIOC, 1), pin(GPIOC, 2), pi
 pub const KEY_SENSE: [Pin; 4] = [pin(GPIOD, 7), pin(GPIOD, 6), pin(GPIOD, 5), pin(GPIOD, 4)]; // column 0 = PD7
 pub const KEY_DIRECT0: Pin = pin(GPIOE, 5); // key code 0
 pub const KEY_DIRECT1: Pin = pin(GPIOA, 12); // key code 1
-// Stock keys the transmitter from PE3 (PTT A), PE2 (PTT B) and PE6 (PTT on the current VFO, likely the side
-// connector's pin 9), and from PE5 when that key is set to PTT C. Ferrite has no PTT C: PE5 (PF1) is SIDE1 and
-// PA12 (PF2) SIDE2 (decision 77). Any TX code must unkey only when all PTTs are released.
+                                             // Stock keys the transmitter from PE3 (PTT A), PE2 (PTT B) and PE6 (PTT on the current VFO, likely the side
+                                             // connector's pin 9), and from PE5 when that key is set to PTT C. Ferrite has no PTT C: PE5 (PF1) is SIDE1 and
+                                             // PA12 (PF2) SIDE2 (decision 77). Any TX code must unkey only when all PTTs are released.
 pub const KEY_PTT: Pin = pin(GPIOE, 3); // PTT A
 pub const KEY_SIDE1: Pin = pin(GPIOE, 2); // PTT B
 pub const KEY_SIDE2: Pin = pin(GPIOE, 6); // PTT, current VFO (connector PTT, L)
@@ -162,7 +162,7 @@ pub fn init() {
     POWER_SW.config(Mode::InPu);
     ACC_DET.config(Mode::InPu); // as stock: input, pull-up
     SI_RST.output(false, Mode::OutPp); // SI4732 held in reset until its driver needs it
-    // GPS and Bluetooth modules start powered down; the test pages switch them on.
+                                       // GPS and Bluetooth modules start powered down; the test pages switch them on.
     GPS_PWR_N.output(true, Mode::OutPp);
     BT_PWR.output(false, Mode::OutPp);
     pin(GPIOB, 10).config(Mode::InFloat);

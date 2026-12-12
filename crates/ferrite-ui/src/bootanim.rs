@@ -6,8 +6,8 @@
 //! 7-10° apart with clear gaps, so the angle is taken once per run of winding pixels along a row (a few per row,
 //! an integer division each), not per pixel.
 use crate::font4::Font4;
-use crate::logo::{Rows, RING, WIND};
 use crate::gfx::{blend, text_row, RleAt};
+use crate::logo::{Rows, RING, WIND};
 use crate::panel::{Panel, W};
 
 /// The logo's masks are this square (112 px); its centre is the middle.
@@ -18,7 +18,9 @@ pub const WINDINGS: usize = 14;
 /// The borders between the windings, as [`from_down`] values: winding k lies between `BOUNDS[k - 1]` and
 /// `BOUNDS[k]`. The midpoints between the windings' angles in the logo's source (brand/ferrite-logo.svg); the
 /// test checks each pixel against the nearest winding by its true angle.
-static BOUNDS: [u16; WINDINGS - 1] = [152, 206, 284, 344, 392, 442, 512, 582, 632, 680, 740, 818, 872];
+static BOUNDS: [u16; WINDINGS - 1] = [
+    152, 206, 284, 344, 392, 442, 512, 582, 632, 680, 740, 818, 872,
+];
 
 /// The halo's strength round the logo (0-255) by r²/16 from the centre, r in px: rising from 12 to 22 px (inside
 /// the ring), full to 40 (the ring and the windings' inner half), then falling to nothing at the masks' edge (56):
@@ -142,7 +144,15 @@ static IDENT: [u16; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
 /// [`crate::gfx::Gfx::text4`]'s and the rest is the ground.
 #[allow(clippy::too_many_arguments)]
 #[inline(never)]
-pub fn name(lcd: &mut dyn Panel, s: &[u8], f: &'static Font4, x: i32, baseline: i32, (x0, x1, y0, y1): (i32, i32, i32, i32), n: &Name) {
+pub fn name(
+    lcd: &mut dyn Panel,
+    s: &[u8],
+    f: &'static Font4,
+    x: i32,
+    baseline: i32,
+    (x0, x1, y0, y1): (i32, i32, i32, i32),
+    n: &Name,
+) {
     let (x0, x1) = (x0.max(0), x1.min(W));
     if x1 <= x0 || y1 <= y0 {
         return;
@@ -174,7 +184,11 @@ pub fn name(lcd: &mut dyn Panel, s: &[u8], f: &'static Font4, x: i32, baseline: 
                 }
             }
             let a = *px as u32;
-            *px = if a == 0 { c } else { blend(c, n.fg, ((a * n.alpha as u32 * 17 + 128) >> 8) as u8) };
+            *px = if a == 0 {
+                c
+            } else {
+                blend(c, n.fg, ((a * n.alpha as u32 * 17 + 128) >> 8) as u8)
+            };
         }
         lcd.push_buf(&line[..w]);
     }
@@ -193,26 +207,51 @@ mod tests {
     fn each_winding_pixel_finds_its_winding() {
         // The windings' inner ends in the logo's source (120 px box, centre 60, 60).
         let inner: [(f64, f64); WINDINGS] = [
-            (43.0, 77.0), (38.1, 69.8), (36.0, 61.4), (37.1, 52.9), (41.1, 45.2), (47.6, 39.5), (55.7, 36.4),
-            (64.3, 36.4), (72.4, 39.5), (78.9, 45.2), (82.9, 52.9), (84.0, 61.4), (81.9, 69.8), (77.0, 77.0),
+            (43.0, 77.0),
+            (38.1, 69.8),
+            (36.0, 61.4),
+            (37.1, 52.9),
+            (41.1, 45.2),
+            (47.6, 39.5),
+            (55.7, 36.4),
+            (64.3, 36.4),
+            (72.4, 39.5),
+            (78.9, 45.2),
+            (82.9, 52.9),
+            (84.0, 61.4),
+            (81.9, 69.8),
+            (77.0, 77.0),
         ];
         let turn = |dx: f64, dy: f64| (dy.atan2(dx).to_degrees() - 90.0).rem_euclid(360.0);
-        let ang: Vec<f64> = inner.iter().map(|&(x, y)| turn(x - 60.0, y - 60.0)).collect();
+        let ang: Vec<f64> = inner
+            .iter()
+            .map(|&(x, y)| turn(x - 60.0, y - 60.0))
+            .collect();
         let mut count = [0usize; WINDINGS];
         for row in 0..SIZE {
             let mut run = None;
             for col in 0..SIZE {
                 let i = (row * SIZE + col) as usize;
-                let a = if i.is_multiple_of(2) { LOGO112_WIND_RAW[i / 2] >> 4 } else { LOGO112_WIND_RAW[i / 2] & 15 };
+                let a = if i.is_multiple_of(2) {
+                    LOGO112_WIND_RAW[i / 2] >> 4
+                } else {
+                    LOGO112_WIND_RAW[i / 2] & 15
+                };
                 let (dx, dy) = (2 * col + 1 - SIZE, 2 * row + 1 - SIZE);
                 if a == 0 {
                     run = None;
                     continue;
                 }
                 let t = turn(dx as f64, dy as f64);
-                let near = (0..WINDINGS).min_by(|&p, &q| (ang[p] - t).abs().total_cmp(&(ang[q] - t).abs())).unwrap();
+                let near = (0..WINDINGS)
+                    .min_by(|&p, &q| (ang[p] - t).abs().total_cmp(&(ang[q] - t).abs()))
+                    .unwrap();
                 assert_eq!(winding(dx, dy), near, "({col}, {row})");
-                assert_eq!(*run.get_or_insert(near), near, "({col}, {row}): a run over two windings");
+                assert_eq!(
+                    *run.get_or_insert(near),
+                    near,
+                    "({col}, {row}): a run over two windings"
+                );
                 count[near] += 1;
             }
         }

@@ -1,7 +1,9 @@
 //! Narrow AM and the 8.33 kHz grid (VFO-4.2, VFO-18.1; ferrite#189, ferrite#190).
 
 use super::*;
-use crate::slot::{band_mode, mode_am, mode_narrow, on_833, step_833, Item, NAM, SLOT_MODE_IDS, STEP_833, STEPS};
+use crate::slot::{
+    band_mode, mode_am, mode_narrow, on_833, step_833, Item, NAM, SLOT_MODE_IDS, STEPS, STEP_833,
+};
 use ferrite_core::msg::Param;
 use ferrite_core::txplan::Region;
 use std::vec::Vec;
@@ -28,9 +30,20 @@ fn step_833_stays_on_the_grid() {
         f = step_833(f, -1);
     }
     assert_eq!(f, MHZ118);
-    assert_eq!(step_833(MHZ118 + 840, 1), MHZ118 + 1667, "from off the grid: the nearest channel, then on");
+    assert_eq!(
+        step_833(MHZ118 + 840, 1),
+        MHZ118 + 1667,
+        "from off the grid: the nearest channel, then on"
+    );
     assert_eq!(step_833(MHZ118 + 840, -1), MHZ118);
-    assert_eq!((on_833(MHZ118 + 800), on_833(MHZ118 + 1700), on_833(MHZ118 + 2200)), (MHZ118 + 833, MHZ118 + 1667, MHZ118 + 2500));
+    assert_eq!(
+        (
+            on_833(MHZ118 + 800),
+            on_833(MHZ118 + 1700),
+            on_833(MHZ118 + 2200)
+        ),
+        (MHZ118 + 833, MHZ118 + 1667, MHZ118 + 2500)
+    );
 }
 
 /// VFO-18.1 on home: with the 8.33 kHz step the knob moves channel to channel; three turns are 118.025.
@@ -45,7 +58,10 @@ fn knob_on_833_lands_on_channels() {
     assert_eq!(t.app.slots[0].vfo, MHZ118 + 2500);
     t.knob(-1);
     assert_eq!(t.app.slots[0].vfo, MHZ118 + 1667);
-    assert!(t.cmds().contains(&RadioCmd::TuneSlot { slot: 0, freq: MHZ118 + 1667 }));
+    assert!(t.cmds().contains(&RadioCmd::TuneSlot {
+        slot: 0,
+        freq: MHZ118 + 1667
+    }));
 }
 
 /// VFO-4.2: NAM is AM through the narrow filter; the knob's modes are FM, NFM, AM, NAM, WFM; the airband defaults
@@ -57,7 +73,19 @@ fn nam_mode_and_airband_default() {
     assert!(mode_am(NAM) && mode_narrow(NAM));
     assert!(mode_am(2) && !mode_narrow(2), "AM keeps the wide filter");
     assert!(mode_narrow(1) && !mode_am(1));
-    for r in [None, Some(Region::Us), Some(Region::Canada), Some(Region::Uk), Some(Region::Europe), Some(Region::Japan), Some(Region::Australia), Some(Region::NewZealand), Some(Region::Other), Some(Region::LatinAmerica), Some(Region::Philippines)] {
+    for r in [
+        None,
+        Some(Region::Us),
+        Some(Region::Canada),
+        Some(Region::Uk),
+        Some(Region::Europe),
+        Some(Region::Japan),
+        Some(Region::Australia),
+        Some(Region::NewZealand),
+        Some(Region::Other),
+        Some(Region::LatinAmerica),
+        Some(Region::Philippines),
+    ] {
         assert_eq!(band_mode(crate::slot::BAND_AIR, r), NAM, "{r:?}");
         assert_eq!(band_mode(0, r), 2, "HF stays AM");
     }
@@ -67,15 +95,28 @@ fn nam_mode_and_airband_default() {
 /// AM slot turns it to NAM (the step alone on any other mode is the UI's own).
 #[test]
 fn mode_item_and_step_833_pick_nam() {
-    let mut c = crate::slot::SlotCfg { mode: 2, ..Default::default() };
-    assert_eq!(Item::Mode.set(&mut c, 3, 0), Some((Param::Mode, NAM as i32)));
+    let mut c = crate::slot::SlotCfg {
+        mode: 2,
+        ..Default::default()
+    };
+    assert_eq!(
+        Item::Mode.set(&mut c, 3, 0),
+        Some((Param::Mode, NAM as i32))
+    );
     assert!(c.narrow);
     c.mode = 2;
     c.narrow = false;
-    assert_eq!(Item::Step.set(&mut c, STEP_833 as i32, 0), Some((Param::Mode, NAM as i32)));
+    assert_eq!(
+        Item::Step.set(&mut c, STEP_833 as i32, 0),
+        Some((Param::Mode, NAM as i32))
+    );
     assert_eq!((c.mode, c.narrow, c.step), (NAM, true, STEP_833));
     c.mode = 0;
-    assert_eq!(Item::Step.set(&mut c, STEP_833 as i32, 0), None, "FM keeps FM");
+    assert_eq!(
+        Item::Step.set(&mut c, STEP_833 as i32, 0),
+        None,
+        "FM keeps FM"
+    );
     assert_eq!(c.mode, 0);
 }
 
@@ -88,8 +129,24 @@ fn nam_reaches_the_radio_narrow() {
     t.cmds();
     t.app.change(Item::Mode, 1); // AM -> NAM
     let c = t.cmds();
-    let i = c.iter().position(|c| *c == RadioCmd::SlotParam { slot: 0, param: Param::Mode, value: NAM as i32 }).expect("mode sent");
-    assert!(c[i..].contains(&RadioCmd::SlotParam { slot: 0, param: Param::Bandwidth, value: 1 }), "{c:?}");
+    let i = c
+        .iter()
+        .position(|c| {
+            *c == RadioCmd::SlotParam {
+                slot: 0,
+                param: Param::Mode,
+                value: NAM as i32,
+            }
+        })
+        .expect("mode sent");
+    assert!(
+        c[i..].contains(&RadioCmd::SlotParam {
+            slot: 0,
+            param: Param::Bandwidth,
+            value: 1
+        }),
+        "{c:?}"
+    );
 }
 
 /// TX-20: NAM is receive only, as AM.
@@ -98,14 +155,21 @@ fn nam_is_receive_only() {
     let mut t = T::new();
     t.app.radio.tx_built = true;
     t.app.slots[0].cfg_mut().mode = NAM;
-    assert_eq!(crate::screens::transmit::refusal(&t.app, 0), Some(ferrite_core::txplan::Refusal::AmRxOnly));
+    assert_eq!(
+        crate::screens::transmit::refusal(&t.app, 0),
+        Some(ferrite_core::txplan::Refusal::AmRxOnly)
+    );
 }
 
 /// VFO-18.1: on the 8.33 kHz step, typing three decimals within 50 Hz of a channel (118.008, 118.017) tunes that
 /// channel; 118.025 is one as typed.
 #[test]
 fn typed_833_channels_snap() {
-    for (keys, want) in [(&[1, 1, 8, 0, 0, 8][..], MHZ118 + 833), (&[1, 1, 8, 0, 1, 7][..], MHZ118 + 1667), (&[1, 1, 8, 0, 2, 5][..], MHZ118 + 2500)] {
+    for (keys, want) in [
+        (&[1, 1, 8, 0, 0, 8][..], MHZ118 + 833),
+        (&[1, 1, 8, 0, 1, 7][..], MHZ118 + 1667),
+        (&[1, 1, 8, 0, 2, 5][..], MHZ118 + 2500),
+    ] {
         let mut t = T::new();
         t.app.slots[0].vfo = MHZ118 + 5000;
         t.app.slots[0].cfg_mut().step = STEP_833;
@@ -126,9 +190,16 @@ fn slot_change_reaches_every_mode() {
     for from in SLOT_MODE_IDS {
         for to in SLOT_MODE_IDS {
             let mut t = T::new();
-            t.app.slots[0].vfo = if to == crate::slot::WFM || from == crate::slot::WFM { 9_810_000 } else { MHZ118 };
+            t.app.slots[0].vfo = if to == crate::slot::WFM || from == crate::slot::WFM {
+                9_810_000
+            } else {
+                MHZ118
+            };
             t.app.slots[0].cfg_mut().mode = from;
-            let c = crate::slotctl::SlotChange { mode: Some(to), ..Default::default() };
+            let c = crate::slotctl::SlotChange {
+                mode: Some(to),
+                ..Default::default()
+            };
             t.app.slot_apply(0, &c, &store()).unwrap();
             assert_eq!(t.app.slots[0].cfg().mode, to, "from {from} to {to}");
         }
@@ -164,8 +235,16 @@ fn typed_833_channel_names() {
     ] {
         assert_eq!(typed(keys, MHZ118 + 5000).0, want, "{keys:?}");
     }
-    assert_eq!(typed(&[1, 1, 8, 0, 2, 0], MHZ118 + 5000), (MHZ118 + 5000, MHZ118 + 2000), "118.020: not a name, OK takes it");
-    assert_eq!(typed(&[1, 4, 6, 0, 1, 0], 14_652_000), (14_652_000, 14_601_000), "2 m: no names");
+    assert_eq!(
+        typed(&[1, 1, 8, 0, 2, 0], MHZ118 + 5000),
+        (MHZ118 + 5000, MHZ118 + 2000),
+        "118.020: not a name, OK takes it"
+    );
+    assert_eq!(
+        typed(&[1, 4, 6, 0, 1, 0], 14_652_000),
+        (14_652_000, 14_601_000),
+        "2 m: no names"
+    );
 }
 
 /// VFO-18.3: with 0 7 3 4 on Frequency, typing reads frequencies only: 118.010 is no name and waits for OK, which
@@ -187,7 +266,19 @@ fn typed_833_by_frequency() {
         t.tap(Key::Menu); // OK
         (went, t.app.slots[0].vfo)
     };
-    assert_eq!(typed(&[1, 1, 8, 0, 1, 0]), (MHZ118 + 5000, MHZ118 + 1000), "118.010: a frequency, OK takes it");
-    assert_eq!(typed(&[1, 1, 8, 0, 0, 5]), (MHZ118 + 5000, MHZ118 + 500), "118.005: a frequency too");
-    assert_eq!(typed(&[1, 1, 8, 0, 0, 8]).0, MHZ118 + 833, "118.008: the channel at once");
+    assert_eq!(
+        typed(&[1, 1, 8, 0, 1, 0]),
+        (MHZ118 + 5000, MHZ118 + 1000),
+        "118.010: a frequency, OK takes it"
+    );
+    assert_eq!(
+        typed(&[1, 1, 8, 0, 0, 5]),
+        (MHZ118 + 5000, MHZ118 + 500),
+        "118.005: a frequency too"
+    );
+    assert_eq!(
+        typed(&[1, 1, 8, 0, 0, 8]).0,
+        MHZ118 + 833,
+        "118.008: the channel at once"
+    );
 }

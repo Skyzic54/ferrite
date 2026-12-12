@@ -97,7 +97,10 @@ pub fn header(st: &impl ChannelStore, s: u8) -> Option<Header> {
         return None;
     }
     let mut b = [0xFFu8; HEADER_LEN];
-    st.data().data_read(sstv::slot_addr(s), &mut b).then(|| Header::decode_slot(s, &b)).flatten()
+    st.data()
+        .data_read(sstv::slot_addr(s), &mut b)
+        .then(|| Header::decode_slot(s, &b))
+        .flatten()
 }
 
 /// Every slot's header ([`header`]).
@@ -140,12 +143,22 @@ pub fn views(hs: &[Option<Header>; SLOTS as usize], out: &mut [u8; SLOTS as usiz
 /// SSTV-2.4 (HOME-9: one line, nothing cut): a received picture's toast as it ends: whether it's whole, then its
 /// mode ("Signal lost" / "Robot 36").
 pub fn end_toast(vis: u8, whole: bool) -> (&'static [u8], &'static [u8]) {
-    (if whole { b"Picture saved" } else { b"Signal lost" }, sstv::mode_name(vis).as_bytes())
+    (
+        if whole {
+            b"Picture saved"
+        } else {
+            b"Signal lost"
+        },
+        sstv::mode_name(vis).as_bytes(),
+    )
 }
 
 /// SSTV-5 (HOME-9): a picture's toast as it's sent or stopped, then its mode ("SSTV sent" / "Martin M1").
 pub fn sent_toast(vis: u8, whole: bool) -> (&'static [u8], &'static [u8]) {
-    (if whole { b"SSTV sent" } else { b"SSTV stopped" }, sstv::mode_name(vis).as_bytes())
+    (
+        if whole { b"SSTV sent" } else { b"SSTV stopped" },
+        sstv::mode_name(vis).as_bytes(),
+    )
 }
 
 /// SSTV-5.1 (HOME-9): the body of "Too long" (to send): the picture's seconds and the transmit timeout's.
@@ -157,7 +170,9 @@ pub fn too_long_body(secs: u32, limit: u32) -> ferrite_ui::text::Buf<28> {
 
 /// The seconds a mode's transmission takes, its VIS included.
 pub fn mode_secs(vis: u8) -> u32 {
-    ferrite_core::usstv::Mode::by_vis(vis).map_or(0, |m| (m.image_us() + ferrite_core::usstv::mode::VIS_US).div_ceil(1_000_000))
+    ferrite_core::usstv::Mode::by_vis(vis).map_or(0, |m| {
+        (m.image_us() + ferrite_core::usstv::mode::VIS_US).div_ceil(1_000_000)
+    })
 }
 
 impl App {
@@ -232,7 +247,9 @@ impl App {
 
     /// The slot holds nothing but 0xFF (its CRC; no flash here counts as blank).
     fn sstv_blank(st: &impl ChannelStore, slot: u8) -> bool {
-        st.data().data_crc(sstv::slot_addr(slot), sstv::SLOT_LEN).is_none_or(|c| c == sstv::ERASED_CRC)
+        st.data()
+            .data_crc(sstv::slot_addr(slot), sstv::SLOT_LEN)
+            .is_none_or(|c| c == sstv::ERASED_CRC)
     }
 
     /// SSTV-2.6: the squelch a picture held open, closed again.
@@ -264,12 +281,23 @@ impl App {
                     st.data().picture_erase(slot);
                 }
                 // a satellite's picture: its downlink (the active slot only waits under it)
-                let freq = self.sat_listening().unwrap_or_else(|| self.tuned_freq(self.active));
+                let freq = self
+                    .sat_listening()
+                    .unwrap_or_else(|| self.tuned_freq(self.active));
                 let h = Header::receiving(vis, self.sat_now().unwrap_or(0), freq, seq);
                 let mut bytes = [0xFFu8; ferrite_core::link::data::PROGRAM_MAX];
                 bytes.copy_from_slice(&h.encode()[..ferrite_core::link::data::PROGRAM_MAX]);
-                st.data().picture_write(DataWrite::Program { addr: sstv::slot_addr(slot), len: HEADER_LEN as u8, bytes });
-                self.sstv.rx = Some(Rx { vis, slot, lines: 0, at_ms: self.now });
+                st.data().picture_write(DataWrite::Program {
+                    addr: sstv::slot_addr(slot),
+                    len: HEADER_LEN as u8,
+                    bytes,
+                });
+                self.sstv.rx = Some(Rx {
+                    vis,
+                    slot,
+                    lines: 0,
+                    at_ms: self.now,
+                });
                 self.sstv.erasing &= !(1 << slot);
                 self.sstv.ended = (0, 0);
                 // SSTV-2.6: a squelch closing for a moment would cut the picture: held open until it ends (not a
@@ -288,7 +316,9 @@ impl App {
                 self.sstv.ver = self.sstv.ver.wrapping_add(1);
             }
             Event::Line(y, _) => {
-                let Some(rx) = self.sstv.rx.as_mut() else { return };
+                let Some(rx) = self.sstv.rx.as_mut() else {
+                    return;
+                };
                 if y as usize >= sstv::LINES {
                     return;
                 }
@@ -304,7 +334,9 @@ impl App {
                 if self.sstv.auto != 0 {
                     self.sstv.auto_end = self.now.max(1);
                 }
-                let Some(rx) = self.sstv.rx.take() else { return };
+                let Some(rx) = self.sstv.rx.take() else {
+                    return;
+                };
                 // SSTV-2.5: the decoder is back on Auto (the VIS) once the mode # picked ends; a picture # itself
                 // ended (the next mode picked) leaves the new pick
                 if self.sstv.forced_vis() == Some(rx.vis) {
@@ -317,7 +349,11 @@ impl App {
                     // the newest picture received shown again (the erase is queued: that slot's header may still read)
                     let mut v = [0u8; SLOTS as usize + 1];
                     let n = views(&headers(st), &mut v);
-                    self.sstv.view = v[..n].iter().copied().find(|&s| (sstv::FIRST_RX..SLOTS).contains(&s) && s != rx.slot).unwrap_or(VIEW_CARD);
+                    self.sstv.view = v[..n]
+                        .iter()
+                        .copied()
+                        .find(|&s| (sstv::FIRST_RX..SLOTS).contains(&s) && s != rx.slot)
+                        .unwrap_or(VIEW_CARD);
                     self.sstv.ver = self.sstv.ver.wrapping_add(1);
                     return;
                 }
@@ -325,8 +361,18 @@ impl App {
                 // SSTV-4.4: the flags and lines programmed over the header written at the start
                 let l = rx.lines.to_le_bytes();
                 let mut bytes = [0xFFu8; ferrite_core::link::data::PROGRAM_MAX];
-                bytes[..5].copy_from_slice(&[if whole { 0xFE } else { 0xFF }, (WIDTH as u16).to_le_bytes()[0], (WIDTH as u16).to_le_bytes()[1], l[0], l[1]]);
-                st.data().picture_write(DataWrite::Program { addr: sstv::slot_addr(rx.slot) + 7, len: 5, bytes });
+                bytes[..5].copy_from_slice(&[
+                    if whole { 0xFE } else { 0xFF },
+                    (WIDTH as u16).to_le_bytes()[0],
+                    (WIDTH as u16).to_le_bytes()[1],
+                    l[0],
+                    l[1],
+                ]);
+                st.data().picture_write(DataWrite::Program {
+                    addr: sstv::slot_addr(rx.slot) + 7,
+                    len: 5,
+                    bytes,
+                });
                 self.sstv.ver = self.sstv.ver.wrapping_add(1);
                 let (head, body) = end_toast(rx.vis, whole);
                 self.show_toast(head, body, false);
@@ -351,14 +397,23 @@ impl App {
         let mut call = [0u8; 10];
         let c = self.set.callsign.as_bytes();
         call[..c.len().min(10)].copy_from_slice(&c[..c.len().min(10)]);
-        self.sstv.send = Some(sstv::Send { vis, src, call, amp: ferrite_core::audio::AFSK_AMP });
+        self.sstv.send = Some(sstv::Send {
+            vis,
+            src,
+            call,
+            amp: ferrite_core::audio::AFSK_AMP,
+        });
         self.sstv.stop = false;
         self.sstv.frame = 0;
     }
 
     /// The UI task keyed and handed the picture over.
     pub fn sstv_sending(&mut self, s: &sstv::Send) {
-        self.sstv.tx = Some(Tx { vis: s.vis, src: s.src, at_ms: self.now });
+        self.sstv.tx = Some(Tx {
+            vis: s.vis,
+            src: s.src,
+            at_ms: self.now,
+        });
     }
 
     /// The picture's end (whole, or stopped, or refused).
@@ -384,7 +439,10 @@ impl App {
     /// SAT-SSTV: a leader heard: the SSTV screen over the pass page (satellite mode and its Doppler kept under it),
     /// its decoder taking the slot in time for the picture's VIS. Only from the pass page itself, nothing keyed.
     pub fn sat_sstv_leader(&mut self, _st: &impl ChannelStore) {
-        if !self.sat_sstv_watch() || !matches!(self.screen, crate::Screen::Sat(_)) || self.radio.keyed.is_some() {
+        if !self.sat_sstv_watch()
+            || !matches!(self.screen, crate::Screen::Sat(_))
+            || self.radio.keyed.is_some()
+        {
             return;
         }
         self.open(crate::screens::nav::Dest::Sstv);
@@ -399,14 +457,22 @@ impl App {
         if self.sstv.auto == 0 {
             return;
         }
-        if !self.sstv.open || !matches!(self.screen, crate::Screen::Sstv(_)) || self.sstv.send.is_some() || self.sstv.tx.is_some() {
+        if !self.sstv.open
+            || !matches!(self.screen, crate::Screen::Sstv(_))
+            || self.sstv.send.is_some()
+            || self.sstv.tx.is_some()
+        {
             self.sstv.auto = 0;
             return;
         }
         if self.sstv.rx.is_some() {
             return;
         }
-        let (since, wait) = if self.sstv.auto_end != 0 { (self.sstv.auto_end, AUTO_SHOW_MS) } else { (self.sstv.auto, AUTO_NONE_MS) };
+        let (since, wait) = if self.sstv.auto_end != 0 {
+            (self.sstv.auto_end, AUTO_SHOW_MS)
+        } else {
+            (self.sstv.auto, AUTO_NONE_MS)
+        };
         if self.now.wrapping_sub(since) >= wait {
             self.sstv.auto = 0;
             self.sstv_close(st);

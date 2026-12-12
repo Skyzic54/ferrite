@@ -133,10 +133,10 @@
   = 0 7 1 1 Theme: Daylight
 > set 0 7 1 night
   writes true
-  = 0 7 1 1 Theme: Night red
+  ! Theme: one of Daylight, Marine, Cyberpunk, Yaesu, Kenwood, Yellow/black, Orange, Green LCD, Oran
 > set 0 7 1 purple
   writes true
-  ! Theme: one of Night red, Cyberpunk, Colour, Dark, Daylight
+  ! Theme: one of Daylight, Marine, Cyberpunk, Yaesu, Kenwood, Yellow/black, Orange, Green LCD, Oran
 > set 0 7 1
   writes true
   ! set needs a value, e.g. set 0 7 1 Dark
@@ -670,13 +670,15 @@
   | set 0 3 1 3 10.0 ms               # Sweep speed
   | set 0 3 1 4 Off                   # Trigger
   | set 0 3 1 5 On                    # Waterfall row
+  | set 0 4 4 1 On                    # Popups
+  | set 0 4 4 2 5 s                   # Duration
   | set 0 4 2 2 Off                   # Decode
   | set 0 4 2 3 439.987               # Frequency
   | set 0 4 2 4 None                  # Capcode filter
   | set 0 4 2 5 1200                  # Speed
   | set 0 4 2 6 Off                   # Named only
+  | set 0 4 2 7 30 min                # Auto-delete
   | set 0 4 3 On                      # DTMF decode
-  | set 0 4 4 On                      # Popups
   | set 0 5 3 Off                     # APRS mode
   | set 0 5 4 144.390                 # Frequency
   | set 0 5 5 1 7 Handheld            # SSID
@@ -710,15 +712,18 @@
   | set 0 6 5 UTC                     # Time zone
   | set 0 6 6 24 h, GPS               # Clock
   | set 0 6 8 Never                   # GPS off during
-  | set 0 7 1 1 Night red             # Theme
+  | set 0 7 1 1 Daylight              # Theme
   | set 0 7 1 2 Phosphor              # Colour
   | set 0 7 2 Watch                   # Layout
   | set 0 7 3 1 Bars                  # S-meter
   | set 0 7 3 2 Callsign              # Power-on text
   | set 0 7 3 3 Logo                  # Boot screen
   | set 0 7 3 4 ICAO name             # Airband 8.33
+  | set 0 7 3 5 Theme                 # S-meter colour
+  | set 0 7 3 6 Cream                 # Meter style
+  | set 0 7 3 7 Full                  # TX view
   | set 0 7 4 1 1 min                 # Timeout
-  | set 0 7 4 2 3                     # Brightness
+  | set 0 7 4 2 7                     # Brightness
   | set 0 7 4 3 On                    # On transmit
   | set 0 7 4 4 Keys and RX           # Wake on
   | set 0 7 4 5 With screen           # Key light
@@ -941,13 +946,15 @@
   | set 0 3 1 3 10.0 ms               # Sweep speed
   | set 0 3 1 4 Off                   # Trigger
   | set 0 3 1 5 On                    # Waterfall row
+  | set 0 4 4 1 On                    # Popups
+  | set 0 4 4 2 5 s                   # Duration
   | set 0 4 2 2 Off                   # Decode
   | set 0 4 2 3 439.987               # Frequency
   | set 0 4 2 4 None                  # Capcode filter
   | set 0 4 2 5 1200                  # Speed
   | set 0 4 2 6 Off                   # Named only
+  | set 0 4 2 7 30 min                # Auto-delete
   | set 0 4 3 On                      # DTMF decode
-  | set 0 4 4 On                      # Popups
   | set 0 5 3 Off                     # APRS mode
   | set 0 5 4 144.390                 # Frequency
   | set 0 5 5 1 7 Handheld            # SSID
@@ -988,6 +995,9 @@
   | set 0 7 3 2 Callsign              # Power-on text
   | set 0 7 3 3 Logo                  # Boot screen
   | set 0 7 3 4 ICAO name             # Airband 8.33
+  | set 0 7 3 5 Theme                 # S-meter colour
+  | set 0 7 3 6 Cream                 # Meter style
+  | set 0 7 3 7 Full                  # TX view
   | set 0 7 4 1 1 min                 # Timeout
   | set 0 7 4 2 7                     # Brightness
   | set 0 7 4 3 On                    # On transmit

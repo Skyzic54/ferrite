@@ -37,7 +37,9 @@
 //! - IOMUX_REMAP 0x4001_0004: bits 9-8 = 01, bits 26-24 = 010.
 //! - PC6 and PB3 as peripheral outputs: GPIOC CFGLR (0x4001_1000) bits 24-27 = 0xB, GPIOB CFGLR (0x4001_0C00)
 //!   bits 12-15 = 0xB.
-use super::audio::{ch, dma2_use, CH_CTRL, CH_DTCNT, CH_MADDR, CH_PADDR, DMA2, DMA2_BACKLIGHT, DMA_DTD_M2P, DMA_EN};
+use super::audio::{
+    ch, dma2_use, CH_CTRL, CH_DTCNT, CH_MADDR, CH_PADDR, DMA2, DMA2_BACKLIGHT, DMA_DTD_M2P, DMA_EN,
+};
 use super::audio::{DMA_LM, DMA_MINCM, DMA_MWIDTH_32, DMA_PWIDTH_32};
 use super::gpio::{pin, Mode, GPIOB, GPIOC};
 use super::regs::*;
@@ -101,7 +103,11 @@ pub fn init() {
 
     let p = keys_period(t);
     modify(CRM_APB1EN, 0, CRM_APB1_TMR2);
-    modify(IOMUX_REMAP, IOMUX_TMR2_MUX_MASK | IOMUX_SWJTAG_MASK, IOMUX_TMR2_MUX_PB3 | IOMUX_SWJTAG_SWD_ONLY);
+    modify(
+        IOMUX_REMAP,
+        IOMUX_TMR2_MUX_MASK | IOMUX_SWJTAG_MASK,
+        IOMUX_TMR2_MUX_PB3 | IOMUX_SWJTAG_SWD_ONLY,
+    );
     wr(TMR2 + TMR_CTRL1, 0);
     wr(TMR2 + TMR_DIV, 0);
     wr(TMR2 + TMR_PR, p - 1);
@@ -174,7 +180,10 @@ fn start() {
     wr(c + CH_MADDR, PERIODS.as_ptr() as u32);
     wr(c + CH_DTCNT, STEPS as u32);
     // Low priority (CHPL 00): the playback's channel 3 goes first.
-    wr(c + CH_CTRL, DMA_DTD_M2P | DMA_MINCM | DMA_LM | DMA_PWIDTH_32 | DMA_MWIDTH_32);
+    wr(
+        c + CH_CTRL,
+        DMA_DTD_M2P | DMA_MINCM | DMA_LM | DMA_PWIDTH_32 | DMA_MWIDTH_32,
+    );
     modify(c + CH_CTRL, 0, DMA_EN);
     modify(TMR8 + TMR_IDEN, 0, IDEN_OVFDEN);
     DITHERING.store(true, Relaxed);
@@ -193,7 +202,10 @@ fn stop() {
 /// The keypad light's duty in thousandths (0 off).
 pub fn keypad(permille: u16) {
     KEYS.store(permille, Relaxed);
-    wr(TMR2 + TMR_C2DT, pwm::duty(keys_period(clock::tree()), permille));
+    wr(
+        TMR2 + TMR_C2DT,
+        pwm::duty(keys_period(clock::tree()), permille),
+    );
 }
 
 /// PWR-24.9: both PWMs from the new tree, at the same duties (interrupts are off). Before `init` (TMR8 unclocked)

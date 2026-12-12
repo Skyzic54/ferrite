@@ -43,7 +43,12 @@ pub fn cpuid() -> u32 {
 
 /// Option bytes as stored, plus the live protection flag.
 pub fn options() -> SysOpt {
-    SysOpt { fap: rd16(USD_FAP), ssb: rd16(USD_SSB), eopb0: rd16(USD_EOPB0), fap_active: rd(FLASH_USD) & FLASH_USD_FAP != 0 }
+    SysOpt {
+        fap: rd16(USD_FAP),
+        ssb: rd16(USD_SSB),
+        eopb0: rd16(USD_EOPB0),
+        fap_active: rd(FLASH_USD) & FLASH_USD_FAP != 0,
+    }
 }
 
 /// SYSRESETREQ: back through the bootloader.

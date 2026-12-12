@@ -10,7 +10,9 @@ struct W<'a> {
 
 impl W<'_> {
     fn put(&mut self, b: &[u8]) -> Option<()> {
-        self.out.get_mut(self.len..self.len + b.len())?.copy_from_slice(b);
+        self.out
+            .get_mut(self.len..self.len + b.len())?
+            .copy_from_slice(b);
         self.len += b.len();
         Some(())
     }
@@ -52,7 +54,12 @@ pub struct Report<'a> {
 
 fn timestamp(w: &mut W, t: Timestamp) -> Option<()> {
     match t {
-        Timestamp::DayHourMin { day, hour, min, utc } => {
+        Timestamp::DayHourMin {
+            day,
+            hour,
+            min,
+            utc,
+        } => {
             w.num(day as u32, 2)?;
             w.num(hour as u32, 2)?;
             w.num(min as u32, 2)?;
@@ -116,7 +123,8 @@ fn tail(w: &mut W, r: &Report) -> Option<()> {
     // A comment that starts like data (course/speed, PHG, a '/' or space delimiter) gets a space in front, which
     // receivers strip, so it is not read as data. An `/A=` altitude or a `!DAO!` inside a comment is still read
     // by receivers as such.
-    let mut probe = crate::parse::Position::new(0, 0, b'/', b'/', crate::parse::Format::Uncompressed);
+    let mut probe =
+        crate::parse::Position::new(0, 0, b'/', b'/', crate::parse::Format::Uncompressed);
     let delimiter = r.comment.first().is_some_and(|&c| c == b' ' || c == b'/');
     let extension = r.course_speed.is_none()
         && r.altitude.is_none()
@@ -202,7 +210,11 @@ pub fn compressed(r: &Report, out: &mut [u8]) -> Option<usize> {
 
 /// A message: `:ADDRESSEE:text{id` (addressee up to 9 characters, text up to 67, id up to 5).
 pub fn message(addressee: &[u8], text: &[u8], id: Option<&[u8]>, out: &mut [u8]) -> Option<usize> {
-    if addressee.is_empty() || addressee.len() > 9 || text.len() > 67 || id.is_some_and(|i| i.is_empty() || i.len() > 5) {
+    if addressee.is_empty()
+        || addressee.len() > 9
+        || text.len() > 67
+        || id.is_some_and(|i| i.is_empty() || i.len() > 5)
+    {
         return None;
     }
     if text.iter().any(|&c| matches!(c, b'|' | b'~' | b'{')) {
@@ -286,9 +298,19 @@ pub fn mic_e(r: &Report, status: u8, dest: &mut [u8; 6], out: &mut [u8]) -> Opti
     let amb = r.ambiguity.min(4);
     let (lat_deg, lat_hmin) = deg_hmin(r.lat, 89, amb);
     let (lon_deg, lon_hmin) = deg_hmin(r.lon, 179, amb);
-    let digits = [lat_deg / 10, lat_deg % 10, lat_hmin / 1000, lat_hmin / 100 % 10, lat_hmin / 10 % 10, lat_hmin % 10];
+    let digits = [
+        lat_deg / 10,
+        lat_deg % 10,
+        lat_hmin / 1000,
+        lat_hmin / 100 % 10,
+        lat_hmin / 10 % 10,
+        lat_hmin % 10,
+    ];
     // Each character: a digit (0-9 for a 0 bit, P-Y for a 1), or for a blanked digit L (0) or Z (1).
-    let flags = (status as u32) << 3 | ((r.lat >= 0) as u32) << 2 | (!(10..100).contains(&lon_deg) as u32) << 1 | (r.lon < 0) as u32;
+    let flags = (status as u32) << 3
+        | ((r.lat >= 0) as u32) << 2
+        | (!(10..100).contains(&lon_deg) as u32) << 1
+        | (r.lon < 0) as u32;
     for (i, d) in dest.iter_mut().enumerate() {
         let one = flags >> (5 - i) & 1 != 0;
         *d = match (i >= 6 - amb as usize, one) {
@@ -307,16 +329,35 @@ pub fn mic_e(r: &Report, status: u8, dest: &mut [u8; 6], out: &mut [u8]) -> Opti
     };
     let min = lon_hmin / 100;
     let lon_m = if min < 10 { min + 88 } else { min + 28 };
-    let (course, speed) = r.course_speed.map_or((0, 0), |(c, s)| (if c > 360 { (c as u32 - 1) % 360 + 1 } else { c as u32 }, (s as u32).min(799)));
+    let (course, speed) = r.course_speed.map_or((0, 0), |(c, s)| {
+        (
+            if c > 360 {
+                (c as u32 - 1) % 360 + 1
+            } else {
+                c as u32
+            },
+            (s as u32).min(799),
+        )
+    });
     w.put(&[b'`', lon_d as u8, lon_m as u8, (lon_hmin % 100 + 28) as u8])?;
-    w.put(&[(speed / 10 + 28) as u8, (speed % 10 * 10 + course / 100 + 28) as u8, (course % 100 + 28) as u8])?;
+    w.put(&[
+        (speed / 10 + 28) as u8,
+        (speed % 10 * 10 + course / 100 + 28) as u8,
+        (course % 100 + 28) as u8,
+    ])?;
     w.put(&[r.code, r.table])?;
     if let Some(ft) = r.altitude {
         let m = (ft as i64 * 3048 + if ft < 0 { -5000 } else { 5000 }) / 10_000;
         let v = (m + 10_000).clamp(0, 91 * 91 * 91 - 1) as u32;
-        w.put(&[(v / 8281) as u8 + 33, (v / 91 % 91) as u8 + 33, (v % 91) as u8 + 33, b'}'])?;
+        w.put(&[
+            (v / 8281) as u8 + 33,
+            (v / 91 % 91) as u8 + 33,
+            (v % 91) as u8 + 33,
+            b'}',
+        ])?;
     } else {
-        let alt = |s: &[u8]| s.get(3) == Some(&b'}') && s[..3].iter().all(|c| (33..=123).contains(c));
+        let alt =
+            |s: &[u8]| s.get(3) == Some(&b'}') && s[..3].iter().all(|c| (33..=123).contains(c));
         let c = r.comment;
         if alt(c) {
             w.put(b"  ")?;

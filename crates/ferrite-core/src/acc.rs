@@ -30,7 +30,12 @@ pub struct AccDet {
 
 impl AccDet {
     pub const fn new() -> Self {
-        AccDet { on: false, n: 0, boot: 0, first: false }
+        AccDet {
+            on: false,
+            n: 0,
+            boot: 0,
+            first: false,
+        }
     }
 
     /// One reading every [`POLL_MS`] from start-up (`low`: PC15 reads low). The first and the one [`BOOT_POLLS`]
@@ -91,7 +96,11 @@ mod tests {
         assert_eq!(d.poll(first), None);
         for _ in 1..BOOT_POLLS {
             assert!(d.changing());
-            assert_eq!(d.poll(!second), None, "between the two readings nothing counts");
+            assert_eq!(
+                d.poll(!second),
+                None,
+                "between the two readings nothing counts"
+            );
         }
         let r = d.poll(second);
         (d, r)
@@ -106,7 +115,10 @@ mod tests {
         for (a, b) in [(true, false), (false, true), (false, false)] {
             let (d, r) = booted(a, b);
             assert!(!d.on() && !d.changing());
-            assert_eq!(r, None, "nothing to tell: the Radio task starts with nothing connected");
+            assert_eq!(
+                r, None,
+                "nothing to tell: the Radio task starts with nothing connected"
+            );
         }
         assert_eq!(BOOT_POLLS as u32 * POLL_MS, 50);
     }

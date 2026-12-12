@@ -5,7 +5,9 @@
 
 use crate::color::{rgb565, to_rgb};
 use crate::math::{atan2, clamp_u8};
-use crate::mode::{Chan, Layout, Mode, Seg, BLACK_HZ, LEADER_HZ, SYNC_HZ, VIS_ONE_HZ, VIS_ZERO_HZ, WHITE_HZ, WIDTH};
+use crate::mode::{
+    Chan, Layout, Mode, Seg, BLACK_HZ, LEADER_HZ, SYNC_HZ, VIS_ONE_HZ, VIS_ZERO_HZ, WHITE_HZ, WIDTH,
+};
 use core::f32::consts::TAU;
 
 /// Where the decoded image goes.
@@ -37,11 +39,22 @@ impl Biquad {
     /// Low-pass (`high` false) or high-pass at `hz`, quality `q`; sine and cosine from the table.
     fn new(rate: u32, hz: u32, q: f32, high: bool) -> Biquad {
         let step = (((hz as u64) << 32) / rate as u64) as u32;
-        let (sn, cs) = (crate::math::sin_at(step) as f32 / 32767.0, crate::math::sin_at(step.wrapping_add(1 << 30)) as f32 / 32767.0);
+        let (sn, cs) = (
+            crate::math::sin_at(step) as f32 / 32767.0,
+            crate::math::sin_at(step.wrapping_add(1 << 30)) as f32 / 32767.0,
+        );
         let alpha = sn / (2.0 * q);
         let a0 = 1.0 + alpha;
-        let (b0, b1) = if high { ((1.0 + cs) / 2.0, -(1.0 + cs)) } else { ((1.0 - cs) / 2.0, 1.0 - cs) };
-        Biquad { b: [b0 / a0, b1 / a0, b0 / a0], a: [-2.0 * cs / a0, (1.0 - alpha) / a0], z: [0.0; 2] }
+        let (b0, b1) = if high {
+            ((1.0 + cs) / 2.0, -(1.0 + cs))
+        } else {
+            ((1.0 - cs) / 2.0, 1.0 - cs)
+        };
+        Biquad {
+            b: [b0 / a0, b1 / a0, b0 / a0],
+            a: [-2.0 * cs / a0, (1.0 - alpha) / a0],
+            z: [0.0; 2],
+        }
     }
 
     #[inline]
@@ -77,15 +90,33 @@ impl Demod {
     pub fn new(rate: u32) -> Demod {
         // the mixer's step from the sine table (0.3 Hz at most off): no series at run time
         let step = (LEADER_HZ as u64 * (1u64 << 32) / rate as u64) as u32;
-        let (c, s) = (crate::math::sin_at(step.wrapping_add(1 << 30)) as f32 / 32767.0, crate::math::sin_at(step) as f32 / 32767.0);
+        let (c, s) = (
+            crate::math::sin_at(step.wrapping_add(1 << 30)) as f32 / 32767.0,
+            crate::math::sin_at(step) as f32 / 32767.0,
+        );
         // two running sums: nulls at 3 and 4 kHz from the centre, where the mixer's image falls
         let l1 = ((rate + 1500) / 3000).clamp(2, BOX as u32) as usize;
         let l2 = ((rate + 2000) / 4000).clamp(2, BOX as u32) as usize;
-        Demod { rate: rate as f32, osc: (1.0, 0.0), rot: (c, s), n: 0, l1, l2, b1: [(0.0, 0.0); BOX], b2: [(0.0, 0.0); BOX], s1: (0.0, 0.0), s2: (0.0, 0.0), i1: 0, i2: 0, prev: (0.0, 0.0), band: [
-            Biquad::new(rate, 1000, 0.707, true),
-            Biquad::new(rate, 2500, 0.541, false),
-            Biquad::new(rate, 2500, 1.307, false),
-        ] }
+        Demod {
+            rate: rate as f32,
+            osc: (1.0, 0.0),
+            rot: (c, s),
+            n: 0,
+            l1,
+            l2,
+            b1: [(0.0, 0.0); BOX],
+            b2: [(0.0, 0.0); BOX],
+            s1: (0.0, 0.0),
+            s2: (0.0, 0.0),
+            i1: 0,
+            i2: 0,
+            prev: (0.0, 0.0),
+            band: [
+                Biquad::new(rate, 1000, 0.707, true),
+                Biquad::new(rate, 2500, 0.541, false),
+                Biquad::new(rate, 2500, 1.307, false),
+            ],
+        }
     }
 
     /// The filters' delay, samples.
@@ -101,7 +132,10 @@ impl Demod {
         }
         let z = (x * self.osc.0, -x * self.osc.1);
         let (c, s) = self.osc;
-        self.osc = (c * self.rot.0 - s * self.rot.1, c * self.rot.1 + s * self.rot.0);
+        self.osc = (
+            c * self.rot.0 - s * self.rot.1,
+            c * self.rot.1 + s * self.rot.0,
+        );
         self.n += 1;
         if self.n.is_multiple_of(1024) {
             // keep the oscillator on the unit circle
@@ -215,7 +249,11 @@ impl Fit {
 
     /// The deviation per frame (slope) and at frame 0; with one point (or all at one frame) the mean, flat.
     fn line(&self) -> (f32, f32) {
-        let b = if self.sxx > 0.0 { self.sxy / self.sxx } else { 0.0 };
+        let b = if self.sxx > 0.0 {
+            self.sxy / self.sxx
+        } else {
+            0.0
+        };
         (b, self.my - b * self.mx)
     }
 }
@@ -298,7 +336,10 @@ impl Decoder {
             low_run: 0,
             vis_at: None,
             img: None,
-            acc: Acc { sum: [[0; WIDTH]; 4], n: [[0; WIDTH]; 4] },
+            acc: Acc {
+                sum: [[0; WIDTH]; 4],
+                n: [[0; WIDTH]; 4],
+            },
             keep_y: [0; WIDTH],
             keep_ry: [0; WIDTH],
             last: None,
@@ -362,11 +403,16 @@ impl Decoder {
         // a start bit: 20 ms of 1200 Hz (the break is only 10) after mostly leader
         if self.low_run == 20 && self.vis_at.is_none() && b >= 140 {
             let s = b - 19;
-            let lead = (s - 120..s - 20).filter(|&k| near(at(k), LEADER_HZ, 150.0)).count();
+            let lead = (s - 120..s - 20)
+                .filter(|&k| near(at(k), LEADER_HZ, 150.0))
+                .count();
             // SSTV-2.5: a mode picked by hand with no sync confirmed yet isn't busy: the sender's header places the
             // picture (its start bit, 30 ms of 1200 Hz, otherwise reads as a line's sync and every line after is
             // misplaced: Bob LB5JJ, Dec 8, 2026)
-            let busy = self.img.as_ref().is_some_and(|i| i.missed < 3 && !(i.forced && i.fit.n < 2.0));
+            let busy = self
+                .img
+                .as_ref()
+                .is_some_and(|i| i.missed < 3 && !(i.forced && i.fit.n < 2.0));
             if lead >= 70 && !busy {
                 self.vis_at = Some(s);
             }
@@ -399,7 +445,28 @@ impl Decoder {
         let per_us = self.rate as f32 / 1e6;
         let start = image_start + (mode.lead_us() as f32 * per_us) as u32;
         let period = mode.frame_us() as f32 * per_us;
-        let mut img = Img { mode, frame: 0, start, frac: 0.0, period, per_us, seg: 0, seg_start: 0.0, seg_end: 0.0, win: (0.0, 0.0), sync_n: 0, sync_sum: 0.0, t0: start, fit: Fit::default(), missed: 0, hunt: None, sep: (0.0, 0), sep_bad: 0, lost: None, forced: false };
+        let mut img = Img {
+            mode,
+            frame: 0,
+            start,
+            frac: 0.0,
+            period,
+            per_us,
+            seg: 0,
+            seg_start: 0.0,
+            seg_end: 0.0,
+            win: (0.0, 0.0),
+            sync_n: 0,
+            sync_sum: 0.0,
+            t0: start,
+            fit: Fit::default(),
+            missed: 0,
+            hunt: None,
+            sep: (0.0, 0),
+            sep_bad: 0,
+            lost: None,
+            forced: false,
+        };
         Self::layout(&mut img);
         self.acc.clear();
         self.img = Some(img);
@@ -414,7 +481,10 @@ impl Decoder {
         i.seg_end = segs[0].us() as f32 * i.per_us;
         let (at, len) = i.mode.sync();
         let w = (len as f32 / 2.0).min(5000.0);
-        i.win = ((at as f32 - w) * i.per_us, (at as f32 + len as f32 + w) * i.per_us);
+        i.win = (
+            (at as f32 - w) * i.per_us,
+            (at as f32 + len as f32 + w) * i.per_us,
+        );
         i.sync_n = 0;
         i.sync_sum = 0.0;
         i.sep = (0.0, 0);
@@ -446,7 +516,11 @@ impl Decoder {
                 if let Some((frame, due)) = i.lost.take() {
                     // frames since the one due: this sync's frame, then the next one is decoded
                     let since = (this - due as f32) / i.period;
-                    let k = if since > -0.5 { (since + 0.5) as u16 } else { 0 };
+                    let k = if since > -0.5 {
+                        (since + 0.5) as u16
+                    } else {
+                        0
+                    };
                     i.frame = frame.saturating_add(k).saturating_add(1);
                     if i.frame >= i.mode.frames {
                         self.last = Some((i.mode, i.mode.lines_of(i.mode.frames - 1).end, false));
@@ -461,7 +535,12 @@ impl Decoder {
                     i.fit = Fit::default();
                     i.missed = 0;
                 }
-                (i.start, i.frac, i.t0, i.hunt) = (start as u32, start - (start as u32) as f32, start as u32, None);
+                (i.start, i.frac, i.t0, i.hunt) = (
+                    start as u32,
+                    start - (start as u32) as f32,
+                    start as u32,
+                    None,
+                );
                 Self::layout(i);
                 self.acc.clear();
             } else {
@@ -491,7 +570,9 @@ impl Decoder {
         }
         if let Seg::Scan(ch, _) = segs[i.seg] {
             let x = ((rel - i.seg_start) / (i.seg_end - i.seg_start) * WIDTH as f32) as usize;
-            let next = segs.get(i.seg + 1).or_else(|| i.mode.frame(i.frame.wrapping_add(1)).first());
+            let next = segs
+                .get(i.seg + 1)
+                .or_else(|| i.mode.frame(i.frame.wrapping_add(1)).first());
             let into_tone = matches!(next, Some(Seg::Tone(..)));
             let guarded = into_tone && rel >= i.seg_end - SYNC_GUARD_US * i.per_us;
             if x < WIDTH && !guarded {
@@ -502,7 +583,11 @@ impl Decoder {
         }
         // a mode picked by hand, before it is locked, takes only a true sync (noise reads low); after that, anything
         // below black, which keeps a noisy sync
-        let sync = if i.forced && i.fit.n < 2.0 { is_sync(f) } else { f < (SYNC_HZ + BLACK_HZ) as f32 / 2.0 };
+        let sync = if i.forced && i.fit.n < 2.0 {
+            is_sync(f)
+        } else {
+            f < (SYNC_HZ + BLACK_HZ) as f32 / 2.0
+        };
         if rel >= i.win.0 && rel < i.win.1 && sync {
             i.sync_n += 1;
             i.sync_sum += rel;
@@ -567,7 +652,8 @@ impl Decoder {
             self.img = Some(i);
             return;
         }
-        if next >= i.mode.frames || i.missed >= 12 { // SSTV-2.4: 12 frames in a row without a sync
+        if next >= i.mode.frames || i.missed >= 12 {
+            // SSTV-2.4: 12 frames in a row without a sync
             self.last = Some((i.mode, i.mode.lines_of(i.frame).end, next >= i.mode.frames));
             sink.end(next >= i.mode.frames);
             return;
@@ -654,5 +740,9 @@ impl Decoder {
 /// floor for f32 without libm.
 fn libm_floor(x: f32) -> f32 {
     let t = x as i32 as f32;
-    if t > x { t - 1.0 } else { t }
+    if t > x {
+        t - 1.0
+    } else {
+        t
+    }
 }

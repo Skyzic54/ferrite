@@ -27,7 +27,9 @@
 //!   the UART interrupt (fast) fills the ring, and NMEA at 9600 bd is under 1 KB/s.
 
 use crate::board::GPS_PWR_N;
-use crate::chan::{GPS_CFG, GPS_DEMAND, GPS_PHASE, POSITION, RF_BUSY_KEYED, RF_BUSY_RX, RF_STATE, SKY};
+use crate::chan::{
+    GPS_CFG, GPS_DEMAND, GPS_PHASE, POSITION, RF_BUSY_KEYED, RF_BUSY_RX, RF_STATE, SKY,
+};
 use crate::hal::gpio::{pin, Mode, GPIOB};
 use crate::hal::uart;
 use crate::report::UART_GPS;
@@ -37,7 +39,10 @@ use ferrite_app::gpsdata::GpsCfg;
 use ferrite_core::gps::Nmea;
 #[cfg(feature = "bench")]
 use ferrite_core::gpspower::GpsBench;
-use ferrite_core::gpspower::{casic, set_off, shown, GpsDemand, GpsManager, GpsOut, GpsPhase, NmeaSet, Stray, CASIC_MAX, CAS_NMEA, CAS_STANDBY, POKE};
+use ferrite_core::gpspower::{
+    casic, set_off, shown, GpsDemand, GpsManager, GpsOut, GpsPhase, NmeaSet, Stray, CASIC_MAX,
+    CAS_NMEA, CAS_STANDBY, POKE,
+};
 #[cfg(feature = "bench")]
 use ferrite_core::msg::{DebugAns, GGA_MAX, GPS_REPLY_MS};
 use ferrite_core::msg::{GpsFix, GpsSky};
@@ -75,7 +80,12 @@ fn send(b: &[u8]) {
     let mut t = [0u8; 56];
     let n = shown(b, &mut t);
     crate::bringup::linef(|l| {
-        let _ = ufmt::uwrite!(l, "gps: > {} ({} bytes)", core::str::from_utf8(&t[..n]).unwrap_or("?"), b.len());
+        let _ = ufmt::uwrite!(
+            l,
+            "gps: > {} ({} bytes)",
+            core::str::from_utf8(&t[..n]).unwrap_or("?"),
+            b.len()
+        );
     });
 }
 
@@ -92,7 +102,14 @@ fn send_casic(id: u8, arg: u16) {
 /// [`GPS_REPLY_MS`] is its answer (`Query` keeps the wait).
 #[cfg(feature = "bench")]
 #[inline(never)] // in .slow_text (memory.x)
-fn term_send(bench: &mut GpsBench, set: &mut NmeaSet, (id, arg, quiet): (u8, u16, bool), powered: bool, keyed: bool, now: u32) -> Option<Query> {
+fn term_send(
+    bench: &mut GpsBench,
+    set: &mut NmeaSet,
+    (id, arg, quiet): (u8, u16, bool),
+    powered: bool,
+    keyed: bool,
+    now: u32,
+) -> Option<Query> {
     let refuse = |why| {
         crate::bringup::linef(|l| {
             let _ = ufmt::uwrite!(l, "gps: bench: refused: {}", why);
@@ -112,12 +129,20 @@ fn term_send(bench: &mut GpsBench, set: &mut NmeaSet, (id, arg, quiet): (u8, u16
         Ok((id, arg)) => {
             if quiet {
                 crate::bringup::linef(|l| {
-                    let _ = ufmt::uwrite!(l, "gps: bench: quiet standby {} s (NMEA off, CAS12 in 100 ms)", arg);
+                    let _ = ufmt::uwrite!(
+                        l,
+                        "gps: bench: quiet standby {} s (NMEA off, CAS12 in 100 ms)",
+                        arg
+                    );
                 });
             }
             send_casic(id, arg);
             set.bench_sent(id, arg, now);
-            Some(Query { at: now, data: [0; GGA_MAX], n: 0 })
+            Some(Query {
+                at: now,
+                data: [0; GGA_MAX],
+                n: 0,
+            })
         }
     }
 }
@@ -135,7 +160,14 @@ struct Query {
 /// True as the module comes out of standby (its own wake or the byte): the parser has started afresh, so the fix
 /// from before the sleep isn't taken for this wake's.
 #[inline(never)] // in .slow_text (memory.x): once a look of the GPS task, never from an interrupt
-fn manage(mgr: &mut GpsManager, nmea: &mut Nmea, phase: &mut GpsPhase, now: u32, d: &GpsDemand, keyed: bool) -> (GpsOut, bool) {
+fn manage(
+    mgr: &mut GpsManager,
+    nmea: &mut Nmea,
+    phase: &mut GpsPhase,
+    now: u32,
+    d: &GpsDemand,
+    keyed: bool,
+) -> (GpsOut, bool) {
     let out = mgr.step(now, d, keyed);
     let was = core::mem::replace(phase, mgr.phase(now));
     let woke = matches!(was, GpsPhase::Standby(_)) && !matches!(*phase, GpsPhase::Standby(_));
@@ -176,8 +208,8 @@ fn keep_gga(nmea: &Nmea, now: u32) {
 #[embassy_executor::task]
 pub async fn task() {
     GPS_PWR_N.write(true); // off until the first look below decides
-    // PWR-23: USART3 runs only while the module is powered; off, its pins float, so PB10 idling high doesn't
-    // feed the unpowered module through its RX pin.
+                           // PWR-23: USART3 runs only while the module is powered; off, its pins float, so PB10 idling high doesn't
+                           // feed the unpowered module through its RX pin.
     uart::deinit(UART_GPS);
     let mut nmea = Nmea::new();
     let (tx, sky) = (POSITION.sender(), SKY.sender());
@@ -198,7 +230,10 @@ pub async fn task() {
     // The cable log (TERM-28): sentences and bytes from the module per 5 s while powered, and the fix.
     let (mut sentences, mut bytes, mut log_at) = (0u32, 0u32, 0u32);
     loop {
-        crate::restart::mark_task(ferrite_core::hangmark::task::GPS, ferrite_core::hangmark::WORK); // SAFE-8.4
+        crate::restart::mark_task(
+            ferrite_core::hangmark::task::GPS,
+            ferrite_core::hangmark::WORK,
+        ); // SAFE-8.4
         if let Some(c) = GPS_CFG.try_take() {
             cfg = c;
         }
@@ -215,9 +250,25 @@ pub async fn task() {
         #[cfg(not(feature = "bench"))]
         let held = false;
         let (m, woke) = if held {
-            (GpsOut { power: true, ..GpsOut::default() }, false)
+            (
+                GpsOut {
+                    power: true,
+                    ..GpsOut::default()
+                },
+                false,
+            )
         } else {
-            manage(&mut mgr, &mut nmea, &mut phase, now, &GpsDemand { on: cfg.on, ..demand }, keyed)
+            manage(
+                &mut mgr,
+                &mut nmea,
+                &mut phase,
+                now,
+                &GpsDemand {
+                    on: cfg.on,
+                    ..demand
+                },
+                keyed,
+            )
         };
         if woke {
             last_state = (false, 0);
@@ -237,7 +288,9 @@ pub async fn task() {
         match out.pb10_low {
             Some(true) => GPS_TX.output(false, Mode::OutPp),
             // Back to the UART, or floating while the module is off (PWR-23).
-            Some(false) if power.powered && out.power != Some(false) => GPS_TX.output(true, Mode::AfPp),
+            Some(false) if power.powered && out.power != Some(false) => {
+                GPS_TX.output(true, Mode::AfPp)
+            }
             Some(false) => GPS_TX.config(Mode::Analog),
             None => {}
         }
@@ -257,7 +310,11 @@ pub async fn task() {
             }
             GPS_PWR_N.write(!want);
             mgr.powered(now, want);
-            crate::bringup::line(if want { b"gps: power on" } else { b"gps: power off" });
+            crate::bringup::line(if want {
+                b"gps: power on"
+            } else {
+                b"gps: power off"
+            });
             (sentences, bytes, log_at) = (0, 0, now);
             if !want {
                 #[cfg(feature = "bench")]
@@ -269,11 +326,19 @@ pub async fn task() {
                 }
                 nmea.reset();
                 // GPS on but powered off for a while (GPS-4, the power cycle): the last fix stays, with its age.
-                tx.send(GpsFix { on: cfg.on, at_ms: now, ..GpsFix::default() });
+                tx.send(GpsFix {
+                    on: cfg.on,
+                    at_ms: now,
+                    ..GpsFix::default()
+                });
                 sky.send(GpsSky::default());
                 last_state = (false, 0);
             } else {
-                tx.send(GpsFix { on: true, at_ms: now, ..GpsFix::default() });
+                tx.send(GpsFix {
+                    on: true,
+                    at_ms: now,
+                    ..GpsFix::default()
+                });
             }
         }
         #[cfg(feature = "bench")]
@@ -314,8 +379,12 @@ pub async fn task() {
                 }
                 if done && !held && set_off(nmea.last()) {
                     match set.stray(now) {
-                        Stray::Again => crate::bringup::line(b"gps: NMEA set not taken (GLL/VTG/ZDA still coming): again"),
-                        Stray::GaveUp => crate::bringup::line(b"gps: NMEA set not taken 3 times: left until the next wake"),
+                        Stray::Again => crate::bringup::line(
+                            b"gps: NMEA set not taken (GLL/VTG/ZDA still coming): again",
+                        ),
+                        Stray::GaveUp => crate::bringup::line(
+                            b"gps: NMEA set not taken 3 times: left until the next wake",
+                        ),
                         Stray::None => {}
                     }
                 }
@@ -336,14 +405,25 @@ pub async fn task() {
         }
         #[cfg(feature = "bench")]
         if let Some(q) = query.take_if(|q| q.n > 0 || now.wrapping_sub(q.at) >= GPS_REPLY_MS) {
-            crate::chan::GPS_ANS.signal(DebugAns::GpsSent { data: q.data, n: q.n });
+            crate::chan::GPS_ANS.signal(DebugAns::GpsSent {
+                data: q.data,
+                n: q.n,
+            });
             crate::chan::TERM_WAKE.signal(());
         }
         // The 5 s counts go on through a standby too (GPS-26): 0 sentences there is the module asleep.
         if powered && now.wrapping_sub(log_at) >= 5_000 {
             let f = nmea.fix(now);
             crate::bringup::linef(|b| {
-                let _ = ufmt::uwrite!(b, "gps: {} sentences, {} bytes in 5 s; fix {}D, {} used, {} in view", sentences, bytes, f.fix, f.used, f.view);
+                let _ = ufmt::uwrite!(
+                    b,
+                    "gps: {} sentences, {} bytes in 5 s; fix {}D, {} used, {} in view",
+                    sentences,
+                    bytes,
+                    f.fix,
+                    f.used,
+                    f.view
+                );
             });
             (sentences, bytes, log_at) = (0, 0, now);
         }
@@ -387,16 +467,34 @@ pub async fn task() {
         }
         // PWR-23: every 50 ms while the module is on or wanted, every 500 ms while GPS is off (a key-up's PB10 goes
         // low at once through `pb10_low_now`; the release waits for the next look).
-        crate::restart::mark_task(ferrite_core::hangmark::task::GPS, ferrite_core::hangmark::WAIT);
-        Timer::after_millis(if power.powered || cfg.on { POLL_MS } else { OFF_POLL_MS }).await;
+        crate::restart::mark_task(
+            ferrite_core::hangmark::task::GPS,
+            ferrite_core::hangmark::WAIT,
+        );
+        Timer::after_millis(if power.powered || cfg.on {
+            POLL_MS
+        } else {
+            OFF_POLL_MS
+        })
+        .await;
     }
 }
 
 /// The GPS seen from the UI task: the watches read into the store's GPS data, the status bar's GPS and clock
 /// (GPS-6, GPS-7, GPS-8), the settings sent to the GPS task, and the arrival alarm (GPS-12).
 pub struct GpsUi {
-    pos: embassy_sync::watch::Receiver<'static, embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex, GpsFix, 3>,
-    sky: embassy_sync::watch::Receiver<'static, embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex, GpsSky, 1>,
+    pos: embassy_sync::watch::Receiver<
+        'static,
+        embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex,
+        GpsFix,
+        3,
+    >,
+    sky: embassy_sync::watch::Receiver<
+        'static,
+        embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex,
+        GpsSky,
+        1,
+    >,
     cfg: Option<GpsCfg>,
     /// UTC seconds and the milliseconds they were true at: the clock runs on from the last GPS time even with
     /// the module off (no RTC on this board, GPS-23).
@@ -422,7 +520,12 @@ impl GpsUi {
     }
 
     /// Once a turn of the UI loop.
-    pub fn step(&mut self, app: &mut ferrite_app::App, store: &crate::store::Store, dev: &mut ferrite_core::msg::Device) {
+    pub fn step(
+        &mut self,
+        app: &mut ferrite_app::App,
+        store: &crate::store::Store,
+        dev: &mut ferrite_core::msg::Device,
+    ) {
         use ferrite_app::chan::ChannelStore;
         use ferrite_app::data::Data;
         let now = now_ms();
@@ -438,7 +541,9 @@ impl GpsUi {
         g.set_fixed(set.fixed_on.then_some(set.fixed));
         // GPS-1.5: Auto powers the module while something needs a position (and a minute after); the arrival
         // alarm armed is one of those needs, as it keeps the module running (GPS-28).
-        let alarm = self.arrival.armed(ferrite_app::gpsdata::arrival_radius_m(app.settings()));
+        let alarm = self
+            .arrival
+            .armed(ferrite_app::gpsdata::arrival_radius_m(app.settings()));
         ferrite_app::gpsdata::auto_step(app, store.data(), alarm, now);
         let cfg = app.gps_cfg(); // 0 6 1 (Off, Auto, On), off in Low Power Mode (PWR-24)
         if self.cfg != Some(cfg) {
@@ -453,7 +558,13 @@ impl GpsUi {
             (Some(a), Some(b)) => a.abs_diff(b) > 2000,
             (a, b) => a.is_some() != b.is_some(),
         };
-        if self.demand.is_none_or(|o| GpsDemand { beacon_at: d.beacon_at, ..o } != d || moved(o.beacon_at, d.beacon_at)) {
+        if self.demand.is_none_or(|o| {
+            GpsDemand {
+                beacon_at: d.beacon_at,
+                ..o
+            } != d
+                || moved(o.beacon_at, d.beacon_at)
+        }) {
             GPS_DEMAND.signal(d);
             self.demand = Some(d);
         }
@@ -470,7 +581,9 @@ impl GpsUi {
                 self.clock = Some((u, now));
             }
         }
-        let utc = self.clock.map(|(u, at)| u.wrapping_add(now.wrapping_sub(at) / 1000));
+        let utc = self
+            .clock
+            .map(|(u, at)| u.wrapping_add(now.wrapping_sub(at) / 1000));
         // SAT-5: satellite mode's clock (GPS time, else by hand: "time ±1 min") and observer (the fix, else the
         // fixed position).
         let by_gps = set.clock_gps && g.utc_now().is_some();
@@ -486,7 +599,9 @@ impl GpsUi {
                     store.set_time(u);
                     if self.store_time == 0 {
                         // APRS-4: the restored stations' rows stamped in UTC have real ages now (INBOX-6.1).
-                        store.heard_rows(ferrite_app::aprs::HEARD_MAX as usize, &mut |s, seq| store.extra.aprs.restore(&s, seq, now / 1000));
+                        store.heard_rows(ferrite_app::aprs::HEARD_MAX as usize, &mut |s, seq| {
+                            store.extra.aprs.restore(&s, seq, now / 1000)
+                        });
                     }
                     self.store_time = u;
                 }
@@ -502,7 +617,14 @@ impl GpsUi {
         }
         let radius = ferrite_app::gpsdata::arrival_radius_m(set);
         // Only a fresh fix moves the alarm (GPS-2): the last one, kept while the module sleeps, already counted.
-        if let Some(here) = g.fix().filter(|f| f.age_s != ferrite_app::gpsdata::FIXED_AGE && (f.age_s as u32) * 1000 < ferrite_app::gpsdata::STALE_MS).map(|f| f.pos) {
+        if let Some(here) = g
+            .fix()
+            .filter(|f| {
+                f.age_s != ferrite_app::gpsdata::FIXED_AGE
+                    && (f.age_s as u32) * 1000 < ferrite_app::gpsdata::STALE_MS
+            })
+            .map(|f| f.pos)
+        {
             if let Some((i, m)) = self.arrival.check(here, radius) {
                 if let Some(w) = store.data().waypoint(i) {
                     arrived(app, store, &w, m);
@@ -513,14 +635,32 @@ impl GpsUi {
 }
 
 /// GPS-12: a toast with the waypoint and the distance, an event in the log, and the tone when 0 7 5 4 is on.
-fn arrived(app: &mut ferrite_app::App, store: &crate::store::Store, w: &ferrite_app::data::Waypoint, m: u32) {
+fn arrived(
+    app: &mut ferrite_app::App,
+    store: &crate::store::Store,
+    w: &ferrite_app::data::Waypoint,
+    m: u32,
+) {
     use ferrite_app::data::{Event, Src};
     let mut text = ferrite_ui::text::Buf::<64>::new();
     let _ = ufmt::uwrite!(text, "Arrived, {} m", m);
     app.notify(w.name.as_bytes(), text.as_bytes(), false);
     let mut name = ferrite_ui::text::Buf::<20>::new();
     name.set(w.name.as_bytes());
-    let e = Event { part: 0, src: Src::Gps, ago_s: 0, freq: 0, slot: 0, unread: true, id: 0, x: 0, y: 0, pos: Some(w.pos), name, text };
+    let e = Event {
+        part: 0,
+        src: Src::Gps,
+        ago_s: 0,
+        freq: 0,
+        slot: 0,
+        unread: true,
+        id: 0,
+        x: 0,
+        y: 0,
+        pos: Some(w.pos),
+        name,
+        text,
+    };
     store.log(&e);
     if app.settings().arrival_tone {
         let _ = crate::chan::RADIO.try_send(ferrite_core::msg::RadioCmd::Beep { hz: 880, ms: 400 });

@@ -51,17 +51,72 @@ impl Mode {
 /// The eleven codes of the specification's Table 1, in tag order. A `static`, not a `const`: read per bit while
 /// hunting, and a named table stays with the hot code on firmware that places unnamed constants in slower flash.
 pub static MODES: [Mode; 11] = [
-    Mode { id: 0x01, tag: 0xB74D_B7DF_8A53_2F3E, n: 255, k: 239 },
-    Mode { id: 0x02, tag: 0x26FF_60A6_00CC_8FDE, n: 144, k: 128 },
-    Mode { id: 0x03, tag: 0xC7DC_0508_F3D9_B09E, n: 80, k: 64 },
-    Mode { id: 0x04, tag: 0x8F05_6EB4_3696_60EE, n: 48, k: 32 },
-    Mode { id: 0x05, tag: 0x6E26_0B1A_C583_5FAE, n: 255, k: 223 },
-    Mode { id: 0x06, tag: 0xFF94_DC63_4F1C_FF4E, n: 160, k: 128 },
-    Mode { id: 0x07, tag: 0x1EB7_B9CD_BC09_C00E, n: 96, k: 64 },
-    Mode { id: 0x08, tag: 0xDBF8_69BD_2DBB_1776, n: 64, k: 32 },
-    Mode { id: 0x09, tag: 0x3ADB_0C13_DEAE_2836, n: 255, k: 191 },
-    Mode { id: 0x0A, tag: 0xAB69_DB6A_5431_88D6, n: 192, k: 128 },
-    Mode { id: 0x0B, tag: 0x4A4A_BEC4_A724_B796, n: 128, k: 64 },
+    Mode {
+        id: 0x01,
+        tag: 0xB74D_B7DF_8A53_2F3E,
+        n: 255,
+        k: 239,
+    },
+    Mode {
+        id: 0x02,
+        tag: 0x26FF_60A6_00CC_8FDE,
+        n: 144,
+        k: 128,
+    },
+    Mode {
+        id: 0x03,
+        tag: 0xC7DC_0508_F3D9_B09E,
+        n: 80,
+        k: 64,
+    },
+    Mode {
+        id: 0x04,
+        tag: 0x8F05_6EB4_3696_60EE,
+        n: 48,
+        k: 32,
+    },
+    Mode {
+        id: 0x05,
+        tag: 0x6E26_0B1A_C583_5FAE,
+        n: 255,
+        k: 223,
+    },
+    Mode {
+        id: 0x06,
+        tag: 0xFF94_DC63_4F1C_FF4E,
+        n: 160,
+        k: 128,
+    },
+    Mode {
+        id: 0x07,
+        tag: 0x1EB7_B9CD_BC09_C00E,
+        n: 96,
+        k: 64,
+    },
+    Mode {
+        id: 0x08,
+        tag: 0xDBF8_69BD_2DBB_1776,
+        n: 64,
+        k: 32,
+    },
+    Mode {
+        id: 0x09,
+        tag: 0x3ADB_0C13_DEAE_2836,
+        n: 255,
+        k: 191,
+    },
+    Mode {
+        id: 0x0A,
+        tag: 0xAB69_DB6A_5431_88D6,
+        n: 192,
+        k: 128,
+    },
+    Mode {
+        id: 0x0B,
+        tag: 0x4A4A_BEC4_A724_B796,
+        n: 128,
+        k: 64,
+    },
 ];
 
 /// Longest block (bytes): what a [`Receiver`] or [`Encoder`] holds.
@@ -89,7 +144,10 @@ mod tests {
             })
         }
         let gold = |seed1: u8, seed2: u8| {
-            lfsr(seed1, &[6, 5]).zip(lfsr(seed2, &[6, 5, 3, 2])).enumerate().fold(0u64, |v, (i, (a, b))| v | ((a ^ b) << (i + 1)))
+            lfsr(seed1, &[6, 5])
+                .zip(lfsr(seed2, &[6, 5, 3, 2]))
+                .enumerate()
+                .fold(0u64, |v, (i, (a, b))| v | ((a ^ b) << (i + 1)))
         };
         for m in &MODES {
             assert_eq!(gold(0x3F, m.id), m.tag, "tag {:#x}", m.id);

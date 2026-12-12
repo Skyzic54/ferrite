@@ -27,7 +27,14 @@ fn sweep(t: &mut T, at: usize, peak: u8, sweeps: u8, open: bool) {
     bars[..n].fill(40);
     bars[at] = peak;
     let c = t.app.radio.centre;
-    t.live.mode = ModeLive::Scope { centre: c, bars, n: n as u8, sweeps, listen: 0, open };
+    t.live.mode = ModeLive::Scope {
+        centre: c,
+        bars,
+        n: n as u8,
+        sweeps,
+        listen: 0,
+        open,
+    };
     t.wait(100);
 }
 
@@ -69,7 +76,12 @@ fn recentre_while_listening() {
     let cur = sc(&t);
     let s = scope::recentre(&mut t.app, cur, ferrite_core::freq::mhz(146));
     assert!(matches!(s, Screen::Scope(x) if x.listen == 0));
-    assert!(t.cmds().iter().any(|c| matches!(c, RadioCmd::ScopeListen { freq: 0, .. })), "listening off");
+    assert!(
+        t.cmds()
+            .iter()
+            .any(|c| matches!(c, RadioCmd::ScopeListen { freq: 0, .. })),
+        "listening off"
+    );
 }
 
 /// SCOPE-10: the trigger set to listen: three sweeps over the line listen to the peak (BACK stops, in the
@@ -86,7 +98,10 @@ fn trigger_listens() {
     t.reads("hints \"PTT\" \"Talk\" \"BACK\" \"Stop\" \"OK\" \"Go\"");
     t.shows("60 bars \u{b7} 25k \u{b7} 10.0 ms \u{b7} Mon"); // the trigger named in the info line, all of it shown
     t.hides("Monitor");
-    assert!(t.px(50, 162, ferrite_ui::gfx::RED) > 0, "the trigger line and the bar over it red");
+    assert!(
+        t.px(50, 162, ferrite_ui::gfx::RED) > 0,
+        "the trigger line and the bar over it red"
+    );
     sweep(&mut t, 7, 120, 4, true);
     assert!(sc(&t).heard);
     sweep(&mut t, 7, 120, 5, false);
@@ -115,7 +130,11 @@ fn waterfall_rows() {
     let band = |t: &T, c: u16| t.px(144, 222, c);
     sweep(&mut t, 3, 200, 1, false);
     let bw = 240 / scope::bars_n(&t.app);
-    assert_eq!(band(&t, scope::heat(200)), bw * 3, "one row's peak: one bar wide, 3 px high");
+    assert_eq!(
+        band(&t, scope::heat(200)),
+        bw * 3,
+        "one row's peak: one bar wide, 3 px high"
+    );
     assert!(band(&t, scope::heat(40)) > 0, "the noise's colour");
     // Row k of the band holds sweep k (mod 26); the one after the newest is background.
     let row_has = |t: &T, k: i32, c: u16| t.px(144 + 3 * k, 147 + 3 * k, c);
@@ -123,11 +142,27 @@ fn waterfall_rows() {
     for k in 2..=27u8 {
         sweep(&mut t, k as usize, 200, k, false);
     }
-    assert_eq!(row_has(&t, 1, scope::heat(200)), bw * 3, "sweep 27 wrapped to row 1");
-    assert_eq!(row_has(&t, 2, ferrite_ui::gfx::BG), 240 * 3, "the next row's place dark");
-    assert_eq!(row_has(&t, 25, scope::heat(200)), bw * 3, "sweep 25 still in the last row");
-    let colours: std::collections::BTreeSet<u16> = (0..=255u8).step_by(8).map(scope::heat).collect();
-    assert!(colours.len() >= 5, "dark blue through teal and green to amber: {colours:?}");
+    assert_eq!(
+        row_has(&t, 1, scope::heat(200)),
+        bw * 3,
+        "sweep 27 wrapped to row 1"
+    );
+    assert_eq!(
+        row_has(&t, 2, ferrite_ui::gfx::BG),
+        240 * 3,
+        "the next row's place dark"
+    );
+    assert_eq!(
+        row_has(&t, 25, scope::heat(200)),
+        bw * 3,
+        "sweep 25 still in the last row"
+    );
+    let colours: std::collections::BTreeSet<u16> =
+        (0..=255u8).step_by(8).map(scope::heat).collect();
+    assert!(
+        colours.len() >= 5,
+        "dark blue through teal and green to amber: {colours:?}"
+    );
 }
 
 /// SCOPE-6.1: the waterfall on draws the graph 72 px high (base at y 122, labels under it); off, the graph is
@@ -142,7 +177,10 @@ fn waterfall_layout() {
     // the marker's bar at the centre, as strong as the graph goes
     let mid = scope::bars_n(&t.app) / 2;
     sweep(&mut t, mid, 255, 1, false);
-    assert!(base_line(&t, 122) && !base_line(&t, 162), "on: the base at 122");
+    assert!(
+        base_line(&t, 122) && !base_line(&t, 162),
+        "on: the base at 122"
+    );
     assert_eq!(tallest(&t), Some(122 - 72), "on: a full bar is 72 px");
     assert!(t.px(144, 222, scope::heat(40)) > 0, "on: a row in the band");
     for (wf, sweeps) in [(false, 2u8), (true, 3)] {
@@ -150,13 +188,31 @@ fn waterfall_layout() {
         sweep(&mut t, mid, 255, sweeps, false);
         let base = scope::graph_base(wf);
         let other = scope::graph_base(!wf);
-        assert!(base_line(&t, base) && !base_line(&t, other), "{wf}: its base line, not the other's");
-        assert_eq!(tallest(&t), Some(50), "{wf}: a full bar reaches the graph's top");
+        assert!(
+            base_line(&t, base) && !base_line(&t, other),
+            "{wf}: its base line, not the other's"
+        );
+        assert_eq!(
+            tallest(&t),
+            Some(50),
+            "{wf}: a full bar reaches the graph's top"
+        );
         if wf {
-            assert!(t.px(144, 222, scope::heat(255)) > 0, "on again: the row at once");
-            assert_eq!(t.px(162, 163, LINE), 0, "no line left from the taller graph");
+            assert!(
+                t.px(144, 222, scope::heat(255)) > 0,
+                "on again: the row at once"
+            );
+            assert_eq!(
+                t.px(162, 163, LINE),
+                0,
+                "no line left from the taller graph"
+            );
         } else {
-            assert_eq!(t.px(182, 224, BG), 240 * 42, "off: nothing under the labels");
+            assert_eq!(
+                t.px(182, 224, BG),
+                240 * 42,
+                "off: nothing under the labels"
+            );
         }
     }
 }
@@ -175,11 +231,20 @@ fn trigger_level_same_either_way() {
         t.app.set.scope_line = 5;
         let h = scope::line_h(5);
         // bars 2 px a dB over the floor of 40: one a dB under the line, one on it
-        for (k, (peak, red)) in [(40 + (h / 2) as u8 - 1, false), (40 + (h / 2) as u8, true)].into_iter().enumerate() {
+        for (k, (peak, red)) in [(40 + (h / 2) as u8 - 1, false), (40 + (h / 2) as u8, true)]
+            .into_iter()
+            .enumerate()
+        {
             sweep(&mut t, 7, peak, k as u8 + 1, false);
             // the dashed line is one red row; a red bar is many
-            let bar_red = (50..scope::graph_base(wf)).filter(|&y| t.px(y, y + 1, ferrite_ui::gfx::RED) > 0).count();
-            assert_eq!(bar_red > 1, red, "{wf}: peak {peak} against the line at {h}");
+            let bar_red = (50..scope::graph_base(wf))
+                .filter(|&y| t.px(y, y + 1, ferrite_ui::gfx::RED) > 0)
+                .count();
+            assert_eq!(
+                bar_red > 1,
+                red,
+                "{wf}: peak {peak} against the line at {h}"
+            );
         }
     }
 }
@@ -188,7 +253,13 @@ fn trigger_level_same_either_way() {
 #[test]
 fn step_labels() {
     let mut b = Buf::<40>::new();
-    for (f, want) in [(140_000u32, "1.4M"), (100_000, "1M"), (1_250, "12.5k"), (80_000, "800k"), (125, "1.25k")] {
+    for (f, want) in [
+        (140_000u32, "1.4M"),
+        (100_000, "1M"),
+        (1_250, "12.5k"),
+        (80_000, "800k"),
+        (125, "1.25k"),
+    ] {
         b.clear();
         scope::khz(f, &mut b);
         assert_eq!(b.as_bytes(), want.as_bytes(), "{f}");

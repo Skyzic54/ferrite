@@ -63,12 +63,20 @@ pub struct W25q<S: Spi> {
 
 impl<S: Spi> W25q<S> {
     /// Wakes the chip (it may be in deep power-down), reads its size from the JEDEC ID.
-    pub fn new(mut spi: S, delay: &mut impl Delay, writable: &'static [Range<u32>]) -> Result<Self, Error> {
+    pub fn new(
+        mut spi: S,
+        delay: &mut impl Delay,
+        writable: &'static [Range<u32>],
+    ) -> Result<Self, Error> {
         spi.select(true);
         spi.transfer(RELEASE_POWER_DOWN);
         spi.select(false);
         delay.delay_us(50); // tRES1: 3 us; generous
-        let mut f = W25q { spi, size: 0, writable };
+        let mut f = W25q {
+            spi,
+            size: 0,
+            writable,
+        };
         let id = f.jedec_id();
         // Capacity byte: 2^n bytes (0x15 = 2 MB, 0x16 = 4 MB, 0x17 = 8 MB, ...).
         let cap = id & 0xFF;
@@ -105,7 +113,8 @@ impl<S: Spi> W25q<S> {
     }
 
     fn command_addr(&mut self, op: u8, addr: u32) {
-        self.spi.write(&[op, (addr >> 16) as u8, (addr >> 8) as u8, addr as u8]);
+        self.spi
+            .write(&[op, (addr >> 16) as u8, (addr >> 8) as u8, addr as u8]);
     }
 
     /// Reads `buf.len()` bytes from `addr`.
@@ -129,7 +138,11 @@ impl<S: Spi> W25q<S> {
     fn check_writable(&self, addr: u32, len: u32) -> Result<(), Error> {
         self.check(addr, len)?;
         let end = addr + len;
-        if self.writable.iter().any(|r| r.start <= addr && end <= r.end) {
+        if self
+            .writable
+            .iter()
+            .any(|r| r.start <= addr && end <= r.end)
+        {
             Ok(())
         } else {
             Err(Error::Protected)

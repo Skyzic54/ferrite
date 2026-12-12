@@ -9,11 +9,17 @@ use udsp::trig::cos_sin;
 #[test]
 fn integer_fft_matches_dft() {
     let n = 1024;
-    let x: Vec<i16> = (0..n).map(|i| (((i * 7919) % 97) as f32 * 40.0 - 1940.0 + 3000.0 * (i as f32 * 0.3).sin()) as i16).collect();
+    let x: Vec<i16> = (0..n)
+        .map(|i| {
+            (((i * 7919) % 97) as f32 * 40.0 - 1940.0 + 3000.0 * (i as f32 * 0.3).sin()) as i16
+        })
+        .collect();
     let mut z = x.clone();
     let shift = cfft(&mut z, n / 2);
     let mut got = vec![0f64; n / 2];
-    real_power(&z, n / 2, 0, 1, n / 2, |k, p| got[k] = p as f64 * 4f64.powi(shift as i32));
+    real_power(&z, n / 2, 0, 1, n / 2, |k, p| {
+        got[k] = p as f64 * 4f64.powi(shift as i32)
+    });
     let total: f64 = got.iter().sum();
     for k in 0..n / 2 {
         let (mut re, mut im) = (0f64, 0f64);
@@ -25,16 +31,38 @@ fn integer_fft_matches_dft() {
         let want = re * re + im * im;
         // Within 0.2 dB for bins carrying real energy, and quantisation noise well below the total elsewhere.
         if want > total * 1e-4 {
-            assert!((10.0 * (got[k] / want).log10()).abs() < 0.2, "bin {k}: {} vs {}", got[k], want);
+            assert!(
+                (10.0 * (got[k] / want).log10()).abs() < 0.2,
+                "bin {k}: {} vs {}",
+                got[k],
+                want
+            );
         } else {
-            assert!(got[k] < total * 1e-4, "bin {k}: {} vs {} (total {total})", got[k], want);
+            assert!(
+                got[k] < total * 1e-4,
+                "bin {k}: {} vs {} (total {total})",
+                got[k],
+                want
+            );
         }
     }
 }
 
 #[test]
 fn integer_log2() {
-    for x in [1u64, 2, 3, 7, 100, 1000, 65_535, 1 << 20, 123_456_789, 1 << 40, u64::MAX / 3] {
+    for x in [
+        1u64,
+        2,
+        3,
+        7,
+        100,
+        1000,
+        65_535,
+        1 << 20,
+        123_456_789,
+        1 << 40,
+        u64::MAX / 3,
+    ] {
         let got = log2_q8(x) as f64 / 256.0;
         assert!((got - (x as f64).log2()).abs() < 0.01, "log2({x}) = {got}");
     }
@@ -45,7 +73,11 @@ fn sine_table() {
     for k in (0..4096).step_by(37) {
         let (c, s) = cos_sin(k);
         let a = 2.0 * std::f64::consts::PI * k as f64 / 4096.0;
-        assert!((c as f64 / 32767.0 - a.cos()).abs() < 1e-4 && (s as f64 / 32767.0 - a.sin()).abs() < 1e-4, "k {k}");
+        assert!(
+            (c as f64 / 32767.0 - a.cos()).abs() < 1e-4
+                && (s as f64 / 32767.0 - a.sin()).abs() < 1e-4,
+            "k {k}"
+        );
     }
 }
 
@@ -67,10 +99,19 @@ fn mixer_moves_a_tone_to_baseband_and_rejects_others() {
         out.split_off(40) // skip the filter's start-up
     };
     let pass = run(1050.0);
-    let power = |v: &[(i16, i16)]| v.iter().map(|&(r, i)| r as f64 * r as f64 + i as f64 * i as f64).sum::<f64>() / v.len() as f64;
+    let power = |v: &[(i16, i16)]| {
+        v.iter()
+            .map(|&(r, i)| r as f64 * r as f64 + i as f64 * i as f64)
+            .sum::<f64>()
+            / v.len() as f64
+    };
     let p_pass = power(&pass);
-    assert!((p_pass.sqrt() - 4000.0).abs() < 400.0, "passband amplitude {}", p_pass.sqrt()); // half the real amplitude
-    // Frequency: phase advance per output sample = 2 pi 50 / 400.
+    assert!(
+        (p_pass.sqrt() - 4000.0).abs() < 400.0,
+        "passband amplitude {}",
+        p_pass.sqrt()
+    ); // half the real amplitude
+       // Frequency: phase advance per output sample = 2 pi 50 / 400.
     let mut dphi = 0.0;
     for w in pass.windows(2) {
         let (a, b) = (w[0], w[1]);
@@ -80,7 +121,11 @@ fn mixer_moves_a_tone_to_baseband_and_rejects_others() {
     let f_out = dphi / (pass.len() - 1) as f64 / (2.0 * std::f64::consts::PI) * 400.0;
     assert!((f_out - 50.0).abs() < 1.0, "baseband frequency {f_out}");
     let p_stop = power(&run(1500.0));
-    assert!(10.0 * (p_stop / p_pass).log10() < -40.0, "stopband {} dB", 10.0 * (p_stop / p_pass).log10());
+    assert!(
+        10.0 * (p_stop / p_pass).log10() < -40.0,
+        "stopband {} dB",
+        10.0 * (p_stop / p_pass).log10()
+    );
 }
 
 #[test]
@@ -90,7 +135,11 @@ fn interpolated_oscillator() {
         let phase = (i * 0x0123_4567 + 0x89AB) as u32;
         let (c, s) = cos_sin_phase(phase);
         let a = 2.0 * std::f64::consts::PI * phase as f64 / 4294967296.0;
-        assert!((c as f64 / 32767.0 - a.cos()).abs() < 1e-4 && (s as f64 / 32767.0 - a.sin()).abs() < 1e-4, "phase {phase}");
+        assert!(
+            (c as f64 / 32767.0 - a.cos()).abs() < 1e-4
+                && (s as f64 / 32767.0 - a.sin()).abs() < 1e-4,
+            "phase {phase}"
+        );
     }
 }
 
@@ -99,7 +148,11 @@ fn goertzel_fraction() {
     use udsp::goertzel::Goertzel;
     let n = 205u32;
     let block = |f: f64| -> (Goertzel, Goertzel, u64) {
-        let (mut on, mut off, mut energy) = (Goertzel::new(1_000_000, 8000), Goertzel::new(1_336_000, 8000), 0u64);
+        let (mut on, mut off, mut energy) = (
+            Goertzel::new(1_000_000, 8000),
+            Goertzel::new(1_336_000, 8000),
+            0u64,
+        );
         for i in 0..n {
             let x = (10000.0 * (2.0 * std::f64::consts::PI * f * i as f64 / 8000.0).sin()) as i16;
             on.push(x);
@@ -132,9 +185,16 @@ fn real_decimator() {
         (tail.iter().map(|y| y * y).sum::<f64>() / tail.len() as f64).sqrt()
     };
     let pass = run(100.0);
-    assert!((pass / (10000.0 / 2f64.sqrt()) - 1.0).abs() < 0.05, "100 Hz passes at {pass}");
+    assert!(
+        (pass / (10000.0 / 2f64.sqrt()) - 1.0).abs() < 0.05,
+        "100 Hz passes at {pass}"
+    );
     let stop = run(1000.0);
-    assert!(20.0 * (stop / pass).log10() < -40.0, "1000 Hz stopped by {} dB", 20.0 * (stop / pass).log10());
+    assert!(
+        20.0 * (stop / pass).log10() < -40.0,
+        "1000 Hz stopped by {} dB",
+        20.0 * (stop / pass).log10()
+    );
 }
 
 #[test]
@@ -160,7 +220,9 @@ fn integer_fft_full_scale_does_not_overflow() {
     for m in [8usize, 16, 64, 512] {
         let inputs: [Vec<i16>; 2] = [
             (0..2 * m).map(|_| (rnd() >> 16) as i16).collect(),
-            (0..2 * m).map(|i| if i % 2 == 0 { 32767 } else { -32768 }).collect(),
+            (0..2 * m)
+                .map(|i| if i % 2 == 0 { 32767 } else { -32768 })
+                .collect(),
         ];
         for x in inputs {
             let mut z = x.clone();
@@ -180,7 +242,10 @@ fn integer_fft_full_scale_does_not_overflow() {
                 worst = worst.max(((gr - re).powi(2) + (gi - im).powi(2)).sqrt());
                 peak = peak.max((re * re + im * im).sqrt());
             }
-            assert!(worst < peak * 0.01, "m {m}: error {worst} against peak {peak}");
+            assert!(
+                worst < peak * 0.01,
+                "m {m}: error {worst} against peak {peak}"
+            );
         }
     }
 }
@@ -211,7 +276,10 @@ fn lowpass_taps_at_run_time() {
     let sum: i32 = taps.iter().map(|&t| t as i32).sum();
     assert!((sum - 32767).abs() <= 16, "DC gain {sum}");
     // Cutoff a quarter of Nyquist: the sinc's first zero is 4 taps from the middle, a negative lobe after it.
-    assert!(taps[11] == 0 && taps[19] == 0 && taps[9] < 0 && taps[21] < 0, "{taps:?}");
+    assert!(
+        taps[11] == 0 && taps[19] == 0 && taps[9] < 0 && taps[21] < 0,
+        "{taps:?}"
+    );
     // An even length has no centre tap and is still symmetric.
     let even = lowpass::<16>(0.2);
     for n in 0..16 {
@@ -232,9 +300,16 @@ fn log2_exact_powers_and_zero() {
 fn reset_and_default_start_afresh() {
     use udsp::fir::Decimator;
     static TAPS: [i16; 32] = lowpass::<32>(0.05);
-    let input: Vec<i16> = (0..200).map(|i| ((i * 7919) % 20001 - 10000) as i16).collect();
+    let input: Vec<i16> = (0..200)
+        .map(|i| ((i * 7919) % 20001 - 10000) as i16)
+        .collect();
     let step = 0x1234_5678u32;
-    let fe_run = |fe: &mut FrontEnd<32>| input.iter().filter_map(|&x| fe.push(x, &TAPS, step, 4)).collect::<Vec<_>>();
+    let fe_run = |fe: &mut FrontEnd<32>| {
+        input
+            .iter()
+            .filter_map(|&x| fe.push(x, &TAPS, step, 4))
+            .collect::<Vec<_>>()
+    };
     let fresh = fe_run(&mut FrontEnd::new());
     assert_eq!(fresh.len(), 50);
     let mut fe = FrontEnd::<32>::default();
@@ -244,7 +319,12 @@ fn reset_and_default_start_afresh() {
     fe.reset();
     assert_eq!(fe_run(&mut fe), fresh);
 
-    let fir_run = |d: &mut Decimator<32>| input.iter().filter_map(|&x| d.push(x, &TAPS, 3)).collect::<Vec<_>>();
+    let fir_run = |d: &mut Decimator<32>| {
+        input
+            .iter()
+            .filter_map(|&x| d.push(x, &TAPS, 3))
+            .collect::<Vec<_>>()
+    };
     let fresh = fir_run(&mut Decimator::new());
     assert_eq!(fresh.len(), 66);
     let mut d = Decimator::<32>::default();

@@ -29,7 +29,8 @@ impl Panel for Rec {
         self.fb.push_buf(px);
     }
     fn text_hint(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, s: &[u8]) {
-        self.texts.push((x0, y0, x1, y1, String::from_utf8_lossy(s).into_owned()));
+        self.texts
+            .push((x0, y0, x1, y1, String::from_utf8_lossy(s).into_owned()));
     }
 }
 
@@ -44,7 +45,15 @@ impl T {
     fn new() -> Self {
         let mut app = App::new(crate::tests::set(), crate::tests::alert());
         while app.pop_cmd().is_some() {}
-        T { app, t: 1000, s: Sample::new(), lcd: Rec { fb: FrameBuffer::new(), texts: Vec::new() } }
+        T {
+            app,
+            t: 1000,
+            s: Sample::new(),
+            lcd: Rec {
+                fb: FrameBuffer::new(),
+                texts: Vec::new(),
+            },
+        }
     }
 
     fn tap(&mut self, k: Key) {
@@ -67,9 +76,15 @@ impl T {
     }
 
     fn draw(&mut self) {
-        let dev = Device { gps: GpsState::Fix, sats: 9, clock_min: Some(14 * 60 + 32), ..Default::default() };
+        let dev = Device {
+            gps: GpsState::Fix,
+            sats: 9,
+            clock_min: Some(14 * 60 + 32),
+            ..Default::default()
+        };
         self.lcd.texts.clear();
-        self.app.render(&mut self.lcd, &LiveAll::default(), &dev, &self.s);
+        self.app
+            .render(&mut self.lcd, &LiveAll::default(), &dev, &self.s);
     }
 
     /// The readback's lines (LINK-19).
@@ -93,8 +108,23 @@ impl T {
     }
 
     /// A channel added to the sample, with a position or none.
-    fn put(&mut self, num: u16, zone: crate::chan::ZoneId, rx: Freq10, name: &str, pos: Option<Pos>) {
-        let mut c = Channel { num, zone, rx, name: [0; 16], cfg: DEFAULT_CFG, flags: 0, tones: 0 };
+    fn put(
+        &mut self,
+        num: u16,
+        zone: crate::chan::ZoneId,
+        rx: Freq10,
+        name: &str,
+        pos: Option<Pos>,
+    ) {
+        let mut c = Channel {
+            num,
+            zone,
+            rx,
+            name: [0; 16],
+            cfg: DEFAULT_CFG,
+            flags: 0,
+            tones: 0,
+        };
         c.set_name(name.as_bytes());
         self.s.apply(ChanWrite::PutPos { ch: c, pos });
     }
@@ -115,7 +145,10 @@ fn toward(km: f64, deg: f64) -> Pos {
     let (n, e) = (km * deg.to_radians().cos(), km * deg.to_radians().sin());
     let lat = HERE.lat as f64 / 1e7 + n / 111.195;
     let lon = HERE.lon as f64 / 1e7 + e / (111.195 * (lat.to_radians()).cos());
-    Pos { lat: (lat * 1e7) as i32, lon: (lon * 1e7) as i32 }
+    Pos {
+        lat: (lat * 1e7) as i32,
+        lon: (lon * 1e7) as i32,
+    }
 }
 
 /// CHAN-28: at most three digits, never wrapping: 2.3km, 23.4km, 123km, far; miles and nautical miles the same way.
@@ -138,7 +171,13 @@ fn distance_texts_every_range() {
         assert_eq!(dist(m, 0), want, "{m} m");
     }
     // Imperial (0 6 4): 1 mi = 1609.344 m
-    for (m, want) in [(3_701, "2.3mi"), (37_659, "23.4mi"), (160_934, "100mi"), (1_607_734, "999mi"), (1_608_540, "far")] {
+    for (m, want) in [
+        (3_701, "2.3mi"),
+        (37_659, "23.4mi"),
+        (160_934, "100mi"),
+        (1_607_734, "999mi"),
+        (1_608_540, "far"),
+    ] {
         assert_eq!(dist(m, 1), want, "{m} m");
     }
     // Nautical: 1 nm = 1852 m
@@ -151,7 +190,11 @@ fn distance_texts_every_range() {
             assert!(t.chars().filter(char::is_ascii_digit).count() <= 3, "{t}");
             let mut p = Buf::<12>::new();
             place_text(m, 315, u, &mut p);
-            assert!(text4_width(p.as_bytes(), &UI_12) <= DIST_W, "{}", s(p.as_bytes()));
+            assert!(
+                text4_width(p.as_bytes(), &UI_12) <= DIST_W,
+                "{}",
+                s(p.as_bytes())
+            );
         }
     }
     let mut p = Buf::<12>::new();
@@ -171,7 +214,17 @@ fn bearing_letters_eight_sectors() {
         let want = names[((d as u32 * 10 + 225) / 450 % 8) as usize];
         assert_eq!(compass_name(d), want, "{d} degrees");
     }
-    for (d, want) in [(0, "N"), (22, "N"), (23, "NE"), (337, "NW"), (338, "N"), (359, "N"), (180, "S"), (202, "S"), (203, "SW")] {
+    for (d, want) in [
+        (0, "N"),
+        (22, "N"),
+        (23, "NE"),
+        (337, "NW"),
+        (338, "N"),
+        (359, "N"),
+        (180, "S"),
+        (202, "S"),
+        (203, "SW"),
+    ] {
         assert_eq!(compass_name(d), want, "{d}");
     }
     // From the fix to a channel, each point of the compass (the sample's position, 20 km out).
@@ -201,12 +254,22 @@ fn nearby_row_only_with_a_fix_and_positions() {
     let mut want = Buf::<12>::new();
     place_text(m, deg, 0, &mut want);
     let line = nearby_line(&t).expect("a Nearby row");
-    assert_eq!(line, std::format!("row 0 \"Nearby\" \"{}\" kind=nearby", s(want.as_bytes())), "nearest is {num}");
+    assert_eq!(
+        line,
+        std::format!("row 0 \"Nearby\" \"{}\" kind=nearby", s(want.as_bytes())),
+        "nearest is {num}"
+    );
     // no fix: plain list
     t.s.fix.set(None);
     t.draw();
     assert_eq!(nearby_line(&t), None, "no fix");
-    assert!(!t.ui().iter().any(|l| l.starts_with("pvrow") && !l.contains("\"\" \"")), "no distances without a fix: {:?}", t.ui());
+    assert!(
+        !t.ui()
+            .iter()
+            .any(|l| l.starts_with("pvrow") && !l.contains("\"\" \"")),
+        "no distances without a fix: {:?}",
+        t.ui()
+    );
     // a fix, no positions: plain list
     t.s.fix.set(Sample::sample_fix());
     t.s.hide_positions(true);
@@ -226,12 +289,31 @@ fn nearby_row_only_with_a_fix_and_positions() {
     assert!(nearby_line(&t).is_some(), "show hidden");
     // The fixed position stands in for a fix (GPS-3): the store's fix answers for both.
     t.app.set.show_hidden = false;
-    t.s.fix.set(Some(Fix { pos: Pos { lat: 455_454_000, lon: -757_283_000 }, three_d: false, alt_m: 0, speed_kmh: 0, heading: 0, hdop_x10: 0, used: 0, age_s: u16::MAX, utc_s: 0, phone: false, phone_send: false }));
+    t.s.fix.set(Some(Fix {
+        pos: Pos {
+            lat: 455_454_000,
+            lon: -757_283_000,
+        },
+        three_d: false,
+        alt_m: 0,
+        speed_kmh: 0,
+        heading: 0,
+        hdop_x10: 0,
+        used: 0,
+        age_s: u16::MAX,
+        utc_s: 0,
+        phone: false,
+        phone_send: false,
+    }));
     for n in [9, 11, 14, 16, 17] {
         t.s.request(crate::data::Op::Hide(n, false));
     }
     t.draw();
-    assert!(nearby_line(&t).expect("a row").contains("\"N 0.0km\""), "North hill is right here: {:?}", nearby_line(&t));
+    assert!(
+        nearby_line(&t).expect("a row").contains("\"N 0.0km\""),
+        "North hill is right here: {:?}",
+        nearby_line(&t)
+    );
 }
 
 /// CHAN-30: the active slot's zone carries "● A" (only the active slot's), SCAN a zone in scan all, HID one hidden
@@ -242,20 +324,49 @@ fn chips_for_the_active_slot_scan_and_hidden() {
     t.app.set_channel(0, 0, 0, &t.s); // A on Simplex
     t.app.set_channel(1, 1, 1, &t.s); // B on Repeaters
     t.open();
-    let rows: Vec<String> = t.ui().into_iter().filter(|l| l.contains("kind=zone")).collect();
-    let row = |name: &str| rows.iter().find(|l| l.starts_with(&std::format!("row 0 \"{name}\""))).cloned().unwrap();
+    let rows: Vec<String> = t
+        .ui()
+        .into_iter()
+        .filter(|l| l.contains("kind=zone"))
+        .collect();
+    let row = |name: &str| {
+        rows.iter()
+            .find(|l| l.starts_with(&std::format!("row 0 \"{name}\"")))
+            .cloned()
+            .unwrap()
+    };
     assert!(row("Simplex").contains("chips=\"A\""), "{}", row("Simplex"));
-    assert!(row("Repeaters").contains("chips=\"SCAN\""), "B on it says nothing: {}", row("Repeaters"));
-    assert!(row("Weather").contains("chips=\"HID\""), "{}", row("Weather"));
+    assert!(
+        row("Repeaters").contains("chips=\"SCAN\""),
+        "B on it says nothing: {}",
+        row("Repeaters")
+    );
+    assert!(
+        row("Weather").contains("chips=\"HID\""),
+        "{}",
+        row("Weather")
+    );
     assert!(row("Empty").contains(" grey"), "{}", row("Empty"));
     assert!(row("Air").contains("chips=\"\""), "{}", row("Air"));
     // B active: its zone takes the chip, A's loses it
     t.app.go_home();
     t.tap(Key::Slot);
     t.open();
-    let rows: Vec<String> = t.ui().into_iter().filter(|l| l.contains("kind=zone")).collect();
-    assert!(rows.iter().any(|l| l.starts_with("row 0 \"Repeaters\"") && l.contains("chips=\"B SCAN\"")), "{rows:?}");
-    assert!(rows.iter().any(|l| l.starts_with("row 0 \"Simplex\"") && l.contains("chips=\"\"")), "{rows:?}");
+    let rows: Vec<String> = t
+        .ui()
+        .into_iter()
+        .filter(|l| l.contains("kind=zone"))
+        .collect();
+    assert!(
+        rows.iter()
+            .any(|l| l.starts_with("row 0 \"Repeaters\"") && l.contains("chips=\"B SCAN\"")),
+        "{rows:?}"
+    );
+    assert!(
+        rows.iter()
+            .any(|l| l.starts_with("row 0 \"Simplex\"") && l.contains("chips=\"\"")),
+        "{rows:?}"
+    );
 }
 
 /// CHAN-27: the preview: the zone's name in capitals and its state, its first four channels (no numbers, no shift
@@ -265,23 +376,52 @@ fn preview_of_a_zone() {
     let mut t = T::new();
     t.open();
     let ui = t.ui();
-    assert!(ui.contains(&"head \"6 zones \u{b7} 21 ch\"".to_string()), "{ui:?}");
-    assert!(ui.contains(&"preview \"SIMPLEX\" \"2m \u{b7} 70cm\"".to_string()), "{ui:?}");
+    assert!(
+        ui.contains(&"head \"6 zones \u{b7} 21 ch\"".to_string()),
+        "{ui:?}"
+    );
+    assert!(
+        ui.contains(&"preview \"SIMPLEX\" \"2m \u{b7} 70cm\"".to_string()),
+        "{ui:?}"
+    );
     let rows: Vec<&String> = ui.iter().filter(|l| l.starts_with("pvrow")).collect();
     assert_eq!(rows.len(), 4);
-    assert_eq!(rows[0], "pvrow \"Calling 2 m\" \"\" \"146.520\"", "no position: no place");
+    assert_eq!(
+        rows[0], "pvrow \"Calling 2 m\" \"\" \"146.520\"",
+        "no position: no place"
+    );
     assert!(ui.contains(&"pvfoot \"scan off\"".to_string()), "{ui:?}");
     t.tap(Key::Down); // Repeaters: in scan, five channels, priority 1 Club repeater
     let ui = t.ui();
-    assert!(ui.contains(&"preview \"REPEATERS\" \"scan on\"".to_string()), "{ui:?}");
+    assert!(
+        ui.contains(&"preview \"REPEATERS\" \"scan on\"".to_string()),
+        "{ui:?}"
+    );
     let rows: Vec<&String> = ui.iter().filter(|l| l.starts_with("pvrow")).collect();
     assert_eq!(rows.len(), 4);
-    assert!(rows.iter().all(|r| !r.contains("\"\" \"")), "each has a place: {rows:?}");
-    assert!(rows.iter().all(|r| !r.contains('+') && !r.contains("CH ")), "no shift signs, no numbers: {rows:?}");
-    assert!(rows[1].starts_with("pvrow \"Club repeater\" \"SE "), "{}", rows[1]);
-    assert!(ui.contains(&"pvfoot \"+1 more \u{b7} \u{2605} Club repeater\"".to_string()), "{ui:?}");
+    assert!(
+        rows.iter().all(|r| !r.contains("\"\" \"")),
+        "each has a place: {rows:?}"
+    );
+    assert!(
+        rows.iter().all(|r| !r.contains('+') && !r.contains("CH ")),
+        "no shift signs, no numbers: {rows:?}"
+    );
+    assert!(
+        rows[1].starts_with("pvrow \"Club repeater\" \"SE "),
+        "{}",
+        rows[1]
+    );
+    assert!(
+        ui.contains(&"pvfoot \"+1 more \u{b7} \u{2605} Club repeater\"".to_string()),
+        "{ui:?}"
+    );
     t.tap(Key::Down); // Empty
-    assert!(t.ui().contains(&"preview \"EMPTY\" \"empty\"".to_string()), "{:?}", t.ui());
+    assert!(
+        t.ui().contains(&"preview \"EMPTY\" \"empty\"".to_string()),
+        "{:?}",
+        t.ui()
+    );
     assert!(!t.ui().iter().any(|l| l.starts_with("pvrow")));
 }
 
@@ -294,16 +434,30 @@ fn preview_footer_fits_a_priority_name() {
     let p = preview_zone(&t.app, &t.s, 1);
     assert_eq!(s(p.foot.as_bytes()), "+1 more \u{b7} \u{2605} Hilltop Rptr");
     assert!(UI_12.has('\u{2605}'), "the star is in the footer's font");
-    assert!(text4_width(p.foot.as_bytes(), &UI_12) <= 224, "fits: {}", text4_width(p.foot.as_bytes(), &UI_12));
+    assert!(
+        text4_width(p.foot.as_bytes(), &UI_12) <= 224,
+        "fits: {}",
+        text4_width(p.foot.as_bytes(), &UI_12)
+    );
     t.open();
     t.tap(Key::Down);
-    assert!(t.lcd.texts.iter().any(|x| x.4 == s(p.foot.as_bytes())), "drawn whole: {:?}", t.lcd.texts);
+    assert!(
+        t.lcd.texts.iter().any(|x| x.4 == s(p.foot.as_bytes())),
+        "drawn whole: {:?}",
+        t.lcd.texts
+    );
     // A full 16-character name, and the most "more" a zone can have (1000 channels, four previewed).
     t.put(11, 1, mhz(443) + 47_500, "WWWWWWWWWWWWWWWW", None);
     let p = preview_zone(&t.app, &t.s, 1);
-    assert_eq!(s(p.foot.as_bytes()), "+1 more \u{b7} \u{2605} WWWWWWWWWWWWWWWW");
+    assert_eq!(
+        s(p.foot.as_bytes()),
+        "+1 more \u{b7} \u{2605} WWWWWWWWWWWWWWWW"
+    );
     let worst = "+996 more \u{b7} \u{2605} WWWWWWWWWWWWWWWW";
-    assert!(text4_width(worst.as_bytes(), &UI_12) <= 224, "fits: {worst}");
+    assert!(
+        text4_width(worst.as_bytes(), &UI_12) <= 224,
+        "fits: {worst}"
+    );
 }
 
 /// CHAN-27: a preview row's name, place and frequency stay in their columns, at 240 px, whatever the name's length
@@ -313,16 +467,35 @@ fn preview_columns_never_overflow() {
     let mut t = T::new();
     let long = "WWWWWWWWWWWWWWWW";
     t.put(100, 2, 129_998_750, long, Some(toward(23.4, 315.0))); // NW 23.4km, 1299.9875
-    t.put(101, 2, mhz(1296) + 12_500, "Mmmmmmmmmmmmmmmm", Some(toward(4000.0, 90.0))); // E far
+    t.put(
+        101,
+        2,
+        mhz(1296) + 12_500,
+        "Mmmmmmmmmmmmmmmm",
+        Some(toward(4000.0, 90.0)),
+    ); // E far
     t.put(102, 2, 1_407_400, long, None); // an HF channel, no position
     t.put(103, 2, mhz(446) + 6_250, "x", Some(toward(150.0, 180.0)));
     t.open();
     t.tap(Key::Down);
     t.tap(Key::Down); // the third zone: "Empty", now these four
     let ui = t.ui();
-    assert!(ui.contains(&"preview \"EMPTY\" \"HF +2\"".to_string()) || ui.iter().any(|l| l.starts_with("preview \"EMPTY\"")), "{ui:?}");
-    let pv: Vec<_> = t.lcd.texts.iter().filter(|x| x.1 >= PV_Y + PV_HEAD_H && x.3 < PV_Y + PV_HEAD_H + PV_ROWS as i32 * PV_ROW_H).cloned().collect();
-    assert!(pv.len() >= 10, "names, places and frequencies drawn: {pv:?}");
+    assert!(
+        ui.contains(&"preview \"EMPTY\" \"HF +2\"".to_string())
+            || ui.iter().any(|l| l.starts_with("preview \"EMPTY\"")),
+        "{ui:?}"
+    );
+    let pv: Vec<_> = t
+        .lcd
+        .texts
+        .iter()
+        .filter(|x| x.1 >= PV_Y + PV_HEAD_H && x.3 < PV_Y + PV_HEAD_H + PV_ROWS as i32 * PV_ROW_H)
+        .cloned()
+        .collect();
+    assert!(
+        pv.len() >= 10,
+        "names, places and frequencies drawn: {pv:?}"
+    );
     for a in &pv {
         assert!(a.0 >= 8 && a.2 < 232, "inside the margins: {a:?}");
         for b in &pv {
@@ -334,19 +507,38 @@ fn preview_columns_never_overflow() {
     assert!(pv.iter().any(|x| x.4 == "NW 23.4km"), "{pv:?}");
     assert!(pv.iter().any(|x| x.4 == "E far"), "{pv:?}");
     assert!(pv.iter().all(|x| x.4.len() <= 16 && !x.4.contains('\n')));
-    assert!(pv.iter().any(|x| x.4.starts_with("WWWW") && x.4.len() < long.len()), "clipped: {pv:?}");
+    assert!(
+        pv.iter()
+            .any(|x| x.4.starts_with("WWWW") && x.4.len() < long.len()),
+        "clipped: {pv:?}"
+    );
     // Every combination of the widest texts, by the column rule itself.
     for name in ["", "x", long, "Mmmmmmmmmmmmmmmm"] {
-        for f in [1_407_400u32, mhz(146) + 52_000, mhz(439) + 98_750, 129_998_750] {
+        for f in [
+            1_407_400u32,
+            mhz(146) + 52_000,
+            mhz(439) + 98_750,
+            129_998_750,
+        ] {
             for place in ["", "N 0.0km", "NW 23.4km", "W far", "SE 999mi"] {
-                let mut r = PvRow { name: crate::chan::Name::from(name.as_bytes()), place: Buf::from(place.as_bytes()), ..PvRow::default() };
+                let mut r = PvRow {
+                    name: crate::chan::Name::from(name.as_bytes()),
+                    place: Buf::from(place.as_bytes()),
+                    ..PvRow::default()
+                };
                 mhz_text(f, &mut r.freq);
                 for dist_col in [false, true] {
                     let (n, dx, fx) = pv_columns(&r, dist_col);
                     let nw = text4_width(n, &UI_12);
-                    assert!(8 + nw <= dx - GAP || n.is_empty(), "name into the place: {name} {dx}");
+                    assert!(
+                        8 + nw <= dx - GAP || n.is_empty(),
+                        "name into the place: {name} {dx}"
+                    );
                     if dist_col {
-                        assert!(dx + text4_width(r.place.as_bytes(), &UI_12) <= fx, "place into the frequency: {place} {f}");
+                        assert!(
+                            dx + text4_width(r.place.as_bytes(), &UI_12) <= fx,
+                            "place into the frequency: {place} {f}"
+                        );
                     }
                     assert!(fx >= 8 && fx + text4_width(r.freq.as_bytes(), &UI_12) <= 232);
                 }
@@ -364,34 +556,68 @@ fn keys_through_the_nearby_row() {
     assert_eq!(t.zones().cur.sel, 0, "opens on the first zone");
     t.tap(Key::Up);
     assert!(t.zones().on_nearby());
-    assert!(t.ui().iter().any(|l| l.contains("kind=nearby") && l.contains(" sel")), "{:?}", t.ui());
-    assert!(t.ui().iter().any(|l| l.starts_with("preview \"NEARBY\" \"nearest first\"")), "{:?}", t.ui());
+    assert!(
+        t.ui()
+            .iter()
+            .any(|l| l.contains("kind=nearby") && l.contains(" sel")),
+        "{:?}",
+        t.ui()
+    );
+    assert!(
+        t.ui()
+            .iter()
+            .any(|l| l.starts_with("preview \"NEARBY\" \"nearest first\"")),
+        "{:?}",
+        t.ui()
+    );
     assert_eq!(t.app.screen().hints(&t.app).as_slice()[0], ("OK", "Open"));
     t.tap(Key::Star);
-    assert!(matches!(t.app.screen(), Screen::Zones(_)), "\\* does nothing on Nearby");
+    assert!(
+        matches!(t.app.screen(), Screen::Zones(_)),
+        "\\* does nothing on Nearby"
+    );
     t.tap(Key::Down);
     assert_eq!((t.zones().on_nearby(), t.zones().cur.sel), (false, 0));
     t.tap(Key::Up);
     t.tap(Key::Up);
-    assert_eq!((t.zones().on_nearby(), t.zones().cur.sel), (false, 6), "past Nearby to the last row: Local (CHAN-34)");
+    assert_eq!(
+        (t.zones().on_nearby(), t.zones().cur.sel),
+        (false, 6),
+        "past Nearby to the last row: Local (CHAN-34)"
+    );
     t.tap(Key::Down);
     assert!(t.zones().on_nearby(), "down from the last row: Nearby");
     t.tap(Key::Menu);
-    assert!(matches!(t.app.screen(), Screen::Browse(b) if b.view == 8), "OK: the Nearby view");
+    assert!(
+        matches!(t.app.screen(), Screen::Browse(b) if b.view == 8),
+        "OK: the Nearby view"
+    );
     t.tap(Key::Exit);
     t.tap(Key::Exit);
-    assert!(matches!(t.app.screen(), Screen::Zones(_)), "BACK returns: {}", t.app.screen().name());
+    assert!(
+        matches!(t.app.screen(), Screen::Zones(_)),
+        "BACK returns: {}",
+        t.app.screen().name()
+    );
     // no fix: no row, ▲ wraps
     t.s.fix.set(None);
     t.app.open(Dest::Zones);
     t.draw();
     t.tap(Key::Up);
-    assert_eq!((t.zones().on_nearby(), t.zones().cur.sel), (false, 6), "Local, there without a position too");
+    assert_eq!(
+        (t.zones().on_nearby(), t.zones().cur.sel),
+        (false, 6),
+        "Local, there without a position too"
+    );
     t.app.set.local = 0;
     t.app.open(Dest::Zones);
     t.draw();
     t.tap(Key::Up);
-    assert_eq!((t.zones().on_nearby(), t.zones().cur.sel), (false, 5), "Local off: the last zone");
+    assert_eq!(
+        (t.zones().on_nearby(), t.zones().cur.sel),
+        (false, 5),
+        "Local off: the last zone"
+    );
     t.app.set.local = crate::local::DEFAULT_RANGE;
     // the knob does the same as ▲▼
     t.s.fix.set(Sample::sample_fix());
@@ -404,7 +630,13 @@ fn keys_through_the_nearby_row() {
     // SLOT on a zone: its editor (decision 178)
     t.tap(Key::Slot);
     assert_eq!(t.app.screen().name(), "Zone editor");
-    assert!(t.ui().iter().any(|l| l.starts_with("row 0 \"Scan all\" \"On\"")), "{:?}", t.ui());
+    assert!(
+        t.ui()
+            .iter()
+            .any(|l| l.starts_with("row 0 \"Scan all\" \"On\"")),
+        "{:?}",
+        t.ui()
+    );
 }
 
 fn toast(t: &T) -> Option<String> {
@@ -417,14 +649,25 @@ fn toast(t: &T) -> Option<String> {
 fn ok_on_a_zone_puts_the_slot_on_it() {
     let mut t = T::new();
     t.open();
-    assert_eq!(t.app.screen().hints(&t.app).as_slice(), [("OK", "Use"), ("ABC", "Edit"), ("#", "New")]);
+    assert_eq!(
+        t.app.screen().hints(&t.app).as_slice(),
+        [("OK", "Use"), ("ABC", "Edit"), ("#", "New")]
+    );
     assert!(!t.app.slot(0).on_channel(), "A starts on its VFO");
     t.tap(Key::Down); // Repeaters
     t.tap(Key::Menu);
-    assert!(matches!(t.app.screen(), Screen::Home), "home: {}", t.app.screen().name());
+    assert!(
+        matches!(t.app.screen(), Screen::Home),
+        "home: {}",
+        t.app.screen().name()
+    );
     let s = *t.app.slot(0);
     assert!(s.on_channel());
-    assert_eq!((s.zone, s.ch.map(|c| c.num)), (1, Some(9)), "the zone's first channel, North hill");
+    assert_eq!(
+        (s.zone, s.ch.map(|c| c.num)),
+        (1, Some(9)),
+        "the zone's first channel, North hill"
+    );
     assert_eq!(toast(&t).as_deref(), Some("toast \"Slot A\" \"Repeaters\""));
     t.tap(Key::Right); // NAV-1: the next zone with channels (Empty is skipped)
     assert_eq!(t.app.slot(0).zone, 3);
@@ -441,17 +684,29 @@ fn ok_keeps_the_slots_channel_in_that_zone() {
     t.tap(Key::Down);
     t.tap(Key::Menu);
     let s = *t.app.slot(0);
-    assert_eq!((s.on_channel(), s.zone, s.pos), (true, 1, 2), "back on Downtown DCS");
+    assert_eq!(
+        (s.on_channel(), s.zone, s.pos),
+        (true, 1, 2),
+        "back on Downtown DCS"
+    );
     // a channel hidden: OK on its zone passes it
     t.s.data().request(Op::Hide(0, true));
     t.open();
     t.tap(Key::Menu); // Simplex
-    assert_eq!(t.app.slot(0).ch.map(|c| c.num), Some(1), "Calling 2 m is hidden: Calling 70 cm");
+    assert_eq!(
+        t.app.slot(0).ch.map(|c| c.num),
+        Some(1),
+        "Calling 2 m is hidden: Calling 70 cm"
+    );
     t.app.set.show_hidden = true;
     t.app.slots[0].zone = 1;
     t.open();
     t.tap(Key::Menu);
-    assert_eq!(t.app.slot(0).ch.map(|c| c.num), Some(0), "shown with show hidden");
+    assert_eq!(
+        t.app.slot(0).ch.map(|c| c.num),
+        Some(0),
+        "shown with show hidden"
+    );
 }
 
 /// CHAN-27 (decision 178): OK on an empty zone says so and stays on the page; the slot is untouched.
@@ -464,8 +719,14 @@ fn ok_on_an_empty_zone_says_so() {
     let before = (t.app.slot(0).vfo_mode, t.app.slot(0).vfo, t.app.slot(0).ch);
     t.tap(Key::Menu);
     assert_eq!(t.app.screen().name(), "Zones");
-    assert_eq!(toast(&t).as_deref(), Some("toast \"No channels\" \"in this zone\""));
-    assert_eq!((t.app.slot(0).vfo_mode, t.app.slot(0).vfo, t.app.slot(0).ch), before);
+    assert_eq!(
+        toast(&t).as_deref(),
+        Some("toast \"No channels\" \"in this zone\"")
+    );
+    assert_eq!(
+        (t.app.slot(0).vfo_mode, t.app.slot(0).vfo, t.app.slot(0).ch),
+        before
+    );
 }
 
 /// CHAN-27, EDIT-6 (decision 178): SLOT on a zone opens its editor and SLOT (or BACK) leaves it; on the Nearby row
@@ -496,8 +757,16 @@ fn ok_refused_on_the_aprs_slot_and_allowed_channel_only() {
     t.open();
     t.tap(Key::Menu);
     assert_eq!(t.app.screen().name(), "Zones");
-    assert!(toast(&t).is_some_and(|l| l.contains("APRS")), "{:?}", toast(&t));
-    assert_eq!((t.app.slot(2).vfo_mode, t.app.slot(2).vfo, t.app.slot(2).ch), before, "C untouched");
+    assert!(
+        toast(&t).is_some_and(|l| l.contains("APRS")),
+        "{:?}",
+        toast(&t)
+    );
+    assert_eq!(
+        (t.app.slot(2).vfo_mode, t.app.slot(2).vfo, t.app.slot(2).ch),
+        before,
+        "C untouched"
+    );
     t.app.set_aprs_mode(false);
     t.app.active = 0;
     t.app.set.chan_only = true;
@@ -515,13 +784,33 @@ fn a_move_redraws_rows_and_preview_only() {
     t.tap(Key::Down); // Repeaters, its preview drawn
     let before = t.app.drawn.hash;
     t.tap(Key::Down); // Empty
-    let changed: Vec<usize> = (0..REGIONS).filter(|&r| t.app.drawn.hash[r] != before[r]).collect();
+    let changed: Vec<usize> = (0..REGIONS)
+        .filter(|&r| t.app.drawn.hash[r] != before[r])
+        .collect();
     // Nearby is row 0: Repeaters is row 2, Empty row 3
-    let allowed = [R_ROW + 2, R_ROW + 3, R_PV, R_PV + 1, R_PV + 2, R_PV + 3, R_PV + 4, R_PV + 5, crate::screens::lists::R_GATE, R_SCROLL];
+    let allowed = [
+        R_ROW + 2,
+        R_ROW + 3,
+        R_PV,
+        R_PV + 1,
+        R_PV + 2,
+        R_PV + 3,
+        R_PV + 4,
+        R_PV + 5,
+        crate::screens::lists::R_GATE,
+        R_SCROLL,
+    ];
     assert!(changed.iter().all(|r| allowed.contains(r)), "{changed:?}");
-    assert!(changed.contains(&(R_ROW + 2)) && changed.contains(&(R_ROW + 3)) && changed.contains(&R_PV));
+    assert!(
+        changed.contains(&(R_ROW + 2)) && changed.contains(&(R_ROW + 3)) && changed.contains(&R_PV)
+    );
     let texts: Vec<_> = t.lcd.texts.iter().map(|x| x.4.clone()).collect();
-    assert!(!texts.iter().any(|x| x == "Simplex" || x == "Air" || x.contains("zones")), "only what changed is drawn: {texts:?}");
+    assert!(
+        !texts
+            .iter()
+            .any(|x| x == "Simplex" || x == "Air" || x.contains("zones")),
+        "only what changed is drawn: {texts:?}"
+    );
 }
 
 /// The channel browser's zone list draws its zones as the zones page does (chips, dimmed when empty).
@@ -548,31 +837,64 @@ fn local_on_the_zones_page() {
     t.tap(Key::Up);
     t.tap(Key::Up); // Nearby, then round to the last row
     let ui = t.ui();
-    let row = ui.iter().find(|l| l.contains("kind=local")).cloned().unwrap_or_else(|| panic!("{ui:?}"));
+    let row = ui
+        .iter()
+        .find(|l| l.contains("kind=local"))
+        .cloned()
+        .unwrap_or_else(|| panic!("{ui:?}"));
     let n = t.app.local().len();
     assert!(n >= 3);
-    assert_eq!(row, std::format!("row 0 \"Local\" \"{n}\" sel kind=local chips=\"\""));
-    assert!(ui.iter().any(|l| l == "preview \"LOCAL\" \"within 50 km\""), "{ui:?}");
+    assert_eq!(
+        row,
+        std::format!("row 0 \"Local\" \"{n}\" sel kind=local chips=\"\"")
+    );
+    assert!(
+        ui.iter().any(|l| l == "preview \"LOCAL\" \"within 50 km\""),
+        "{ui:?}"
+    );
     let pv: Vec<&String> = ui.iter().filter(|l| l.starts_with("pvrow ")).collect();
     let first = t.s.get(t.app.local().num(0).unwrap()).unwrap();
-    assert!(pv[0].starts_with(&std::format!("pvrow \"{}\" \"", s(first.name()))) && pv[0].contains("km\""), "{pv:?}");
+    assert!(
+        pv[0].starts_with(&std::format!("pvrow \"{}\" \"", s(first.name())))
+            && pv[0].contains("km\""),
+        "{pv:?}"
+    );
     assert_eq!(pv.len(), (n as usize).min(4));
-    assert!(ui.iter().any(|l| l.starts_with("pvfoot ") && l.contains("nearest first")), "{ui:?}");
+    assert!(
+        ui.iter()
+            .any(|l| l.starts_with("pvfoot ") && l.contains("nearest first")),
+        "{ui:?}"
+    );
     t.tap(Key::Star);
     assert_eq!(t.app.screen().name(), "Zones", "no delete");
     t.tap(Key::Slot);
-    assert!(matches!(t.app.screen(), Screen::Group(g) if (g.g, g.sub, g.row) == (2, 0, 4)), "SLOT: its setting, 0 2 5");
+    assert!(
+        matches!(t.app.screen(), Screen::Group(g) if (g.g, g.sub, g.row) == (2, 0, 4)),
+        "SLOT: its setting, 0 2 5"
+    );
     t.tap(Key::Exit);
     assert_eq!(t.app.screen().name(), "Zones", "BACK: the list again");
-    assert!(t.ui().iter().any(|l| l.contains("kind=local") && l.contains(" sel")), "still on Local");
+    assert!(
+        t.ui()
+            .iter()
+            .any(|l| l.contains("kind=local") && l.contains(" sel")),
+        "still on Local"
+    );
     t.tap(Key::Menu);
     assert!(matches!(t.app.screen(), Screen::Home));
     let sl = *t.app.slot(0);
-    assert_eq!((sl.on_channel(), sl.zone, sl.ch.map(|c| c.num)), (true, crate::local::LOCAL, Some(first.num)));
+    assert_eq!(
+        (sl.on_channel(), sl.zone, sl.ch.map(|c| c.num)),
+        (true, crate::local::LOCAL, Some(first.num))
+    );
     assert_eq!(toast(&t).as_deref(), Some("toast \"Slot A\" \"Local\""));
     let mut h = Buf::<32>::new();
     t.app.head_text(0, &LiveAll::default(), &t.s, &mut h);
-    assert!(s(h.as_bytes()).ends_with("\u{b7} Local"), "the card names Local: {}", s(h.as_bytes()));
+    assert!(
+        s(h.as_bytes()).ends_with("\u{b7} Local"),
+        "the card names Local: {}",
+        s(h.as_bytes())
+    );
 }
 
 /// CHAN-34.4: without a position Local is still a row, dimmed with no channels, its preview saying "no position" and
@@ -587,18 +909,42 @@ fn local_without_a_position() {
     t.open();
     t.tap(Key::Up); // no Nearby row: round to the last
     let ui = t.ui();
-    assert!(ui.iter().any(|l| l == "row 0 \"Local\" \"0\" sel grey kind=local chips=\"A\""), "{ui:?}");
-    assert!(ui.iter().any(|l| l == "preview \"LOCAL\" \"no position\""), "{ui:?}");
-    assert!(ui.iter().any(|l| l.starts_with("pvfoot ") && l.contains("GPS fix")), "{ui:?}");
+    assert!(
+        ui.iter()
+            .any(|l| l == "row 0 \"Local\" \"0\" sel grey kind=local chips=\"A\""),
+        "{ui:?}"
+    );
+    assert!(
+        ui.iter().any(|l| l == "preview \"LOCAL\" \"no position\""),
+        "{ui:?}"
+    );
+    assert!(
+        ui.iter()
+            .any(|l| l.starts_with("pvfoot ") && l.contains("GPS fix")),
+        "{ui:?}"
+    );
     t.tap(Key::Menu);
     assert_eq!(t.app.screen().name(), "Zones");
-    assert_eq!(toast(&t).as_deref(), Some("toast \"Local\" \"no position\""));
+    assert_eq!(
+        toast(&t).as_deref(),
+        Some("toast \"Local\" \"no position\"")
+    );
     assert_eq!(t.app.slot(0).ch, ch, "the slot keeps its channel");
     t.app.go_home();
     while t.app.pop_cmd().is_some() {}
     crate::screens::scan::side2(&mut t.app, &t.s);
-    assert!(!core::iter::from_fn(|| t.app.pop_cmd()).any(|c| matches!(c, ferrite_core::msg::RadioCmd::ScanChans { .. } | ferrite_core::msg::RadioCmd::Scan { .. })), "no scan");
-    assert_eq!(toast(&t).as_deref(), Some("toast \"Local\" \"no position\""));
+    assert!(
+        !core::iter::from_fn(|| t.app.pop_cmd()).any(|c| matches!(
+            c,
+            ferrite_core::msg::RadioCmd::ScanChans { .. }
+                | ferrite_core::msg::RadioCmd::Scan { .. }
+        )),
+        "no scan"
+    );
+    assert_eq!(
+        toast(&t).as_deref(),
+        Some("toast \"Local\" \"no position\"")
+    );
 }
 
 /// CHAN-34.1, NAV-1: ◀▶ on home reach Local after the last zone (and ◀ from the first), on its nearest channel; the
@@ -610,18 +956,33 @@ fn home_arrows_reach_local() {
     t.app.go_home();
     t.tap(Key::Right);
     let l = *t.app.local();
-    assert_eq!((t.app.slot(0).zone, t.app.slot(0).ch.map(|c| c.num)), (crate::local::LOCAL, l.num(0)));
+    assert_eq!(
+        (t.app.slot(0).zone, t.app.slot(0).ch.map(|c| c.num)),
+        (crate::local::LOCAL, l.num(0))
+    );
     t.app.knob(1, t.t, &t.s);
-    assert_eq!(t.app.slot(0).ch.map(|c| c.num), l.num(1), "the next nearest");
+    assert_eq!(
+        t.app.slot(0).ch.map(|c| c.num),
+        l.num(1),
+        "the next nearest"
+    );
     t.tap(Key::Right);
     assert_eq!(t.app.slot(0).zone, 0, "round to the first zone");
     t.tap(Key::Left);
-    assert_eq!(t.app.slot(0).zone, crate::local::LOCAL, "back from the first zone");
+    assert_eq!(
+        t.app.slot(0).zone,
+        crate::local::LOCAL,
+        "back from the first zone"
+    );
     t.app.set.local = 0;
     t.tap(Key::Left); // Local turned off with the slot on it: the slot went to its channel's own zone
     t.app.set_channel(0, 5, 0, &t.s);
     t.tap(Key::Right);
-    assert_eq!(t.app.slot(0).zone, 0, "Local off: from the last zone round to the first");
+    assert_eq!(
+        t.app.slot(0).zone,
+        0,
+        "Local off: from the last zone round to the first"
+    );
 }
 
 /// CHAN-37 (decision 506): with no zones, the page lists the implicit zone, "No zone", with every channel (no
@@ -640,19 +1001,38 @@ fn no_zones_lists_the_implicit_zone() {
     let ui = t.ui();
     let rows: Vec<&String> = ui.iter().filter(|l| l.contains("kind=zone")).collect();
     assert_eq!(rows.len(), 1, "{ui:?}");
-    assert!(rows[0].starts_with(&std::format!("row 0 \"No zone\" \"{all}\" sel kind=zone")), "{}", rows[0]);
-    assert!(ui.contains(&std::format!("head \"No zones \u{b7} {all} ch\"")), "{ui:?}");
-    assert!(ui.iter().any(|l| l.starts_with("preview \"NO ZONE\"")), "{ui:?}");
+    assert!(
+        rows[0].starts_with(&std::format!("row 0 \"No zone\" \"{all}\" sel kind=zone")),
+        "{}",
+        rows[0]
+    );
+    assert!(
+        ui.contains(&std::format!("head \"No zones \u{b7} {all} ch\"")),
+        "{ui:?}"
+    );
+    assert!(
+        ui.iter().any(|l| l.starts_with("preview \"NO ZONE\"")),
+        "{ui:?}"
+    );
     assert!(!ui.iter().any(|l| l.contains("scan off")), "{ui:?}");
     t.tap(Key::Slot);
     assert_eq!(t.zones().edit(), None, "no editor: it has no settings");
     t.tap(Key::Star);
-    assert!(matches!(t.app.screen(), Screen::Zones(_)), "nothing to delete");
+    assert!(
+        matches!(t.app.screen(), Screen::Zones(_)),
+        "nothing to delete"
+    );
     t.tap(Key::Menu);
     let a = t.app.active;
     let s = *t.app.slot(a);
-    assert!(s.on_channel() && s.zone == NO_ZONE, "the slot on the implicit zone");
-    assert_eq!(s.ch, accept_pos(&t.app, &t.s, NO_ZONE).and_then(|p| t.s.zone_at(NO_ZONE, p)));
+    assert!(
+        s.on_channel() && s.zone == NO_ZONE,
+        "the slot on the implicit zone"
+    );
+    assert_eq!(
+        s.ch,
+        accept_pos(&t.app, &t.s, NO_ZONE).and_then(|p| t.s.zone_at(NO_ZONE, p))
+    );
     assert!(matches!(t.app.screen(), Screen::Home), "home");
     assert_eq!(toast(&t).as_deref(), Some("toast \"Slot A\" \"No zone\""));
 }

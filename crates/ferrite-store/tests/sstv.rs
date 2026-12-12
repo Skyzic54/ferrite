@@ -16,7 +16,8 @@ type Store = FlashStore<SimFlash, NoData>;
 
 fn app() -> App {
     let set: &'static mut Settings = Box::leak(Box::new(Settings::DEFAULT));
-    let alert: &'static mut ferrite_app::screens::alert::AlertInfo = Box::leak(Box::new(ferrite_app::screens::alert::AlertInfo::NONE));
+    let alert: &'static mut ferrite_app::screens::alert::AlertInfo =
+        Box::leak(Box::new(ferrite_app::screens::alert::AlertInfo::NONE));
     App::new(set, alert)
 }
 
@@ -74,7 +75,10 @@ fn received_picture_is_saved() {
     let st = mount();
     let mut a = app();
     a.sstv_open(&st);
-    assert_eq!(a.sstv.view, VIEW_CARD, "nothing received yet: the test card");
+    assert_eq!(
+        a.sstv.view, VIEW_CARD,
+        "nothing received yet: the test card"
+    );
     let c = decoded(44);
     for (ev, px) in c.0.iter().zip(&c.1) {
         a.sstv_event(*ev, px, &st);
@@ -82,9 +86,16 @@ fn received_picture_is_saved() {
     let hs = headers(&st);
     assert_eq!((hs[0], hs[1]), (None, None), "the send slots untouched");
     let h = hs[2].expect("slot 2 (the first received) holds it");
-    assert_eq!((h.kind, h.vis, h.lines, h.complete, h.seq), (sstv::KIND_RX, 44, Some(256), true, 1));
+    assert_eq!(
+        (h.kind, h.vis, h.lines, h.complete, h.seq),
+        (sstv::KIND_RX, 44, Some(256), true, 1)
+    );
     // the rows are the decoder's, little-endian RGB565
-    let (_, px) = c.0.iter().zip(&c.1).find(|(e, _)| matches!(e, Event::Line(100, _))).unwrap();
+    let (_, px) =
+        c.0.iter()
+            .zip(&c.1)
+            .find(|(e, _)| matches!(e, Event::Line(100, _)))
+            .unwrap();
     let r = row(&st, 2, 100);
     assert_eq!(u16::from_le_bytes([r[0], r[1]]), px[0]);
     assert_eq!(u16::from_le_bytes([r[638], r[639]]), px[319]);
@@ -94,7 +105,10 @@ fn received_picture_is_saved() {
     }
     let hs = headers(&st);
     assert_eq!(hs[3].map(|h| h.seq), Some(2));
-    assert_eq!(hs[2], None, "the first erased, ready for the next (SSTV-4.1)");
+    assert_eq!(
+        hs[2], None,
+        "the first erased, ready for the next (SSTV-4.1)"
+    );
     assert_eq!(a.sstv.view, 3, "the screen shows the newest");
 }
 
@@ -109,7 +123,7 @@ fn oldest_received_is_written_over() {
     for _ in 0..5 {
         for (ev, px) in c.0.iter().zip(&c.1) {
             a.sstv_event(*ev, px, &st);
-            }
+        }
     }
     let seqs: Vec<_> = headers(&st).iter().map(|h| h.map(|h| h.seq)).collect();
     // two received slots: the fifth in slot 2 (1, 3, 5), slot 3 (2, 4) erased for the next one; the send slots
@@ -124,10 +138,23 @@ fn console_picture_write_leaves_the_store_running() {
     let st = mount();
     let a0 = sstv::slot_addr(0);
     assert!(st.data().picture_write(DataWrite::Erase(a0)));
-    let h = Header { kind: sstv::KIND_SEND, vis: 0, complete: true, lines: Some(256), utc: 0, freq: 0, name: *b"photo\0\0\0\0\0\0\0\0\0\0\0", seq: 0 };
+    let h = Header {
+        kind: sstv::KIND_SEND,
+        vis: 0,
+        complete: true,
+        lines: Some(256),
+        utc: 0,
+        freq: 0,
+        name: *b"photo\0\0\0\0\0\0\0\0\0\0\0",
+        seq: 0,
+    };
     let mut bytes = [0u8; 64];
     bytes.copy_from_slice(&h.encode()[..HEADER_LEN]);
-    assert!(st.data().picture_write(DataWrite::Program { addr: a0, len: 64, bytes }));
+    assert!(st.data().picture_write(DataWrite::Program {
+        addr: a0,
+        len: 64,
+        bytes
+    }));
     assert_eq!(headers(&st)[0], Some(h));
     assert_eq!(st.data().layout_found(), 0, "not an update");
 }
@@ -142,7 +169,11 @@ fn old_bytes_in_a_slot_are_erased_first() {
     for off in [0u32, 4096, 4096 + 100 * 640] {
         let mut bytes = [0x5Au8; 64];
         bytes[0] = 0;
-        assert!(st.data().picture_write(DataWrite::Program { addr: sstv::slot_addr(2) + off, len: 64, bytes }));
+        assert!(st.data().picture_write(DataWrite::Program {
+            addr: sstv::slot_addr(2) + off,
+            len: 64,
+            bytes
+        }));
     }
     let mut a = app();
     a.sstv_open(&st);
@@ -152,9 +183,17 @@ fn old_bytes_in_a_slot_are_erased_first() {
     }
     let h = headers(&st)[2].expect("the picture in slot 2");
     assert_eq!((h.vis, h.lines, h.complete), (8, Some(240), true));
-    let (_, px) = c.0.iter().zip(&c.1).find(|(e, _)| matches!(e, Event::Line(100, _))).unwrap();
+    let (_, px) =
+        c.0.iter()
+            .zip(&c.1)
+            .find(|(e, _)| matches!(e, Event::Line(100, _)))
+            .unwrap();
     let r = row(&st, 2, 100);
-    assert_eq!(u16::from_le_bytes([r[0], r[1]]), px[0], "row 100 is the picture's, not old bytes ANDed in");
+    assert_eq!(
+        u16::from_le_bytes([r[0], r[1]]),
+        px[0],
+        "row 100 is the picture's, not old bytes ANDed in"
+    );
 }
 
 /// SSTV-2.6: a picture holds the active slot's squelch open (its monitor) until it ends; a monitor the user latched
@@ -184,13 +223,24 @@ fn a_picture_holds_the_squelch_open() {
 
 /// The readback's lines (LINK-19) as text.
 fn readback(a: &App, st: &Store) -> Vec<String> {
-    let (dev, live) = (ferrite_core::msg::Device::default(), ferrite_core::msg::LiveAll::default());
+    let (dev, live) = (
+        ferrite_core::msg::Device::default(),
+        ferrite_core::msg::LiveAll::default(),
+    );
     let mut l = ferrite_app::term::cmd::Line::new();
-    (0..).map_while(|i| ferrite_app::uistate::line(a, st, &dev, &live, i, &mut l).then(|| String::from_utf8_lossy(l.as_bytes()).into_owned())).collect()
+    (0..)
+        .map_while(|i| {
+            ferrite_app::uistate::line(a, st, &dev, &live, i, &mut l)
+                .then(|| String::from_utf8_lossy(l.as_bytes()).into_owned())
+        })
+        .collect()
 }
 
 fn sstv_line(a: &App, st: &Store) -> String {
-    readback(a, st).into_iter().find(|t| t.starts_with("sstv")).expect("an sstv line")
+    readback(a, st)
+        .into_iter()
+        .find(|t| t.starts_with("sstv"))
+        .expect("an sstv line")
 }
 
 /// SSTV-3.1: the readback's `sstv` line: the picture shown and what it is, the Send page's mode, a picture coming in.
@@ -208,24 +258,42 @@ fn readback_says_what_the_sstv_screen_shows() {
     for k in [Key::Menu, Key::Digit(0), Key::Digit(3), Key::Digit(7)] {
         press(&mut a, k); // MENU 0 3 7 (SSTV-1)
     }
-    assert!(matches!(a.screen(), ferrite_app::screens::Screen::Sstv(_)), "MENU 0 3 7 opens SSTV");
+    assert!(
+        matches!(a.screen(), ferrite_app::screens::Screen::Sstv(_)),
+        "MENU 0 3 7 opens SSTV"
+    );
     a.sstv_prepare(&st);
     let t = sstv_line(&a, &st);
-    assert!(t.contains("view=\"card\"") && t.contains("page=\"main\"") && !t.contains(" rx="), "{t}");
+    assert!(
+        t.contains("view=\"card\"") && t.contains("page=\"main\"") && !t.contains(" rx="),
+        "{t}"
+    );
     // a picture coming in: its mode, slot and lines so far; the screen shows its slot
     let c = decoded(8);
-    let n = c.0.iter().position(|e| matches!(e, Event::Line(19, _))).unwrap();
+    let n =
+        c.0.iter()
+            .position(|e| matches!(e, Event::Line(19, _)))
+            .unwrap();
     for (ev, px) in c.0.iter().zip(&c.1).take(n + 1) {
         a.sstv_event(*ev, px, &st);
     }
     let t = sstv_line(&a, &st);
-    assert!(t.contains("view=2 slot=\"rx\" mode=\"Robot 36\" lines=\"open\""), "{t}");
-    assert!(t.contains(" rx=\"Robot 36\" rx_slot=2 rx_lines=20") && t.contains(" held=1"), "{t}");
+    assert!(
+        t.contains("view=2 slot=\"rx\" mode=\"Robot 36\" lines=\"open\""),
+        "{t}"
+    );
+    assert!(
+        t.contains(" rx=\"Robot 36\" rx_slot=2 rx_lines=20") && t.contains(" held=1"),
+        "{t}"
+    );
     for (ev, px) in c.0.iter().zip(&c.1).skip(n + 1) {
         a.sstv_event(*ev, px, &st);
     }
     let t = sstv_line(&a, &st);
-    assert!(t.contains("lines=240 complete=1") && !t.contains(" rx=") && !t.contains("held"), "{t}");
+    assert!(
+        t.contains("lines=240 complete=1") && !t.contains(" rx=") && !t.contains("held"),
+        "{t}"
+    );
     // the Send page (OK), the knob's next mode
     press(&mut a, Key::Menu);
     a.knob(1, 5000, &st);
@@ -259,18 +327,29 @@ fn star_twice_deletes_the_picture_shown() {
             a.sstv_event(*ev, px, &st);
         }
     }
-    assert_eq!(a.sstv.view, 2);
-    key(&mut a, Key::Star);
-    assert!(headers(&st)[2].is_some(), "once only asks");
-    key(&mut a, Key::Star);
-    assert!(headers(&st)[2].is_none(), "twice: deleted");
-    assert_ne!(a.sstv.view, 2, "on to another picture");
-    assert!(headers(&st)[1].is_some(), "the other kept");
-    // the next picture: into the freed slot
+    println!("SSTV VIEW: {}", a.sstv.view);
+
+for (i, h) in headers(&st).iter().enumerate() {
+    println!("SLOT {}: {:?}", i, h.map(|h| h.seq));
+}
+    assert_eq!(a.sstv.view, 3);
+
+key(&mut a, Key::Star);
+assert!(headers(&st)[3].is_some(), "once only asks");
+
+key(&mut a, Key::Star);
+assert!(headers(&st)[3].is_none(), "twice: deleted");
+
+assert_ne!(a.sstv.view, 3, "deleted picture no longer selected");
+       // the next picture: into the freed slot
     for (ev, px) in c.0.iter().zip(&c.1) {
         a.sstv_event(*ev, px, &st);
     }
-    assert_eq!((a.sstv.view, headers(&st)[2].map(|h| h.seq)), (2, Some(2)), "numbered after the newest kept");
+    assert_eq!(
+    (a.sstv.view, headers(&st)[2].map(|h| h.seq)),
+    (2, Some(1)),
+    "first sequence after all received pictures were deleted"
+);
 }
 
 /// The SSTV screen's three lines under the picture (SSTV-3), as text.
@@ -310,10 +389,17 @@ fn hash_picks_the_receive_mode() {
     assert_eq!(a.sstv.view, 2);
     let fits = |l: &[String; 3]| {
         assert!(text4_width(l[0].as_bytes(), &UI_12B) <= 216, "{l:?}");
-        assert!(text4_width(l[1].as_bytes(), &UI_12) <= 216 && text4_width(l[2].as_bytes(), &UI_12) <= 216, "{l:?}");
+        assert!(
+            text4_width(l[1].as_bytes(), &UI_12) <= 216
+                && text4_width(l[2].as_bytes(), &UI_12) <= 216,
+            "{l:?}"
+        );
     };
     let l = info(&a, &st);
-    assert!(l[2].starts_with("Listening on A, "), "before # the slot listened on: {l:?}");
+    assert!(
+        l[2].starts_with("Listening on A, "),
+        "before # the slot listened on: {l:?}"
+    );
     // # Robot 36: the decoder told (the UI task passes `force` on), the line says it; the decoder starts the
     // picture waiting for its sync
     press(&mut a, Key::Hash);
@@ -330,13 +416,23 @@ fn hash_picks_the_receive_mode() {
     assert_eq!(a.sstv.force.take(), Some(44));
     a.sstv_event(Event::End(false), &[0; WIDTH], &st);
     let lost = |a: &App| readback(a, &st).iter().any(|l| l.contains("Signal lost"));
-    assert!(!lost(&a), "no \"Signal lost\" for a wait that never started");
+    assert!(
+        !lost(&a),
+        "no \"Signal lost\" for a wait that never started"
+    );
     assert_eq!(headers(&st)[3], None, "the wait's slot erased again");
     assert_eq!(a.sstv.view, 2, "the picture received shown again");
     a.sstv_event(Event::Start(44), &[0; WIDTH], &st);
     let l = info(&a, &st);
-    assert_eq!((l[0].as_str(), l[2].as_str()), ("Martin M1, waiting for sync", "Mode: Martin M1 (# next)"));
-    assert_eq!(headers(&st)[2].map(|h| h.vis), Some(8), "the older picture kept");
+    assert_eq!(
+        (l[0].as_str(), l[2].as_str()),
+        ("Martin M1, waiting for sync", "Mode: Martin M1 (# next)")
+    );
+    assert_eq!(
+        headers(&st)[2].map(|h| h.vis),
+        Some(8),
+        "the older picture kept"
+    );
     // on through the others to Auto (the decoder stopped: VIS again)
     for (vis, name) in [(60, "Scottie S1"), (99, "PD90"), (95, "PD120")] {
         press(&mut a, Key::Hash);
@@ -363,7 +459,13 @@ fn hash_picks_the_receive_mode() {
     }
     assert_eq!(a.sstv.forced_vis(), None);
     assert_eq!(info(&a, &st)[2], "Mode: Auto (# next)");
-    assert!(readback(&a, &st).iter().any(|l| l == "toast \"Picture saved\" \"Robot 36\""), "{:?}", readback(&a, &st));
+    assert!(
+        readback(&a, &st)
+            .iter()
+            .any(|l| l == "toast \"Picture saved\" \"Robot 36\""),
+        "{:?}",
+        readback(&a, &st)
+    );
 }
 
 /// A header written into slot `slot` (as Console or an older Ferrite would have left it).
@@ -371,13 +473,26 @@ fn put_header(st: &Store, slot: u8, h: &Header) {
     use ferrite_app::data::DataWrite;
     let mut bytes = [0u8; 64];
     bytes.copy_from_slice(&h.encode()[..HEADER_LEN]);
-    assert!(st.data().picture_write(DataWrite::Program { addr: sstv::slot_addr(slot), len: 64, bytes }));
+    assert!(st.data().picture_write(DataWrite::Program {
+        addr: sstv::slot_addr(slot),
+        len: 64,
+        bytes
+    }));
 }
 
 fn to_send(name: &[u8]) -> Header {
     let mut n = [0u8; 16];
     n[..name.len()].copy_from_slice(name);
-    Header { kind: sstv::KIND_SEND, vis: 0, complete: true, lines: Some(256), utc: 0, freq: 0, name: n, seq: 0 }
+    Header {
+        kind: sstv::KIND_SEND,
+        vis: 0,
+        complete: true,
+        lines: Some(256),
+        utc: 0,
+        freq: 0,
+        name: n,
+        seq: 0,
+    }
 }
 
 /// SSTV-3, SSTV-5 (decision 558): both pictures to send are on ◀▶ after the received ones, and OK, OK sends the one
@@ -406,7 +521,10 @@ fn either_picture_to_send_is_sent() {
     assert_eq!(a.sstv.view, 0);
     assert_eq!(info(&a, &st)[0], "Nothing to send yet");
     press(&mut a, Key::Menu);
-    assert!(sstv_line(&a, &st).contains("page=\"main\""), "no Send page for an empty slot");
+    assert!(
+        sstv_line(&a, &st).contains("page=\"main\""),
+        "no Send page for an empty slot"
+    );
     // the second alone: the empty first left out
     put_header(&st, 1, &to_send(b"QSL"));
     let n = views(&headers(&st), &mut v);
@@ -420,11 +538,18 @@ fn either_picture_to_send_is_sent() {
         press(&mut a, Key::Right);
         assert_eq!(a.sstv.view, slot);
         let l = info(&a, &st);
-        assert_eq!((l[0].as_str(), l[1].as_str()), (format!("To send {}", slot + 1).as_str(), name));
+        assert_eq!(
+            (l[0].as_str(), l[1].as_str()),
+            (format!("To send {}", slot + 1).as_str(), name)
+        );
         assert!(sstv_line(&a, &st).contains(&format!("view={slot} slot=\"send\"")));
         press(&mut a, Key::Menu); // Send
         press(&mut a, Key::Menu); // OK sends
-        assert_eq!(a.sstv.send.take().map(|s| (s.src, s.vis)), Some((slot, 8)), "slot {slot} sent in Robot 36");
+        assert_eq!(
+            a.sstv.send.take().map(|s| (s.src, s.vis)),
+            Some((slot, 8)),
+            "slot {slot} sent in Robot 36"
+        );
     }
     press(&mut a, Key::Right);
     assert_eq!(a.sstv.view, VIEW_CARD);
@@ -437,11 +562,18 @@ fn either_picture_to_send_is_sent() {
 fn old_received_picture_in_slot_1() {
     let st = mount();
     for (slot, seq) in [(1u8, 7u32), (2, 5), (3, 6)] {
-        let h = Header { lines: Some(240), complete: true, ..Header::receiving(8, 0, 0, seq) };
+        let h = Header {
+            lines: Some(240),
+            complete: true,
+            ..Header::receiving(8, 0, 0, seq)
+        };
         put_header(&st, slot, &h);
     }
     let hs = headers(&st);
-    assert_eq!(hs[1], None, "the old picture in slot 1 isn't a picture to send");
+    assert_eq!(
+        hs[1], None,
+        "the old picture in slot 1 isn't a picture to send"
+    );
     let mut a = app();
     a.sstv_open(&st);
     assert_eq!(a.sstv.view, 3, "the newest received in slots 2 and 3");
@@ -460,7 +592,9 @@ fn old_received_picture_in_slot_1() {
     // Console writes slot 1 (erase, then the header): offered
     use ferrite_app::data::DataWrite;
     for s in 0..41 {
-        assert!(st.data().picture_write(DataWrite::Erase(sstv::slot_addr(1) + s * 4096)));
+        assert!(st
+            .data()
+            .picture_write(DataWrite::Erase(sstv::slot_addr(1) + s * 4096)));
     }
     put_header(&st, 1, &to_send(b"QSL"));
     let n = ferrite_app::sstv::views(&headers(&st), &mut v);

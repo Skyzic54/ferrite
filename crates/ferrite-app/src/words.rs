@@ -66,21 +66,33 @@ struct Rd {
 
 impl Rd {
     fn new() -> Self {
-        Rd { base: 0, n: 0, buf: [0; 64] }
+        Rd {
+            base: 0,
+            n: 0,
+            buf: [0; 64],
+        }
     }
 
     fn at(&mut self, i: usize) -> u8 {
         if i < self.base || i >= self.base + self.n {
             self.fill(i);
         }
-        if i >= self.base && i < self.base + self.n { self.buf[i - self.base] } else { 0 }
+        if i >= self.base && i < self.base + self.n {
+            self.buf[i - self.base]
+        } else {
+            0
+        }
     }
 
     #[inline(never)]
     fn fill(&mut self, i: usize) {
         let n = self.buf.len().min(SHORT_AT.saturating_sub(i));
         self.base = i;
-        self.n = if n > 0 && read(i, &mut self.buf[..n]) { n } else { 0 };
+        self.n = if n > 0 && read(i, &mut self.buf[..n]) {
+            n
+        } else {
+            0
+        };
     }
 
     fn u16_at(&mut self, i: usize) -> usize {
@@ -153,7 +165,11 @@ fn each(keys: &[u8], mut f: impl FnMut(Word) -> bool) {
     if !(d.at(0) == b'F' && d.at(1) == b'T' && d.at(2) == b'9' && d.at(3) == b'D' && d.at(4) == 2) {
         return;
     }
-    let b = if keys.len() == 1 { 64 + (keys[0] - b'2') as usize } else { (keys[0] - b'2') as usize * 8 + (keys[1] - b'2') as usize };
+    let b = if keys.len() == 1 {
+        64 + (keys[0] - b'2') as usize
+    } else {
+        (keys[0] - b'2') as usize * 8 + (keys[1] - b'2') as usize
+    };
     let t = HEAD + b * 6;
     let (mut at, n) = (d.u32_at(t), d.u16_at(t + 4));
     let mut prev = [0u8; WORD_MAX];
@@ -178,7 +194,13 @@ fn each(keys: &[u8], mut f: impl FnMut(Word) -> bool) {
         let len = p + sl;
         prev = word;
         let w = &word[..len];
-        if len == keys.len() && w.iter().zip(keys).all(|(&c, &k)| key_of(c) == k) && !f(Word { text: Buf::from(w), caps: flags & 0x80 != 0 }) {
+        if len == keys.len()
+            && w.iter().zip(keys).all(|(&c, &k)| key_of(c) == k)
+            && !f(Word {
+                text: Buf::from(w),
+                caps: flags & 0x80 != 0,
+            })
+        {
             return;
         }
     }
@@ -216,7 +238,9 @@ pub fn phrase(head: &[u8], word: &[u8]) -> Option<(&'static [u8], usize)> {
     let h = head.trim_ascii_end();
     let mut it = strings(SHORT_AT);
     while let (Some(p), Some(s)) = (it.next(), it.next()) {
-        let Some(sp) = p.iter().rposition(|&c| c == b' ') else { continue };
+        let Some(sp) = p.iter().rposition(|&c| c == b' ') else {
+            continue;
+        };
         let (front, last) = (&p[..sp], &p[sp + 1..]);
         if !last.eq_ignore_ascii_case(word) || h.len() < front.len() {
             continue;
@@ -257,7 +281,12 @@ mod tests {
 
     fn words(w: &str) -> std::vec::Vec<std::string::String> {
         let k = keys(w);
-        (0..count(&k)).map(|i| std::string::String::from_utf8(nth(&k, i).unwrap().text.as_bytes().to_vec()).unwrap()).collect()
+        (0..count(&k))
+            .map(|i| {
+                std::string::String::from_utf8(nth(&k, i).unwrap().text.as_bytes().to_vec())
+                    .unwrap()
+            })
+            .collect()
     }
 
     extern crate std;
@@ -292,7 +321,11 @@ mod tests {
         assert_eq!(short(b"received"), Some(&b"QSL"[..]));
         assert_eq!(short(b"Thanks"), Some(&b"TNX"[..]));
         assert_eq!(short(b"home"), None);
-        assert_eq!(short(b"later"), None, "a phrase's short form needs its earlier words ([`phrase`])");
+        assert_eq!(
+            short(b"later"),
+            None,
+            "a phrase's short form needs its earlier words ([`phrase`])"
+        );
     }
 
     /// TEXT-4: a phrase's short form after its last word, replacing the words typed before it.
@@ -301,7 +334,11 @@ mod tests {
         assert_eq!(phrase(b"Ok, see you ", b"later"), Some((&b"CUL"[..], 8)));
         assert_eq!(phrase(b"Thank ", b"you"), Some((&b"TU"[..], 6)));
         assert_eq!(phrase(b"good ", b"night"), Some((&b"GN"[..], 5)));
-        assert_eq!(phrase(b"see ", b"later"), None, "the whole phrase or nothing");
+        assert_eq!(
+            phrase(b"see ", b"later"),
+            None,
+            "the whole phrase or nothing"
+        );
         assert_eq!(phrase(b"oversee you ", b"later"), None, "at a word start");
         assert_eq!(phrase(b"", b"later"), None);
     }

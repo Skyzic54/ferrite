@@ -34,14 +34,30 @@ pub struct Kind {
 }
 
 /// The English text pack: layout 3's text region (64 KB at 0x090000).
-pub const TEXT: Kind = Kind { magic: *b"FTXT", file: "text-en.bin", slot: crate::layout::TEXT_PACK };
+pub const TEXT: Kind = Kind {
+    magic: *b"FTXT",
+    file: "text-en.bin",
+    slot: crate::layout::TEXT_PACK,
+};
 /// The boot logo's two masks: the first 32 KB of layout 3's boot screens region.
-pub const LOGO: Kind = Kind { magic: *b"FLGO", file: "logo.bin", slot: crate::layout::SCREENS.start..crate::layout::SCREENS.start + 0x8000 };
+pub const LOGO: Kind = Kind {
+    magic: *b"FLGO",
+    file: "logo.bin",
+    slot: crate::layout::SCREENS.start..crate::layout::SCREENS.start + 0x8000,
+};
 /// The terminal's page templates (TERM-47): the next 32 KB of the boot screens region.
-pub const TERM: Kind = Kind { magic: *b"FVTP", file: "term-vt.bin", slot: crate::layout::SCREENS.start + 0x8000..crate::layout::SCREENS.start + 0x1_0000 };
+pub const TERM: Kind = Kind {
+    magic: *b"FVTP",
+    file: "term-vt.bin",
+    slot: crate::layout::SCREENS.start + 0x8000..crate::layout::SCREENS.start + 0x1_0000,
+};
 
 /// Predictive text's words (decision 345): layout 3's dictionary region (64 KB at 0x0B0000).
-pub const DICT: Kind = Kind { magic: *b"FDIC", file: "words-en.bin", slot: crate::layout::DICTIONARY };
+pub const DICT: Kind = Kind {
+    magic: *b"FDIC",
+    file: "words-en.bin",
+    slot: crate::layout::DICTIONARY,
+};
 
 /// Every kind, in the order [`mount`]'s bits and the `.ffw`'s parts list them.
 pub const KINDS: [Kind; 4] = [TEXT, LOGO, TERM, DICT];
@@ -67,7 +83,12 @@ pub fn check_header(kind: &Kind, h: &[u8; HEADER], build: &str) -> Option<(u32, 
     let id_ok = h[8..8 + n] == b[..n] && h[8 + n..24].iter().all(|&c| c == 0);
     let len = le32(24);
     let fits = (len as u64) + HEADER as u64 <= kind.slot.len() as u64;
-    (h[0..4] == kind.magic && u16::from_le_bytes([h[4], h[5]]) == FORMAT && id_ok && fits && len > 0).then_some((len, le32(28)))
+    (h[0..4] == kind.magic
+        && u16::from_le_bytes([h[4], h[5]]) == FORMAT
+        && id_ok
+        && fits
+        && len > 0)
+        .then_some((len, le32(28)))
 }
 
 /// zlib's CRC-32, continued from `crc` (start at 0), a bit at a time: no 1 KB table in the image for a check made
@@ -77,7 +98,11 @@ pub fn crc32(crc: u32, data: &[u8]) -> u32 {
     for &b in data {
         c ^= b as u32;
         for _ in 0..8 {
-            c = if c & 1 != 0 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 };
+            c = if c & 1 != 0 {
+                (c >> 1) ^ 0xEDB8_8320
+            } else {
+                c >> 1
+            };
         }
     }
     !c
@@ -115,7 +140,11 @@ fn read(addr: u32, buf: &mut [u8]) -> bool {
 /// Checks one part through `read`: its body length when the header is good for `build` and the body's CRC holds.
 /// Reads the body in 256-byte pieces (a stack buffer: no RAM kept).
 #[inline(never)]
-pub fn check(kind: &Kind, build: &str, read: &mut dyn FnMut(u32, &mut [u8]) -> bool) -> Option<u32> {
+pub fn check(
+    kind: &Kind,
+    build: &str,
+    read: &mut dyn FnMut(u32, &mut [u8]) -> bool,
+) -> Option<u32> {
     let mut h = [0u8; HEADER];
     if !read(kind.slot.start, &mut h) {
         return None;
@@ -147,7 +176,10 @@ pub fn mount() -> u8 {
 }
 
 fn index(kind: &Kind) -> usize {
-    KINDS.iter().position(|k| k.magic == kind.magic).unwrap_or(0)
+    KINDS
+        .iter()
+        .position(|k| k.magic == kind.magic)
+        .unwrap_or(0)
 }
 
 /// How many parts are good, of how many: a host build with no reader set has its own, all of them.
@@ -166,7 +198,11 @@ pub fn ok(kind: &Kind) -> bool {
 
 /// A good part's body length (0: not good).
 pub fn len(kind: &Kind) -> u32 {
-    if ok(kind) { LEN[index(kind)].load(Relaxed) } else { 0 }
+    if ok(kind) {
+        LEN[index(kind)].load(Relaxed)
+    } else {
+        0
+    }
 }
 
 /// Reads a good part's body bytes at `off`: false when the part isn't good or the bytes lie past its end.
@@ -194,17 +230,29 @@ mod tests {
         let img = image(&TEXT, "abc1234", &body);
         let mut rd = |a: u32, b: &mut [u8]| {
             let o = (a - TEXT.slot.start) as usize;
-            img.get(o..o + b.len()).map(|s| b.copy_from_slice(s)).is_some()
+            img.get(o..o + b.len())
+                .map(|s| b.copy_from_slice(s))
+                .is_some()
         };
         assert_eq!(check(&TEXT, "abc1234", &mut rd), Some(body.len() as u32));
         assert_eq!(check(&TEXT, "abc1234+", &mut rd), None, "another build");
-        assert_eq!(check(&TEXT, "abc123", &mut rd), None, "a prefix of the ID isn't the ID");
-        assert_eq!(check(&LOGO, "abc1234", &mut rd), None, "another kind's magic");
+        assert_eq!(
+            check(&TEXT, "abc123", &mut rd),
+            None,
+            "a prefix of the ID isn't the ID"
+        );
+        assert_eq!(
+            check(&LOGO, "abc1234", &mut rd),
+            None,
+            "another kind's magic"
+        );
         let mut bad = img.clone();
         bad[HEADER + 5] ^= 1;
         let mut rd2 = |a: u32, b: &mut [u8]| {
             let o = (a - TEXT.slot.start) as usize;
-            bad.get(o..o + b.len()).map(|s| b.copy_from_slice(s)).is_some()
+            bad.get(o..o + b.len())
+                .map(|s| b.copy_from_slice(s))
+                .is_some()
         };
         assert_eq!(check(&TEXT, "abc1234", &mut rd2), None, "a flipped bit");
         let blank = [0xFFu8; 64];
@@ -221,17 +269,26 @@ mod tests {
     #[test]
     fn crc_is_zlibs() {
         assert_eq!(crc32(0, b"123456789"), 0xCBF4_3926);
-        assert_eq!(crc32(crc32(0, b"1234"), b"56789"), crate::reader::crc32(0, b"123456789"));
+        assert_eq!(
+            crc32(crc32(0, b"1234"), b"56789"),
+            crate::reader::crc32(0, b"123456789")
+        );
     }
 
     /// The slots: each inside the region it belongs to, on sector boundaries, writable, apart.
     #[test]
     fn slots_are_writable_and_apart() {
         for k in &KINDS {
-            assert!(crate::layout::writable(k.slot.start, k.slot.len() as u32), "{}", k.file);
+            assert!(
+                crate::layout::writable(k.slot.start, k.slot.len() as u32),
+                "{}",
+                k.file
+            );
             assert!(k.slot.start % 4096 == 0 && k.slot.end % 4096 == 0);
         }
         assert!(TEXT.slot == crate::layout::TEXT_PACK);
-        const { assert!(LOGO.slot.end <= TERM.slot.start && TERM.slot.end <= crate::layout::SCREENS.end) };
+        const {
+            assert!(LOGO.slot.end <= TERM.slot.start && TERM.slot.end <= crate::layout::SCREENS.end)
+        };
     }
 }

@@ -73,7 +73,15 @@ impl Face {
         let (w, h) = Self::size(scale);
         let (sx, sy) = (u(112), u(56));
         let sw = 240 * scale as i32; // the screen: 480 x 640 at scale 2
-        let k = |part, x, y, w, h, label, small| Hit { part, x: u(x), y: u(y), w: u(w), h: u(h), label, small };
+        let k = |part, x, y, w, h, label, small| Hit {
+            part,
+            x: u(x),
+            y: u(y),
+            w: u(w),
+            h: u(h),
+            label,
+            small,
+        };
         let mut hits = vec![
             // Side buttons, top to bottom (stock's names small).
             k(Part::Ptt(0), 6, 190, 78, 120, "PTT A", ""),
@@ -86,7 +94,15 @@ impl Face {
             k(Part::Power, 134, 6, 56, 40, "", ""),
             // Function keys.
             k(Part::Key(Key::Menu), 112, 712, 86, 40, "OK", "MENU"),
-            k(Part::Key(Key::Slot), 112, 758, 86, 40, "A\u{b7}B\u{b7}C", "SLOT"),
+            k(
+                Part::Key(Key::Slot),
+                112,
+                758,
+                86,
+                40,
+                "A\u{b7}B\u{b7}C",
+                "SLOT",
+            ),
             k(Part::Key(Key::Up), 312, 712, 80, 32, "", ""),
             k(Part::Key(Key::Down), 312, 766, 80, 32, "", ""),
             k(Part::Key(Key::Left), 268, 722, 42, 66, "", ""),
@@ -110,9 +126,25 @@ impl Face {
         ];
         for (i, (key, label, small)) in digits.into_iter().enumerate() {
             let (c, r) = (i as i32 % 3, i as i32 / 3);
-            hits.push(k(Part::Key(key), 112 + c * 165, 810 + r * 50, 150, 44, label, small));
+            hits.push(k(
+                Part::Key(key),
+                112 + c * 165,
+                810 + r * 50,
+                150,
+                44,
+                label,
+                small,
+            ));
         }
-        let mut f = Face { w, h, sx: sx as usize, sy: sy as usize, hits, led: (u(380), u(40)), base: vec![0; w * h] };
+        let mut f = Face {
+            w,
+            h,
+            sx: sx as usize,
+            sy: sy as usize,
+            hits,
+            led: (u(380), u(40)),
+            base: vec![0; w * h],
+        };
         f.draw_base(scale, sw);
         f
     }
@@ -121,17 +153,35 @@ impl Face {
         let u = |v: i32| v * scale as i32 / 2;
         let (w, h) = (self.w as i32, self.h as i32);
         let mut base = std::mem::take(&mut self.base);
-        let mut c = Canvas { px: &mut base, w, h };
+        let mut c = Canvas {
+            px: &mut base,
+            w,
+            h,
+        };
         c.fill(0, 0, w, h, 0x0E0F12);
         // Antenna (right of the knobs) and the knobs on the top edge.
         c.rrect(u(414), 0, u(30), u(46), u(4), 0x15171A);
         for i in 0..6 {
             c.fill(u(412), u(22 + i * 4), u(34), u(2), 0x26292E);
         }
-        c.text(u(134) - 4 - width("VOL", &UI_12), u(42) - UI_12.line_h as i32 - 2, "VOL", &UI_12, SMALL, Align::Left);
+        c.text(
+            u(134) - 4 - width("VOL", &UI_12),
+            u(42) - UI_12.line_h as i32 - 2,
+            "VOL",
+            &UI_12,
+            SMALL,
+            Align::Left,
+        );
         // Body and the screen's bezel.
         c.rrect(u(90), u(42), u(530), h - u(46), u(28), BODY);
-        c.rrect(self.sx as i32 - u(10), self.sy as i32 - u(10), sw + u(20), 320 * scale as i32 + u(20), u(10), BEZEL);
+        c.rrect(
+            self.sx as i32 - u(10),
+            self.sy as i32 - u(10),
+            sw + u(20),
+            320 * scale as i32 + u(20),
+            u(10),
+            BEZEL,
+        );
         // The d-pad's surround.
         c.rrect(u(264), u(708), u(176), u(94), u(12), 0x23272D);
         let hits = self.hits.clone();
@@ -143,9 +193,21 @@ impl Face {
 
     /// The panel with keys highlighted (`pressed` holds indexes into `hits`), the knob half last clicked
     /// (+1 / -1) and the LEDs; the caller then copies the screen in at (sx, sy).
-    pub fn draw(&self, out: &mut [u32], pressed: &[usize], knob: i8, rx: bool, tx: bool, scale: usize) {
+    pub fn draw(
+        &self,
+        out: &mut [u32],
+        pressed: &[usize],
+        knob: i8,
+        rx: bool,
+        tx: bool,
+        scale: usize,
+    ) {
         out.copy_from_slice(&self.base);
-        let mut c = Canvas { px: out, w: self.w as i32, h: self.h as i32 };
+        let mut c = Canvas {
+            px: out,
+            w: self.w as i32,
+            h: self.h as i32,
+        };
         for &i in pressed {
             draw_hit(&mut c, &self.hits[i], true, scale);
         }
@@ -164,8 +226,22 @@ impl Face {
         let u = |v: i32| v * scale as i32 / 2;
         let (lx, ly) = self.led;
         c.rrect(lx, ly - u(4), u(30), u(10), u(5), 0x08090B);
-        c.rrect(lx + u(3), ly - u(2), u(11), u(6), u(3), if tx { 0xFF3B30 } else { 0x3A1A1A });
-        c.rrect(lx + u(16), ly - u(2), u(11), u(6), u(3), if rx { 0x5CFF6E } else { 0x16301A });
+        c.rrect(
+            lx + u(3),
+            ly - u(2),
+            u(11),
+            u(6),
+            u(3),
+            if tx { 0xFF3B30 } else { 0x3A1A1A },
+        );
+        c.rrect(
+            lx + u(16),
+            ly - u(2),
+            u(11),
+            u(6),
+            u(3),
+            if rx { 0x5CFF6E } else { 0x16301A },
+        );
     }
 
     /// The screen into the panel at (sx, sy), scaled; `px(x, y)` gives each screen pixel as RGB.
@@ -174,7 +250,8 @@ impl Face {
             for x in 0..240 {
                 let c = px(x, y);
                 for dy in 0..scale {
-                    let row = (self.sy + y as usize * scale + dy) * self.w + self.sx + x as usize * scale;
+                    let row =
+                        (self.sy + y as usize * scale + dy) * self.w + self.sx + x as usize * scale;
                     out[row..row + scale].fill(c);
                 }
             }
@@ -198,13 +275,30 @@ impl Face {
 
 fn draw_hit(c: &mut Canvas, h: &Hit, pressed: bool, scale: usize) {
     let u = |v: i32| v * scale as i32 / 2;
-    let (fill, fg, sub) = if pressed { (PRESSED, PRESSED_FG, PRESSED_FG) } else { (KEY, LABEL, SMALL) };
+    let (fill, fg, sub) = if pressed {
+        (PRESSED, PRESSED_FG, PRESSED_FG)
+    } else {
+        (KEY, LABEL, SMALL)
+    };
     let cx = h.x + h.w / 2;
     match h.part {
         Part::Power => {
-            c.rrect(h.x, h.y + u(4), h.w, h.h - u(4), u(8), if pressed { PRESSED } else { KNOB });
+            c.rrect(
+                h.x,
+                h.y + u(4),
+                h.w,
+                h.h - u(4),
+                u(8),
+                if pressed { PRESSED } else { KNOB },
+            );
             for i in 0..6 {
-                c.fill(h.x + u(6 + i * 9), h.y + u(8), u(3), h.h - u(12), if pressed { PRESSED_FG } else { RIDGE });
+                c.fill(
+                    h.x + u(6 + i * 9),
+                    h.y + u(8),
+                    u(3),
+                    h.h - u(12),
+                    if pressed { PRESSED_FG } else { RIDGE },
+                );
             }
         }
         Part::Knob => {
@@ -220,7 +314,14 @@ fn draw_hit(c: &mut Canvas, h: &Hit, pressed: bool, scale: usize) {
             c.tri(h.x + h.w - u(21), cy, u(12), 3, LABEL);
         }
         Part::Key(k @ (Key::Up | Key::Down | Key::Left | Key::Right)) => {
-            c.rrect(h.x, h.y, h.w, h.h, u(6), if pressed { PRESSED } else { 0x2C3139 });
+            c.rrect(
+                h.x,
+                h.y,
+                h.w,
+                h.h,
+                u(6),
+                if pressed { PRESSED } else { 0x2C3139 },
+            );
             let dir = match k {
                 Key::Up => 0,
                 Key::Down => 1,
@@ -242,12 +343,23 @@ fn draw_hit(c: &mut Canvas, h: &Hit, pressed: bool, scale: usize) {
                 if fits {
                     c.text(cx, y + 15, h.small, &UI_12, sub, Align::Center);
                 }
-            } else if h.label.len() == 1 || h.label == "A\u{b7}B\u{b7}C" || matches!(h.label, "OK" | "BACK" | "V/M") {
+            } else if h.label.len() == 1
+                || h.label == "A\u{b7}B\u{b7}C"
+                || matches!(h.label, "OK" | "BACK" | "V/M")
+            {
                 // Main legend, then the small one to its right.
                 let lw = width(h.label, big);
                 // the small legend only where it fits (at 1x the keys are narrow)
-                let small = if lw + width(h.small, &UI_12) + 6 <= h.w - 8 { h.small } else { "" };
-                let sw = if small.is_empty() { 0 } else { width(small, &UI_12) + 6 };
+                let small = if lw + width(h.small, &UI_12) + 6 <= h.w - 8 {
+                    h.small
+                } else {
+                    ""
+                };
+                let sw = if small.is_empty() {
+                    0
+                } else {
+                    width(small, &UI_12) + 6
+                };
                 let x0 = cx - (lw + sw) / 2;
                 let y = h.y + (h.h - big.line_h as i32) / 2;
                 c.text(x0, y, h.label, big, fg, Align::Left);
@@ -297,8 +409,18 @@ impl Canvas<'_> {
     fn rrect(&mut self, x: i32, y: i32, w: i32, h: i32, r: i32, c: u32) {
         let r = r.min(w / 2).min(h / 2);
         for yy in 0..h {
-            let dy = if yy < r { r - yy } else if yy >= h - r { yy - (h - r) + 1 } else { 0 };
-            let inset = if dy > 0 { r - ((r * r - (dy - 1) * (dy - 1)) as f32).sqrt() as i32 } else { 0 };
+            let dy = if yy < r {
+                r - yy
+            } else if yy >= h - r {
+                yy - (h - r) + 1
+            } else {
+                0
+            };
+            let inset = if dy > 0 {
+                r - ((r * r - (dy - 1) * (dy - 1)) as f32).sqrt() as i32
+            } else {
+                0
+            };
             self.fill(x + inset, y + yy, w - 2 * inset, 1, c);
         }
     }
@@ -362,8 +484,14 @@ mod tests {
         assert_eq!(to_panel((0.0, 0.0), buf, buf), (0, 0));
         assert_eq!(to_panel((308.0, 450.0), buf, buf), (308, 450));
         // a bigger window: the panel centred, 1:1
-        assert_eq!(to_panel((100.0 + 308.0, 450.0), (816, 900), buf), (308, 450));
-        assert!(to_panel((50.0, 10.0), (816, 900), buf).0 < 0, "in the margin: outside the panel");
+        assert_eq!(
+            to_panel((100.0 + 308.0, 450.0), (816, 900), buf),
+            (308, 450)
+        );
+        assert!(
+            to_panel((50.0, 10.0), (816, 900), buf).0 < 0,
+            "in the margin: outside the panel"
+        );
         let sizes = [(308, 450), (616, 900), (924, 1350)];
         assert_eq!(fit_scale((700, 1000), &sizes), 2);
         assert_eq!(fit_scale((616, 899), &sizes), 1);
@@ -376,14 +504,32 @@ mod tests {
         assert!(f.h <= 1012, "{} px tall", f.h);
         let screen = (f.sx as i32, f.sy as i32, 480, 640);
         for (i, a) in f.hits.iter().enumerate() {
-            assert!(a.x >= 0 && a.y >= 0 && a.x + a.w <= f.w as i32 && a.y + a.h <= f.h as i32, "{:?} off the window", a.part);
-            let over = |x: i32, y: i32, w: i32, h: i32| a.x < x + w && x < a.x + a.w && a.y < y + h && y < a.y + a.h;
-            assert!(!over(screen.0, screen.1, screen.2, screen.3), "{:?} over the screen", a.part);
+            assert!(
+                a.x >= 0 && a.y >= 0 && a.x + a.w <= f.w as i32 && a.y + a.h <= f.h as i32,
+                "{:?} off the window",
+                a.part
+            );
+            let over = |x: i32, y: i32, w: i32, h: i32| {
+                a.x < x + w && x < a.x + a.w && a.y < y + h && y < a.y + a.h
+            };
+            assert!(
+                !over(screen.0, screen.1, screen.2, screen.3),
+                "{:?} over the screen",
+                a.part
+            );
             for b in &f.hits[i + 1..] {
-                assert!(!over(b.x, b.y, b.w, b.h), "{:?} overlaps {:?}", a.part, b.part);
+                assert!(
+                    !over(b.x, b.y, b.w, b.h),
+                    "{:?} overlaps {:?}",
+                    a.part,
+                    b.part
+                );
             }
         }
-        assert_eq!(f.find(Key::Ptt(0)).map(|i| f.hits[i].part), Some(Part::Ptt(0)));
+        assert_eq!(
+            f.find(Key::Ptt(0)).map(|i| f.hits[i].part),
+            Some(Part::Ptt(0))
+        );
         assert!(f.find(Key::Digit(0)).is_some() && f.find(Key::Side(2)).is_some());
     }
 
@@ -395,7 +541,8 @@ mod tests {
             let f = Face::new(scale);
             let mut out = vec![0u32; f.w * f.h];
             f.draw(&mut out, &[], 0, false, false, scale);
-            let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../target/sim/face-{scale}x.png"));
+            let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join(format!("../target/sim/face-{scale}x.png"));
             crate::save_rgb(&out, f.w, f.h, &p);
         }
     }

@@ -44,19 +44,19 @@ const NH: usize = 32;
 /// The 64-tap low-pass (48 kHz, cutoff 6 kHz) for 12 kHz: only its even phase is ever used (the outputs fall on
 /// inputs), oldest sample first, summing to 32768. Named statics: read per sample (fast flash).
 static P12: [i16; NH] = [
-    -4, -24, 20, 85, -57, -211, 128, 442, -255, -844, 477, 1574, -910, -3222, 2205, 12769, 15958, 7579, -1678, -2636,
-    767, 1344, -408, -722, 217, 371, -106, -171, 45, 64, -14, -15,
+    -4, -24, 20, 85, -57, -211, 128, 442, -255, -844, 477, 1574, -910, -3222, 2205, 12769, 15958,
+    7579, -1678, -2636, 767, 1344, -408, -722, 217, 371, -106, -171, 45, 64, -14, -15,
 ];
 /// The 64-tap low-pass (48 kHz, cutoff 8 kHz) for 16 kHz, as its two phases: an output on an input takes the first,
 /// one between two inputs the second. Oldest sample first, each summing to 32768.
 static P16: [[i16; NH]; 2] = [
     [
-        10, -13, -26, 91, -74, -114, 335, -239, -333, 914, -622, -851, 2377, -1744, -2881, 13820, 20847, 4101, -4383,
-        1427, 1002, -1454, 533, 391, -566, 201, 139, -185, 59, 35, -37, 8,
+        10, -13, -26, 91, -74, -114, 335, -239, -333, 914, -622, -851, 2377, -1744, -2881, 13820,
+        20847, 4101, -4383, 1427, 1002, -1454, 533, 391, -566, 201, 139, -185, 59, 35, -37, 8,
     ],
     [
-        8, -37, 35, 59, -185, 139, 201, -566, 391, 533, -1454, 1002, 1427, -4383, 4101, 20847, 13820, -2881, -1744,
-        2377, -851, -622, 914, -333, -239, 335, -114, -74, 91, -26, -13, 10,
+        8, -37, 35, 59, -185, 139, 201, -566, 391, 533, -1454, 1002, 1427, -4383, 4101, 20847,
+        13820, -2881, -1744, 2377, -851, -622, 914, -333, -239, 335, -114, -74, 91, -26, -13, 10,
     ],
 ];
 
@@ -73,19 +73,32 @@ pub struct Resamp {
 impl Resamp {
     /// For a raw mode (12 kHz unless [`MODE_16K`]).
     pub const fn new(mode: u8) -> Self {
-        Resamp { hist: [0; NH], at: 0, lag: -2, step: if mode == MODE_16K { 3 } else { 4 } }
+        Resamp {
+            hist: [0; NH],
+            at: 0,
+            lag: -2,
+            step: if mode == MODE_16K { 3 } else { 4 },
+        }
     }
 
     /// A 24 kHz sample in; at most one sample out (Q15 of the input's scale, before rounding: the accumulator).
     #[inline]
     pub fn push(&mut self, x: i16) -> Option<i32> {
         self.hist[self.at as usize] = x;
-        self.at = if self.at as usize + 1 == NH { 0 } else { self.at + 1 };
+        self.at = if self.at as usize + 1 == NH {
+            0
+        } else {
+            self.at + 1
+        };
         self.lag += 2;
         if self.lag < 0 {
             return None;
         }
-        let taps = if self.step == 4 { &P12 } else { &P16[self.lag as usize] };
+        let taps = if self.step == 4 {
+            &P12
+        } else {
+            &P16[self.lag as usize]
+        };
         self.lag -= self.step as i8;
         let mut acc = 0i32;
         let mut k = self.at as usize; // the oldest
@@ -142,7 +155,16 @@ pub struct Packer {
 
 impl Packer {
     pub const fn new(mode: u8) -> Self {
-        Packer { rs: Resamp::new(mode), made: 0, odd: None, block: Block { first: 0, clipped: false, bytes: [0; BLOCK_BYTES] } }
+        Packer {
+            rs: Resamp::new(mode),
+            made: 0,
+            odd: None,
+            block: Block {
+                first: 0,
+                clipped: false,
+                bytes: [0; BLOCK_BYTES],
+            },
+        }
     }
 
     /// A 24 kHz decoder sample in; a whole block out through `out` every [`BLOCK`] samples.
@@ -190,7 +212,13 @@ pub fn frame(seq: u16, slot: u8, flags: u8, b: &Block, w: &mut [u8]) -> Option<u
 /// An `AUDIO_RAW` payload read back: seq, the first sample's index, slot, flags and the packed samples.
 pub fn get(p: &[u8]) -> Option<(u16, u32, u8, u8, &[u8])> {
     let h = p.get(..HEAD)?;
-    Some((u16::from_le_bytes([h[0], h[1]]), u32::from_le_bytes([h[2], h[3], h[4], h[5]]), h[6], h[7], &p[HEAD..]))
+    Some((
+        u16::from_le_bytes([h[0], h[1]]),
+        u32::from_le_bytes([h[2], h[3], h[4], h[5]]),
+        h[6],
+        h[7],
+        &p[HEAD..],
+    ))
 }
 
 /// The PC's check of a block against the last (LINK-13.9): frames lost on the cable (a gap in seq) and samples
@@ -198,7 +226,10 @@ pub fn get(p: &[u8]) -> Option<(u16, u32, u8, u8, &[u8])> {
 pub fn gap(last: Option<(u16, u32, u16)>, seq: u16, first: u32) -> (u16, u32) {
     match last {
         None => (0, 0),
-        Some((s, f, n)) => (seq.wrapping_sub(s).wrapping_sub(1), first.wrapping_sub(f).wrapping_sub(n as u32)),
+        Some((s, f, n)) => (
+            seq.wrapping_sub(s).wrapping_sub(1),
+            first.wrapping_sub(f).wrapping_sub(n as u32),
+        ),
     }
 }
 
@@ -211,7 +242,9 @@ mod tests {
     use std::vec::Vec;
 
     fn tone(hz: f64, n: usize, amp: f64) -> Vec<i16> {
-        (0..n).map(|i| (amp * (2.0 * core::f64::consts::PI * hz * i as f64 / 24_000.0).sin()) as i16).collect()
+        (0..n)
+            .map(|i| (amp * (2.0 * core::f64::consts::PI * hz * i as f64 / 24_000.0).sin()) as i16)
+            .collect()
     }
 
     /// Blocks made from `x`, framed, read back as the PC reads them: the samples, and each block's seq and first.
@@ -263,7 +296,11 @@ mod tests {
         let x = tone(1234.0, 24_000 * 2, 15_000.0);
         for mode in [MODE_12K, MODE_16K] {
             let mut rs = Resamp::new(mode);
-            let want: Vec<i16> = x.iter().filter_map(|&s| rs.push(s)).map(|a| to12(a).0).collect();
+            let want: Vec<i16> = x
+                .iter()
+                .filter_map(|&s| rs.push(s))
+                .map(|a| to12(a).0)
+                .collect();
             assert_eq!(want.len() as u32, rate(mode).unwrap() * 2);
             let (got, heads) = through_link(mode, &x);
             assert_eq!(got.len(), want.len() / BLOCK * BLOCK);
@@ -282,9 +319,19 @@ mod tests {
     fn gaps_are_found() {
         let n = BLOCK as u16;
         assert_eq!(gap(Some((7, 1000, n)), 8, 1000 + BLOCK as u32), (0, 0));
-        assert_eq!(gap(Some((7, 1000, n)), 9, 1000 + 2 * BLOCK as u32), (1, BLOCK as u32));
-        assert_eq!(gap(Some((7, 1000, n)), 8, 1000 + 3 * BLOCK as u32), (0, 2 * BLOCK as u32));
-        assert_eq!(gap(Some((0xFFFF, u32::MAX - 151, n)), 0, 0), (0, 0), "both wrap");
+        assert_eq!(
+            gap(Some((7, 1000, n)), 9, 1000 + 2 * BLOCK as u32),
+            (1, BLOCK as u32)
+        );
+        assert_eq!(
+            gap(Some((7, 1000, n)), 8, 1000 + 3 * BLOCK as u32),
+            (0, 2 * BLOCK as u32)
+        );
+        assert_eq!(
+            gap(Some((0xFFFF, u32::MAX - 151, n)), 0, 0),
+            (0, 0),
+            "both wrap"
+        );
     }
 
     /// LINK-13.9: the passbands and what would fold into them: 4 kHz (12 kHz mode) and 6 kHz (16 kHz mode) pass
@@ -293,7 +340,12 @@ mod tests {
     fn passband_and_folding() {
         let amp = 20_000.0;
         let full = (amp / 16.0f64).powi(2) / 2.0; // the tone's power in 12-bit units
-        for (mode, hz, lo, hi) in [(MODE_12K, 4000.0, -0.5, 0.5), (MODE_16K, 6000.0, -0.5, 0.5), (MODE_12K, 8000.0, -200.0, -60.0), (MODE_16K, 10_500.0, -200.0, -60.0)] {
+        for (mode, hz, lo, hi) in [
+            (MODE_12K, 4000.0, -0.5, 0.5),
+            (MODE_16K, 6000.0, -0.5, 0.5),
+            (MODE_12K, 8000.0, -200.0, -60.0),
+            (MODE_16K, 10_500.0, -200.0, -60.0),
+        ] {
             let (got, _) = through_link(mode, &tone(hz, 24_000, amp));
             let db = 10.0 * ((power(&got[200..]) + 1e-9) / full).log10();
             assert!(db > lo && db < hi, "mode {mode} {hz} Hz at {db:.2} dB");
@@ -305,7 +357,10 @@ mod tests {
     fn clipping_is_flagged() {
         let mut p = Packer::new(MODE_12K);
         let mut flags = Vec::new();
-        for s in tone(1000.0, 4_000, 32_767.0).into_iter().chain(core::iter::repeat_n(0, 4_000)) {
+        for s in tone(1000.0, 4_000, 32_767.0)
+            .into_iter()
+            .chain(core::iter::repeat_n(0, 4_000))
+        {
             p.push(s.saturating_mul(2), |b| flags.push(b.clipped));
         }
         assert!(flags[1] && !flags[flags.len() - 1]);

@@ -10,7 +10,17 @@ use ferrite_ui::panel::Panel;
 use ferrite_ui::widgets as w;
 
 /// A rounded bar filled `num / den` in `fg` over LINE.
-pub fn bar(lcd: &mut impl Panel, x: i32, y: i32, wd: i32, h: i32, num: u32, den: u32, fg: u16, bg: u16) {
+pub fn bar(
+    lcd: &mut impl Panel,
+    x: i32,
+    y: i32,
+    wd: i32,
+    h: i32,
+    num: u32,
+    den: u32,
+    fg: u16,
+    bg: u16,
+) {
     let f = (wd as u32 * num.min(den)).checked_div(den).unwrap_or(0) as i32;
     // in bands, so a moving bar never shows its blank track (DISP-25)
     ferrite_ui::canvas::banded(lcd, x, y, wd, h, bg, |lcd| {
@@ -22,16 +32,45 @@ pub fn bar(lcd: &mut impl Panel, x: i32, y: i32, wd: i32, h: i32, num: u32, den:
 }
 
 /// `n` segments `sw` wide on a `pitch`, `h` tall, the first `lit` in `on`.
-pub fn segs(lcd: &mut impl Panel, x: i32, y: i32, n: u8, lit: u8, sw: i32, pitch: i32, h: i32, on: u16, bg: u16) {
+pub fn segs(
+    lcd: &mut impl Panel,
+    x: i32,
+    y: i32,
+    n: u8,
+    lit: u8,
+    sw: i32,
+    pitch: i32,
+    h: i32,
+    on: u16,
+    bg: u16,
+) {
     lcd.fill(x, y, n as i32 * pitch, h, bg);
     for i in 0..n {
-        lcd.fill_r(x + i as i32 * pitch, y, sw, h, 1, if i < lit { on } else { LINE });
+        lcd.fill_r(
+            x + i as i32 * pitch,
+            y,
+            sw,
+            h,
+            1,
+            if i < lit { on } else { LINE },
+        );
     }
 }
 
 /// Text wrapped on words into lines of `wd` pixels from baseline `y`, `lh` apart, at most `max` lines; each
 /// line's box painted. Returns the lines used.
-pub fn wrap(lcd: &mut impl Panel, x: i32, wd: i32, y: i32, lh: i32, max: i32, s: &[u8], f: &'static Font4, fg: u16, bg: u16) -> i32 {
+pub fn wrap(
+    lcd: &mut impl Panel,
+    x: i32,
+    wd: i32,
+    y: i32,
+    lh: i32,
+    max: i32,
+    s: &[u8],
+    f: &'static Font4,
+    fg: u16,
+    bg: u16,
+) -> i32 {
     let (mut rest, mut n) = (s, 0);
     while !rest.is_empty() && n < max {
         let mut cut = rest.len();
@@ -47,7 +86,16 @@ pub fn wrap(lcd: &mut impl Panel, x: i32, wd: i32, y: i32, lh: i32, max: i32, s:
             }
         }
         let base = y + n * lh;
-        w::field(lcd, x, wd, base - lh + 4, base + 4, base, &rest[..cut], &w::st(f, fg, bg, Align::Left));
+        w::field(
+            lcd,
+            x,
+            wd,
+            base - lh + 4,
+            base + 4,
+            base,
+            &rest[..cut],
+            &w::st(f, fg, bg, Align::Left),
+        );
         rest = rest[cut..].strip_prefix(b" ").unwrap_or(&rest[cut..]);
         n += 1;
     }
@@ -99,7 +147,16 @@ pub fn path_chip(lcd: &mut impl Panel, x: i32, y: i32, s: &[u8], bg: u16) -> i32
     // 17 px tall like the chips, so the 9 px capitals centre (DISP-19)
     let wd = text4_width(s, &UI_12B) + 12;
     ferrite_ui::canvas::banded(lcd, x, y, wd, 18, bg, |lcd| {
-        w::field(lcd, x, wd, y, y + 17, y + 13, s, &w::st(&UI_12B, BLUE, bg, Align::Center));
+        w::field(
+            lcd,
+            x,
+            wd,
+            y,
+            y + 17,
+            y + 13,
+            s,
+            &w::st(&UI_12B, BLUE, bg, Align::Center),
+        );
         lcd.frame_r(x, y, wd, 17, 1, BLUE);
     });
     wd

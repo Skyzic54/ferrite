@@ -21,7 +21,12 @@ impl Screen {
 
 impl Panel for Screen {
     fn window(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
-        self.0.window(x0 as u16, y0 as u16, (x1 - x0 + 1) as u16, (y1 - y0 + 1) as u16);
+        self.0.window(
+            x0 as u16,
+            y0 as u16,
+            (x1 - x0 + 1) as u16,
+            (y1 - y0 + 1) as u16,
+        );
     }
     fn push(&mut self, color: u16, count: u32) {
         self.0.repeat(color, count)

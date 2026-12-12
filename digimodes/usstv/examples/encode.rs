@@ -45,8 +45,21 @@ fn main() {
         let mut v = Vec::new();
         for y in 0..256 {
             for x in 0..320 {
-                let bars = [(255, 255, 255), (255, 255, 0), (0, 255, 255), (0, 255, 0), (255, 0, 255), (255, 0, 0), (0, 0, 255), (0, 0, 0)];
-                let p = if y < 128 { bars[x * 8 / 320] } else { ((x * 255 / 319) as u8, (y * 255 / 255) as u8, 128) };
+                let bars = [
+                    (255, 255, 255),
+                    (255, 255, 0),
+                    (0, 255, 255),
+                    (0, 255, 0),
+                    (255, 0, 255),
+                    (255, 0, 0),
+                    (0, 0, 255),
+                    (0, 0, 0),
+                ];
+                let p = if y < 128 {
+                    bars[x * 8 / 320]
+                } else {
+                    ((x * 255 / 319) as u8, (y * 255 / 255) as u8, 128)
+                };
                 v.extend([p.0, p.1, p.2]);
             }
         }
@@ -72,5 +85,10 @@ fn main() {
     f.write_all(b"data").unwrap();
     f.write_all(&n.to_le_bytes()).unwrap();
     f.write_all(&pcm).unwrap();
-    eprintln!("{}: {} {:.1} s", a[3], mode.name, n as f32 / 2.0 / rate as f32);
+    eprintln!(
+        "{}: {} {:.1} s",
+        a[3],
+        mode.name,
+        n as f32 / 2.0 / rate as f32
+    );
 }

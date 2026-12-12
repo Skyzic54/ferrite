@@ -100,8 +100,13 @@ fn repeater_10m_6m() {
     t.app.screen = Screen::Save(s);
     t.draw();
     t.tap(Key::Menu);
-    let ch = t.app.slots[t.app.active as usize].ch.expect("saved and on it");
-    assert_eq!((ch.rx, ch.cfg.offset, ch.cfg.mode), (mhz(29) + 62_000, -10_000, 0));
+    let ch = t.app.slots[t.app.active as usize]
+        .ch
+        .expect("saved and on it");
+    assert_eq!(
+        (ch.rx, ch.cfg.offset, ch.cfg.mode),
+        (mhz(29) + 62_000, -10_000, 0)
+    );
     assert_eq!(ch.cfg.tx_of(ch.rx), mhz(29) + 52_000);
 }
 

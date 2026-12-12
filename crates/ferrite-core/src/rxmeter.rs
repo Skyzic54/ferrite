@@ -11,7 +11,10 @@
 //! - **DC:** each window takes away the mean of the window before it (ADC1 rests near 2048).
 
 /// The bins, in Hz: `tools/bench-blade/fmgen.py`'s third-octave sweep tones, 50 Hz to 8 kHz, then 10 and 12.5 kHz.
-pub const FREQS: [u16; N] = [50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500];
+pub const FREQS: [u16; N] = [
+    50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500,
+    3150, 4000, 5000, 6300, 8000, 10000, 12500,
+];
 pub const N: usize = 25;
 /// ADC1's rate ([`crate::audio::ADC_HZ`]).
 pub const RATE: u32 = 48_000;
@@ -23,8 +26,10 @@ pub const NONE: i16 = i16::MIN;
 /// 2 cos(2 pi f / 48000) per bin (the test checks them against [`FREQS`]). A named static: read per sample.
 #[allow(clippy::excessive_precision)] // generated to 7 places; the test checks them
 static COEF: [f32; N] = [
-    1.9999572, 1.9999320, 1.9998903, 1.9998287, 1.9997323, 1.9995614, 1.9993146, 1.9989292, 1.9983000, 1.9972591, 1.9957178, 1.9932031, 1.9890438,
-    1.9828897, 1.9732867, 1.9562952, 1.9318517, 1.8938603, 1.8323759, 1.7320508, 1.5867067, 1.3576015, 1.0000000, 0.5176381, -0.1308063,
+    1.9999572, 1.9999320, 1.9998903, 1.9998287, 1.9997323, 1.9995614, 1.9993146, 1.9989292,
+    1.9983000, 1.9972591, 1.9957178, 1.9932031, 1.9890438, 1.9828897, 1.9732867, 1.9562952,
+    1.9318517, 1.8938603, 1.8323759, 1.7320508, 1.5867067, 1.3576015, 1.0000000, 0.5176381,
+    -0.1308063,
 ];
 
 /// What `meter` answers: on or off, whole windows since `meter on`, and each bin's loudest window (dBFS x10, or
@@ -37,7 +42,11 @@ pub struct Report {
 }
 
 impl Report {
-    pub const OFF: Report = Report { on: false, windows: 0, db10: [NONE; N] };
+    pub const OFF: Report = Report {
+        on: false,
+        windows: 0,
+        db10: [NONE; N],
+    };
 }
 
 /// The meter while it runs.
@@ -63,7 +72,17 @@ pub static FRESH: Meter = Meter::new();
 
 impl Meter {
     pub const fn new() -> Self {
-        Meter { s1: [0.0; N], s2: [0.0; N], n: 0, sum: 0, dc: 2048.0, report: Report { on: true, ..Report::OFF } }
+        Meter {
+            s1: [0.0; N],
+            s2: [0.0; N],
+            n: 0,
+            sum: 0,
+            dc: 2048.0,
+            report: Report {
+                on: true,
+                ..Report::OFF
+            },
+        }
     }
 
     /// One ADC1 sample (12 bits, unsigned); true when it ended a window (the report changed).
@@ -128,14 +147,19 @@ mod tests {
     fn db10_is_close() {
         for p in [1.0f32, 2.0, 3.0, 10.0, 1234.5, 1e9, 7.7e12] {
             let want = 100.0 * (p as f64).log10();
-            assert!((db10(p) as f64 - want).abs() <= 2.0, "{p}: {} vs {want}", db10(p));
+            assert!(
+                (db10(p) as f64 - want).abs() <= 2.0,
+                "{p}: {} vs {want}",
+                db10(p)
+            );
         }
     }
 
     fn run(hz: f64, amp: f64, windows: usize) -> Report {
         let mut m = Meter::new();
         for i in 0..WINDOW as usize * windows {
-            let s = 2048.0 + amp * (2.0 * core::f64::consts::PI * hz * i as f64 / RATE as f64).sin();
+            let s =
+                2048.0 + amp * (2.0 * core::f64::consts::PI * hz * i as f64 / RATE as f64).sin();
             m.push(s.round() as u16);
         }
         m.report
@@ -149,8 +173,19 @@ mod tests {
             let r = run(f as f64, 1024.0, 3);
             assert_eq!(r.windows, 3);
             assert!((r.db10[k] + 60).abs() <= 3, "{f} Hz: {}", r.db10[k]);
-            let others = r.db10.iter().enumerate().filter(|&(j, _)| j != k).map(|(_, &d)| d).max().unwrap();
-            assert!(others < r.db10[k] - 100, "{f} Hz: others {others} vs {}", r.db10[k]);
+            let others = r
+                .db10
+                .iter()
+                .enumerate()
+                .filter(|&(j, _)| j != k)
+                .map(|(_, &d)| d)
+                .max()
+                .unwrap();
+            assert!(
+                others < r.db10[k] - 100,
+                "{f} Hz: others {others} vs {}",
+                r.db10[k]
+            );
         }
         // -40 dBFS at 6.3 kHz
         assert!((run(6300.0, 20.48, 2).db10[21] + 400).abs() <= 3);
@@ -163,7 +198,8 @@ mod tests {
         assert_eq!(m.report.db10, [NONE; N]);
         for (amp, hz) in [(1024.0, 1000.0), (100.0, 1000.0)] {
             for i in 0..WINDOW as usize {
-                let s = 2048.0 + amp * (2.0 * core::f64::consts::PI * hz * i as f64 / RATE as f64).sin();
+                let s = 2048.0
+                    + amp * (2.0 * core::f64::consts::PI * hz * i as f64 / RATE as f64).sin();
                 m.push(s.round() as u16);
             }
         }

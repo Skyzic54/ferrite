@@ -14,7 +14,9 @@ const BODY: u32 = SSB_PATCH.start + HEADER as u32;
 pub fn check<N: Nor>(f: &Flash<N>) -> Result<Option<Patch>> {
     let mut h = [0u8; HEADER];
     f.raw_read(SSB_PATCH.start, &mut h)?;
-    let Some(p) = ssb::stored(&h) else { return Ok(None) };
+    let Some(p) = ssb::stored(&h) else {
+        return Ok(None);
+    };
     Ok(body_is(f, &p)?.then_some(p))
 }
 
@@ -61,10 +63,14 @@ pub async fn program<N: Nor>(f: &Flash<N>, off: u32, bytes: &[u8]) -> Result {
 pub async fn seal<N: Nor>(f: &Flash<N>, p: Patch, source: u8) -> Result {
     let mut h = [0xFFu8; HEADER];
     f.raw_read(SSB_PATCH.start, &mut h)?;
-    if h != [0xFF; HEADER] || HEADER as u32 + p.len > SSB_PATCH.end - SSB_PATCH.start || !body_is(f, &p)? {
+    if h != [0xFF; HEADER]
+        || HEADER as u32 + p.len > SSB_PATCH.end - SSB_PATCH.start
+        || !body_is(f, &p)?
+    {
         return Err(NorError);
     }
-    f.program(SSB_PATCH.start, &ssb::store_header(&p, source)).await?;
+    f.program(SSB_PATCH.start, &ssb::store_header(&p, source))
+        .await?;
     match check(f)? {
         Some(have) if have == p => Ok(()),
         _ => Err(NorError),
@@ -74,7 +80,10 @@ pub async fn seal<N: Nor>(f: &Flash<N>, p: Patch, source: u8) -> Result {
 /// Writes `patch` with its header, unless the same patch is there already and checks (false). Refuses a patch
 /// whose bytes don't match `p` (length, framing, hash) before erasing anything.
 pub async fn install<N: Nor>(f: &Flash<N>, p: Patch, patch: &[u8], source: u8) -> Result<bool> {
-    if patch.len() as u32 != p.len || !ssb::records_ok(patch) || ferrite_core::sha256::sha256(patch) != p.sha {
+    if patch.len() as u32 != p.len
+        || !ssb::records_ok(patch)
+        || ferrite_core::sha256::sha256(patch) != p.sha
+    {
         return Err(NorError);
     }
     if check(f)?.is_some_and(|have| have == p) {

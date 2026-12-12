@@ -24,7 +24,7 @@
 //! > AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE
 //! > OR OTHER DEALINGS IN THE SOFTWARE.
 
-use super::fmath::{cbrt, sin_cos, sqrt, atan2, wrap_tau};
+use super::fmath::{atan2, cbrt, sin_cos, sqrt, wrap_tau};
 use super::Elements;
 
 /// WGS84 (the crate's default geopotential): equatorial radius (km), √μ in earth radii³ᐟ² per minute, the zonal
@@ -152,15 +152,21 @@ impl Sgp4 {
         let p9 = p7 / (p8 * p8 * p8 * sqrt(p8));
         let bstar = e.bstar.get();
         let c1 = bstar
-            * (p9 * n0 * (a0 * (1.0 + 1.5 * eta * eta + ecc0 * eta * (4.0 + eta * eta)) + 0.375 * J2 * xi / p8 * k6 * (8.0 + 3.0 * eta * eta * (8.0 + eta * eta))));
+            * (p9
+                * n0
+                * (a0 * (1.0 + 1.5 * eta * eta + ecc0 * eta * (4.0 + eta * eta))
+                    + 0.375 * J2 * xi / p8 * k6 * (8.0 + 3.0 * eta * eta * (8.0 + eta * eta))));
         let p10 = 1.0 / sq(a0 * p2);
         let p11 = 1.5 * J2 * p10 * n0;
         let p12 = 0.5 * p11 * J2 * p10;
         let p13 = -0.468_75 * J4 * p10 * p10 * n0;
         let pp = p1 * p1;
         let p14 = -p11 * p1 + (0.5 * p12 * (4.0 - 19.0 * pp) + 2.0 * p13 * (3.0 - 7.0 * pp)) * p1;
-        let k14 = -0.5 * p11 * (1.0 - 5.0 * pp) + 0.0625 * p12 * (7.0 - 114.0 * pp + 395.0 * pp * pp) + p13 * (3.0 - 36.0 * pp + 49.0 * pp * pp);
-        let p15 = n0 + 0.5 * p11 * b0 * k6 + 0.0625 * p12 * b0 * (13.0 - 78.0 * pp + 137.0 * pp * pp);
+        let k14 = -0.5 * p11 * (1.0 - 5.0 * pp)
+            + 0.0625 * p12 * (7.0 - 114.0 * pp + 395.0 * pp * pp)
+            + p13 * (3.0 - 36.0 * pp + 49.0 * pp * pp);
+        let p15 =
+            n0 + 0.5 * p11 * b0 * k6 + 0.0625 * p12 * b0 * (13.0 - 78.0 * pp + 137.0 * pp * pp);
         let argp0 = e.argp_rad();
         let (_, cos_2w) = sin_cos(2.0 * argp0);
         let c4 = bstar
@@ -171,15 +177,25 @@ impl Sgp4 {
                 * p2
                 * (eta * (2.0 + 0.5 * eta * eta) + ecc0 * (0.5 + 2.0 * eta * eta)
                     - J2 * xi / (a0 * p8)
-                        * (-3.0 * k6 * (1.0 - 2.0 * ecc0 * eta + eta * eta * (1.5 - 0.5 * ecc0 * eta))
-                            + 0.75 * (1.0 - pp) * (2.0 * eta * eta - ecc0 * eta * (1.0 + eta * eta)) * cos_2w)));
+                        * (-3.0
+                            * k6
+                            * (1.0 - 2.0 * ecc0 * eta + eta * eta * (1.5 - 0.5 * ecc0 * eta))
+                            + 0.75
+                                * (1.0 - pp)
+                                * (2.0 * eta * eta - ecc0 * eta * (1.0 + eta * eta))
+                                * cos_2w)));
         let k0 = 3.5 * p2 * (-p11 * p1) * c1;
         let k1 = 1.5 * c1;
         let j3j2 = J3 / J2;
         let k2 = -0.5 * j3j2 * sin_i;
         let k3 = 1.0 - pp;
         let k4 = 7.0 * pp - 1.0;
-        let k5 = -0.25 * j3j2 * sin_i * (3.0 + 5.0 * p1) / if (1.0 + p1).abs() > 1.5e-12 { 1.0 + p1 } else { 1.5e-12 };
+        let k5 = -0.25 * j3j2 * sin_i * (3.0 + 5.0 * p1)
+            / if (1.0 + p1).abs() > 1.5e-12 {
+                1.0 + p1
+            } else {
+                1.5e-12
+            };
         let ma0 = e.ma_rad();
         let mut g = Sgp4 {
             incl,
@@ -225,12 +241,21 @@ impl Sgp4 {
             let d3 = (17.0 * a0 + s) * p16;
             let d4 = 0.5 * p16 * a0 * xi * (221.0 * a0 + 31.0 * s) * c1;
             let (sin_m, cos_m) = sin_cos(ma0);
-            g.c5 = bstar * (2.0 * p9 * a0 * p2 * (1.0 + 2.75 * (eta * eta + eta * ecc0) + eta * ecc0 * eta * eta));
+            g.c5 = bstar
+                * (2.0
+                    * p9
+                    * a0
+                    * p2
+                    * (1.0 + 2.75 * (eta * eta + eta * ecc0) + eta * ecc0 * eta * eta));
             (g.d2, g.d3, g.d4) = (d2, d3, d4);
             g.k7 = sin_m;
             g.k8 = d2 + 2.0 * c1 * c1;
             g.k9 = 0.25 * (3.0 * d3 + c1 * (12.0 * d2 + 10.0 * c1 * c1));
-            g.k10 = 0.2 * (3.0 * d4 + 12.0 * c1 * d3 + 6.0 * d2 * d2 + 15.0 * c1 * c1 * (2.0 * d2 + c1 * c1));
+            g.k10 = 0.2
+                * (3.0 * d4
+                    + 12.0 * c1 * d3
+                    + 6.0 * d2 * d2
+                    + 15.0 * c1 * c1 * (2.0 * d2 + c1 * c1));
             if ecc0 > 1.0e-4 {
                 g.elliptic = true;
                 let c = 1.0 + eta * cos_m;
@@ -257,7 +282,12 @@ impl Sgp4 {
         let p23 = self.argp0 + self.argp_dot * t;
         let p24 = self.ma0 + self.ma_dot * t;
         let (argp, ma, a, p27) = if self.simple {
-            (p23, p24 + self.n0 * self.k1 * t2, self.a0 * sq(1.0 - self.c1 * t), self.ecc0 - self.c4 * t)
+            (
+                p23,
+                p24 + self.n0 * self.k1 * t2,
+                self.a0 * sq(1.0 - self.c1 * t),
+                self.ecc0 - self.c4 * t,
+            )
         } else {
             let (argp, p26) = if self.elliptic {
                 let (_, cos24) = sin_cos(p24);
@@ -334,7 +364,11 @@ impl Sgp4 {
         let vs = AE * KE / 60.0;
         Ok(State {
             r: [rs * u0, rs * u1, rs * u2],
-            v: [(rk_dot * u0 + rfk_dot * v0) * vs, (rk_dot * u1 + rfk_dot * v1) * vs, (rk_dot * u2 + rfk_dot * v2) * vs],
+            v: [
+                (rk_dot * u0 + rfk_dot * v0) * vs,
+                (rk_dot * u1 + rfk_dot * v1) * vs,
+                (rk_dot * u2 + rfk_dot * v2) * vs,
+            ],
         })
     }
 }

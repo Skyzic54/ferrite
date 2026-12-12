@@ -27,7 +27,12 @@ pub struct AudioFilters {
 
 impl AudioFilters {
     /// Stock's: every filter in.
-    pub const STOCK: Self = AudioFilters { tx_hpf: true, preemph: true, rx_hpf: true, deemph: true };
+    pub const STOCK: Self = AudioFilters {
+        tx_hpf: true,
+        preemph: true,
+        rx_hpf: true,
+        deemph: true,
+    };
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,7 +114,12 @@ pub enum RadioCmd {
     /// reverse applied), the region (an index into `txplan::Region::ALL`) and Extend TX, for the Radio task's own
     /// checks (TX-17). Apart from `Transmit` so a command stays 8 bytes. `confirmed`: a person's second PTT on the
     /// emergency prompt keyed it (TX-3, TX-35); never for VOX or anything automatic.
-    TxPlan { tx: Freq10, region: u8, extend: bool, confirmed: bool },
+    TxPlan {
+        tx: Freq10,
+        region: u8,
+        extend: bool,
+        confirmed: bool,
+    },
     /// Scanning: skip the current hit for the rest of this scan (SCAN-11).
     ScanSkip { slot: u8 },
     /// A channel scan's list: `len` positions (the slot's zone's channels, then the zones added with digits:
@@ -130,7 +140,12 @@ pub enum RadioCmd {
     /// SCAN-28: how the channel at `pos` receives, just before its [`RadioCmd::ScanEntry`] (a stop only): `mode`
     /// as [`Param::Mode`] with bit 7 its bandwidth (narrow), `rx_tone` as [`Param::RxTone`]. The scan tunes each
     /// stop with them and puts the slot's own back when it ends.
-    ScanEntryLook { slot: u8, pos: u16, mode: u8, rx_tone: u16 },
+    ScanEntryLook {
+        slot: u8,
+        pos: u16,
+        mode: u8,
+        rx_tone: u16,
+    },
     /// Its transmit frequency when it has a shift or split, after its [`RadioCmd::ScanEntry`] (SCAN-22, only while
     /// 0 1 6 3 is on).
     ScanEntryTx { slot: u8, pos: u16, tx: Freq10 },
@@ -270,7 +285,14 @@ impl XbCfg {
     pub const TONE_GATE: u8 = 1;
     pub const ID: u8 = 2;
     pub const SPEAKER: u8 = 4;
-    pub const DEFAULT: XbCfg = XbCfg { side1: 0, side2: 1, power: 0, timeout_10s: 18, hang_ds: 10, flags: XbCfg::TONE_GATE };
+    pub const DEFAULT: XbCfg = XbCfg {
+        side1: 0,
+        side2: 1,
+        power: 0,
+        timeout_10s: 18,
+        hang_ds: 10,
+        flags: XbCfg::TONE_GATE,
+    };
 }
 
 /// A slot setting carried by [`RadioCmd::SlotParam`]. Values are the UI's indexes, documented per variant.
@@ -339,7 +361,10 @@ pub enum DspCmd {
     /// the DSP task sends its blocks. The `AUDIO` request's mode: 0 off, 1 the 12 kHz µ-law stream, 2 or 3 the bench's
     /// raw stream (LINK-13.9, [`crate::rawaudio`]).
     Audio(u8),
-    Beep { hz: u16, ms: u16 },
+    Beep {
+        hz: u16,
+        ms: u16,
+    },
     /// TERM-44 (decision 315, a bench test): the receive level meter on (zeroed) or off; the capture runs for it too.
     /// Only a bench build sends it.
     Meter(bool),
@@ -372,6 +397,8 @@ pub enum DecoderKind {
     Off,
     Afsk,
     Dsc,
+    /// SONDE-7 : décodeur audio RS41.
+    Sonde,
 }
 
 /// The receiver's state now, published by the Radio task, drawn by the UI.
@@ -516,7 +543,10 @@ pub enum DebugReq {
     /// TERM-27: USART1's counters and rate (`bt stat`); with `baud` not 0, USART1 restarted at that rate first, for
     /// this power-on (`bt baud N`: the MCU's side only, nothing is sent to the module); with `pace`, LINK-36's
     /// Bluetooth pacing set to it first, in RAM (`bt pace B G`).
-    BtStat { baud: u32, pace: Option<crate::link::BtPace> },
+    BtStat {
+        baud: u32,
+        pace: Option<crate::link::BtPace>,
+    },
     #[cfg(feature = "bench")]
     /// Decision 285, step 3: the link codecs timed on the radio's own clock over [`crate::linkz_data::SAMPLES`].
     Linkz,
@@ -564,7 +594,11 @@ pub enum DebugReq {
     /// TERM-53 (a bench test): the BK4829 bus's read and write half SCK periods set (`set`, tenths of a us, RAM only),
     /// then `reads` rounds on each chip at `half` for both: its ID read, REG_48 written in four bit patterns and read
     /// again at stock's. The speeds and REG_48 are as before after. Answered with [`DebugAns::Spi`].
-    Spi { half: Option<u8>, reads: u16, set: Option<[u8; 2]> },
+    Spi {
+        half: Option<u8>,
+        reads: u16,
+        set: Option<[u8; 2]>,
+    },
     #[cfg(feature = "bench")]
     /// TERM-42 (decision 305, a bench test): the receive AF filter override, REG_2B bits 10:8 after every FM tune
     /// (`Some(Some(bits))`), off (`Some(None)`), or only asked (`None`). RAM only. Answered with [`DebugAns::RxAf`].
@@ -669,7 +703,14 @@ impl LcdBench {
             LcdSet::Bl(p) => self.bl = p.map(|p| p.min(100)),
             LcdSet::Keys(p) => self.keys = p.map(|p| p.min(100)),
             LcdSet::Bus => {} // the UI task fills in `bus`
-            LcdSet::Hz(h) => self.hz = h.map(|h| h.clamp(crate::screenpwm::HZ_MIN as u16, crate::screenpwm::HZ_MAX as u16)),
+            LcdSet::Hz(h) => {
+                self.hz = h.map(|h| {
+                    h.clamp(
+                        crate::screenpwm::HZ_MIN as u16,
+                        crate::screenpwm::HZ_MAX as u16,
+                    )
+                })
+            }
             LcdSet::Dither(d) => self.dither = d.map(|d| d.min(crate::screenpwm::DITHER_MAX)),
         }
         self
@@ -715,7 +756,11 @@ pub const HOLDS: usize = 4;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DebugAns {
     #[cfg(feature = "bench")]
-    Mem { addr: u32, data: [u8; DEBUG_MEM], n: u8 },
+    Mem {
+        addr: u32,
+        data: [u8; DEBUG_MEM],
+        n: u8,
+    },
     #[cfg(feature = "bench")]
     Reg { chip: u8, reg: u8, val: u16 },
     #[cfg(feature = "bench")]
@@ -747,7 +792,11 @@ pub enum DebugAns {
     /// until the release) and the ms left to the hold.
     TxSuite { section: u8, left_ms: u32 },
     /// TERM-30: the last GGA sentence from `$` to the checksum (`n` 0: none since boot), and its age in seconds.
-    Gga { data: [u8; GGA_MAX], n: u8, age_s: u32 },
+    Gga {
+        data: [u8; GGA_MAX],
+        n: u8,
+        age_s: u32,
+    },
     #[cfg(feature = "bench")]
     /// TERM-36: the CASIC sentence went to the module; the first TXT sentence it sent back within
     /// [`GPS_REPLY_MS`] (from `$` to the checksum), `n` 0 for none.
@@ -757,7 +806,11 @@ pub enum DebugAns {
     Lcd(LcdBench),
     #[cfg(feature = "bench")]
     /// TERM-41: the cycle in force: the override, or the level's on/off times (None: Battery Save off).
-    Save { cycle: Option<crate::rxsleep::Cycle>, level: Option<(u32, u32)>, asleep: bool },
+    Save {
+        cycle: Option<crate::rxsleep::Cycle>,
+        level: Option<(u32, u32)>,
+        asleep: bool,
+    },
     #[cfg(feature = "bench")]
     /// WATCH-17.1: each slot's whole turns and their ms, before any reset.
     Turns(crate::watch::Turns),
@@ -766,7 +819,14 @@ pub enum DebugAns {
     /// mean us an operation took, and the read and write half periods now.
     /// `half` and `now` in tenths of a us.
     /// `rd`: each chip's wrong IDs read at `half`; `wr`: its REG_48 writes at `half` that read back wrong at stock's.
-    Spi { half: u8, reads: u16, rd: [u16; 2], wr: [u16; 2], us: u32, now: [u8; 2] },
+    Spi {
+        half: u8,
+        reads: u16,
+        rd: [u16; 2],
+        wr: [u16; 2],
+        us: u32,
+        now: [u8; 2],
+    },
     #[cfg(feature = "bench")]
     /// TERM-42: the receive AF filter override in force (REG_2B bits 10:8), None off.
     RxAf(Option<u16>),
@@ -784,7 +844,11 @@ pub enum DebugAns {
     SynthFsk(crate::synthfsk::Report),
     #[cfg(feature = "bench")]
     /// TERM-46: the pin and its level read back.
-    Pin { which: u8, mode: PinMode, high: bool },
+    Pin {
+        which: u8,
+        mode: PinMode,
+        high: bool,
+    },
     #[cfg(feature = "bench")]
     /// TERM-54: the tone DAC1 plays now, its actual frequency (0: off) and level.
     Dac { hz: u16, level: u8 },
@@ -854,10 +918,28 @@ mod bt_query_tests {
     /// TERM-27: queries pass; anything that could set the module doesn't.
     #[test]
     fn only_queries_reach_the_module() {
-        for ok in [&b"AT"[..], b"at", b"AT+HELP", b"AT+BAUD?", b"AT+VERS?", b"at+name?", b"AT+ADDR?"] {
+        for ok in [
+            &b"AT"[..],
+            b"at",
+            b"AT+HELP",
+            b"AT+BAUD?",
+            b"AT+VERS?",
+            b"at+name?",
+            b"AT+ADDR?",
+        ] {
             assert_eq!(r(ok), None, "{}", core::str::from_utf8(ok).unwrap());
         }
-        for bad in [&b"AT+BAUD=9600"[..], b"AT+NAME=x", b"AT+RST", b"AT+BAUD", b"AT+?", b"AT+NA ME?", b"PROGRAMBT9000U", b"", b"AT+NAME?="] {
+        for bad in [
+            &b"AT+BAUD=9600"[..],
+            b"AT+NAME=x",
+            b"AT+RST",
+            b"AT+BAUD",
+            b"AT+?",
+            b"AT+NA ME?",
+            b"PROGRAMBT9000U",
+            b"",
+            b"AT+NAME?=",
+        ] {
             assert!(r(bad).is_some(), "{}", core::str::from_utf8(bad).unwrap());
         }
     }
@@ -898,16 +980,38 @@ pub enum ModeLive {
     /// Band scope: one level per step for the first `n` bars (0 = blank: not swept, or it needs the other chip
     /// or relay state, SCOPE-5), else dBm + 160, averaged with the last sweep (SCOPE-4). While listening,
     /// `listen` is the frequency and `open` its squelch; the bars hold still.
-    Scope { centre: Freq10, bars: [u8; SCOPE_BARS], n: u8, sweeps: u8, listen: Freq10, open: bool },
+    Scope {
+        centre: Freq10,
+        bars: [u8; SCOPE_BARS],
+        n: u8,
+        sweeps: u8,
+        listen: Freq10,
+        open: bool,
+    },
     /// Tone search: the tone word found (0 = searching); counter: the strongest frequency (0 = none) and level.
     Probe { freq: Freq10, rssi: i16, tone: u16 },
     /// FM broadcast: frequency (10 kHz), RDS station name and the last complete radio text (all 64 characters,
     /// NUL-padded: BCR-30), level (dBuV), SNR (dB), the stereo pilot, and whether it is on the speaker now (no
     /// amateur slot heard, BCR-24).
-    Fm { freq: u16, ps: [u8; 8], rt: [u8; 64], rssi: u8, snr: u8, stereo: bool, pty: u8, heard: bool },
+    Fm {
+        freq: u16,
+        ps: [u8; 8],
+        rt: [u8; 64],
+        rssi: u8,
+        snr: u8,
+        stereo: bool,
+        pty: u8,
+        heard: bool,
+    },
     /// HF mode: frequency, signal (dBm), SNR on the SI4732, which receiver, the SSB patch load (0-100, 255 =
     /// loaded or none).
-    Hf { freq: Freq10, rssi: i16, snr: u8, si4732: bool, loading: u8 },
+    Hf {
+        freq: Freq10,
+        rssi: i16,
+        snr: u8,
+        si4732: bool,
+        loading: u8,
+    },
     /// Crossband repeater.
     Xb(XbLive),
     /// Satellite mode: the downlink's level (dBm) and squelch.
@@ -951,7 +1055,11 @@ impl SiOpts {
 
     /// The FM seek band in 10 kHz.
     pub fn fm_band(self) -> (u16, u16) {
-        if self.flags & Self::BAND_JAPAN != 0 { (7600, 9500) } else { (8750, 10800) }
+        if self.flags & Self::BAND_JAPAN != 0 {
+            (7600, 9500)
+        } else {
+            (8750, 10800)
+        }
     }
 
     /// The AM seek spacing (kHz) at `khz`: MW and LW 9 or 10 kHz, shortwave 5 kHz (HF-34).
@@ -995,7 +1103,21 @@ pub struct XbLive {
 
 impl Default for XbLive {
     fn default() -> Self {
-        XbLive { state: 0, run_s: 0, pass_s: 0, idle_s: 0, last_dir: 0, passes: 0, busy_s: 0, duty: 0, next_id_s: 0, rssi: -127, reduced: false, stopped: 0, strip: [0; XB_COLS] }
+        XbLive {
+            state: 0,
+            run_s: 0,
+            pass_s: 0,
+            idle_s: 0,
+            last_dir: 0,
+            passes: 0,
+            busy_s: 0,
+            duty: 0,
+            next_id_s: 0,
+            rssi: -127,
+            reduced: false,
+            stopped: 0,
+            strip: [0; XB_COLS],
+        }
     }
 }
 
@@ -1004,7 +1126,10 @@ impl LiveAll {
     /// `old`, with no squelch open, no scan, nothing keyed and no exclusive mode: nothing the UI acts on at once (the
     /// levels are drawn on its next pass).
     pub fn levels_only(&self, old: &LiveAll) -> bool {
-        if self.tx.keyed || !matches!(self.mode, ModeLive::Off) || self.slots.iter().any(|s| s.squelch_open || s.scanning) {
+        if self.tx.keyed
+            || !matches!(self.mode, ModeLive::Off)
+            || self.slots.iter().any(|s| s.squelch_open || s.scanning)
+        {
             return false;
         }
         let mut a = *self;
@@ -1028,17 +1153,27 @@ impl LiveAll {
 
     /// The (slot, position) a channel scan asks for, if any ([`LiveAll::want`]).
     pub fn wanted(&self) -> Option<(u8, u16)> {
-        self.want.checked_sub(1).map(|w| ((w >> 12) as u8, w & crate::scan::POS_MAX))
+        self.want
+            .checked_sub(1)
+            .map(|w| ((w >> 12) as u8, w & crate::scan::POS_MAX))
     }
 
     pub fn set_want(&mut self, w: Option<(u8, u16)>) {
-        self.want = w.map_or(0, |(slot, pos)| 1 + ((slot as u16 % 3) << 12 | pos & crate::scan::POS_MAX));
+        self.want = w.map_or(0, |(slot, pos)| {
+            1 + ((slot as u16 % 3) << 12 | pos & crate::scan::POS_MAX)
+        });
     }
 
     /// One slot as the single-receiver [`Live`].
     pub fn live(&self, slot: usize) -> Live {
         let s = self.slots[slot % SLOTS];
-        Live { freq: s.freq, rssi: s.rssi, squelch_open: s.squelch_open, rx_asleep: self.rx_asleep, chips: self.chips }
+        Live {
+            freq: s.freq,
+            rssi: s.rssi,
+            squelch_open: s.squelch_open,
+            rx_asleep: self.rx_asleep,
+            chips: self.chips,
+        }
     }
 }
 
@@ -1270,17 +1405,28 @@ mod tests {
     fn unread_slots_show_as_not_read() {
         let mut l = LiveAll::default();
         for s in &mut l.slots {
-            (s.squelch_open, s.carrier, s.rssi, s.rssi_raw, s.freq) = (true, true, -80, -80, 14_439_000);
+            (s.squelch_open, s.carrier, s.rssi, s.rssi_raw, s.freq) =
+                (true, true, -80, -80, 14_439_000);
         }
         l.unread(0b001);
-        assert!(l.slots[0].squelch_open && l.slots[0].carrier && l.slots[0].rssi == -80, "the mode's slot kept");
+        assert!(
+            l.slots[0].squelch_open && l.slots[0].carrier && l.slots[0].rssi == -80,
+            "the mode's slot kept"
+        );
         for s in &l.slots[1..] {
             assert!(!s.squelch_open && !s.carrier, "no squelch, no busy");
-            assert_eq!((s.rssi, s.rssi_raw), (-121, -121), "an empty meter (SQL-12.4)");
+            assert_eq!(
+                (s.rssi, s.rssi_raw),
+                (-121, -121),
+                "an empty meter (SQL-12.4)"
+            );
             assert_eq!(s.freq, 14_439_000, "only the reading goes");
         }
         l.unread(0);
-        assert!(!l.slots[0].squelch_open, "HF or the satellite screen: none read");
+        assert!(
+            !l.slots[0].squelch_open,
+            "HF or the satellite screen: none read"
+        );
     }
 
     #[test]
@@ -1295,7 +1441,11 @@ mod tests {
         // DTMF heard (DEC-6.1: 7 bytes a slot, 12 digits a nibble each) to 364; the slots the watch leaves out
         // (WATCH-16.2) and the APRS squelch's counts (SQL-19.4) to 372; the relay guard's refusals (SAFE-22.1, one
         // byte, 4 with alignment) to 376.
-        assert!(core::mem::size_of::<LiveAll>() <= 376, "{}", core::mem::size_of::<LiveAll>());
+        assert!(
+            core::mem::size_of::<LiveAll>() <= 376,
+            "{}",
+            core::mem::size_of::<LiveAll>()
+        );
         // Each reader of the GPS watch keeps a copy of the fix; the sky list only the UI.
         assert!(core::mem::size_of::<GpsFix>() <= 32);
         assert!(core::mem::size_of::<GpsSky>() <= 81);
@@ -1310,26 +1460,40 @@ mod tests {
         assert_eq!(SiOpts::agc_index(10, 37), Some(37));
         assert_eq!(SiOpts::agc_index(10, 26), Some(26));
         assert_eq!(SiOpts::agc_index(5, 26), Some(11));
-        assert_eq!(SiOpts::agc_index(200, 26), Some(26), "past 10 stays at the top");
+        assert_eq!(
+            SiOpts::agc_index(200, 26),
+            Some(26),
+            "past 10 stays at the top"
+        );
     }
 
     /// BCR-32: the FM seek band (Japan 76-95 MHz) and spacing (50, 100, 200 kHz) from the packed flags.
     #[test]
     fn fm_seek_band_and_space() {
-        let o = |flags| SiOpts { flags, ..Default::default() };
+        let o = |flags| SiOpts {
+            flags,
+            ..Default::default()
+        };
         assert_eq!(o(0).fm_band(), (8750, 10800));
         assert_eq!(o(SiOpts::BAND_JAPAN).fm_band(), (7600, 9500));
         assert_eq!(o(0).fm_space(), 5);
         assert_eq!(o(1 << 4).fm_space(), 10);
         assert_eq!(o(2 << 4).fm_space(), 20);
-        assert_eq!(o(3 << 4).fm_space(), 20, "the spare value clamps to 200 kHz");
+        assert_eq!(
+            o(3 << 4).fm_space(),
+            20,
+            "the spare value clamps to 200 kHz"
+        );
     }
 
     /// HF-35: AM seek steps 9 kHz on LW, MW 10 kHz (9 kHz with MW_9K), 5 kHz on shortwave.
     #[test]
     fn am_seek_space() {
         let am = SiOpts::default();
-        let eu = SiOpts { flags: SiOpts::MW_9K, ..Default::default() };
+        let eu = SiOpts {
+            flags: SiOpts::MW_9K,
+            ..Default::default()
+        };
         assert_eq!(am.am_space(198), 9);
         assert_eq!(am.am_space(1_000), 10);
         assert_eq!(eu.am_space(1_000), 9);
@@ -1340,7 +1504,10 @@ mod tests {
     #[test]
     fn xb_live_default_level_is_the_floor() {
         let x = XbLive::default();
-        assert_eq!((x.state, x.rssi, x.stopped, x.strip), (0, -127, 0, [0; XB_COLS]));
+        assert_eq!(
+            (x.state, x.rssi, x.stopped, x.strip),
+            (0, -127, 0, [0; XB_COLS])
+        );
     }
 
     /// SCAN-25: the (slot, position) a scan wants travels as 1 + slot × 4096 + position, so the default (0) is none.
@@ -1360,9 +1527,27 @@ mod tests {
 
     #[test]
     fn one_slot_as_live() {
-        let mut l = LiveAll { rx_asleep: true, chips: 5, ..Default::default() };
-        l.slots[1] = SlotLive { freq: 14_550_000, rssi: -90, squelch_open: true, ..Default::default() };
-        assert_eq!(l.live(1), Live { freq: 14_550_000, rssi: -90, squelch_open: true, rx_asleep: true, chips: 5 });
+        let mut l = LiveAll {
+            rx_asleep: true,
+            chips: 5,
+            ..Default::default()
+        };
+        l.slots[1] = SlotLive {
+            freq: 14_550_000,
+            rssi: -90,
+            squelch_open: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            l.live(1),
+            Live {
+                freq: 14_550_000,
+                rssi: -90,
+                squelch_open: true,
+                rx_asleep: true,
+                chips: 5
+            }
+        );
         assert_eq!(l.live(1 + SLOTS), l.live(1), "the slot wraps");
         assert_eq!(l.live(0).freq, 0);
     }
@@ -1375,14 +1560,29 @@ mod debug_tests {
     /// TERM-23: the transmit and PA bits of REG_30, and the GPIO registers, are never written from the terminal.
     #[test]
     fn bk_writes_refused() {
-        assert!(bk_write_refused(0x30, 0xBFF1).is_none(), "stock's receive value");
-        assert!(bk_write_refused(0x30, 0xC1FE).is_some(), "stock's transmit value");
+        assert!(
+            bk_write_refused(0x30, 0xBFF1).is_none(),
+            "stock's receive value"
+        );
+        assert!(
+            bk_write_refused(0x30, 0xC1FE).is_some(),
+            "stock's transmit value"
+        );
         assert!(bk_write_refused(0x30, 1 << 3).is_some());
         // decision 317: the Tx DSP alone, with the PLL off, is allowed (no carrier); never with the PLL or the PA
         assert!(bk_write_refused(0x30, 1 << 1).is_none());
-        assert!(bk_write_refused(0x30, 0xC306).is_none(), "mic ADC, Tx DSP, AF DAC: no PLL, no PA");
-        assert!(bk_write_refused(0x30, 0xC3F6).is_some(), "Tx DSP with the PLL");
-        assert!(bk_write_refused(0x30, 0x0208).is_some(), "PA gain, even without the Tx DSP");
+        assert!(
+            bk_write_refused(0x30, 0xC306).is_none(),
+            "mic ADC, Tx DSP, AF DAC: no PLL, no PA"
+        );
+        assert!(
+            bk_write_refused(0x30, 0xC3F6).is_some(),
+            "Tx DSP with the PLL"
+        );
+        assert!(
+            bk_write_refused(0x30, 0x0208).is_some(),
+            "PA gain, even without the Tx DSP"
+        );
         assert!(bk_write_refused(0x33, 0xFF00).is_some());
         assert!(bk_write_refused(0x34, 0).is_some());
         assert!(bk_write_refused(0x80, 0).is_some());

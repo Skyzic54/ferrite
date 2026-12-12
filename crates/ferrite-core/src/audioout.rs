@@ -41,10 +41,22 @@ pub struct Out {
 pub fn home(h: &Home) -> Out {
     let heard_chip = |s: u8| (0..2u8).find(|&n| h.tuned[n as usize] == Some(s));
     let monitor_active = h.monitor & !(h.user_mute | h.user_off) & 1 << h.active != 0;
-    let audio = if monitor_active { Some(h.active) } else { h.watch_audio };
-    let audio_chip = audio.and_then(heard_chip).filter(|&n| monitor_active || h.toned[n as usize]);
-    let decode_chip = audio_chip.or(h.hold).or(h.aprs_arming).filter(|_| !h.si_on || audio_chip.is_some());
-    Out { audio_chip, decode_chip }
+    let audio = if monitor_active {
+        Some(h.active)
+    } else {
+        h.watch_audio
+    };
+    let audio_chip = audio
+        .and_then(heard_chip)
+        .filter(|&n| monitor_active || h.toned[n as usize]);
+    let decode_chip = audio_chip
+        .or(h.hold)
+        .or(h.aprs_arming)
+        .filter(|_| !h.si_on || audio_chip.is_some());
+    Out {
+        audio_chip,
+        decode_chip,
+    }
 }
 
 /// BCR-24, the path's mute: the speaker amp is on while a slot or the broadcast is heard and the receive path isn't
@@ -64,21 +76,42 @@ mod tests {
     use super::*;
 
     fn h() -> Home {
-        Home { tuned: [Some(0), Some(1)], toned: [true; 2], ..Home::default() }
+        Home {
+            tuned: [Some(0), Some(1)],
+            toned: [true; 2],
+            ..Home::default()
+        }
     }
 
     /// WATCH-3: the watch's pick is heard on its chip, the route open there.
     #[test]
     fn watch_3_pick_heard() {
-        let o = home(&Home { watch_audio: Some(1), ..h() });
-        assert_eq!(o, Out { audio_chip: Some(1), decode_chip: Some(1) });
-        assert_eq!(home(&h()), Out::default(), "nothing open: nothing heard, every route muted");
+        let o = home(&Home {
+            watch_audio: Some(1),
+            ..h()
+        });
+        assert_eq!(
+            o,
+            Out {
+                audio_chip: Some(1),
+                decode_chip: Some(1)
+            }
+        );
+        assert_eq!(
+            home(&h()),
+            Out::default(),
+            "nothing open: nothing heard, every route muted"
+        );
     }
 
     /// TONE-*: the tone not matched: not heard (and no route open).
     #[test]
     fn tone_squelch_closed_not_heard() {
-        let o = home(&Home { watch_audio: Some(0), toned: [false, true], ..h() });
+        let o = home(&Home {
+            watch_audio: Some(0),
+            toned: [false, true],
+            ..h()
+        });
         assert_eq!(o, Out::default());
     }
 
@@ -86,28 +119,99 @@ mod tests {
     /// monitor latched on another slot doesn't make the active one heard (ferrite#129).
     #[test]
     fn sql_9_monitor() {
-        let o = home(&Home { monitor: 1, toned: [false; 2], ..h() });
+        let o = home(&Home {
+            monitor: 1,
+            toned: [false; 2],
+            ..h()
+        });
         assert_eq!(o.audio_chip, Some(0));
-        assert_eq!(home(&Home { monitor: 1, user_mute: 1, ..h() }).audio_chip, None);
-        assert_eq!(home(&Home { monitor: 1, user_off: 1, ..h() }).audio_chip, None);
-        assert_eq!(home(&Home { monitor: 2, ..h() }).audio_chip, None, "#129: monitor on B, A active");
-        assert_eq!(home(&Home { monitor: 2, watch_audio: Some(0), ..h() }).audio_chip, Some(0));
+        assert_eq!(
+            home(&Home {
+                monitor: 1,
+                user_mute: 1,
+                ..h()
+            })
+            .audio_chip,
+            None
+        );
+        assert_eq!(
+            home(&Home {
+                monitor: 1,
+                user_off: 1,
+                ..h()
+            })
+            .audio_chip,
+            None
+        );
+        assert_eq!(
+            home(&Home { monitor: 2, ..h() }).audio_chip,
+            None,
+            "#129: monitor on B, A active"
+        );
+        assert_eq!(
+            home(&Home {
+                monitor: 2,
+                watch_audio: Some(0),
+                ..h()
+            })
+            .audio_chip,
+            Some(0)
+        );
     }
 
     /// The heard slot on no chip (asleep, or the other chip has another slot): nothing heard.
     #[test]
     fn heard_slot_without_a_chip() {
-        assert_eq!(home(&Home { watch_audio: Some(2), ..h() }), Out::default());
+        assert_eq!(
+            home(&Home {
+                watch_audio: Some(2),
+                ..h()
+            }),
+            Out::default()
+        );
     }
 
     /// APRS-21.1, APRS-56.5: a chip held for the decoder has its route open with nothing heard, but not beside the
     /// broadcast.
     #[test]
     fn aprs_21_1_decoder_hold() {
-        assert_eq!(home(&Home { hold: Some(1), ..h() }), Out { audio_chip: None, decode_chip: Some(1) });
-        assert_eq!(home(&Home { aprs_arming: Some(0), ..h() }).decode_chip, Some(0));
-        assert_eq!(home(&Home { hold: Some(1), si_on: true, ..h() }).decode_chip, None);
-        assert_eq!(home(&Home { watch_audio: Some(0), hold: Some(1), si_on: true, ..h() }).decode_chip, Some(0));
+        assert_eq!(
+            home(&Home {
+                hold: Some(1),
+                ..h()
+            }),
+            Out {
+                audio_chip: None,
+                decode_chip: Some(1)
+            }
+        );
+        assert_eq!(
+            home(&Home {
+                aprs_arming: Some(0),
+                ..h()
+            })
+            .decode_chip,
+            Some(0)
+        );
+        assert_eq!(
+            home(&Home {
+                hold: Some(1),
+                si_on: true,
+                ..h()
+            })
+            .decode_chip,
+            None
+        );
+        assert_eq!(
+            home(&Home {
+                watch_audio: Some(0),
+                hold: Some(1),
+                si_on: true,
+                ..h()
+            })
+            .decode_chip,
+            Some(0)
+        );
     }
 
     /// BCR-24: the speaker for a slot or the broadcast heard, never with the path muted.

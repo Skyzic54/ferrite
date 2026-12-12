@@ -41,7 +41,11 @@ fn modem(rate: u32, x: &[f32], mut out: impl FnMut(&[u8; LEN], bool)) {
         let bit = lp > 0.0;
         if bit != last {
             // a crossing: the bit edge should be at phase 0
-            let err = if phase > spb / 2.0 { phase - spb } else { phase };
+            let err = if phase > spb / 2.0 {
+                phase - spb
+            } else {
+                phase
+            };
             phase -= err * 0.3;
             last = bit;
         }
@@ -82,7 +86,10 @@ fn modem(rate: u32, x: &[f32], mut out: impl FnMut(&[u8; LEN], bool)) {
 #[ignore]
 fn decode_recording() {
     let p = std::env::var("WAV").unwrap();
-    let need: usize = std::env::var("NEED").ok().and_then(|n| n.parse().ok()).unwrap_or(0);
+    let need: usize = std::env::var("NEED")
+        .ok()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(0);
     let (rate, x) = read_wav(&p);
     let (mut frames, mut named, mut pos) = (0, 0, 0);
     let mut cal = Calib::default();

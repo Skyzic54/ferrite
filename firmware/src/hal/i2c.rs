@@ -66,7 +66,11 @@ impl I2c {
 
     fn put(&self, v: u8) -> bool {
         for i in (0..8).rev() {
-            if v >> i & 1 != 0 { self.sda_rel() } else { self.sda_low() }
+            if v >> i & 1 != 0 {
+                self.sda_rel()
+            } else {
+                self.sda_low()
+            }
             self.half();
             self.scl.set();
             self.half();

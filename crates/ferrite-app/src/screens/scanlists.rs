@@ -33,7 +33,10 @@ pub struct ScanLists {
 
 impl ScanLists {
     pub fn new(page: Page) -> Self {
-        ScanLists { page, cur: Cursor::default() }
+        ScanLists {
+            page,
+            cur: Cursor::default(),
+        }
     }
 }
 
@@ -47,8 +50,14 @@ const ROWS: [(&str, crate::text::Txt); 7] = [
     ("End", txt!("Knob 100 kHz, left and right 1 MHz")),
     ("Step", txt!("The scan's step through the range")),
     ("Mode", txt!("FM wide, NFM narrow or AM (VFO-20)")),
-    ("Resume", txt!("Global follows MENU 0 1 2; or this range's own")),
-    ("Skips", txt!("Never stopped on (up to 48); * on a hit adds")),
+    (
+        "Resume",
+        txt!("Global follows MENU 0 1 2; or this range's own"),
+    ),
+    (
+        "Skips",
+        txt!("Never stopped on (up to 48); * on a hit adds"),
+    ),
 ];
 
 fn range_text(p: &RangePreset, b: &mut Buf<24>) {
@@ -57,7 +66,12 @@ fn range_text(p: &RangePreset, b: &mut Buf<24>) {
     mhz_text(p.start, &mut s);
     mhz_text(p.end, &mut e);
     b.clear();
-    let _ = uwrite!(b, "{}-{}", Txt(trim_mhz(s.as_bytes())), Txt(trim_mhz(e.as_bytes())));
+    let _ = uwrite!(
+        b,
+        "{}-{}",
+        Txt(trim_mhz(s.as_bytes())),
+        Txt(trim_mhz(e.as_bytes()))
+    );
 }
 
 /// "144.000" as "144", "162.025" as is.
@@ -109,40 +123,78 @@ impl View for ScanLists {
         };
         match (e.key, e.press, self.page) {
             (Key::Up | Key::Down, Short | Repeat, Page::Edit(r)) => {
-                s.page = Page::Edit((r as i32 + if e.key == Key::Up { -1 } else { 1 }).rem_euclid(ROWS.len() as i32) as u8);
+                s.page = Page::Edit(
+                    (r as i32 + if e.key == Key::Up { -1 } else { 1 }).rem_euclid(ROWS.len() as i32)
+                        as u8,
+                );
             }
-            (Key::Up | Key::Down, Short | Repeat, _) => s.cur = self.cur.step(if e.key == Key::Up { -1 } else { 1 }, n, ROWS2, &ALL),
+            (Key::Up | Key::Down, Short | Repeat, _) => {
+                s.cur = self
+                    .cur
+                    .step(if e.key == Key::Up { -1 } else { 1 }, n, ROWS2, &ALL)
+            }
             (Key::Left | Key::Right, Short | Repeat, page) => {
                 let big = matches!(page, Page::Edit(1 | 2));
-                return self.knob(app, if e.key == Key::Right { 1 } else { -1 } * if big { 10 } else { 1 }, store);
+                return self.knob(
+                    app,
+                    if e.key == Key::Right { 1 } else { -1 } * if big { 10 } else { 1 },
+                    store,
+                );
             }
             (Key::Menu, Short, Page::Presets) if n > 0 => s.page = Page::Edit(0),
             // SCAN-27 (ferrite#83): SIDE2 scans the selected preset on the active slot
-            (Key::Side(2), Short, Page::Presets) if n > 0 => return super::scan::preset(app, self.cur.sel as u8, store),
+            (Key::Side(2), Short, Page::Presets) if n > 0 => {
+                return super::scan::preset(app, self.cur.sel as u8, store)
+            }
             (Key::Hash, Short, Page::Presets) => {
                 if d.presets() < PRESETS_MAX && d.request(Op::NewPreset) {
                     let n = d.presets() as u16;
-                    s.cur = Cursor { sel: n - 1, top: self.cur.top }.shown(n, ROWS2, &ALL);
+                    s.cur = Cursor {
+                        sel: n - 1,
+                        top: self.cur.top,
+                    }
+                    .shown(n, ROWS2, &ALL);
                     s.page = Page::Edit(0);
                 } else {
                     app.show_toast(b"16 presets", b"delete one first", false);
                 }
             }
             // MENU-23: the shared confirm asks.
-            (Key::Star, Short, Page::Presets) if n > 0 => return super::confirm::ask(app, super::confirm::Ask::DeletePreset(self.cur.sel as u8)),
-            (Key::Menu, Short, Page::Edit(0)) => return super::text::open(app, super::text::TextFor::Preset(self.cur.sel as u8), store),
+            (Key::Star, Short, Page::Presets) if n > 0 => {
+                return super::confirm::ask(
+                    app,
+                    super::confirm::Ask::DeletePreset(self.cur.sel as u8),
+                )
+            }
+            (Key::Menu, Short, Page::Edit(0)) => {
+                return super::text::open(
+                    app,
+                    super::text::TextFor::Preset(self.cur.sel as u8),
+                    store,
+                )
+            }
             // MENU-31: OK on an edge types it in the frequency entry box; the knob and ◀▶ still step it.
             (Key::Menu, Short, Page::Edit(r @ (1 | 2))) => {
                 let i = self.cur.sel as u8;
-                let fs = if r == 1 { super::entry::FreqSet::RangeStart(i) } else { super::entry::FreqSet::RangeEnd(i) };
+                let fs = if r == 1 {
+                    super::entry::FreqSet::RangeStart(i)
+                } else {
+                    super::entry::FreqSet::RangeEnd(i)
+                };
                 return super::entry::open_setting(app, fs);
             }
             // C13: OK lets one back in; # clears them all, asked first as the lists beside it ask (SCAN-17.1).
             (Key::Menu, Short, Page::Skips) if n > 0 => {
                 d.request(Op::Unskip(self.cur.sel));
-                s.cur = Cursor { sel: self.cur.sel.min(n.saturating_sub(2)), ..self.cur }.shown(n - 1, ROWS2, &ALL);
+                s.cur = Cursor {
+                    sel: self.cur.sel.min(n.saturating_sub(2)),
+                    ..self.cur
+                }
+                .shown(n - 1, ROWS2, &ALL);
             }
-            (Key::Hash, Short, Page::Skips) if n > 0 => return super::confirm::ask(app, super::confirm::Ask::ClearSkips),
+            (Key::Hash, Short, Page::Skips) if n > 0 => {
+                return super::confirm::ask(app, super::confirm::Ask::ClearSkips)
+            }
             (Key::Exit, Short, Page::Edit(_)) => s.page = Page::Presets,
             (Key::Exit, Short, _) => return app.back(),
             _ => return,
@@ -158,13 +210,25 @@ impl View for ScanLists {
                 let Some(mut p) = data.preset(i) else { return };
                 let khz100: i32 = 10_000; // 100 kHz in 10 Hz units
                 match r {
-                    1 => p.start = (p.start as i32 + d * khz100).clamp(mhz(18) as i32, p.end as i32 - khz100) as Freq10,
-                    2 => p.end = (p.end as i32 + d * khz100).clamp(p.start as i32 + khz100, mhz(1300) as i32) as Freq10,
+                    1 => {
+                        p.start = (p.start as i32 + d * khz100)
+                            .clamp(mhz(18) as i32, p.end as i32 - khz100)
+                            as Freq10
+                    }
+                    2 => {
+                        p.end = (p.end as i32 + d * khz100)
+                            .clamp(p.start as i32 + khz100, mhz(1300) as i32)
+                            as Freq10
+                    }
                     3 => p.step = (p.step as i32 + d).rem_euclid(STEPS.len() as i32) as u8,
                     4 => {
                         // FM, NFM, AM, NAM (CHAN-23)
-                        let i = crate::slot::PRESET_MODES.iter().position(|&m| m == p.mode).unwrap_or(0) as i32;
-                        p.mode = crate::slot::PRESET_MODES[(i + d).rem_euclid(crate::slot::PRESET_MODES.len() as i32) as usize];
+                        let i = crate::slot::PRESET_MODES
+                            .iter()
+                            .position(|&m| m == p.mode)
+                            .unwrap_or(0) as i32;
+                        p.mode = crate::slot::PRESET_MODES
+                            [(i + d).rem_euclid(crate::slot::PRESET_MODES.len() as i32) as usize];
                         p.narrow = crate::slot::mode_narrow(p.mode); // VFO-20
                     }
                     5 => p.resume = (p.resume as i32 + d).rem_euclid(13) as u8, // SCAN-24
@@ -172,8 +236,15 @@ impl View for ScanLists {
                 }
                 // SCAN-14: a span across the band relay's edges (18 and 64 MHz) can't be scanned; refused here, when
                 // the edge is set, not at scan time (decided Oct 7, 2026). The editor stays open.
-                if let Some(&e) = [mhz(18), mhz(64)].iter().find(|&&e| p.start < e && p.end > e) {
-                    let head: &[u8] = if e == mhz(18) { b"Can't span 18 MHz" } else { b"Can't span 64 MHz" };
+                if let Some(&e) = [mhz(18), mhz(64)]
+                    .iter()
+                    .find(|&&e| p.start < e && p.end > e)
+                {
+                    let head: &[u8] = if e == mhz(18) {
+                        b"Can't span 18 MHz"
+                    } else {
+                        b"Can't span 64 MHz"
+                    };
                     return app.show_toast(head, b"one side only", false);
                 }
                 data.request(Op::Preset(i, p));
@@ -192,7 +263,10 @@ impl View for ScanLists {
     fn render(self, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         let store = cx.store;
         let data = store.data();
-        app.page(lcd, (matches!(self.page, Page::Edit(_)), self.page == Page::Skips));
+        app.page(
+            lcd,
+            (matches!(self.page, Page::Edit(_)), self.page == Page::Skips),
+        );
         if !app.gate((self, data.version())) {
             return;
         }
@@ -207,12 +281,25 @@ impl View for ScanLists {
                         let (mut r, mut sub) = (Buf::<24>::new(), Buf::<40>::new());
                         range_text(&p, &mut r);
                         r.push(b" MHz");
-                        let _ = uwrite!(sub, "{} \u{b7} {}{}", STEPS[p.step as usize % STEPS.len()].1, MODES[p.mode as usize % MODES.len()], if p.narrow { "" } else { " wide" });
+                        let _ = uwrite!(
+                            sub,
+                            "{} \u{b7} {}{}",
+                            STEPS[p.step as usize % STEPS.len()].1,
+                            MODES[p.mode as usize % MODES.len()],
+                            if p.narrow { "" } else { " wide" }
+                        );
                         let mut sk = Buf::<12>::new();
                         if p.skips > 0 {
                             let _ = uwrite!(sk, "{} skips", p.skips);
                         }
-                        let r2 = Row2 { title: p.name.as_bytes(), right: r.as_bytes(), sub: sub.as_bytes(), sub_right: sk.as_bytes(), selected: i == self.cur.sel, ..Row2::default() };
+                        let r2 = Row2 {
+                            title: p.name.as_bytes(),
+                            right: r.as_bytes(),
+                            sub: sub.as_bytes(),
+                            sub_right: sk.as_bytes(),
+                            selected: i == self.cur.sel,
+                            ..Row2::default()
+                        };
                         app.row2(lcd, row, &r2);
                     }
                 });
@@ -253,7 +340,15 @@ impl View for ScanLists {
                             let _ = uwrite!(v, "{} of 48", p.skips);
                         }
                     }
-                    app.row1(lcd, i, label.as_bytes(), v.as_bytes(), false, i as u8 == row, i == 6);
+                    app.row1(
+                        lcd,
+                        i,
+                        label.as_bytes(),
+                        v.as_bytes(),
+                        false,
+                        i as u8 == row,
+                        i == 6,
+                    );
                 }
                 // The help, or why this range won't scan (SCAN-14).
                 let text = if crosses_relay(&p) {
@@ -275,7 +370,9 @@ impl View for ScanLists {
                         let mut t = Buf::<16>::new();
                         mhz_text(f, &mut t);
                         // the channel on it, if one is stored
-                        let ch = (0..store.count()).filter_map(|k| store.by_number(k)).find(|c| c.rx == f);
+                        let ch = (0..store.count())
+                            .filter_map(|k| store.by_number(k))
+                            .find(|c| c.rx == f);
                         let mut sub = Buf::<40>::new();
                         match ch {
                             Some(c) => {
@@ -286,7 +383,13 @@ impl View for ScanLists {
                             }
                             None => sub.set(crate::slot::band_name(f).as_bytes()),
                         }
-                        let r2 = Row2 { title: t.as_bytes(), right: b"MHz", sub: sub.as_bytes(), selected: i == self.cur.sel, ..Row2::default() };
+                        let r2 = Row2 {
+                            title: t.as_bytes(),
+                            right: b"MHz",
+                            sub: sub.as_bytes(),
+                            selected: i == self.cur.sel,
+                            ..Row2::default()
+                        };
                         app.row2(lcd, row, &r2);
                     }
                 });
@@ -302,8 +405,12 @@ impl View for ScanLists {
     fn hints(self, _: &App) -> Hints {
         match self.page {
             Page::Presets => Hints::new(&[("OK", "Edit"), ("SIDE2", "Scan"), ("#", "New")]),
-            Page::Edit(1 | 2) => Hints::new(&[("OK", "Type"), ("Knob", "Change"), ("BACK", "Done")]), // MENU-31
-            Page::Edit(_) => Hints::new(&[(ARROWS_UD, "Move"), ("Knob", "Change"), ("BACK", "Done")]),
+            Page::Edit(1 | 2) => {
+                Hints::new(&[("OK", "Type"), ("Knob", "Change"), ("BACK", "Done")])
+            } // MENU-31
+            Page::Edit(_) => {
+                Hints::new(&[(ARROWS_UD, "Move"), ("Knob", "Change"), ("BACK", "Done")])
+            }
             Page::Skips => Hints::new(&[("OK", "Unskip"), ("#", "Clear all"), ("BACK", "Back")]),
         }
     }

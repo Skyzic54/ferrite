@@ -29,7 +29,11 @@ impl Rng {
 }
 
 fn scale() -> u32 {
-    std::env::var("FERRITE_FUZZ_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1).max(1)
+    std::env::var("FERRITE_FUZZ_SCALE")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(1)
+        .max(1)
 }
 
 /// Drop chunks of a failing sequence while it still fails.
@@ -51,7 +55,13 @@ fn shrink<E: Clone>(mut evs: Vec<E>, fails: impl Fn(&[E]) -> bool) -> Vec<E> {
     evs
 }
 
-fn check<E: Clone + core::fmt::Debug>(name: &str, base: u64, runs: u32, gen: impl Fn(&mut Rng) -> Vec<E>, run: impl Fn(&[E]) -> Result<(), String>) {
+fn check<E: Clone + core::fmt::Debug>(
+    name: &str,
+    base: u64,
+    runs: u32,
+    gen: impl Fn(&mut Rng) -> Vec<E>,
+    run: impl Fn(&[E]) -> Result<(), String>,
+) {
     for i in 0..runs * scale() {
         let seed = base.wrapping_mul(1_000_003).wrapping_add(i as u64);
         let evs = gen(&mut Rng(seed));
@@ -59,7 +69,11 @@ fn check<E: Clone + core::fmt::Debug>(name: &str, base: u64, runs: u32, gen: imp
             let small = shrink(evs, |t| run(t).is_err());
             let why = run(&small).err().unwrap_or(e);
             let list: Vec<String> = small.iter().map(|e| format!("  {e:?}")).collect();
-            panic!("{name}: seed {seed}: {why}\n{} events after shrinking:\n{}", small.len(), list.join("\n"));
+            panic!(
+                "{name}: seed {seed}: {why}\n{} events after shrinking:\n{}",
+                small.len(),
+                list.join("\n")
+            );
         }
     }
 }
@@ -87,7 +101,15 @@ enum Ev {
     Wait(u16),
 }
 
-const DESTS: [Dest; 7] = [Dest::BandScope, Dest::Counter, Dest::ToneSearch, Dest::HfMode, Dest::Satellites, Dest::Crossband, Dest::Group(7)];
+const DESTS: [Dest; 7] = [
+    Dest::BandScope,
+    Dest::Counter,
+    Dest::ToneSearch,
+    Dest::HfMode,
+    Dest::Satellites,
+    Dest::Crossband,
+    Dest::Group(7),
+];
 const WHAT: [&[u8]; 3] = [b"Beacon", b"KISS", b"Digipeat"];
 
 fn gen(r: &mut Rng) -> Vec<Ev> {
@@ -138,7 +160,9 @@ impl Radio {
             RadioCmd::Crossband(x) => self.xb = x.is_some(),
             RadioCmd::Broadcast(BroadcastCmd::Off) => self.fm = false,
             RadioCmd::Broadcast(BroadcastCmd::Fm(_)) => self.fm = true,
-            RadioCmd::Monitor { slot, on } => self.monitor = self.monitor & !(1 << slot) | (on as u8) << slot,
+            RadioCmd::Monitor { slot, on } => {
+                self.monitor = self.monitor & !(1 << slot) | (on as u8) << slot
+            }
             RadioCmd::Transmit { on, .. } => self.keyed = on,
             RadioCmd::TxCut { .. } => self.keyed = false,
             RadioCmd::TransmitData { on, .. } => self.data = on,
@@ -148,10 +172,28 @@ impl Radio {
 
     /// The modes running, as a mode (None: more than one, or not one the App knows).
     fn mode(&self) -> Option<Mode> {
-        let on = [self.sweep, self.tone, self.counter, self.hf, self.sat, self.xb];
+        let on = [
+            self.sweep,
+            self.tone,
+            self.counter,
+            self.hf,
+            self.sat,
+            self.xb,
+        ];
         match on.iter().filter(|&&x| x).count() {
             0 => Some(Mode::Off),
-            1 => [Mode::Scope, Mode::Tone, Mode::Counter, Mode::Hf, Mode::Sat, Mode::Xb].into_iter().zip(on).find(|x| x.1).map(|x| x.0),
+            1 => [
+                Mode::Scope,
+                Mode::Tone,
+                Mode::Counter,
+                Mode::Hf,
+                Mode::Sat,
+                Mode::Xb,
+            ]
+            .into_iter()
+            .zip(on)
+            .find(|x| x.1)
+            .map(|x| x.0),
             _ => None,
         }
     }
@@ -224,7 +266,12 @@ fn run_with(evs: &[Ev], auto_tx_paused: bool) -> Result<(), String> {
             }
             Ev::DataKey(w) => {
                 if !t.app.radio.data_keyed {
-                    data_sent = crate::screens::transmit::data_key(&mut t.app, APRS_SLOT, 0, WHAT[w as usize]);
+                    data_sent = crate::screens::transmit::data_key(
+                        &mut t.app,
+                        APRS_SLOT,
+                        0,
+                        WHAT[w as usize],
+                    );
                     t.wait(20);
                 }
             }
@@ -240,13 +287,21 @@ fn run_with(evs: &[Ev], auto_tx_paused: bool) -> Result<(), String> {
             r.take(&c);
         }
         let a = &t.app;
-        let at = |m: &str| format!("event {i} ({e:?}): {m}; screen {:?}, mode {:?}, wanted {:?}, radio {r:?}, lpm {}", a.screen, a.radio.mode, a.wanted_mode(), a.low_power());
+        let at = |m: &str| {
+            format!(
+                "event {i} ({e:?}): {m}; screen {:?}, mode {:?}, wanted {:?}, radio {r:?}, lpm {}",
+                a.screen,
+                a.radio.mode,
+                a.wanted_mode(),
+                a.low_power()
+            )
+        };
         REACHED[a.radio.mode as usize].fetch_add(1, Relaxed);
         REACHED[10].fetch_add(data_sent as u32, Relaxed);
         REACHED[11].fetch_add(a.low_power() as u32, Relaxed);
         REACHED[12].fetch_add((r.monitor != 0) as u32, Relaxed);
         REACHED[13].fetch_add((a.low_power() && r.tone) as u32, Relaxed); // PWR-24.4 doesn't name tone search
-        // MODE-1, MODE-2: the mode the App runs is the one it wants, and the commands sent agree.
+                                                                          // MODE-1, MODE-2: the mode the App runs is the one it wants, and the commands sent agree.
         if a.radio.mode != a.wanted_mode() {
             return Err(at("the mode running isn't the one wanted"));
         }
@@ -267,11 +322,22 @@ fn run_with(evs: &[Ev], auto_tx_paused: bool) -> Result<(), String> {
         }
         // SQL-14.1 (ferrite#129): a latched monitor only ever on the active slot.
         if a.monitor & !(1 << a.active) != 0 || r.monitor & !(1 << a.active) != 0 {
-            return Err(at(&format!("a monitor on a slot that isn't active ({:#b}, sent {:#b}, active {})", a.monitor, r.monitor, a.active)));
+            return Err(at(&format!(
+                "a monitor on a slot that isn't active ({:#b}, sent {:#b}, active {})",
+                a.monitor, r.monitor, a.active
+            )));
         }
         // HF-6, SCOPE-13, SAT-14 (ferrite#131): no automatic transmission while these modes run.
-        if auto_tx_paused && data_sent && matches!(mode_before, Mode::Hf | Mode::Scope | Mode::Counter | Mode::Tone | Mode::Sat) {
-            return Err(at(&format!("an automatic transmission keyed during {mode_before:?}")));
+        if auto_tx_paused
+            && data_sent
+            && matches!(
+                mode_before,
+                Mode::Hf | Mode::Scope | Mode::Counter | Mode::Tone | Mode::Sat
+            )
+        {
+            return Err(at(&format!(
+                "an automatic transmission keyed during {mode_before:?}"
+            )));
         }
     }
     Ok(())
@@ -286,7 +352,10 @@ fn modes_random_streams_keep_the_rules() {
     check("modes", 61, 3_000, gen, run);
     let n: Vec<u32> = REACHED.iter().map(|x| x.load(Relaxed)).collect();
     std::println!("modes: steps in each mode {:?}, {} data key-ups, {} in Low Power Mode, {} with a monitor, {} with tone search in Low Power Mode", &n[..9], n[10], n[11], n[12], n[13]);
-    assert!(n[..9].iter().all(|&x| x > 3) && n[10] > 10 && n[11] > 50 && n[12] > 20, "the sequences reach every mode: {n:?}");
+    assert!(
+        n[..9].iter().all(|&x| x > 3) && n[10] > 10 && n[11] > 50 && n[12] > 20,
+        "the sequences reach every mode: {n:?}"
+    );
 }
 
 /// ferrite#131: beacons, KISS frames and digipeats key the radio during HF mode, the band scope, the counter, tone
@@ -305,7 +374,10 @@ fn modes_no_automatic_transmission_in_exclusive_modes() {
 /// also through a person's key-up under the scope or HF mode, and not on home or the crossband screen.
 #[test]
 fn auto_tx_paused_follows_the_mode_screens() {
-    for (d, paused) in DESTS.iter().zip([true, true, true, true, true, false, false]) {
+    for (d, paused) in DESTS
+        .iter()
+        .zip([true, true, true, true, true, false, false])
+    {
         let mut t = app();
         assert!(!t.app.auto_tx_paused());
         t.open(*d);
@@ -316,7 +388,11 @@ fn auto_tx_paused_follows_the_mode_screens() {
         t.t += 50;
         t.app.tick(t.t, &t.live, &s);
         // The scope and HF mode stay up through the key-up (the others' screens give way to the transmit screen).
-        assert_eq!(t.app.auto_tx_paused(), paused && matches!(d, Dest::BandScope | Dest::HfMode), "{d:?}, keyed");
+        assert_eq!(
+            t.app.auto_tx_paused(),
+            paused && matches!(d, Dest::BandScope | Dest::HfMode),
+            "{d:?}, keyed"
+        );
         t.app.key_up(Key::PTT, t.t, &s);
         t.hold(Key::Exit);
         t.wait(100);
@@ -348,27 +424,46 @@ fn scan_stop_ends_where_scan6_says() {
                     t.tap(Key::Side(2));
                     if scanning {
                         stops += 1;
-                        let want = if t.app.set.scan_return_hit { last.unwrap_or(start) } else { start };
+                        let want = if t.app.set.scan_return_hit {
+                            last.unwrap_or(start)
+                        } else {
+                            start
+                        };
                         t.live.slots[0] = SlotLive::default();
                         t.wait(50);
                         assert_eq!(t.freq(), want, "seed {seed}: stopped at {} (return to hit {}, started {start}, last hit {last:?}): {log:?}", t.freq(), t.app.set.scan_return_hit);
                         scanning = false;
                     } else if t.cmds().contains(&RadioCmd::Scan { slot: 0, on: true }) {
                         (scanning, start, last) = (true, before, None);
-                        t.live.slots[0] = SlotLive { scanning: true, freq: before, ..Default::default() };
+                        t.live.slots[0] = SlotLive {
+                            scanning: true,
+                            freq: before,
+                            ..Default::default()
+                        };
                         t.wait(50);
                     }
                 }
                 1 if scanning => {
                     // a hit, held while the carrier lasts
                     let f = start + (1 + g.below(40)) * 1_250;
-                    t.live.slots[0] = SlotLive { scanning: true, held: true, freq: f, squelch_open: true, carrier: true, ..Default::default() };
+                    t.live.slots[0] = SlotLive {
+                        scanning: true,
+                        held: true,
+                        freq: f,
+                        squelch_open: true,
+                        carrier: true,
+                        ..Default::default()
+                    };
                     t.wait(100 + g.below(500));
                     last = Some(f);
                 }
                 2 if scanning => {
                     // on again past the hit
-                    t.live.slots[0] = SlotLive { scanning: true, freq: start + g.below(40) * 1_250, ..Default::default() };
+                    t.live.slots[0] = SlotLive {
+                        scanning: true,
+                        freq: start + g.below(40) * 1_250,
+                        ..Default::default()
+                    };
                     t.wait(100 + g.below(500));
                 }
                 _ => t.wait(50 + g.below(400)),
@@ -381,4 +476,3 @@ fn scan_stop_ends_where_scan6_says() {
     std::println!("scan: {stops} scans stopped");
     assert!(stops > runs, "the sequences stop scans: {stops}");
 }
-

@@ -15,7 +15,9 @@ impl Radio {
         if !crate::chan::DRY_TX.load(Ordering::SeqCst) {
             return DebugAns::Refused("Dry TX is off: synthfsk runs only with Dry TX on (0 8 8 5)");
         }
-        let Some(sel) = self.path.keyed() else { return DebugAns::Refused("not keyed: key up first, then synthfsk") };
+        let Some(sel) = self.path.keyed() else {
+            return DebugAns::Refused("not keyed: key up first, then synthfsk");
+        };
         let n = sel.chip();
         if !self.has(n) {
             return DebugAns::Refused("that BK4829 didn't answer at start-up");
@@ -45,7 +47,10 @@ impl Radio {
         crate::hal::time::delay_us(250);
         bk.write(0x71, 0);
         let hz = crate::hal::clock::sysclk_hz() as u64;
-        let mut r = Report { freq_word: f0 / 10, ..Report::default() };
+        let mut r = Report {
+            freq_word: f0 / 10,
+            ..Report::default()
+        };
         let (mut sum, mut k) = (0u64, 1u64);
         let t0 = crate::hal::time::cycles();
         while let Some(g) = steps.next_gain() {
@@ -58,7 +63,9 @@ impl Radio {
             if late * rate * 4 > hz {
                 r.late += 1;
             }
-            r.late_max_us = r.late_max_us.max((late * 1_000_000 / hz).min(u16::MAX as u64) as u16);
+            r.late_max_us = r
+                .late_max_us
+                .max((late * 1_000_000 / hz).min(u16::MAX as u64) as u16);
             r.write_max_x10 = r.write_max_x10.max((dw * 10_000_000 / hz) as u16);
             sum += dw;
             k += 1;

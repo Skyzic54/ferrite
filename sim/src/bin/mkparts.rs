@@ -24,16 +24,38 @@ fn main() {
     let written = ferrite_sim::parts::write_all(&out, &build);
     for (i, (k, n, body)) in written.iter().enumerate() {
         let magic = std::str::from_utf8(&k.magic).unwrap();
-        let _ = write!(json, "  {{\"file\": \"{}\", \"magic\": \"{magic}\", \"addr\": {}, \"max\": {}}}", k.file, k.slot.start, k.slot.len());
+        let _ = write!(
+            json,
+            "  {{\"file\": \"{}\", \"magic\": \"{magic}\", \"addr\": {}, \"max\": {}}}",
+            k.file,
+            k.slot.start,
+            k.slot.len()
+        );
         json.push_str(if i + 1 < written.len() { ",\n" } else { "" });
-        println!("{}: {n} bytes (body {body}), at 0x{:06X}, {} KB slot", k.file, k.slot.start, k.slot.len() >> 10);
+        println!(
+            "{}: {n} bytes (body {body}), at 0x{:06X}, {} KB slot",
+            k.file,
+            k.slot.start,
+            k.slot.len() >> 10
+        );
     }
     // The airline table (decision 495): no build header, the same bytes for every build.
     let air = ferrite_sim::parts::airlines();
     let (file, slot) = (ferrite_core::airlines::FILE, ferrite_core::layout::AIRLINES);
     std::fs::write(out.join(file), &air).unwrap();
-    let _ = write!(json, ",\n  {{\"file\": \"{file}\", \"magic\": \"FAIR\", \"addr\": {}, \"max\": {}}}\n", slot.start, slot.len());
-    println!("{file}: {} bytes ({} airlines), at 0x{:06X}, {} KB slot", air.len(), ferrite_core::airlines::check_table(&air).unwrap_or(0), slot.start, slot.len() >> 10);
+    let _ = write!(
+        json,
+        ",\n  {{\"file\": \"{file}\", \"magic\": \"FAIR\", \"addr\": {}, \"max\": {}}}\n",
+        slot.start,
+        slot.len()
+    );
+    println!(
+        "{file}: {} bytes ({} airlines), at 0x{:06X}, {} KB slot",
+        air.len(),
+        ferrite_core::airlines::check_table(&air).unwrap_or(0),
+        slot.start,
+        slot.len() >> 10
+    );
     json.push_str("]\n");
     std::fs::write(out.join("parts.json"), json).unwrap();
 }

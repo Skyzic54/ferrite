@@ -52,12 +52,20 @@ pub fn toggle(app: &mut App, _store: &impl ChannelStore) {
     let mut pending = 0;
     for s in SLOTS_AB {
         if app.scan_mask & 1 << s != 0 {
-            app.out.push(RadioCmd::ScanResume { slot: s, code: RESUME_DROP }); // already scanning: carrier drop
+            app.out.push(RadioCmd::ScanResume {
+                slot: s,
+                code: RESUME_DROP,
+            }); // already scanning: carrier drop
         } else {
             pending |= 1 << s;
         }
     }
-    app.group_watch = Some(GroupWatch { prev_watch: app.watch, pending, resume: 0, owner: None });
+    app.group_watch = Some(GroupWatch {
+        prev_watch: app.watch,
+        pending,
+        resume: 0,
+        owner: None,
+    });
     app.set_watch(1); // A+B
     app.out.push(RadioCmd::KeepFirst(true)); // the first heard keeps the speaker, A or B
     app.show_toast(b"Group watch", b"A + B", false);
@@ -73,7 +81,10 @@ pub fn tick(app: &mut App) {
     }
     if g.resume != 0 {
         for s in SLOTS_AB.into_iter().filter(|&s| g.resume & 1 << s != 0) {
-            app.out.push(RadioCmd::ScanResume { slot: s, code: RESUME_DROP });
+            app.out.push(RadioCmd::ScanResume {
+                slot: s,
+                code: RESUME_DROP,
+            });
         }
         g.resume = 0;
     }
@@ -91,11 +102,19 @@ pub fn tick(app: &mut App) {
 pub fn follow(app: &mut App, rx: u8) {
     let Some(mut g) = app.group_watch else { return };
     let open = |s: u8| rx & 1 << s != 0;
-    let first = if open(app.active) && app.active < 2 { Some(app.active) } else { SLOTS_AB.into_iter().find(|&s| open(s)) };
+    let first = if open(app.active) && app.active < 2 {
+        Some(app.active)
+    } else {
+        SLOTS_AB.into_iter().find(|&s| open(s))
+    };
     g.owner = g.owner.filter(|&s| open(s)).or(first);
     app.group_watch = Some(g);
     let Some(s) = g.owner else { return };
-    if s != app.active && app.screen == crate::screens::Screen::Home && app.radio.keyed.is_none() && !(0..2).any(|p| app.keys.is_held(crate::Key::Ptt(p))) {
+    if s != app.active
+        && app.screen == crate::screens::Screen::Home
+        && app.radio.keyed.is_none()
+        && !(0..2).any(|p| app.keys.is_held(crate::Key::Ptt(p)))
+    {
         app.active = s;
         app.out.push(RadioCmd::Active(s));
     }
@@ -108,8 +127,10 @@ mod tests {
     use std::vec::Vec;
 
     fn app() -> App {
-        let set: &'static mut crate::settings::Settings = std::boxed::Box::leak(std::boxed::Box::new(crate::settings::Settings::DEFAULT));
-        let alert = std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
+        let set: &'static mut crate::settings::Settings =
+            std::boxed::Box::leak(std::boxed::Box::new(crate::settings::Settings::DEFAULT));
+        let alert =
+            std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
         App::new(set, alert)
     }
 
@@ -133,25 +154,64 @@ mod tests {
         while app.pop_cmd().is_some() {}
         toggle(&mut app, &store);
         let mut cmds: Vec<RadioCmd> = core::iter::from_fn(|| app.pop_cmd()).collect();
-        assert!(cmds.contains(&RadioCmd::Watch(app.watch_mask())) && app.watch == 1, "watch A+B: {cmds:?}");
-        assert!(cmds.contains(&RadioCmd::KeepFirst(true)), "the first heard keeps the speaker: {cmds:?}");
+        assert!(
+            cmds.contains(&RadioCmd::Watch(app.watch_mask())) && app.watch == 1,
+            "watch A+B: {cmds:?}"
+        );
+        assert!(
+            cmds.contains(&RadioCmd::KeepFirst(true)),
+            "the first heard keeps the speaker: {cmds:?}"
+        );
         for _ in 0..4 {
             cmds.extend(step(&mut app, &store));
         }
         for s in [0u8, 1] {
-            let start = cmds.iter().position(|c| matches!(c, RadioCmd::ScanChans { slot, .. } if *slot == s)).unwrap_or_else(|| panic!("slot {s} starts: {cmds:?}"));
-            let drop = cmds.iter().rposition(|c| *c == RadioCmd::ScanResume { slot: s, code: RESUME_DROP }).expect("carrier drop");
-            assert!(drop > start, "slot {s}: carrier drop after its own resume and start");
+            let start = cmds
+                .iter()
+                .position(|c| matches!(c, RadioCmd::ScanChans { slot, .. } if *slot == s))
+                .unwrap_or_else(|| panic!("slot {s} starts: {cmds:?}"));
+            let drop = cmds
+                .iter()
+                .rposition(|c| {
+                    *c == RadioCmd::ScanResume {
+                        slot: s,
+                        code: RESUME_DROP,
+                    }
+                })
+                .expect("carrier drop");
+            assert!(
+                drop > start,
+                "slot {s}: carrier drop after its own resume and start"
+            );
         }
-        let a = cmds.iter().position(|c| matches!(c, RadioCmd::ScanChans { slot: 0, .. })).unwrap();
-        let b = cmds.iter().position(|c| matches!(c, RadioCmd::ScanChans { slot: 1, .. })).unwrap();
+        let a = cmds
+            .iter()
+            .position(|c| matches!(c, RadioCmd::ScanChans { slot: 0, .. }))
+            .unwrap();
+        let b = cmds
+            .iter()
+            .position(|c| matches!(c, RadioCmd::ScanChans { slot: 1, .. }))
+            .unwrap();
         assert!(a < b, "one list at a time: A then B");
-        assert!(!cmds.iter().any(|c| matches!(c, RadioCmd::Scan { on: true, .. } | RadioCmd::ScanChans { slot: 2, .. })), "C untouched");
+        assert!(
+            !cmds.iter().any(|c| matches!(
+                c,
+                RadioCmd::Scan { on: true, .. } | RadioCmd::ScanChans { slot: 2, .. }
+            )),
+            "C untouched"
+        );
         app.scan_mask = 0b011; // as the Radio task reports
         toggle(&mut app, &store);
         let off: Vec<RadioCmd> = core::iter::from_fn(|| app.pop_cmd()).collect();
-        assert!(off.contains(&RadioCmd::Scan { slot: 0, on: false }) && off.contains(&RadioCmd::Scan { slot: 1, on: false }), "{off:?}");
-        assert!(off.contains(&RadioCmd::KeepFirst(false)), "WATCH-3 again: {off:?}");
+        assert!(
+            off.contains(&RadioCmd::Scan { slot: 0, on: false })
+                && off.contains(&RadioCmd::Scan { slot: 1, on: false }),
+            "{off:?}"
+        );
+        assert!(
+            off.contains(&RadioCmd::KeepFirst(false)),
+            "WATCH-3 again: {off:?}"
+        );
         assert_eq!((app.watch, app.group_watch), (0, None), "watch back off");
     }
 
@@ -165,7 +225,13 @@ mod tests {
         while app.pop_cmd().is_some() {}
         toggle(&mut app, &store);
         let cmds: Vec<RadioCmd> = core::iter::from_fn(|| app.pop_cmd()).collect();
-        assert!(app.group_watch.is_none() && !cmds.iter().any(|c| matches!(c, RadioCmd::Watch(_) | RadioCmd::ScanChans { .. })), "{cmds:?}");
+        assert!(
+            app.group_watch.is_none()
+                && !cmds
+                    .iter()
+                    .any(|c| matches!(c, RadioCmd::Watch(_) | RadioCmd::ScanChans { .. })),
+            "{cmds:?}"
+        );
     }
 
     /// GRP-2: home follows the first heard: B opens, B is active; A opening too keeps B; B closed, A; nothing

@@ -102,8 +102,11 @@ pub const LAYOUT_MOVING: u16 = 255;
 /// Everything Ferrite may erase or program: the data range (the layout header to the end of the scratch ring)
 /// less calibration and the bootloader's fonts. The update area is past its end. The link's raw data writes
 /// (`DATA_WRITE`, LINK-60) and the way back to stock (`STOCK_RESTORE`) are held to the same ranges.
-pub static WRITABLE: [Range<u32>; 3] =
-    [LAYOUT_HEADER.start..CALIBRATION.start, CALIBRATION.end..BOOT_FONTS.start, BOOT_FONTS.end..UPDATE_AREA.start];
+pub static WRITABLE: [Range<u32>; 3] = [
+    LAYOUT_HEADER.start..CALIBRATION.start,
+    CALIBRATION.end..BOOT_FONTS.start,
+    BOOT_FONTS.end..UPDATE_AREA.start,
+];
 
 /// The data range the link's raw data reads and writes stay inside (LINK-59): the chip below the update area.
 /// Calibration lies inside it, but `link::data::allowed` refuses it to both.
@@ -154,7 +157,9 @@ pub fn in_pictures(addr: u32, len: u32) -> bool {
 /// Whether `len` bytes at `addr` lie wholly inside one of the writable ranges (the link's raw writes, LINK-60).
 pub fn writable(addr: u32, len: u32) -> bool {
     let end = addr as u64 + len as u64;
-    WRITABLE.iter().any(|r| addr >= r.start && end <= r.end as u64)
+    WRITABLE
+        .iter()
+        .any(|r| addr >= r.start && end <= r.end as u64)
 }
 
 #[cfg(test)]
@@ -175,10 +180,17 @@ mod tests {
             }
         }
         assert!(writable(0, 0x1000) && writable(0xE000, 0x1000) && writable(0x2F_F000, 0x1000));
-        assert!(!writable(0xE000, 0x1001) && !writable(0xF000, 1) && !writable(0xFFFF, 2) && !writable(0x30_0000, 1));
+        assert!(
+            !writable(0xE000, 0x1001)
+                && !writable(0xF000, 1)
+                && !writable(0xFFFF, 2)
+                && !writable(0x30_0000, 1)
+        );
         assert!(!writable(0x2F_FFFF, 2) && !writable(u32::MAX, 2), "no wrap");
         // decision 404: the bootloader's fonts, its ASCII glyphs ("UPDATE") at 0x15C000 above all
-        assert!(!writable(0x0E_0000, 1) && !writable(0x15_C000, 0x1000) && !writable(0x0D_F000, 0x2000));
+        assert!(
+            !writable(0x0E_0000, 1) && !writable(0x15_C000, 0x1000) && !writable(0x0D_F000, 0x2000)
+        );
         assert!(writable(0x0D_F000, 0x1000) && writable(0x15_D000, 0x1000));
     }
 
@@ -189,25 +201,75 @@ mod tests {
         for p in REGIONS.windows(2) {
             assert_eq!(p[0].1.end, p[1].1.start, "{} then {}", p[0].0, p[1].0);
         }
-        assert_eq!((REGIONS[0].1.start, REGIONS[REGIONS.len() - 1].1.end), (0, 4 << 20));
+        assert_eq!(
+            (REGIONS[0].1.start, REGIONS[REGIONS.len() - 1].1.end),
+            (0, 4 << 20)
+        );
         for (n, r) in &REGIONS {
-            assert!(r.start % 4096 == 0 && r.end % 4096 == 0, "{n}: sector aligned");
+            assert!(
+                r.start % 4096 == 0 && r.end % 4096 == 0,
+                "{n}: sector aligned"
+            );
         }
-        for r in [CHANNELS, HEARD, MESSAGES, WAYPOINTS, TEXT_PACK, MAILBOX, DICTIONARY, LANGUAGES, SCREENS, FONTS, EVENT_LOG, SCRATCH_RING, UPDATE_AREA] {
+        for r in [
+            CHANNELS,
+            HEARD,
+            MESSAGES,
+            WAYPOINTS,
+            TEXT_PACK,
+            MAILBOX,
+            DICTIONARY,
+            LANGUAGES,
+            SCREENS,
+            FONTS,
+            EVENT_LOG,
+            SCRATCH_RING,
+            UPDATE_AREA,
+        ] {
             assert_eq!(r.start % 0x1_0000, 0, "{r:x?}: on a 64 KB boundary");
         }
-        assert_eq!(CALIBRATION, 0xF000..0x1_0000, "calibration stays at stock's address");
+        assert_eq!(
+            CALIBRATION,
+            0xF000..0x1_0000,
+            "calibration stays at stock's address"
+        );
         assert_eq!(UPDATE_AREA, 0x30_0000..0x40_0000);
         let sectors = |r: &Range<u32>| r.len() as u32 / 4096;
-        assert!(sectors(&CHANNELS) * 63 >= 4000, "4,000 channels at 63 a sector");
+        assert!(
+            sectors(&CHANNELS) * 63 >= 4000,
+            "4,000 channels at 63 a sector"
+        );
         assert!(sectors(&ZONES) * 127 >= 512, "512 zones at 127 a sector");
-        assert_eq!((sectors(&CONTACTS) * 127, sectors(&WAYPOINTS) * 127), (1016, 2032));
-        assert_eq!((sectors(&HEARD) * 31, sectors(&MESSAGES) * 31, sectors(&EVENT_LOG) * 31), (496, 496, 992));
+        assert_eq!(
+            (sectors(&CONTACTS) * 127, sectors(&WAYPOINTS) * 127),
+            (1016, 2032)
+        );
+        assert_eq!(
+            (
+                sectors(&HEARD) * 31,
+                sectors(&MESSAGES) * 31,
+                sectors(&EVENT_LOG) * 31
+            ),
+            (496, 496, 992)
+        );
         assert_eq!(sectors(&SCRATCH_RING), 32);
-        assert_eq!((SSB_PATCH.len(), LANGUAGES.len(), FREE.len()), (16 << 10, 192 << 10, 96 << 10));
-        assert_eq!((AIRLINES.start, AIRLINES.len()), (0x0C_0000, 32 << 10), "ACARS-6: 32 KB at the start of what was free");
-        assert!(sectors(&SSTV) >= 4 * 41, "SSTV-4: four pictures of 41 sectors");
-        assert!(!overlaps(&V2_HEADER, &LAYOUT_HEADER) && CHANNELS.contains(&V2_HEADER.start), "layout 2's header sits where channels go now");
+        assert_eq!(
+            (SSB_PATCH.len(), LANGUAGES.len(), FREE.len()),
+            (16 << 10, 192 << 10, 96 << 10)
+        );
+        assert_eq!(
+            (AIRLINES.start, AIRLINES.len()),
+            (0x0C_0000, 32 << 10),
+            "ACARS-6: 32 KB at the start of what was free"
+        );
+        assert!(
+            sectors(&SSTV) >= 4 * 41,
+            "SSTV-4: four pictures of 41 sectors"
+        );
+        assert!(
+            !overlaps(&V2_HEADER, &LAYOUT_HEADER) && CHANNELS.contains(&V2_HEADER.start),
+            "layout 2's header sits where channels go now"
+        );
         assert_eq!(DATA.end, UPDATE_AREA.start);
     }
 }

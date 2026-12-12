@@ -88,7 +88,12 @@ pub(crate) fn ms_text(ms: u16) -> Buf<12> {
 pub(crate) fn total_text(app: &App) -> Buf<40> {
     let mut b = Buf::new();
     let raw = core::array::from_fn(|i| (app.set.permit_hz[i], app.set.permit_ms[i]));
-    let _ = ufmt::uwrite!(b, "{} ms of {}, then the mic", permit::total_ms(&raw), MAX_MS);
+    let _ = ufmt::uwrite!(
+        b,
+        "{} ms of {}, then the mic",
+        permit::total_ms(&raw),
+        MAX_MS
+    );
     b
 }
 
@@ -123,7 +128,9 @@ impl View for Permit {
     fn key(self, app: &mut App, e: KeyEvent, _: &impl ChannelStore) {
         let mut s = self;
         match (e.key, e.press) {
-            (Key::Up, Press::Short | Press::Repeat) => s.row = (s.row + SLOTS as u8 - 1) % SLOTS as u8,
+            (Key::Up, Press::Short | Press::Repeat) => {
+                s.row = (s.row + SLOTS as u8 - 1) % SLOTS as u8
+            }
             (Key::Down, Press::Short | Press::Repeat) => s.row = (s.row + 1) % SLOTS as u8,
             (Key::Left | Key::Right, Press::Short) => s.col ^= 1,
             (Key::Menu, Press::Short) => return preview(app),
@@ -150,13 +157,58 @@ impl View for Permit {
     fn render(self, app: &mut App, lcd: &mut impl Panel, _cx: &Cx<impl ChannelStore>) {
         let on = app.set.permit_on;
         if app.dirty(1, Mix::new().h(&on).get()) {
-            let t: &[u8] = if on { b"On: plays at each PTT key-up" } else { b"Off: # turns it on" };
-            w::field(lcd, 8, 224, 30, 48, 43, t, const { &w::st(&UI_12, SUB, BG, Align::Left) });
-            w::field(lcd, 8, 40, 54, 72, 67, b"Step", const { &w::st(&UI_12, DIM, BG, Align::Left) });
-            w::field(lcd, 56, 96, 54, 72, 67, b"Pitch", const { &w::st(&UI_12, DIM, BG, Align::Left) });
-            w::field(lcd, 160, 72, 54, 72, 67, b"Length", const { &w::st(&UI_12, DIM, BG, Align::Right) });
+            let t: &[u8] = if on {
+                b"On: plays at each PTT key-up"
+            } else {
+                b"Off: # turns it on"
+            };
+            w::field(
+                lcd,
+                8,
+                224,
+                30,
+                48,
+                43,
+                t,
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
+            w::field(
+                lcd,
+                8,
+                40,
+                54,
+                72,
+                67,
+                b"Step",
+                const { &w::st(&UI_12, DIM, BG, Align::Left) },
+            );
+            w::field(
+                lcd,
+                56,
+                96,
+                54,
+                72,
+                67,
+                b"Pitch",
+                const { &w::st(&UI_12, DIM, BG, Align::Left) },
+            );
+            w::field(
+                lcd,
+                160,
+                72,
+                54,
+                72,
+                67,
+                b"Length",
+                const { &w::st(&UI_12, DIM, BG, Align::Right) },
+            );
         }
-        let end = app.set.permit_ms.iter().position(|&m| m == 0).unwrap_or(SLOTS);
+        let end = app
+            .set
+            .permit_ms
+            .iter()
+            .position(|&m| m == 0)
+            .unwrap_or(SLOTS);
         for i in 0..SLOTS {
             let (hz, ms) = (app.set.permit_hz[i], app.set.permit_ms[i]);
             let sel = (self.row as usize == i).then_some(self.col);
@@ -168,21 +220,69 @@ impl View for Permit {
             let ink = if after { DIM } else { TEXT };
             let mut n = Buf::<4>::new();
             let _ = ufmt::uwrite!(n, "{}", i + 1);
-            w::field(lcd, 8, 40, y, y + ROW_H - 4, y + 16, n.as_bytes(), &w::st(&UI_12B, if sel.is_some() { BLUE } else { SUB }, BG, Align::Left));
-            for (col, x, wd, text, align) in [(0u8, 52, 104, hz_text(hz), Align::Left), (1, 160, 72, ms_text(ms), Align::Right)] {
+            w::field(
+                lcd,
+                8,
+                40,
+                y,
+                y + ROW_H - 4,
+                y + 16,
+                n.as_bytes(),
+                &w::st(
+                    &UI_12B,
+                    if sel.is_some() { BLUE } else { SUB },
+                    BG,
+                    Align::Left,
+                ),
+            );
+            for (col, x, wd, text, align) in [
+                (0u8, 52, 104, hz_text(hz), Align::Left),
+                (1, 160, 72, ms_text(ms), Align::Right),
+            ] {
                 let picked = sel == Some(col);
                 let (fg, bg) = if picked { (BLUE_FG, BLUE) } else { (ink, BG) };
-                w::field(lcd, x, wd, y, y + ROW_H - 4, y + 16, text.as_bytes(), &w::st(&UI_12B, fg, bg, align));
+                w::field(
+                    lcd,
+                    x,
+                    wd,
+                    y,
+                    y + ROW_H - 4,
+                    y + 16,
+                    text.as_bytes(),
+                    &w::st(&UI_12B, fg, bg, align),
+                );
             }
         }
         let total = total_text(app);
         if app.dirty(2, Mix::new().h(&total).get()) {
-            w::field(lcd, 8, 224, 240, 258, 253, total.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
-            w::field(lcd, 8, 224, 262, 280, 275, b"Never sent on air.", const { &w::st(&UI_12, DIM, BG, Align::Left) });
+            w::field(
+                lcd,
+                8,
+                224,
+                240,
+                258,
+                253,
+                total.as_bytes(),
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
+            w::field(
+                lcd,
+                8,
+                224,
+                262,
+                280,
+                275,
+                b"Never sent on air.",
+                const { &w::st(&UI_12, DIM, BG, Align::Left) },
+            );
         }
     }
 
     fn hints(self, _: &App) -> Hints {
-        Hints::new(&[("Knob", if self.col == 0 { "Pitch" } else { "Length" }), ("OK", "Hear"), ("#", "On/off")])
+        Hints::new(&[
+            ("Knob", if self.col == 0 { "Pitch" } else { "Length" }),
+            ("OK", "Hear"),
+            ("#", "On/off"),
+        ])
     }
 }

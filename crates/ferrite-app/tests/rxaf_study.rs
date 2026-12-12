@@ -16,7 +16,11 @@ use std::f64::consts::PI;
 /// A recording of the test data (`ferrite_fuzzkit::testdata_dir`'s rule), when present, else a skip note: the
 /// off-air APRS recordings (`aprs/`) are private, the WA8LMF CD comes from the testdata repo's `fetch/all.sh`.
 fn testdata(rel: &str) -> Option<std::path::PathBuf> {
-    if rel.starts_with("aprs/") { ferrite_fuzzkit::testdata_private_file(rel) } else { ferrite_fuzzkit::testdata_file(rel) }
+    if rel.starts_with("aprs/") {
+        ferrite_fuzzkit::testdata_private_file(rel)
+    } else {
+        ferrite_fuzzkit::testdata_file(rel)
+    }
 }
 
 fn read_wav(path: &std::path::Path) -> Option<(Vec<i16>, u32)> {
@@ -28,7 +32,14 @@ fn read_wav(path: &std::path::Path) -> Option<(Vec<i16>, u32)> {
         let body = &d[i + 8..(i + 8 + len).min(d.len())];
         match &d[i..i + 4] {
             b"fmt " => rate = u32::from_le_bytes(body[4..8].try_into().unwrap()),
-            b"data" => data = body.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect(),
+            b"data" => {
+                data = body
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| i16::from_le_bytes(*c))
+                    .collect()
+            }
             _ => {}
         }
         i += 8 + len + (len & 1);
@@ -39,8 +50,18 @@ fn read_wav(path: &std::path::Path) -> Option<(Vec<i16>, u32)> {
 /// The measured de-emphasis (dB against 1 kHz: REG_2B 0x0000 minus 0x0100, the raw 16 kHz capture of Oct 27, 2026),
 /// held below 315 Hz and above 3.15 kHz: about 6 dB an octave across the band.
 const DEEMPH_DB: [(f64, f64); 12] = [
-    (315.0, 9.3), (400.0, 7.5), (500.0, 5.4), (630.0, 3.3), (800.0, 1.5), (1000.0, 0.0), (1250.0, -1.75), (1600.0, -4.1),
-    (2000.0, -6.4), (2500.0, -8.3), (3150.0, -12.0), (4000.0, -12.0),
+    (315.0, 9.3),
+    (400.0, 7.5),
+    (500.0, 5.4),
+    (630.0, 3.3),
+    (800.0, 1.5),
+    (1000.0, 0.0),
+    (1250.0, -1.75),
+    (1600.0, -4.1),
+    (2000.0, -6.4),
+    (2500.0, -8.3),
+    (3150.0, -12.0),
+    (4000.0, -12.0),
 ];
 
 fn measured_db(f: f64) -> f64 {
@@ -82,14 +103,20 @@ fn convolve(x: &[f64], h: &[f64]) -> Vec<f64> {
     p.extend_from_slice(x);
     p.resize(x.len() + 2 * d, 0.0);
     let hr: Vec<f64> = h.iter().rev().copied().collect();
-    p.windows(h.len()).map(|w| w.iter().zip(&hr).map(|(a, b)| a * b).sum()).collect()
+    p.windows(h.len())
+        .map(|w| w.iter().zip(&hr).map(|(a, b)| a * b).sum())
+        .collect()
 }
 
 /// One biquad (RBJ cookbook), Butterworth Q, low- or high-pass.
 fn biquad(x: &[f64], rate: u32, hz: f64, q: f64, high: bool) -> Vec<f64> {
     let w = 2.0 * PI * hz / rate as f64;
     let (c, a) = (w.cos(), w.sin() / (2.0 * q));
-    let (b0, b1, b2) = if high { ((1.0 + c) / 2.0, -(1.0 + c), (1.0 + c) / 2.0) } else { ((1.0 - c) / 2.0, 1.0 - c, (1.0 - c) / 2.0) };
+    let (b0, b1, b2) = if high {
+        ((1.0 + c) / 2.0, -(1.0 + c), (1.0 + c) / 2.0)
+    } else {
+        ((1.0 - c) / 2.0, 1.0 - c, (1.0 - c) / 2.0)
+    };
     let (a0, a1, a2) = (1.0 + a, -2.0 * c, 1.0 - a);
     let (mut x1, mut x2, mut y1, mut y2) = (0.0, 0.0, 0.0, 0.0);
     x.iter()
@@ -122,7 +149,11 @@ fn six_db(x: &[f64], rate: u32, undo: bool) -> Vec<f64> {
     let (mut xp, mut yp) = (0.0, 0.0);
     x.iter()
         .map(|&x0| {
-            let y = if undo { (a0 * x0 / g + a1 * xp / g - b1 * yp) / b0 } else { g * (b0 * x0 + b1 * xp) / a0 - a1 / a0 * yp };
+            let y = if undo {
+                (a0 * x0 / g + a1 * xp / g - b1 * yp) / b0
+            } else {
+                g * (b0 * x0 + b1 * xp) / a0 - a1 / a0 * yp
+            };
             (xp, yp) = (x0, y);
             y
         })
@@ -131,7 +162,9 @@ fn six_db(x: &[f64], rate: u32, undo: bool) -> Vec<f64> {
 
 /// As the ADC samples it: 48 kHz (linear), the audio's rms at `rms` counts around 2048 (each variant at the same level).
 fn as_adc(s: &[f64], rate: u32, rms: f64) -> Vec<u16> {
-    let r = (s.iter().map(|x| x * x).sum::<f64>() / s.len() as f64).sqrt().max(1.0);
+    let r = (s.iter().map(|x| x * x).sum::<f64>() / s.len() as f64)
+        .sqrt()
+        .max(1.0);
     let n = (s.len() as u64 * ADC_HZ as u64 / rate as u64) as usize;
     (0..n)
         .map(|k| {
@@ -139,13 +172,18 @@ fn as_adc(s: &[f64], rate: u32, rms: f64) -> Vec<u16> {
             let (i, f) = (t as usize, t.fract());
             let a = s[i.min(s.len() - 1)];
             let b = s[(i + 1).min(s.len() - 1)];
-            (2048.0 + (a + (b - a) * f) * rms / r).round().clamp(0.0, 4095.0) as u16
+            (2048.0 + (a + (b - a) * f) * rms / r)
+                .round()
+                .clamp(0.0, 4095.0) as u16
         })
         .collect()
 }
 
 /// `ferrite_core::audio`'s decimating low-pass (private there), copied.
-static TAPS: [i32; 31] = [-4, 7, 46, 104, 135, 69, -150, -490, -788, -780, -199, 1070, 2877, 4799, 6275, 6826, 6275, 4799, 2877, 1070, -199, -780, -788, -490, -150, 69, 135, 104, 46, 7, -4];
+static TAPS: [i32; 31] = [
+    -4, 7, 46, 104, 135, 69, -150, -490, -788, -780, -199, 1070, 2877, 4799, 6275, 6826, 6275,
+    4799, 2877, 1070, -199, -780, -788, -490, -150, 69, 135, 104, 46, 7, -4,
+];
 
 /// Frames with a good CRC through the radio's path at 24 kHz (rate_study.rs's, with the radio's 31-tap low-pass).
 fn frames(adc: &[u16], highpass: bool) -> u32 {
@@ -155,7 +193,10 @@ fn frames(adc: &[u16], highpass: bool) -> u32 {
     let mut hist = vec![0i16; t.len()];
     let (mut at, mut phase, mut dc) = (0usize, 0usize, 2048i32 << 16);
     use ferrite_core::audio::uafsk::{fsk::Config, Demodulator};
-    let mut d = Box::new(Demodulator::<3, 1>::new(Config { highpass, ..Config::new(rate) }));
+    let mut d = Box::new(Demodulator::<3, 1>::new(Config {
+        highpass,
+        ..Config::new(rate)
+    }));
     let mut n = 0;
     for &a in adc {
         let x = (a as i32) << 16;
@@ -165,7 +206,9 @@ fn frames(adc: &[u16], highpass: bool) -> u32 {
         phase += 1;
         if phase == step {
             phase = 0;
-            let acc: i32 = (0..t.len()).map(|k| hist[(at + k) % t.len()] as i32 * t[k]).sum();
+            let acc: i32 = (0..t.len())
+                .map(|k| hist[(at + k) % t.len()] as i32 * t[k])
+                .sum();
             let y = (acc >> 15).clamp(-32768, 32767) as i16;
             d.push(y, |_| n += 1);
             d.release_fx25();
@@ -186,24 +229,42 @@ fn rx_filter_study() {
     type V = (&'static str, bool, fn(&[f64], u32) -> Vec<f64>);
     let variants: [V; 10] = [
         ("as is", true, |x, _| x.to_vec()),
-        ("+ chip de-emphasis (measured)", true, |x, r| convolve(x, &fir(r, measured_db))),
-        ("- chip de-emphasis (measured)", true, |x, r| butter4(&convolve(x, &fir(r, |f| -measured_db(f))), r, 3100.0, false)),
+        ("+ chip de-emphasis (measured)", true, |x, r| {
+            convolve(x, &fir(r, measured_db))
+        }),
+        ("- chip de-emphasis (measured)", true, |x, r| {
+            butter4(&convolve(x, &fir(r, |f| -measured_db(f))), r, 3100.0, false)
+        }),
         ("+ 6 dB/oct de-emphasis", true, |x, r| six_db(x, r, false)),
-        ("- 6 dB/oct (pre-emphasis)", true, |x, r| butter4(&six_db(x, r, true), r, 3100.0, false)),
-        ("+ 3 kHz low-pass", true, |x, r| butter4(x, r, 3000.0, false)),
-        ("+ 300 Hz high-pass", true, |x, r| butter4(x, r, 300.0, true)),
+        ("- 6 dB/oct (pre-emphasis)", true, |x, r| {
+            butter4(&six_db(x, r, true), r, 3100.0, false)
+        }),
+        ("+ 3 kHz low-pass", true, |x, r| {
+            butter4(x, r, 3000.0, false)
+        }),
+        ("+ 300 Hz high-pass", true, |x, r| {
+            butter4(x, r, 300.0, true)
+        }),
         ("as is, decoder HP off", false, |x, _| x.to_vec()),
-        ("- chip de-emph., decoder HP off", false, |x, r| butter4(&convolve(x, &fir(r, |f| -measured_db(f))), r, 3100.0, false)),
-        ("- 6 dB/oct, decoder HP off", false, |x, r| butter4(&six_db(x, r, true), r, 3100.0, false)),
+        ("- chip de-emph., decoder HP off", false, |x, r| {
+            butter4(&convolve(x, &fir(r, |f| -measured_db(f))), r, 3100.0, false)
+        }),
+        ("- 6 dB/oct, decoder HP off", false, |x, r| {
+            butter4(&six_db(x, r, true), r, 3100.0, false)
+        }),
     ];
     let mut table = vec![vec![None::<u32>; audio.len()]; variants.len()];
     std::thread::scope(|sc| {
         let mut hs = Vec::new();
         for (ai, (_, rel)) in audio.iter().enumerate() {
-            let Some((s, rate)) = testdata(rel).and_then(|p| read_wav(&p)) else { continue };
-            let s: std::sync::Arc<Vec<f64>> = std::sync::Arc::new(s.iter().map(|&v| v as f64).collect());
+            let Some((s, rate)) = testdata(rel).and_then(|p| read_wav(&p)) else {
+                continue;
+            };
+            let s: std::sync::Arc<Vec<f64>> =
+                std::sync::Arc::new(s.iter().map(|&v| v as f64).collect());
             // rate_study.rs's level for the recording as it is (full scale at 1500 counts), kept for every variant.
-            let rms = (s.iter().map(|x| x * x).sum::<f64>() / s.len() as f64).sqrt() * 1500.0 / 32768.0;
+            let rms =
+                (s.iter().map(|x| x * x).sum::<f64>() / s.len() as f64).sqrt() * 1500.0 / 32768.0;
             for (vi, &(_, hp, f)) in variants.iter().enumerate() {
                 let s = s.clone();
                 hs.push(sc.spawn(move || (vi, ai, frames(&as_adc(&f(&s, rate), rate, rms), hp))));

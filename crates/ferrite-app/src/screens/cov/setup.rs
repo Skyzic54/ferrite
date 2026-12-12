@@ -24,8 +24,26 @@ fn at(n: u8) -> T {
 /// SETUP-2: eight pages in order, each with its heading drawn and its mock-up named; the top bar counts them.
 #[test]
 fn every_page_draws_its_heading() {
-    let heads = ["Welcome to Ferrite", "Your callsign", "Region", "Owner card", "Time", "Look", "Battery Save", "All set"];
-    let shots = ["SetupWelcome.png", "SetupCall.png", "SetupRegion.png", "SetupOwner.png", "SetupTime.png", "SetupLook.png", "SetupBattery.png", "SetupSummary.png"];
+    let heads = [
+        "Welcome to Ferrite",
+        "Your callsign",
+        "Region",
+        "Owner card",
+        "Time",
+        "Look",
+        "Battery Save",
+        "All set",
+    ];
+    let shots = [
+        "SetupWelcome.png",
+        "SetupCall.png",
+        "SetupRegion.png",
+        "SetupOwner.png",
+        "SetupTime.png",
+        "SetupLook.png",
+        "SetupBattery.png",
+        "SetupSummary.png",
+    ];
     let mut t = at(0);
     for (i, (h, m)) in heads.iter().zip(shots).enumerate() {
         assert_eq!(page(&t), i as u8);
@@ -63,7 +81,11 @@ fn hints_follow_the_page() {
     t.tap(Key::Hash); // # does nothing on a page on its own
     assert!(matches!(t.screen(), Screen::Setup(_)));
     t.tap(Key::Exit);
-    assert_eq!(t.screen(), Screen::Home, "BACK returns from the callsign page alone");
+    assert_eq!(
+        t.screen(),
+        Screen::Home,
+        "BACK returns from the callsign page alone"
+    );
 }
 
 /// SETUP-4: BACK on the first page (from the menu, not first boot) leaves setup.
@@ -87,7 +109,10 @@ fn callsign_tips() {
     }
     assert_eq!(t.app.callsign(), b"1234567");
     t.shows("over 6 characters: no APRS");
-    assert!(t.px(170, 190, ferrite_ui::gfx::AMBER) > 20, "the warning is amber");
+    assert!(
+        t.px(170, 190, ferrite_ui::gfx::AMBER) > 20,
+        "the warning is amber"
+    );
     t.tap(Key::Hash); // letters again
     t.tap(Key::Left);
     assert_eq!(t.app.callsign(), b"123456");
@@ -101,7 +126,11 @@ fn callsign_tips() {
     t.wait(1200);
     t.tap(Key::Digit(0));
     t.tap(Key::Digit(0));
-    assert_eq!(t.app.callsign(), b"12345610", "0 has only the digit: a quick second tap stays on it");
+    assert_eq!(
+        t.app.callsign(),
+        b"12345610",
+        "0 has only the digit: a quick second tap stays on it"
+    );
 }
 
 /// SETUP-3, SETUP-8: the region page's rows wrap to Extend TX; the knob moves without choosing; OK on Extend TX
@@ -189,7 +218,15 @@ fn region_picker_reaches_the_new_regions() {
         change(&mut t.app, &[9, 4], 1);
         seen.push(t.app.settings().region_name());
     }
-    assert_eq!(seen, ["Latin America", "New Zealand", "Philippines", "United Kingdom"]);
+    assert_eq!(
+        seen,
+        [
+            "Latin America",
+            "New Zealand",
+            "Philippines",
+            "United Kingdom"
+        ]
+    );
     t.app.settings_mut().set_region(Some(Region::Other));
     change(&mut t.app, &[9, 4], 1);
     assert_eq!(t.app.settings().region_name(), "Canada");
@@ -204,7 +241,11 @@ fn region_page_alone_returns() {
     t.draw();
     t.tap(Key::Down);
     t.tap(Key::Menu);
-    assert_eq!(t.app.settings().region_name(), "Australia", "Canada, then by name");
+    assert_eq!(
+        t.app.settings().region_name(),
+        "Australia",
+        "Canada, then by name"
+    );
     assert_eq!(t.screen(), Screen::Home);
 }
 
@@ -220,7 +261,10 @@ fn owner_card_typing() {
     t.tap(Key::Digit(2)); // B
     t.tap(Key::Hash); // abc
     t.shows("abc \u{b7} # changes");
-    assert!(matches!(t.screen(), Screen::Setup(Setup { page: 3, .. })), "# stays on the page");
+    assert!(
+        matches!(t.screen(), Screen::Setup(Setup { page: 3, .. })),
+        "# stays on the page"
+    );
     t.wait(1100);
     t.tap(Key::Digit(3)); // d
     t.reads("\"Name\" \"Bd\" sel");
@@ -273,18 +317,30 @@ fn owner_card_email_takes_40() {
     for _ in 0..25 {
         t.tap(Key::Digit(7));
     }
-    assert_eq!(t.app.settings().owner_line(0).len(), 20, "the name stops at 20");
+    assert_eq!(
+        t.app.settings().owner_line(0).len(),
+        20,
+        "the name stops at 20"
+    );
     t.tap(Key::Up); // wraps to E-mail
     for d in 0..45u8 {
         t.tap(Key::Digit(d % 10));
     }
     let want = b"0123456789012345678901234567890123456789";
-    assert_eq!(t.app.settings().owner_line(2).as_bytes(), want, "the e-mail stops at 40");
+    assert_eq!(
+        t.app.settings().owner_line(2).as_bytes(),
+        want,
+        "the e-mail stops at 40"
+    );
     t.reads("\"E-mail\" \"0123456789012345678901234567890123456789\" sel");
     t.shows("56789"); // the end, by the cursor
     t.tap(Key::Left);
     assert_eq!(t.app.settings().owner_line(2).as_bytes(), &want[..39]);
-    assert_eq!(t.app.settings().owner[2].as_bytes(), &want[..20], "the first 20 where they always were");
+    assert_eq!(
+        t.app.settings().owner[2].as_bytes(),
+        &want[..20],
+        "the first 20 where they always were"
+    );
 }
 
 /// SETUP-5: the time page's three rows turn with the knob and write the settings 0 6 x.
@@ -340,9 +396,17 @@ fn battery_page_moves_set_the_level() {
     t.tap(Key::Up);
     assert_eq!(t.app.bsave, (b0 + 3) % 4);
     t.reads("\"chosen\" sel");
-    t.shows(if t.app.bsave == 0 { "hears everything" } else { "a signal can be heard up to" });
+    t.shows(if t.app.bsave == 0 {
+        "hears everything"
+    } else {
+        "a signal can be heard up to"
+    });
     t.tap(Key::Down);
-    t.shows(if t.app.bsave == 0 { "hears everything" } else { "a signal can be heard up to" });
+    t.shows(if t.app.bsave == 0 {
+        "hears everything"
+    } else {
+        "a signal can be heard up to"
+    });
 }
 
 /// SETUP-9, SETUP-10: the summary says no callsign and what that means, the region, the clock from GPS, and
@@ -357,12 +421,23 @@ fn summary_rows_and_note() {
     t.reads(", from GPS");
     t.shows("No callsign");
     // An empty store: "none yet", drawn grey.
-    let empty = crate::chan::Table { zones: &[], channels: &[] };
+    let empty = crate::chan::Table {
+        zones: &[],
+        channels: &[],
+    };
     let mut l = crate::term::cmd::Line::new();
     let lines: Vec<String> = (0..)
-        .map_while(|i| crate::uistate::line(&t.app, &empty, &t.dev, &t.live, i, &mut l).then(|| String::from_utf8_lossy(l.as_bytes()).into_owned()))
+        .map_while(|i| {
+            crate::uistate::line(&t.app, &empty, &t.dev, &t.live, i, &mut l)
+                .then(|| String::from_utf8_lossy(l.as_bytes()).into_owned())
+        })
         .collect();
-    assert!(lines.iter().any(|l| l.contains("\"Channels\" \"none yet\"")), "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("\"Channels\" \"none yet\"")),
+        "{lines:?}"
+    );
     t.app.render(&mut t.fb, &t.live, &t.dev, &empty);
     // With a callsign, the note keeps only how to add channels.
     t.app.set.set_callsign(b"VA7FER");

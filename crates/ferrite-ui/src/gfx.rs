@@ -99,7 +99,10 @@ impl Iterator for Chars<'_> {
 
 /// The glyph for c, or '?', or (a digits-only font) its first glyph.
 fn glyph4(f: &Font4, c: u32) -> &Glyph4 {
-    f.glyph(c).filter(|g| g.adv != 0).or_else(|| f.glyph('?' as u32)).unwrap_or(&f.glyphs[0])
+    f.glyph(c)
+        .filter(|g| g.adv != 0)
+        .or_else(|| f.glyph('?' as u32))
+        .unwrap_or(&f.glyphs[0])
 }
 
 /// The widest glyph of a run-length encoded font (tools/fontgen.py checks it).
@@ -110,7 +113,11 @@ const RLE_CHARS: usize = 32;
 
 fn nib(bits: &[u8], k: usize) -> u8 {
     let b = bits[k >> 1];
-    if k & 1 != 0 { b & 15 } else { b >> 4 }
+    if k & 1 != 0 {
+        b & 15
+    } else {
+        b >> 4
+    }
 }
 
 pub fn text4_width(s: &[u8], f: &Font4) -> i32 {
@@ -129,7 +136,13 @@ fn glyph_cols(f: &Font4, g: &Glyph4) -> Option<(i32, i32)> {
             any.iter_mut().zip(row).for_each(|(a, p)| *a |= p);
         }
     }
-    let lit = |i: usize| if f.rle { any.get(i).is_some_and(|&a| a != 0) } else { (0..h).any(|y| nib(bits, y * w + i) != 0) };
+    let lit = |i: usize| {
+        if f.rle {
+            any.get(i).is_some_and(|&a| a != 0)
+        } else {
+            (0..h).any(|y| nib(bits, y * w + i) != 0)
+        }
+    };
     let l = (0..w).find(|&i| lit(i))?;
     let r = (0..w).rev().find(|&i| lit(i))?;
     Some((l as i32, r as i32 + 1))
@@ -162,7 +175,17 @@ pub struct RleAt {
 /// One pixel row of a line of text, the pen starting at x, into `line` (its pixels from x0 on): the strongest ink
 /// of the glyphs over each pixel, through `lut`. Not generic: the same code for every panel.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn text_row(line: &mut [u16], lut: &[u16; 16], s: &[u8], f: &Font4, x: i32, x0: i32, baseline: i32, row: i32, rle: &mut RleAt) {
+pub(crate) fn text_row(
+    line: &mut [u16],
+    lut: &[u16; 16],
+    s: &[u8],
+    f: &Font4,
+    x: i32,
+    x0: i32,
+    baseline: i32,
+    row: i32,
+    rle: &mut RleAt,
+) {
     let n = line.len();
     let x1 = x0 + n as i32;
     let mut cov = [0u8; W as usize];
@@ -172,7 +195,11 @@ pub(crate) fn text_row(line: &mut [u16], lut: &[u16; 16], s: &[u8], f: &Font4, x
         let g = glyph4(f, c);
         let gy = row - (baseline + g.y as i32);
         if gy >= 0 && gy < g.h as i32 && f.rle {
-            let (mut p, mut d) = if k < RLE_CHARS { (rle.at[k] as usize, rle.done[k] as i32) } else { (0, 0) };
+            let (mut p, mut d) = if k < RLE_CHARS {
+                (rle.at[k] as usize, rle.done[k] as i32)
+            } else {
+                (0, 0)
+            };
             let w = (g.w as usize).min(RLE_W);
             crate::prof::count(crate::prof::ROWS_DECODED, (gy + 1 - d).max(0) as u32);
             crate::prof::count(crate::prof::ROWS_DRAWN, 1);
@@ -348,21 +375,50 @@ pub trait Gfx: Panel {
 
     /// 4-bit text (UTF-8; characters the font lacks show '?'). x is the pen start, baseline the baseline.
     /// Paints the whole line box, ink blended over bg, so redrawing a value needs no clear. Returns the advance.
-    fn text4(&mut self, x: i32, baseline: i32, s: &[u8], f: &'static Font4, fg: u16, bg: u16) -> i32 {
+    fn text4(
+        &mut self,
+        x: i32,
+        baseline: i32,
+        s: &[u8],
+        f: &'static Font4,
+        fg: u16,
+        bg: u16,
+    ) -> i32 {
         let top = baseline - f.ascent as i32;
         self.text4_rows(x, baseline, s, f, fg, bg, top, top + f.line_h as i32)
     }
 
     /// [`Gfx::text4`] painting only the rows of the line box inside `y0..y1`: a big font's box can overlap its
     /// neighbours.
-    fn text4_rows(&mut self, x: i32, baseline: i32, s: &[u8], f: &'static Font4, fg: u16, bg: u16, y0: i32, y1: i32) -> i32 {
+    fn text4_rows(
+        &mut self,
+        x: i32,
+        baseline: i32,
+        s: &[u8],
+        f: &'static Font4,
+        fg: u16,
+        bg: u16,
+        y0: i32,
+        y1: i32,
+    ) -> i32 {
         self.text4_rows_at(x, baseline, s, f, fg, bg, y0, y1, &mut RleAt::default())
     }
 
     /// [`Gfx::text4_rows`] continuing a run-length font's glyphs from `at` (a band below the last one drawn).
     #[allow(clippy::too_many_arguments)]
     #[doc(hidden)]
-    fn text4_rows_at(&mut self, x: i32, baseline: i32, s: &[u8], f: &'static Font4, fg: u16, bg: u16, y0: i32, y1: i32, at: &mut RleAt) -> i32 {
+    fn text4_rows_at(
+        &mut self,
+        x: i32,
+        baseline: i32,
+        s: &[u8],
+        f: &'static Font4,
+        fg: u16,
+        bg: u16,
+        y0: i32,
+        y1: i32,
+        at: &mut RleAt,
+    ) -> i32 {
         let w = text4_width(s, f);
         #[cfg(feature = "clipcheck")]
         if !s.is_empty() && (x < 0 || x + w > W) {
@@ -399,12 +455,28 @@ pub trait Gfx: Panel {
             text_row(&mut line[..n], &lut, s, f, x, x0, baseline, row, at);
             self.push_buf(&line[..n]);
         }
-        crate::prof::add(if f.rle { crate::prof::BIG } else { crate::prof::TEXT }, t0);
+        crate::prof::add(
+            if f.rle {
+                crate::prof::BIG
+            } else {
+                crate::prof::TEXT
+            },
+            t0,
+        );
         w
     }
 
     /// Left draws from x, Right ends at x, Center centres the visible ink on x.
-    fn text4_aligned(&mut self, x: i32, baseline: i32, align: Align, s: &[u8], f: &'static Font4, fg: u16, bg: u16) -> i32 {
+    fn text4_aligned(
+        &mut self,
+        x: i32,
+        baseline: i32,
+        align: Align,
+        s: &[u8],
+        f: &'static Font4,
+        fg: u16,
+        bg: u16,
+    ) -> i32 {
         let w = text4_width(s, f);
         let x = match align {
             Align::Left => x,
@@ -416,7 +488,15 @@ pub trait Gfx: Panel {
 
     /// m1 in c1 over bg, then optionally m2 in c2 over that (the logo is a ring mask plus a windings mask, the
     /// same size). Masks decode a row at a time, plain or run-length encoded, straight into the panel.
-    fn mask4(&mut self, x: i32, y: i32, m1: &'static Mask4, c1: u16, m2: Option<(&'static Mask4, u16)>, bg: u16) {
+    fn mask4(
+        &mut self,
+        x: i32,
+        y: i32,
+        m1: &'static Mask4,
+        c1: u16,
+        m2: Option<(&'static Mask4, u16)>,
+        bg: u16,
+    ) {
         if let Some(r) = self.rec() {
             return r.mask(x, y, m1, c1, m2, bg); // DISP-29
         }
@@ -427,7 +507,10 @@ pub trait Gfx: Panel {
             return;
         }
         let bg = crate::theme::map_bg(bg);
-        let (c1, m2) = (crate::theme::ink_on(crate::theme::map(c1), bg), m2.map(|(m, c)| (m, crate::theme::ink_on(crate::theme::map(c), bg))));
+        let (c1, m2) = (
+            crate::theme::ink_on(crate::theme::map(c1), bg),
+            m2.map(|(m, c)| (m, crate::theme::ink_on(crate::theme::map(c), bg))),
+        );
         let mut lut = [0u16; 16];
         for (a, v) in lut.iter_mut().enumerate() {
             *v = blend(bg, c1, a as u8);
@@ -476,10 +559,26 @@ mod tests {
     #[test]
     fn blend_matches_python() {
         let t: [(u16, u16, [u16; 6]); 4] = [
-            (0x0862, 0xF79E, [0x0862, 0x10C3, 0x73AF, 0x8431, 0xE71C, 0xF79E]),
-            (0xF79E, 0x0862, [0xF79E, 0xE71C, 0x8431, 0x73AF, 0x10C3, 0x0862]),
-            (0x0862, 0x4D1F, [0x0862, 0x08A3, 0x228F, 0x2AD1, 0x44BD, 0x4D1F]),
-            (0x4D1F, 0xF628, [0x4D1F, 0x551E, 0x9D94, 0xA5B3, 0xEE09, 0xF628]),
+            (
+                0x0862,
+                0xF79E,
+                [0x0862, 0x10C3, 0x73AF, 0x8431, 0xE71C, 0xF79E],
+            ),
+            (
+                0xF79E,
+                0x0862,
+                [0xF79E, 0xE71C, 0x8431, 0x73AF, 0x10C3, 0x0862],
+            ),
+            (
+                0x0862,
+                0x4D1F,
+                [0x0862, 0x08A3, 0x228F, 0x2AD1, 0x44BD, 0x4D1F],
+            ),
+            (
+                0x4D1F,
+                0xF628,
+                [0x4D1F, 0x551E, 0x9D94, 0xA5B3, 0xEE09, 0xF628],
+            ),
         ];
         for (bg, fg, want) in t {
             for (k, a) in [0, 1, 7, 8, 14, 15].into_iter().enumerate() {
@@ -501,7 +600,16 @@ mod tests {
     }
 
     /// Naive reference: per pixel, strongest ink of any glyph covering it, through blend.
-    fn ref_pixel(px: i32, py: i32, x: i32, base: i32, codes: &[u32], f: &Font4, fg: u16, bg: u16) -> u16 {
+    fn ref_pixel(
+        px: i32,
+        py: i32,
+        x: i32,
+        base: i32,
+        codes: &[u32],
+        f: &Font4,
+        fg: u16,
+        bg: u16,
+    ) -> u16 {
         let (mut best, mut pen) = (0, x);
         for &c in codes {
             let g = f.glyph(c).unwrap();
@@ -516,7 +624,17 @@ mod tests {
 
     #[test]
     fn text_matches_reference() {
-        let codes = [b'C' as u32, b'h' as u32, b' ' as u32, b'0' as u32, b'1' as u32, b'2' as u32, 0xB7, b'g' as u32, b'y' as u32];
+        let codes = [
+            b'C' as u32,
+            b'h' as u32,
+            b' ' as u32,
+            b'0' as u32,
+            b'1' as u32,
+            b'2' as u32,
+            0xB7,
+            b'g' as u32,
+            b'y' as u32,
+        ];
         let s = "Ch 012\u{B7}gy".as_bytes(); // the UTF-8 middle dot draws its own glyph
         text_like_reference(s, &codes, &UI_12B, 20);
         // the run-length fonts (each character keeps its place in its glyph's rows), a line partly off the left
@@ -560,7 +678,10 @@ mod tests {
         assert_eq!(bad, 0, "pixels differ from the reference");
         assert!(ink > 50, "too little ink ({ink} px): glyphs missing?");
         let x0 = x.max(0);
-        assert!(fb.at(x0, top - 1) == 0x5555 && fb.at(x0, top + f.line_h as i32) == 0x5555, "painted outside the line box");
+        assert!(
+            fb.at(x0, top - 1) == 0x5555 && fb.at(x0, top + f.line_h as i32) == 0x5555,
+            "painted outside the line box"
+        );
         if x + w < W {
             assert_eq!(fb.at(x + w, base), 0x5555, "painted outside the line box");
         }
@@ -584,15 +705,38 @@ mod tests {
     #[test]
     fn unknown_chars_and_clipping() {
         let mut fb = FrameBuffer::new();
-        assert_eq!(text4_width("\u{20AC}".as_bytes(), &UI_12), text4_width(b"?", &UI_12)); // euro sign: as '?'
-        // the cut fonts: ASCII and the middle dot by direct index or search; anything else is missing
-        assert!(UI_12.has(' ') && UI_12.has('~') && UI_12.has('\u{b7}') && !UI_12.has('\u{e9}') && !UI_12.has('\u{20AC}'));
-        assert!(UI_15B.has('W') && UI_15B.has('/') && UI_15B.has('w') && !UI_15B.has('\u{e9}'), "headings font: the text set");
+        assert_eq!(
+            text4_width("\u{20AC}".as_bytes(), &UI_12),
+            text4_width(b"?", &UI_12)
+        ); // euro sign: as '?'
+           // the cut fonts: ASCII and the middle dot by direct index or search; anything else is missing
+        assert!(
+            UI_12.has(' ')
+                && UI_12.has('~')
+                && UI_12.has('\u{b7}')
+                && !UI_12.has('\u{e9}')
+                && !UI_12.has('\u{20AC}')
+        );
+        assert!(
+            UI_15B.has('W') && UI_15B.has('/') && UI_15B.has('w') && !UI_15B.has('\u{e9}'),
+            "headings font: the text set"
+        );
         assert!(DIG_46.has('7') && !DIG_46.has('A'));
-        assert_eq!(text4_width("\u{e9}t\u{e9}".as_bytes(), &UI_12), 3 * text4_width(b"?", &UI_12)); // 2-byte UTF-8
+        assert_eq!(
+            text4_width("\u{e9}t\u{e9}".as_bytes(), &UI_12),
+            3 * text4_width(b"?", &UI_12)
+        ); // 2-byte UTF-8
         assert_eq!(text4_width(b"\xC3", &UI_12), text4_width(b"?", &UI_12)); // a cut sequence
-        assert_eq!(text4_width(b"12", &DIG_46), 2 * text4_width(b"1", &DIG_46), "digits not tabular");
-        assert_eq!(text4_width(b"1", &DIG_46), text4_width(b"8", &DIG_46), "digits not tabular");
+        assert_eq!(
+            text4_width(b"12", &DIG_46),
+            2 * text4_width(b"1", &DIG_46),
+            "digits not tabular"
+        );
+        assert_eq!(
+            text4_width(b"1", &DIG_46),
+            text4_width(b"8", &DIG_46),
+            "digits not tabular"
+        );
         fb.text4(-30, 10, b"146.520", &DIG_46, TEXT, BG); // off the left and top edges
         fb.text4(200, 330, b"146.520", &DIG_46, TEXT, BG); // off the right and bottom edges
         fb.text4_aligned(120, 160, Align::Center, b"FERRITE", &WORD_40, TEXT, BG);
@@ -605,7 +749,10 @@ mod tests {
                 }
             }
         }
-        assert!(l < W && (118..=121).contains(&((l + r) / 2)), "centred text off centre ({l}..{r})");
+        assert!(
+            l < W && (118..=121).contains(&((l + r) / 2)),
+            "centred text off centre ({l}..{r})"
+        );
     }
 
     #[test]
@@ -615,24 +762,34 @@ mod tests {
         for y in 0..112 {
             for x in 0..112 {
                 let k = (y * 112 + x) as usize;
-                let want = blend(blend(BG, SUB, nib(&LOGO112_RING_RAW, k)), BLUE, nib(&LOGO112_WIND_RAW, k));
+                let want = blend(
+                    blend(BG, SUB, nib(&LOGO112_RING_RAW, k)),
+                    BLUE,
+                    nib(&LOGO112_WIND_RAW, k),
+                );
                 assert_eq!(fb.at(10 + x, 10 + y), want);
             }
         }
         fb.mask4(W - 10, H - 10, &LOGO112_RING, SUB, None, BG); // mostly off screen: clipped
-        // off the top-left: the rows and columns that show are the right ones
+                                                                // off the top-left: the rows and columns that show are the right ones
         fb.mask4(-50, -60, &LOGO112_RING, SUB, None, BG);
         for (sx, sy) in [(0, 0), (30, 20), (61, 51)] {
             let k = ((sy + 60) * 112 + sx + 50) as usize;
             assert_eq!(fb.at(sx, sy), blend(BG, SUB, nib(&LOGO112_RING_RAW, k)));
         }
         fb.mask4(100, 100, &ICON_LOCK, TEXT, None, BG); // a plain (not run-length) mask
-        assert_eq!(fb.at(100 + 7, 100 + 10), blend(BG, TEXT, nib(ICON_LOCK.bits, 10 * 14 + 7)));
+        assert_eq!(
+            fb.at(100 + 7, 100 + 10),
+            blend(BG, TEXT, nib(ICON_LOCK.bits, 10 * 14 + 7))
+        );
     }
 
     #[test]
     fn rle_masks_decode_to_the_originals() {
-        for (m, raw) in [(&LOGO112_RING, &LOGO112_RING_RAW[..]), (&LOGO112_WIND, &LOGO112_WIND_RAW[..])] {
+        for (m, raw) in [
+            (&LOGO112_RING, &LOGO112_RING_RAW[..]),
+            (&LOGO112_WIND, &LOGO112_WIND_RAW[..]),
+        ] {
             assert!(m.rle && m.bits.len() * 2 < raw.len(), "compressed");
             let mut rows = MaskRows::new(m);
             let mut px = [0u8; 112];
@@ -644,7 +801,12 @@ mod tests {
             }
         }
         // damaged data: empty pixels, no panic
-        let bad = Mask4 { w: 8, h: 2, rle: true, bits: &[0x87, 0xFF] };
+        let bad = Mask4 {
+            w: 8,
+            h: 2,
+            rle: true,
+            bits: &[0x87, 0xFF],
+        };
         let (mut rows, mut px) = (MaskRows::new(&bad), [9u8; 8]);
         rows.next_row(&mut px);
         assert_eq!(px, [15, 15, 0, 0, 0, 0, 0, 0]);
@@ -656,8 +818,14 @@ mod tests {
     #[test]
     fn utf8_and_missing_characters_draw_as_question_marks() {
         let q = text4_width(b"?", &UI_12);
-        assert_eq!(Chars("é€😀".as_bytes()).collect::<std::vec::Vec<_>>(), ['é' as u32, '€' as u32, '😀' as u32]);
-        assert_eq!(Chars(&[0xFF, b'a', 0xE2, 0x82]).collect::<std::vec::Vec<_>>(), ['?' as u32, 'a' as u32, '?' as u32]);
+        assert_eq!(
+            Chars("é€😀".as_bytes()).collect::<std::vec::Vec<_>>(),
+            ['é' as u32, '€' as u32, '😀' as u32]
+        );
+        assert_eq!(
+            Chars(&[0xFF, b'a', 0xE2, 0x82]).collect::<std::vec::Vec<_>>(),
+            ['?' as u32, 'a' as u32, '?' as u32]
+        );
         assert_eq!(text4_width("😀".as_bytes(), &UI_12), q);
     }
 
@@ -666,13 +834,20 @@ mod tests {
     #[test]
     fn aligned_text_lands_where_asked() {
         let ink_cols = |fb: &FrameBuffer| {
-            let cols: std::vec::Vec<i32> = (0..240).filter(|&x| (80..100).any(|y| fb.at(x, y) != 0)).collect();
+            let cols: std::vec::Vec<i32> = (0..240)
+                .filter(|&x| (80..100).any(|y| fb.at(x, y) != 0))
+                .collect();
             (cols[0], *cols.last().unwrap() + 1)
         };
         let s = b"Hi";
         let (w, (l, r)) = (text4_width(s, &UI_12), text4_ink(s, &UI_12).unwrap());
         for (k, x) in [(0, 50), (1, 150), (2, 120)] {
-            let align = || [Align::Left, Align::Right, Align::Center].into_iter().nth(k).unwrap();
+            let align = || {
+                [Align::Left, Align::Right, Align::Center]
+                    .into_iter()
+                    .nth(k)
+                    .unwrap()
+            };
             let mut fb = FrameBuffer::new();
             assert_eq!(fb.text4_aligned(x, 95, align(), s, &UI_12, 0xFFFF, 0), w);
             let (a, b) = ink_cols(&fb);
@@ -695,10 +870,23 @@ mod tests {
         assert_eq!(fb.writes.iter().filter(|&&w| w > 0).count(), 25);
         fb.mask4(-200, 10, &LOGO112_RING, 0xFFFF, None, 0);
         fb.mask4(10, 400, &LOGO112_RING, 0xFFFF, None, 0);
-        assert_eq!(fb.writes.iter().filter(|&&w| w > 0).count(), 25, "masks off the panel draw nothing");
+        assert_eq!(
+            fb.writes.iter().filter(|&&w| w > 0).count(),
+            25,
+            "masks off the panel draw nothing"
+        );
         fb.line(20, 40, 10, 35, 0x2222);
         fb.line(30, 50, 30, 40, 0x2222);
-        assert_eq!((fb.at(20, 40), fb.at(10, 35), fb.at(30, 45)), (0x2222, 0x2222, 0x2222));
-        assert_eq!((10..=20).filter(|&x| (35..=40).any(|y| fb.at(x, y) == 0x2222)).count(), 11, "a pixel in every column");
+        assert_eq!(
+            (fb.at(20, 40), fb.at(10, 35), fb.at(30, 45)),
+            (0x2222, 0x2222, 0x2222)
+        );
+        assert_eq!(
+            (10..=20)
+                .filter(|&x| (35..=40).any(|y| fb.at(x, y) == 0x2222))
+                .count(),
+            11,
+            "a pixel in every column"
+        );
     }
 }

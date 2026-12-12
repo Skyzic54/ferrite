@@ -3,7 +3,10 @@
 //! a chip with old data in these areas, and power cuts at random points of every kind of write.
 
 use ferrite_app::aprs::AprsCfg;
-use ferrite_app::data::{Contact, Data, Draft, Event, Fix, Message, MsgState, Op, Pos, Src, Station, Sym, Waypoint, WpSrc, AGO_UNKNOWN};
+use ferrite_app::data::{
+    Contact, Data, Draft, Event, Fix, Message, MsgState, Op, Pos, Src, Station, Sym, Waypoint,
+    WpSrc, AGO_UNKNOWN,
+};
 use ferrite_app::screens::alert::AlertInfo;
 use ferrite_app::settings::Settings;
 use ferrite_app::App;
@@ -20,7 +23,22 @@ impl Data for Tasks {
         Some(Buf::from(b"VA7FER-9"))
     }
     fn fix(&self) -> Option<Fix> {
-        Some(Fix { pos: Pos { lat: 454_000_000, lon: -757_000_000 }, three_d: true, alt_m: 70, speed_kmh: 0, heading: 0, hdop_x10: 9, used: 8, age_s: 1, utc_s: 0, phone: false, phone_send: false })
+        Some(Fix {
+            pos: Pos {
+                lat: 454_000_000,
+                lon: -757_000_000,
+            },
+            three_d: true,
+            alt_m: 70,
+            speed_kmh: 0,
+            heading: 0,
+            hdop_x10: 9,
+            used: 8,
+            age_s: 1,
+            utc_s: 0,
+            phone: false,
+            phone_send: false,
+        })
     }
     fn stations(&self) -> u16 {
         1
@@ -29,7 +47,10 @@ impl Data for Tasks {
         (i == 0).then(|| Station {
             call: Buf::from(b"VE3OCB-7"),
             sym: Sym::Ht,
-            pos: Some(Pos { lat: 454_252_000, lon: -756_901_000 }),
+            pos: Some(Pos {
+                lat: 454_252_000,
+                lon: -756_901_000,
+            }),
             ago_s: 5,
             via: Buf::new(),
             course: None,
@@ -62,7 +83,23 @@ fn ev(src: Src, n: u32) -> Event {
     for d in n.to_string().bytes() {
         text.push(&[d]);
     }
-    Event { part: 0, src, ago_s: 0, freq: 14_439_000 + n, slot: (n % 3) as u8, unread: true, id: n, x: 1, y: 2, pos: n.is_multiple_of(2).then_some(Pos { lat: n as i32, lon: -(n as i32) }), name: Buf::from(b"VE3KPW-9"), text }
+    Event {
+        part: 0,
+        src,
+        ago_s: 0,
+        freq: 14_439_000 + n,
+        slot: (n % 3) as u8,
+        unread: true,
+        id: n,
+        x: 1,
+        y: 2,
+        pos: n.is_multiple_of(2).then_some(Pos {
+            lat: n as i32,
+            lon: -(n as i32),
+        }),
+        name: Buf::from(b"VE3KPW-9"),
+        text,
+    }
 }
 
 fn wp(n: u32) -> Waypoint {
@@ -70,7 +107,14 @@ fn wp(n: u32) -> Waypoint {
     for d in n.to_string().bytes() {
         name.push(&[d]);
     }
-    Waypoint { name, pos: Pos { lat: n as i32 * 1000, lon: -(n as i32) }, src: WpSrc::Link }
+    Waypoint {
+        name,
+        pos: Pos {
+            lat: n as i32 * 1000,
+            lon: -(n as i32),
+        },
+        src: WpSrc::Link,
+    }
 }
 
 fn app() -> App {
@@ -91,14 +135,24 @@ fn events_round_trip_newest_first_and_are_marked_read() {
     for i in 0..5u16 {
         let e = s.event(i).unwrap();
         let want = ev(Src::Pocsag, 4 - i as u32);
-        assert!(e.text == want.text && e.pos == want.pos && e.freq == want.freq && e.id == want.id && e.slot == want.slot, "event {i}");
+        assert!(
+            e.text == want.text
+                && e.pos == want.pos
+                && e.freq == want.freq
+                && e.id == want.id
+                && e.slot == want.slot,
+            "event {i}"
+        );
         assert!(e.unread);
     }
     assert!(s.request(Op::Read(1)));
     assert!(!s.event(1).unwrap().unread && s.event(0).unwrap().unread);
     assert!(s.request(Op::ReadAll));
     let s = cycle(s);
-    assert!((0..5).all(|i| !s.event(i).unwrap().unread), "read marks are kept");
+    assert!(
+        (0..5).all(|i| !s.event(i).unwrap().unread),
+        "read marks are kept"
+    );
     assert!(s.request(Op::ClearLog));
     assert_eq!(cycle(s).events(), 0);
 }
@@ -116,7 +170,11 @@ fn the_log_wraps_a_sector_at_a_time() {
     let n = s.events() as u32;
     assert!(n > cap - 31 && n <= cap, "{n} of {cap}");
     assert_eq!(s.event(0).unwrap().id, cap + 39, "newest first");
-    assert_eq!(s.event(n as u16 - 1).unwrap().id, cap + 40 - n, "oldest last, no gaps");
+    assert_eq!(
+        s.event(n as u16 - 1).unwrap().id,
+        cap + 40 - n,
+        "oldest last, no gaps"
+    );
     assert!(s.event(n as u16).is_none());
     // LINK-42: each keeps its sequence number (the link's LOG_READ goes on from one), newest first.
     assert_eq!(s.event_seq(0), Some(cap + 39));
@@ -128,8 +186,14 @@ fn the_log_wraps_a_sector_at_a_time() {
 fn messages_keep_their_state() {
     let s = mount(SimFlash::new());
     assert!(s.message_in(true, b"VE3KPW-9", b"On my way", 0));
-    s.request(Op::Draft(Draft { to: Buf::from(b"VA3RTX"), text: Buf::from(b"Net at 8?") }));
-    assert!(s.draft().text.as_bytes() == b"Net at 8?", "the draft is held");
+    s.request(Op::Draft(Draft {
+        to: Buf::from(b"VA3RTX"),
+        text: Buf::from(b"Net at 8?"),
+    }));
+    assert!(
+        s.draft().text.as_bytes() == b"Net at 8?",
+        "the draft is held"
+    );
     assert!(s.request(Op::Send));
     assert!(s.draft() == Draft::default(), "sending empties the draft");
     let state = |s: &Store, i: u16| s.message(i).unwrap().state;
@@ -144,12 +208,20 @@ fn messages_keep_their_state() {
     assert!(m.inbound && m.peer.as_bytes() == b"VE3KPW-9" && m.state == MsgState::Unread);
     assert!(s.request(Op::MessageRead(1)));
     let s = cycle(s);
-    assert_eq!((state(&s, 0), state(&s, 1)), (MsgState::Acked, MsgState::Read));
+    assert_eq!(
+        (state(&s, 0), state(&s, 1)),
+        (MsgState::Acked, MsgState::Read)
+    );
     // An ended message isn't moved again.
     s.message_state(b"VA3RTX", b"Net at 8?", MsgState::Failed);
     assert_eq!(state(&s, 0), MsgState::Acked);
     // APRS-13.5: one still being tried at power-off ends as failed at power-on (its tries were in RAM).
-    assert!(s.request(Op::Draft(Draft { to: Buf::from(b"VA3RTX"), text: Buf::from(b"Still there?") })) && s.request(Op::Send));
+    assert!(
+        s.request(Op::Draft(Draft {
+            to: Buf::from(b"VA3RTX"),
+            text: Buf::from(b"Still there?")
+        })) && s.request(Op::Send)
+    );
     s.message_state(b"VA3RTX", b"Still there?", MsgState::Retrying(3));
     let s = cycle(s);
     assert_eq!(state(&s, 0), MsgState::Failed);
@@ -163,7 +235,10 @@ fn messages_keep_their_state() {
 #[test]
 fn rejected_message_kept() {
     let s = mount(SimFlash::new());
-    s.request(Op::Draft(Draft { to: Buf::from(b"VA3RTX"), text: Buf::from(b"Net at 8?") }));
+    s.request(Op::Draft(Draft {
+        to: Buf::from(b"VA3RTX"),
+        text: Buf::from(b"Net at 8?"),
+    }));
     assert!(s.request(Op::Send));
     s.message_state(b"VA3RTX", b"Net at 8?", MsgState::Rejected);
     s.message_state(b"VA3RTX", b"Net at 8?", MsgState::Failed);
@@ -178,13 +253,25 @@ fn message_keeps_the_address_it_was_sent_to() {
     let s = mount(SimFlash::new());
     s.message_to_us(b"VE7GPL-7", b"old style", b"1", b"");
     s.message_to_us(b"VE7GPL-7", b"plain call", b"2", b"VA7IF");
-    s.request(Op::Draft(Draft { to: Buf::from(b"VE7GPL"), text: Buf::from(b"ours") }));
+    s.request(Op::Draft(Draft {
+        to: Buf::from(b"VE7GPL"),
+        text: Buf::from(b"ours"),
+    }));
     assert!(s.request(Op::Send));
     let s = cycle(s);
     let to = |i| s.message(i).unwrap().to;
-    assert_eq!((s.message(0).unwrap().text.as_bytes(), to(0).as_bytes()), (&b"ours"[..], &b""[..]));
-    assert_eq!((s.message(1).unwrap().text.as_bytes(), to(1).as_bytes()), (&b"plain call"[..], &b"VA7IF"[..]));
-    assert_eq!((s.message(2).unwrap().text.as_bytes(), to(2).as_bytes()), (&b"old style"[..], &b""[..]));
+    assert_eq!(
+        (s.message(0).unwrap().text.as_bytes(), to(0).as_bytes()),
+        (&b"ours"[..], &b""[..])
+    );
+    assert_eq!(
+        (s.message(1).unwrap().text.as_bytes(), to(1).as_bytes()),
+        (&b"plain call"[..], &b"VA7IF"[..])
+    );
+    assert_eq!(
+        (s.message(2).unwrap().text.as_bytes(), to(2).as_bytes()),
+        (&b"old style"[..], &b""[..])
+    );
 }
 
 /// APRS-32: after a power cycle the APRS task's RAM table is empty, so a sender's retry of a message already
@@ -197,7 +284,15 @@ fn retry_after_power_cycle_stored_once() {
     let frame = |info: &[u8]| {
         let mut b = [0u8; FRAME_MAX];
         let path = [Address::from_text(b"WIDE1-1").unwrap()];
-        let n = Frame::new(Address::from_text(b"VE3KPW-9").unwrap(), Address::from_text(b"APDR16").unwrap(), &path, info).unwrap().write(&mut b).unwrap();
+        let n = Frame::new(
+            Address::from_text(b"VE3KPW-9").unwrap(),
+            Address::from_text(b"APDR16").unwrap(),
+            &path,
+            info,
+        )
+        .unwrap()
+        .write(&mut b)
+        .unwrap();
         b[..n].to_vec()
     };
     let me = b"VA7FER-9";
@@ -206,7 +301,16 @@ fn retry_after_power_cycle_stored_once() {
     let hear = |s: &Store, a: &AprsLive, info: &[u8], now: u32| -> bool {
         let rx = a.receive(&frame(info), now, me, &cfg);
         match rx.inbound {
-            Some((from, text)) if !s.message_heard(from.as_bytes(), rx.inbound_id.as_bytes(), text.as_bytes()) => s.message_to_us(from.as_bytes(), text.as_bytes(), rx.inbound_id.as_bytes(), rx.inbound_to.as_bytes()),
+            Some((from, text))
+                if !s.message_heard(from.as_bytes(), rx.inbound_id.as_bytes(), text.as_bytes()) =>
+            {
+                s.message_to_us(
+                    from.as_bytes(),
+                    text.as_bytes(),
+                    rx.inbound_id.as_bytes(),
+                    rx.inbound_to.as_bytes(),
+                )
+            }
             _ => false,
         }
     };
@@ -214,19 +318,40 @@ fn retry_after_power_cycle_stored_once() {
     s.message_in(true, b"VE3KPW-9", b"Running late", 0); // from before APRS-32: no number kept
     let a = AprsLive::new();
     assert!(hear(&s, &a, b":VA7FER-9 :Running late{AB12}", 100));
-    assert!(!hear(&s, &a, b":VA7FER-9 :Running late{AB12}", 130), "the RAM table");
+    assert!(
+        !hear(&s, &a, b":VA7FER-9 :Running late{AB12}", 130),
+        "the RAM table"
+    );
     assert_eq!(s.messages(), 2);
     let s = cycle(s);
     let a = AprsLive::new();
-    assert!(!hear(&s, &a, b":VA7FER-9 :Running late{AB12}", 5), "the store");
+    assert!(
+        !hear(&s, &a, b":VA7FER-9 :Running late{AB12}", 5),
+        "the store"
+    );
     let mut out = [0u8; FRAME_MAX];
     let t = a.tick(5, Sending::All, true, me, None, &cfg, &mut out);
-    assert_eq!((t.what, Frame::parse(&out[..t.len]).unwrap().info), ("Ack", &b":VE3KPW-9 :ackAB12"[..]), "acked all the same");
-    assert!(hear(&s, &a, b":VA7FER-9 :Running late{AB13}", 6), "another number");
-    assert!(hear(&s, &a, b":VA7FER-9 :Other text{AB12}", 7), "other text");
-    assert!(hear(&s, &a, b":VA7FER-9 :Running late", 8), "no number: RAM only");
+    assert_eq!(
+        (t.what, Frame::parse(&out[..t.len]).unwrap().info),
+        ("Ack", &b":VE3KPW-9 :ackAB12"[..]),
+        "acked all the same"
+    );
+    assert!(
+        hear(&s, &a, b":VA7FER-9 :Running late{AB13}", 6),
+        "another number"
+    );
+    assert!(
+        hear(&s, &a, b":VA7FER-9 :Other text{AB12}", 7),
+        "other text"
+    );
+    assert!(
+        hear(&s, &a, b":VA7FER-9 :Running late", 8),
+        "no number: RAM only"
+    );
     assert_eq!(s.messages(), 5);
-    assert!(s.message(0).is_some_and(|m| m.inbound && m.text.as_bytes() == b"Running late" && m.state == MsgState::Unread));
+    assert!(s.message(0).is_some_and(|m| m.inbound
+        && m.text.as_bytes() == b"Running late"
+        && m.state == MsgState::Unread));
 }
 
 #[test]
@@ -248,9 +373,17 @@ fn waypoints_list_newest_first_and_move_down_on_delete() {
     // Mark here, a heard station and a grid square (GPS-10, GPS-20, GPS-21).
     assert!(s.request(Op::MarkHere));
     assert!(s.request(Op::SaveStation(0)));
-    assert!(s.request(Op::AddWaypoint(Pos { lat: 1, lon: 2 }, Buf::from(b"FN25dk"))));
+    assert!(s.request(Op::AddWaypoint(
+        Pos { lat: 1, lon: 2 },
+        Buf::from(b"FN25dk")
+    )));
     let w = |i| s.waypoint(i).unwrap();
-    assert!(w(0).src == WpSrc::Grid && w(1).src == WpSrc::Aprs && w(1).name.as_bytes() == b"VE3OCB-7" && w(2).src == WpSrc::Marked);
+    assert!(
+        w(0).src == WpSrc::Grid
+            && w(1).src == WpSrc::Aprs
+            && w(1).name.as_bytes() == b"VE3OCB-7"
+            && w(2).src == WpSrc::Marked
+    );
     assert_eq!(w(2).name.as_bytes(), b"Marked 199");
     // 2,032 at most (decision 333).
     while s.waypoints() < ferrite_store::logs::WP_MAX {
@@ -269,26 +402,50 @@ fn contacts_kept_in_callsign_order() {
         for d in [n / 1000, n / 100 % 10, n / 10 % 10, n % 10] {
             call.push(&[b'A' + d as u8]);
         }
-        Contact { call, name: Buf::from(name) }
+        Contact {
+            call,
+            name: Buf::from(name),
+        }
     };
     let max = ferrite_store::logs::CONTACT_MAX as u32;
     // Backwards, so every save goes in at the front and moves the rest up.
     for n in (0..max).rev() {
         assert!(s.request(Op::SaveContact(c(n, b"x"))), "contact {n}");
     }
-    assert!(!s.request(Op::SaveContact(c(9999, b"full"))), "1,016 at most");
-    assert!(s.request(Op::SaveContact(c(5, b"Renamed"))), "a saved one is renamed when full");
+    assert!(
+        !s.request(Op::SaveContact(c(9999, b"full"))),
+        "1,016 at most"
+    );
+    assert!(
+        s.request(Op::SaveContact(c(5, b"Renamed"))),
+        "a saved one is renamed when full"
+    );
     let s = cycle(s);
     assert_eq!(s.contacts() as u32, max);
     for n in 0..max {
-        assert!(s.contact(n as u16).unwrap().call == c(n, b"").call, "slot {n}");
+        assert!(
+            s.contact(n as u16).unwrap().call == c(n, b"").call,
+            "slot {n}"
+        );
     }
-    assert!(s.contact_of(c(5, b"").call.as_bytes()).unwrap().name.as_bytes() == b"Renamed");
+    assert!(
+        s.contact_of(c(5, b"").call.as_bytes())
+            .unwrap()
+            .name
+            .as_bytes()
+            == b"Renamed"
+    );
     assert!(s.request(Op::DeleteContact(c(0, b"").call)));
-    assert!(!s.request(Op::DeleteContact(c(0, b"").call)), "not there any more");
+    assert!(
+        !s.request(Op::DeleteContact(c(0, b"").call)),
+        "not there any more"
+    );
     let s = cycle(s);
     assert_eq!(s.contacts() as u32, max - 1);
-    assert!(s.contact(0).unwrap().call == c(1, b"").call && s.contact(max as u16 - 2).unwrap().call == c(max - 1, b"").call);
+    assert!(
+        s.contact(0).unwrap().call == c(1, b"").call
+            && s.contact(max as u16 - 2).unwrap().call == c(max - 1, b"").call
+    );
     assert!(s.contact_of(b"VE3ZZZ").is_none());
 }
 
@@ -299,7 +456,11 @@ fn aprs_telemetry_beside_after_voice() {
     for (after_voice, telemetry) in [(false, true), (true, false), (false, false)] {
         let s = mount(SimFlash::new());
         let a = app();
-        let cfg = AprsCfg { after_voice, telemetry, ..AprsCfg::DEFAULT };
+        let cfg = AprsCfg {
+            after_voice,
+            telemetry,
+            ..AprsCfg::DEFAULT
+        };
         s.autosave(1000, &a);
         assert!(s.request(Op::AprsCfg(cfg)));
         s.autosave(3100, &a);
@@ -317,7 +478,36 @@ fn aprs_settings_wait_two_seconds_and_quick_messages_are_kept() {
     comment.copy_from_slice(b"Ferrite on the trail, QRV 146.52 simplex");
     let mut custom = [0u8; ferrite_app::aprs::CUSTOM_LEN];
     custom[..7].copy_from_slice(b"WIDE2-2");
-    let cfg = AprsCfg { f5k: 28_878, beacon: 3, power: 1, path: ferrite_app::aprs::PATH_CUSTOM, digi: 0x23, after_voice: true, custom, ssid: 9, fx25: 32, sound: 3, symbol: 4, txdelay: 45, tx_level: 2, comment, ambiguity: 3, mic_e: 5, telemetry: true, text_every: 3, reply: 0x11, reply_to: *b"VE7ABC-9\0", reply_text: { let mut t = [0u8; ferrite_app::aprs::REPLY_TEXT_LEN]; t[..4].copy_from_slice(b"Away"); t }, retries: 2, sb_preset: 1, sb: ferrite_app::aprs::SB_PRESETS[2] };
+    let cfg = AprsCfg {
+        f5k: 28_878,
+        beacon: 3,
+        power: 1,
+        path: ferrite_app::aprs::PATH_CUSTOM,
+        digi: 0x23,
+        after_voice: true,
+        custom,
+        ssid: 9,
+        fx25: 32,
+        sound: 3,
+        symbol: 4,
+        txdelay: 45,
+        tx_level: 2,
+        comment,
+        ambiguity: 3,
+        mic_e: 5,
+        telemetry: true,
+        text_every: 3,
+        reply: 0x11,
+        reply_to: *b"VE7ABC-9\0",
+        reply_text: {
+            let mut t = [0u8; ferrite_app::aprs::REPLY_TEXT_LEN];
+            t[..4].copy_from_slice(b"Away");
+            t
+        },
+        retries: 2,
+        sb_preset: 1,
+        sb: ferrite_app::aprs::SB_PRESETS[2],
+    };
     s.autosave(1000, &a);
     assert!(s.request(Op::AprsCfg(cfg)));
     assert!(s.aprs_cfg() == cfg);
@@ -340,13 +530,27 @@ fn the_reset_empties_them_all() {
     s.log(&ev(Src::Same, 1));
     s.message_in(true, b"A", b"B", 0);
     s.add_waypoint(&wp(1));
-    s.request(Op::SaveContact(Contact { call: Buf::from(b"VE3KPW"), name: Buf::new() }));
-    s.request(Op::AprsCfg(AprsCfg { f5k: 1, beacon: 1, power: 1, ..AprsCfg::DEFAULT }));
+    s.request(Op::SaveContact(Contact {
+        call: Buf::from(b"VE3KPW"),
+        name: Buf::new(),
+    }));
+    s.request(Op::AprsCfg(AprsCfg {
+        f5k: 1,
+        beacon: 1,
+        power: 1,
+        ..AprsCfg::DEFAULT
+    }));
     assert!(s.request(Op::Wipe));
-    assert_eq!((s.events(), s.messages(), s.waypoints(), s.contacts()), (0, 0, 0, 0));
+    assert_eq!(
+        (s.events(), s.messages(), s.waypoints(), s.contacts()),
+        (0, 0, 0, 0)
+    );
     assert!(s.aprs_cfg() == AprsCfg::DEFAULT);
     let s = cycle(s);
-    assert_eq!((s.events(), s.messages(), s.waypoints(), s.contacts()), (0, 0, 0, 0));
+    assert_eq!(
+        (s.events(), s.messages(), s.waypoints(), s.contacts()),
+        (0, 0, 0, 0)
+    );
 }
 
 /// A chip that held something else in these areas (a radio before Ferrite): mount clears the way.
@@ -399,15 +603,32 @@ struct Snap {
 
 fn snap(s: &Store) -> Snap {
     Snap {
-        events: (0..s.events()).map(|i| s.event(i).map_or((u32::MAX, false), |e| (e.id, e.unread))).collect(),
-        msgs: (0..s.messages()).map(|i| s.message(i).map_or((vec![], MsgState::Failed), |m| (m.text.as_bytes().to_vec(), m.state))).collect(),
-        wps: (0..s.waypoints()).map(|i| s.waypoint(i).map_or(vec![], |w| w.name.as_bytes().to_vec())).collect(),
-        contacts: (0..s.contacts()).map(|i| s.contact(i).map_or(vec![], |c| [c.call.as_bytes(), c.name.as_bytes()].concat())).collect(),
+        events: (0..s.events())
+            .map(|i| s.event(i).map_or((u32::MAX, false), |e| (e.id, e.unread)))
+            .collect(),
+        msgs: (0..s.messages())
+            .map(|i| {
+                s.message(i).map_or((vec![], MsgState::Failed), |m| {
+                    (m.text.as_bytes().to_vec(), m.state)
+                })
+            })
+            .collect(),
+        wps: (0..s.waypoints())
+            .map(|i| s.waypoint(i).map_or(vec![], |w| w.name.as_bytes().to_vec()))
+            .collect(),
+        contacts: (0..s.contacts())
+            .map(|i| {
+                s.contact(i)
+                    .map_or(vec![], |c| [c.call.as_bytes(), c.name.as_bytes()].concat())
+            })
+            .collect(),
         cfg: {
             let c = s.aprs_cfg();
             (c.f5k, c.beacon, c.power)
         },
-        quick: (0..9).map(|i| s.quick(i).map(|q| q.as_bytes().to_vec())).collect(),
+        quick: (0..9)
+            .map(|i| s.quick(i).map(|q| q.as_bytes().to_vec()))
+            .collect(),
     }
 }
 
@@ -449,10 +670,20 @@ fn power_cuts_leave_before_or_after() {
         s.log(&ev(Src::Pocsag, n));
     }
     for n in 0..6u32 {
-        s.message_in(n.is_multiple_of(2), b"VA3RTX", format!("msg {n}").as_bytes(), 0);
+        s.message_in(
+            n.is_multiple_of(2),
+            b"VA3RTX",
+            format!("msg {n}").as_bytes(),
+            0,
+        );
         s.add_waypoint(&wp(n));
     }
-    s.request(Op::AprsCfg(AprsCfg { f5k: 7, beacon: 2, power: 0, ..AprsCfg::DEFAULT }));
+    s.request(Op::AprsCfg(AprsCfg {
+        f5k: 7,
+        beacon: 2,
+        power: 0,
+        ..AprsCfg::DEFAULT
+    }));
     s.flush(&app());
     let mut f = s.into_parts().0;
     let (mut old, mut new, mut dup) = (0, 0, 0);
@@ -470,7 +701,15 @@ fn power_cuts_leave_before_or_after() {
                 s.message_in(true, b"VE3KPW-9", format!("hi {n}").as_bytes(), 0);
             }
             4 => {
-                s.message_state(b"VA3RTX", b"msg 1", if n % 3 == 0 { MsgState::Acked } else { MsgState::Retrying(2) });
+                s.message_state(
+                    b"VA3RTX",
+                    b"msg 1",
+                    if n % 3 == 0 {
+                        MsgState::Acked
+                    } else {
+                        MsgState::Retrying(2)
+                    },
+                );
             }
             5 => {
                 s.add_waypoint(&wp(n));
@@ -483,17 +722,30 @@ fn power_cuts_leave_before_or_after() {
             // APRS-37: a contact saved, renamed or deleted, all through one sector's rewrite (or an append).
             8 => {
                 let call = Buf::from(format!("VE{}", n % 40).as_bytes());
-                s.request(Op::SaveContact(Contact { call, name: Buf::from(format!("n{n}").as_bytes()) }));
+                s.request(Op::SaveContact(Contact {
+                    call,
+                    name: Buf::from(format!("n{n}").as_bytes()),
+                }));
             }
             9 => {
                 if s.contacts() > 2 {
-                    s.request(Op::DeleteContact(s.contact(r_idx(n, s.contacts())).unwrap().call));
+                    s.request(Op::DeleteContact(
+                        s.contact(r_idx(n, s.contacts())).unwrap().call,
+                    ));
                 }
             }
             _ => {
-                s.request(Op::AprsCfg(AprsCfg { f5k: n, beacon: 1, power: 2, ..AprsCfg::DEFAULT }));
+                s.request(Op::AprsCfg(AprsCfg {
+                    f5k: n,
+                    beacon: 1,
+                    power: 2,
+                    ..AprsCfg::DEFAULT
+                }));
                 s.flush(&app());
-                s.request(Op::Quick((n % 9) as u8, Some(Buf::from(format!("q {n}").as_bytes()))));
+                s.request(Op::Quick(
+                    (n % 9) as u8,
+                    Some(Buf::from(format!("q {n}").as_bytes())),
+                ));
             }
         });
         let got = snap(&s);
@@ -508,15 +760,19 @@ fn power_cuts_leave_before_or_after() {
             if k <= 1 {
                 // A cut while entering the oldest sector: its records go (as the append would drop them), the
                 // new event isn't there yet.
-                ok = got.events.as_slice() == &after.events[1..] && got.msgs == before.msgs && got.wps == before.wps;
+                ok = got.events.as_slice() == &after.events[1..]
+                    && got.msgs == before.msgs
+                    && got.wps == before.wps;
             }
             if k == 6 {
                 let mut g = got.wps.clone();
                 g.dedup();
-                ok = got.wps.len() == before.wps.len() && (g == after.wps || g.len() == got.wps.len() - 1);
+                ok = got.wps.len() == before.wps.len()
+                    && (g == after.wps || g.len() == got.wps.len() - 1);
             }
             if k == 7 {
-                ok = got.events == before.events && got.msgs == before.msgs && got.wps == before.wps;
+                ok =
+                    got.events == before.events && got.msgs == before.msgs && got.wps == before.wps;
             }
             if k == 7 && got.contacts != before.contacts {
                 ok = false;
@@ -552,16 +808,36 @@ fn r_idx(n: u32, len: u16) -> u16 {
 #[test]
 fn reading_a_message_reads_its_log_entry() {
     let s = mount(SimFlash::new());
-    let entry = |name: &[u8], text: &[u8]| Event { part: 0, src: Src::Aprs, ago_s: 0, freq: 14_439_000, slot: 2, unread: true, id: 0, x: 0, y: 0, pos: None, name: Buf::from(name), text: Buf::from(text) };
+    let entry = |name: &[u8], text: &[u8]| Event {
+        part: 0,
+        src: Src::Aprs,
+        ago_s: 0,
+        freq: 14_439_000,
+        slot: 2,
+        unread: true,
+        id: 0,
+        x: 0,
+        y: 0,
+        pos: None,
+        name: Buf::from(name),
+        text: Buf::from(text),
+    };
     s.log(&entry(b"VE7TES-7", b"other"));
     s.message_to_us(b"VE7TES-7", b"hello", b"1", b"");
     s.log(&entry(b"VE7TES-7", b"hello"));
     assert!(s.request(Op::MessageRead(0)));
     assert_eq!(s.message(0).map(|m| m.state), Some(MsgState::Read));
-    assert_eq!((s.event(0).map(|e| e.unread), s.event(1).map(|e| e.unread)), (Some(false), Some(true)));
+    assert_eq!(
+        (s.event(0).map(|e| e.unread), s.event(1).map(|e| e.unread)),
+        (Some(false), Some(true))
+    );
     s.log(&entry(b"VE7TES-7", b"hello"));
     assert!(s.request(Op::MessageRead(0)));
-    assert_eq!(s.event(0).map(|e| e.unread), Some(true), "already read: a later entry is left alone");
+    assert_eq!(
+        s.event(0).map(|e| e.unread),
+        Some(true),
+        "already read: a later entry is left alone"
+    );
 }
 
 /// APRS-46: "Mark all read" reads every message to us and its log entry; "Delete all messages" empties the inbox
@@ -569,15 +845,33 @@ fn reading_a_message_reads_its_log_entry() {
 #[test]
 fn messages_read_all_and_delete_all() {
     let s = mount(SimFlash::new());
-    let entry = |name: &[u8], text: &[u8]| Event { part: 0, src: Src::Aprs, ago_s: 0, freq: 14_439_000, slot: 2, unread: true, id: 0, x: 0, y: 0, pos: None, name: Buf::from(name), text: Buf::from(text) };
+    let entry = |name: &[u8], text: &[u8]| Event {
+        part: 0,
+        src: Src::Aprs,
+        ago_s: 0,
+        freq: 14_439_000,
+        slot: 2,
+        unread: true,
+        id: 0,
+        x: 0,
+        y: 0,
+        pos: None,
+        name: Buf::from(name),
+        text: Buf::from(text),
+    };
     for (n, t) in [(&b"VE7GPL-7"[..], &b"one"[..]), (b"VA7IF-7", b"two")] {
         s.message_to_us(n, t, b"1", b"");
         s.log(&entry(n, t));
     }
     s.message_in(false, b"VE7GPL-7", b"sent", 0);
     assert!(s.request(Op::MessagesReadAll));
-    assert!((0..s.messages()).all(|i| s.message(i).is_some_and(|m| !m.inbound || m.state == MsgState::Read)));
-    assert!((0..s.events()).all(|i| s.event(i).is_some_and(|e| !e.unread)), "their log entries too");
+    assert!((0..s.messages()).all(|i| s
+        .message(i)
+        .is_some_and(|m| !m.inbound || m.state == MsgState::Read)));
+    assert!(
+        (0..s.events()).all(|i| s.event(i).is_some_and(|e| !e.unread)),
+        "their log entries too"
+    );
     assert!(s.request(Op::ClearMessages));
     assert_eq!(s.messages(), 0);
     assert_eq!(cycle(s).messages(), 0);
@@ -588,8 +882,25 @@ fn messages_read_all_and_delete_all() {
 #[test]
 fn messages_read_from_one_station() {
     let s = mount(SimFlash::new());
-    let entry = |name: &[u8], text: &[u8]| Event { src: Src::Aprs, ago_s: 0, freq: 14_439_000, slot: 2, unread: true, id: 0, x: 0, y: 0, pos: None, name: Buf::from(name), text: Buf::from(text), part: 0 };
-    for (n, t) in [(&b"VE7GPL-7"[..], &b"one"[..]), (b"VA7IF-7", b"two"), (b"VE7GPL-7", b"three")] {
+    let entry = |name: &[u8], text: &[u8]| Event {
+        src: Src::Aprs,
+        ago_s: 0,
+        freq: 14_439_000,
+        slot: 2,
+        unread: true,
+        id: 0,
+        x: 0,
+        y: 0,
+        pos: None,
+        name: Buf::from(name),
+        text: Buf::from(text),
+        part: 0,
+    };
+    for (n, t) in [
+        (&b"VE7GPL-7"[..], &b"one"[..]),
+        (b"VA7IF-7", b"two"),
+        (b"VE7GPL-7", b"three"),
+    ] {
         s.message_to_us(n, t, b"1", b"");
         s.log(&entry(n, t));
     }
@@ -617,19 +928,38 @@ fn record_times_are_real_or_unknown() {
     assert!(s.log(&ev(Src::Pocsag, 1))); // no clock yet
     assert!(s.message_in(true, b"VE3KPW-9", b"no clock", 0));
     s.autosave(70_000, &a);
-    assert_eq!((s.event(0).unwrap().ago_s, s.message(0).unwrap().ago_s), (60, 60));
+    assert_eq!(
+        (s.event(0).unwrap().ago_s, s.message(0).unwrap().ago_s),
+        (60, 60)
+    );
     s.set_time(1_800_000_000); // GPS: UTC from here
-    assert_eq!(s.event(0).unwrap().ago_s, 60, "this power-on's record keeps its age when the clock jumps");
+    assert_eq!(
+        s.event(0).unwrap().ago_s,
+        60,
+        "this power-on's record keeps its age when the clock jumps"
+    );
     assert!(s.log(&ev(Src::Pocsag, 2)));
     assert!(s.message_in(true, b"VE3KPW-9", b"with clock", 0));
     s.autosave(100_000, &a);
-    assert_eq!((s.event(0).unwrap().ago_s, s.event(1).unwrap().ago_s), (30, 90));
-    assert_eq!((s.message(0).unwrap().ago_s, s.message(1).unwrap().ago_s), (30, 90));
+    assert_eq!(
+        (s.event(0).unwrap().ago_s, s.event(1).unwrap().ago_s),
+        (30, 90)
+    );
+    assert_eq!(
+        (s.message(0).unwrap().ago_s, s.message(1).unwrap().ago_s),
+        (30, 90)
+    );
 
     // Power cycle, no GPS yet: neither has a real age.
     let s = cycle(s);
-    assert_eq!((s.event(0).unwrap().ago_s, s.event(1).unwrap().ago_s), (AGO_UNKNOWN, AGO_UNKNOWN));
-    assert_eq!((s.message(0).unwrap().ago_s, s.message(1).unwrap().ago_s), (AGO_UNKNOWN, AGO_UNKNOWN));
+    assert_eq!(
+        (s.event(0).unwrap().ago_s, s.event(1).unwrap().ago_s),
+        (AGO_UNKNOWN, AGO_UNKNOWN)
+    );
+    assert_eq!(
+        (s.message(0).unwrap().ago_s, s.message(1).unwrap().ago_s),
+        (AGO_UNKNOWN, AGO_UNKNOWN)
+    );
     // A record stored now, before GPS, has its age.
     assert!(s.log(&ev(Src::Pocsag, 3)));
     s.autosave(5_000, &a);
@@ -646,7 +976,10 @@ fn st(call: &[u8], comment: &[u8], times: u16) -> Station {
     Station {
         call: Buf::from(call),
         sym: Sym::Car,
-        pos: Some(Pos { lat: 454_252_000, lon: -756_901_000 }),
+        pos: Some(Pos {
+            lat: 454_252_000,
+            lon: -756_901_000,
+        }),
         ago_s: 0,
         via: Buf::from(b"VE3RSB-1*".as_slice()),
         course: Some((92, 54)),
@@ -679,9 +1012,15 @@ fn heard_rows_survive_a_restart() {
     let mut got = vec![];
     s.heard_rows(50, &mut |x, _| got.push(x));
     assert_eq!(got.len(), 2, "one per station");
-    let want = Station { ago_s: AGO_UNKNOWN, ..st(b"VE3KPW-9", b"Moved", 6) };
+    let want = Station {
+        ago_s: AGO_UNKNOWN,
+        ..st(b"VE3KPW-9", b"Moved", 6)
+    };
     assert!(got[0] == want, "every field back, the via marked used");
-    assert_eq!((got[1].call.as_bytes(), got[1].times, got[1].ago_s), (&b"VA3RTX"[..], 4, AGO_UNKNOWN));
+    assert_eq!(
+        (got[1].call.as_bytes(), got[1].times, got[1].ago_s),
+        (&b"VA3RTX"[..], 4, AGO_UNKNOWN)
+    );
     s.set_time(1_800_000_600);
     let mut ages = vec![];
     s.heard_rows(50, &mut |x, _| ages.push(x.ago_s));
@@ -690,7 +1029,11 @@ fn heard_rows_survive_a_restart() {
     s.heard_rows(1, &mut |_, _| one += 1);
     assert_eq!(one, 1, "at most max stations");
     assert!(s.request(Op::ClearHeard));
-    assert_eq!(cycle(s).heard_stored(), 0, "clearing the heard list erases the rows");
+    assert_eq!(
+        cycle(s).heard_stored(),
+        0,
+        "clearing the heard list erases the rows"
+    );
     let s = mount(SimFlash::new());
     assert!(s.heard_row(&st(b"VE3KPW-9", b"Mobile", 1)));
     assert!(s.request(Op::Wipe));
@@ -707,7 +1050,10 @@ fn other_tasks_records_pass_through() {
     assert_eq!(s.stations(), 1);
     assert!(Data::station(&s, 0) == Tasks.station(0) && Data::station(&s, 1).is_none());
     assert!(s.beacon() == Tasks.beacon());
-    assert_eq!((s.sats(), s.sat(0).is_none(), s.skips(), s.skip(0)), (0, true, 0, None));
+    assert_eq!(
+        (s.sats(), s.sat(0).is_none(), s.skips(), s.skip(0)),
+        (0, true, 0, None)
+    );
 }
 
 /// INBOX-3.1: at power-on the mail badge counts the unread messages to us (a read one or ours doesn't count). On
@@ -725,7 +1071,11 @@ fn the_radio_queue_and_the_mail_badge() {
     assert!(s.message_in(false, b"VA3RTX", b"Ours", 0));
     assert!(s.heard_row(&st(b"VE3OCB-7", b"", 1)));
     assert!(s.has_jobs() && !s.idle() && s.busy());
-    assert_eq!((s.write_room(), s.events(), s.messages(), s.heard_stored()), (0, 0, 0, 0), "nothing written yet");
+    assert_eq!(
+        (s.write_room(), s.events(), s.messages(), s.heard_stored()),
+        (0, 0, 0, 0),
+        "nothing written yet"
+    );
     while let Some(j) = s.next_job() {
         assert!(ferrite_store::block(s.run(j)));
     }
@@ -741,7 +1091,10 @@ fn the_radio_queue_and_the_mail_badge() {
     let (dev, live) = (Device::default(), LiveAll::default());
     let mut l = ferrite_app::term::cmd::Line::new();
     let bar = (0..)
-        .map_while(|i| uistate::line(&a, &s, &dev, &live, i, &mut l).then(|| String::from_utf8_lossy(l.as_bytes()).into_owned()))
+        .map_while(|i| {
+            uistate::line(&a, &s, &dev, &live, i, &mut l)
+                .then(|| String::from_utf8_lossy(l.as_bytes()).into_owned())
+        })
         .find(|t| t.starts_with("bar"))
         .unwrap();
     assert!(bar.contains(" inbox=1 "), "{bar}");
@@ -759,12 +1112,26 @@ fn heard_details_come_from_the_rows() {
     s.autosave(30_000, &app());
     let s = FlashStore::mount(s.into_parts().0, RadioData::new());
     s.heard_rows(50, &mut |x, seq| s.extra.aprs.restore(&x, seq, 0));
-    assert_eq!(s.extra.aprs.station(1).unwrap().comment.as_bytes(), b"", "RAM alone: no comment");
+    assert_eq!(
+        s.extra.aprs.station(1).unwrap().comment.as_bytes(),
+        b"",
+        "RAM alone: no comment"
+    );
     let got = Data::station(&s, 1).unwrap();
-    let want = Station { ago_s: AGO_UNKNOWN, ..st(b"VE3KPW-9", b"Mobile", 1) };
-    let k = |x: &Station| (x.call, x.via, x.course, x.alt_m, x.comment, x.fx25, x.times, x.ago_s, x.pos);
+    let want = Station {
+        ago_s: AGO_UNKNOWN,
+        ..st(b"VE3KPW-9", b"Mobile", 1)
+    };
+    let k = |x: &Station| {
+        (
+            x.call, x.via, x.course, x.alt_m, x.comment, x.fx25, x.times, x.ago_s, x.pos,
+        )
+    };
     assert!(k(&got) == k(&want), "every field from the row: via {:?} course {:?} alt {:?} comment {:?} fx25 {:?} times {} pos {}", got.via.as_bytes(), got.course, got.alt_m, got.comment.as_bytes(), got.fx25, got.times, got.pos.is_some());
-    assert!(Data::station(&s, 0).unwrap().comment.as_bytes() == b"Home", "newest first");
+    assert!(
+        Data::station(&s, 0).unwrap().comment.as_bytes() == b"Home",
+        "newest first"
+    );
 }
 
 /// APRS-13.1, APRS-13.2, APRS-13.3, APRS-13.5, APRS-46 with the radio's APRS task behind the store: Stop sending
@@ -779,7 +1146,12 @@ fn messages_stop_resend_and_room() {
         d.set_callsign(b"VA7FER-9");
         FlashStore::mount(f, d)
     };
-    let send = |s: &FlashStore<SimFlash, RadioData>, t: &[u8]| s.request(Op::Draft(Draft { to: Buf::from(&b"VE3KPW"[..]), text: Buf::from(t) })) && s.request(Op::Send);
+    let send = |s: &FlashStore<SimFlash, RadioData>, t: &[u8]| {
+        s.request(Op::Draft(Draft {
+            to: Buf::from(&b"VE3KPW"[..]),
+            text: Buf::from(t),
+        })) && s.request(Op::Send)
+    };
     let s = mount(SimFlash::new());
     for t in [&b"one"[..], b"two", b"three", b"four"] {
         assert!(s.send_room() && send(&s, t));
@@ -792,17 +1164,37 @@ fn messages_stop_resend_and_room() {
     assert!(s.send_room(), "the task dropped it");
     assert!(!s.request(Op::StopMessage(3)), "not being sent any more");
     assert!(s.request(Op::ResendMessage(3)));
-    assert_eq!(s.message(0).map(|m| (m.text, m.state)), Some((Buf::from(&b"one"[..]), MsgState::Pending)));
-    assert_eq!(s.message(4).map(|m| m.state), Some(MsgState::Cancelled), "the stopped one kept");
-    assert!(!s.request(Op::ResendMessage(1)), "only failed or cancelled ones");
+    assert_eq!(
+        s.message(0).map(|m| (m.text, m.state)),
+        Some((Buf::from(&b"one"[..]), MsgState::Pending))
+    );
+    assert_eq!(
+        s.message(4).map(|m| m.state),
+        Some(MsgState::Cancelled),
+        "the stopped one kept"
+    );
+    assert!(
+        !s.request(Op::ResendMessage(1)),
+        "only failed or cancelled ones"
+    );
     assert!(!s.send_room());
     let (f, _) = s.into_parts();
     let s = mount(f);
-    assert_eq!(s.message(4).map(|m| m.state), Some(MsgState::Cancelled), "kept across a power cycle");
-    assert!((0..4).all(|i| s.message(i).is_some_and(|m| m.state == MsgState::Failed)), "open ones failed at power-on (APRS-13.5)");
+    assert_eq!(
+        s.message(4).map(|m| m.state),
+        Some(MsgState::Cancelled),
+        "kept across a power cycle"
+    );
+    assert!(
+        (0..4).all(|i| s.message(i).is_some_and(|m| m.state == MsgState::Failed)),
+        "open ones failed at power-on (APRS-13.5)"
+    );
     assert!(send(&s, b"six") && send(&s, b"seven"));
     assert!(s.request(Op::ClearMessages));
-    assert!(s.send_room() && s.extra.aprs.room(), "deleted: tried no more");
+    assert!(
+        s.send_room() && s.extra.aprs.room(),
+        "deleted: tried no more"
+    );
     for t in [&b"a"[..], b"b", b"c", b"d"] {
         assert!(send(&s, t), "room for four again");
     }
@@ -819,17 +1211,33 @@ fn delete_one_message() {
         d.set_callsign(b"VA7FER-9");
         FlashStore::mount(f, d)
     };
-    let text = |s: &FlashStore<SimFlash, RadioData>| (0..s.messages()).map(|i| s.message(i).unwrap().text).collect::<Vec<_>>();
+    let text = |s: &FlashStore<SimFlash, RadioData>| {
+        (0..s.messages())
+            .map(|i| s.message(i).unwrap().text)
+            .collect::<Vec<_>>()
+    };
     let s = mount(SimFlash::new());
     assert!(s.message_in(true, b"VE3KPW-9", b"first", 0));
-    assert!(s.request(Op::Draft(Draft { to: Buf::from(&b"VE3KPW"[..]), text: Buf::from(&b"second"[..]) })) && s.request(Op::Send));
+    assert!(
+        s.request(Op::Draft(Draft {
+            to: Buf::from(&b"VE3KPW"[..]),
+            text: Buf::from(&b"second"[..])
+        })) && s.request(Op::Send)
+    );
     assert!(s.message_in(true, b"VE3ABC", b"third", 0));
     assert_eq!(s.messages(), 3);
     assert!(!s.extra.aprs.room() || s.send_room());
     // ours, still pending: deleted, and the APRS task drops it
-    assert_eq!(s.message(1).map(|m| (m.inbound, m.state)), Some((false, MsgState::Pending)));
+    assert_eq!(
+        s.message(1).map(|m| (m.inbound, m.state)),
+        Some((false, MsgState::Pending))
+    );
     assert!(s.request(Op::DeleteMessage(1)));
-    assert_eq!(text(&s), [Buf::from(&b"third"[..]), Buf::from(&b"first"[..])], "skipped, the rest close up");
+    assert_eq!(
+        text(&s),
+        [Buf::from(&b"third"[..]), Buf::from(&b"first"[..])],
+        "skipped, the rest close up"
+    );
     assert!(s.send_room(), "tried no more");
     // one to us, unread
     assert!(s.request(Op::DeleteMessage(1)));
@@ -837,17 +1245,32 @@ fn delete_one_message() {
     assert!(!s.request(Op::DeleteMessage(1)), "past the end");
     let (f, _) = s.into_parts();
     let s = mount(f);
-    assert_eq!(text(&s), [Buf::from(&b"third"[..])], "still gone after a power cycle");
+    assert_eq!(
+        text(&s),
+        [Buf::from(&b"third"[..])],
+        "still gone after a power cycle"
+    );
     assert!(s.message_in(true, b"VE3ABC", b"fourth", 0));
-    assert_eq!(text(&s), [Buf::from(&b"fourth"[..]), Buf::from(&b"third"[..])], "a new one in front");
+    assert_eq!(
+        text(&s),
+        [Buf::from(&b"fourth"[..]), Buf::from(&b"third"[..])],
+        "a new one in front"
+    );
     // Wrap the ring: every slot written again, so nothing deleted is left and every record shows.
     for k in 0..520u32 {
         assert!(s.message_in(true, b"VE3ABC", format!("n{k}").as_bytes(), 0));
     }
     let n = s.messages();
-    assert!(n >= 465, "the ring of 496 full of new ones (a sector is erased ahead as it wraps): {n}");
+    assert!(
+        n >= 465,
+        "the ring of 496 full of new ones (a sector is erased ahead as it wraps): {n}"
+    );
     for i in 0..n {
-        assert_eq!(s.message(i).unwrap().text.as_bytes(), format!("n{}", 519 - i).as_bytes(), "none hidden: {i}");
+        assert_eq!(
+            s.message(i).unwrap().text.as_bytes(),
+            format!("n{}", 519 - i).as_bytes(),
+            "none hidden: {i}"
+        );
     }
     assert!(s.request(Op::DeleteMessage(0)));
     assert_eq!(s.messages(), n - 1);
@@ -870,7 +1293,11 @@ fn events_delete_one_and_by_source() {
     assert!(s.event(2).is_none(), "gone");
     let s = cycle(s);
     assert!(s.event(2).is_none(), "and stays gone");
-    let pages = |s: &Store| (0..s.events()).filter(|&i| s.event(i).is_some_and(|e| e.src == Src::Pocsag)).count();
+    let pages = |s: &Store| {
+        (0..s.events())
+            .filter(|&i| s.event(i).is_some_and(|e| e.src == Src::Pocsag))
+            .count()
+    };
     assert_eq!(pages(&s), 3);
     assert!(s.request(Op::ClearSrc(Src::Pocsag)));
     let s = cycle(s);
@@ -900,46 +1327,128 @@ fn heard_shows_every_message_the_log_only_ours() {
     // firmware/src/tasks/aprs.rs, Aprs::poll: a frame heard
     let hear = |from: &[u8], info: &[u8], now: u32| {
         let mut b = [0u8; FRAME_MAX];
-        let n = Frame::new(Address::from_text(from).unwrap(), Address::from_text(b"APDR16").unwrap(), &[], info).unwrap().write(&mut b).unwrap();
+        let n = Frame::new(
+            Address::from_text(from).unwrap(),
+            Address::from_text(b"APDR16").unwrap(),
+            &[],
+            info,
+        )
+        .unwrap()
+        .write(&mut b)
+        .unwrap();
         let rx = s.extra.aprs.receive(&b[..n], now, me, &cfg);
         if let Some(st) = Data::station(&s, 0).filter(|_| rx.row) {
             s.heard_row(&st);
         }
-        if let Some((from, text)) = rx.inbound.filter(|(f, t)| !s.message_heard(f.as_bytes(), rx.inbound_id.as_bytes(), t.as_bytes())) {
-            s.message_to_us(from.as_bytes(), text.as_bytes(), rx.inbound_id.as_bytes(), rx.inbound_to.as_bytes());
-            s.log(&Event { part: 0, src: Src::Aprs, ago_s: 0, freq: Default::default(), slot: 2, unread: true, id: 0, x: 0, y: 0, pos: None, name: Buf::from(from.as_bytes()), text: Buf::from(text.as_bytes()) });
+        if let Some((from, text)) = rx
+            .inbound
+            .filter(|(f, t)| !s.message_heard(f.as_bytes(), rx.inbound_id.as_bytes(), t.as_bytes()))
+        {
+            s.message_to_us(
+                from.as_bytes(),
+                text.as_bytes(),
+                rx.inbound_id.as_bytes(),
+                rx.inbound_to.as_bytes(),
+            );
+            s.log(&Event {
+                part: 0,
+                src: Src::Aprs,
+                ago_s: 0,
+                freq: Default::default(),
+                slot: 2,
+                unread: true,
+                id: 0,
+                x: 0,
+                y: 0,
+                pos: None,
+                name: Buf::from(from.as_bytes()),
+                text: Buf::from(text.as_bytes()),
+            });
         }
         if let Some((from, to, text)) = rx.notice {
             let mut t = Buf::<64>::from(b"To ");
             t.push(to.as_bytes());
             t.push(b": ");
             t.push(text.as_bytes());
-            s.log(&Event { part: 0, src: Src::Aprs, ago_s: 0, freq: Default::default(), slot: 2, unread: true, id: 0, x: 0, y: 0, pos: None, name: Buf::from(from.as_bytes()), text: t });
+            s.log(&Event {
+                part: 0,
+                src: Src::Aprs,
+                ago_s: 0,
+                freq: Default::default(),
+                slot: 2,
+                unread: true,
+                id: 0,
+                x: 0,
+                y: 0,
+                pos: None,
+                name: Buf::from(from.as_bytes()),
+                text: t,
+            });
         }
     };
     // the station screen's Message line (APRS-28): its station, with the clock at minute 600
     let line = |call: &[u8]| {
-        let i = (0..Data::stations(&s)).find(|&i| Data::station(&s, i).unwrap().call.as_bytes() == call).expect("in the heard list (APRS-3)");
+        let i = (0..Data::stations(&s))
+            .find(|&i| Data::station(&s, i).unwrap().call.as_bytes() == call)
+            .expect("in the heard list (APRS-3)");
         let mut st = Data::station(&s, i).unwrap();
         ferrite_app::screens::aprs::last_message(&mut st, &s, Some(600));
-        (st.msg_to.as_bytes().to_vec(), st.msg.as_bytes().to_vec(), st.msg_min)
+        (
+            st.msg_to.as_bytes().to_vec(),
+            st.msg.as_bytes().to_vec(),
+            st.msg_min,
+        )
     };
-    let log = || (0..s.events()).map(|i| s.event(i).unwrap().text.as_bytes().to_vec()).collect::<Vec<_>>();
+    let log = || {
+        (0..s.events())
+            .map(|i| s.event(i).unwrap().text.as_bytes().to_vec())
+            .collect::<Vec<_>>()
+    };
     hear(b"VA7FER-1", b":VA7FER   :3{1", 100);
-    assert_eq!(line(b"VA7FER-1"), (b"VA7FER".to_vec(), b"3".to_vec(), Some(600)), "to us, plain call (APRS-6.3)");
+    assert_eq!(
+        line(b"VA7FER-1"),
+        (b"VA7FER".to_vec(), b"3".to_vec(), Some(600)),
+        "to us, plain call (APRS-6.3)"
+    );
     hear(b"VA7FER-1", b":TEST     :6{2", 160);
-    assert_eq!(line(b"VA7FER-1"), (b"TEST".to_vec(), b"6".to_vec(), Some(600)), "symptom A: the newest heard, not the newest to us");
+    assert_eq!(
+        line(b"VA7FER-1"),
+        (b"TEST".to_vec(), b"6".to_vec(), Some(600)),
+        "symptom A: the newest heard, not the newest to us"
+    );
     hear(b"VA7FER-4", b":TEST     :6", 220);
-    assert_eq!(line(b"VA7FER-4"), (b"TEST".to_vec(), b"6".to_vec(), Some(600)), "symptom A: sent only to others");
+    assert_eq!(
+        line(b"VA7FER-4"),
+        (b"TEST".to_vec(), b"6".to_vec(), Some(600)),
+        "symptom A: sent only to others"
+    );
     hear(b"VA7FER-1", b":VA7FER-5 :to five{3", 280);
-    assert_eq!(line(b"VA7FER-1"), (b"VA7FER-5".to_vec(), b"to five".to_vec(), Some(600)), "symptom B1: another SSID of ours, heard");
+    assert_eq!(
+        line(b"VA7FER-1"),
+        (b"VA7FER-5".to_vec(), b"to five".to_vec(), Some(600)),
+        "symptom B1: another SSID of ours, heard"
+    );
     assert_eq!(s.messages(), 1, "APRS-6.3: only the one to us in the inbox");
     hear(b"VA7FER-3", b"!4903.50N/07201.75W-Home", 340);
-    assert!(line(b"VA7FER-3").1.is_empty(), "a position beacon: heard, no message");
-    assert_eq!(log(), [b"3".to_vec()], "INBOX-6: only the message to us in the event log (B2, B3: by design)");
+    assert!(
+        line(b"VA7FER-3").1.is_empty(),
+        "a position beacon: heard, no message"
+    );
+    assert_eq!(
+        log(),
+        [b"3".to_vec()],
+        "INBOX-6: only the message to us in the event log (B2, B3: by design)"
+    );
     hear(b"VA7FER-4", b":CQ       :net", 400);
-    assert_eq!(line(b"VA7FER-4"), (b"CQ".to_vec(), b"net".to_vec(), Some(600)));
-    assert_eq!(log()[0], b"To CQ: net".to_vec(), "APRS-6.4: to everyone is logged");
+    assert_eq!(
+        line(b"VA7FER-4"),
+        (b"CQ".to_vec(), b"net".to_vec(), Some(600))
+    );
+    assert_eq!(
+        log()[0],
+        b"To CQ: net".to_vec(),
+        "APRS-6.4: to everyone is logged"
+    );
     // 57 minutes on: the clock time it came
     s.extra.aprs.receive(&[], 3_700, me, &cfg);
     assert_eq!(line(b"VA7FER-1").2, Some(600 - (3_700 - 280) / 60));
@@ -967,7 +1476,15 @@ fn aprs_13_8_message_numbers_go_on_after_power_cycle() {
         assert!(s.message_in(false, b"VE3KPW-9", text, 0));
         assert!(s.extra.aprs.send(b"VE3KPW-9", text));
         let mut out = [0u8; FRAME_MAX];
-        let t = s.extra.aprs.tick(now, Sending::All, true, b"VA7FER-9", None, &AprsCfg::DEFAULT, &mut out);
+        let t = s.extra.aprs.tick(
+            now,
+            Sending::All,
+            true,
+            b"VA7FER-9",
+            None,
+            &AprsCfg::DEFAULT,
+            &mut out,
+        );
         s.extra.aprs.unqueue(b"VE3KPW-9", text);
         Frame::parse(&out[..t.len]).unwrap().info.to_vec()
     };
@@ -989,9 +1506,18 @@ fn aprs_13_8_message_numbers_go_on_after_power_cycle() {
 /// A long page heard as the radio logs it (DEC-4.5): its first record, then its later parts.
 fn log_long_page(s: &Store, a: &mut App, capcode: u32, text: &[u8]) {
     use ferrite_core::decoders::{Page, PAGE_TEXT};
-    let mut p = Page { capcode, baud: 1200, function: 3, numeric: false, len: text.len() as u8, text: [0; PAGE_TEXT] };
+    let mut p = Page {
+        capcode,
+        baud: 1200,
+        function: 3,
+        numeric: false,
+        len: text.len() as u8,
+        text: [0; PAGE_TEXT],
+    };
     p.text[..text.len()].copy_from_slice(text);
-    let e = a.pager_hit(&p, &ferrite_core::msg::LiveAll::default(), s).expect("shown");
+    let e = a
+        .pager_hit(&p, &ferrite_core::msg::LiveAll::default(), s)
+        .expect("shown");
     assert!(s.log(&e));
     ferrite_app::pager::log_parts(&e, &p, &mut |c| s.log(c));
 }
@@ -1009,10 +1535,18 @@ fn dec_4_5_long_page_stored_as_parts() {
     let s = cycle(s);
     assert_eq!(s.events(), 5);
     let head = s.event(3).unwrap();
-    assert_eq!((head.part, head.unread, head.text.as_bytes()), (PART_LONG, true, &text[..64]));
+    assert_eq!(
+        (head.part, head.unread, head.text.as_bytes()),
+        (PART_LONG, true, &text[..64])
+    );
     for i in 0..3u16 {
         let e = s.event(i).unwrap();
-        assert_eq!((e.part, e.unread, e.id), (3 - i as u8, false, 1_234_567), "part {}", 3 - i);
+        assert_eq!(
+            (e.part, e.unread, e.id),
+            (3 - i as u8, false, 1_234_567),
+            "part {}",
+            3 - i
+        );
     }
     let old = s.event(4).unwrap();
     assert!(old.pos.is_some() && old.part == 0, "a position, no part");
@@ -1042,9 +1576,14 @@ fn dec_4_5_orphan_parts_after_the_log_wraps() {
     }
     let s = cycle(s);
     let n = s.events();
-    let pager: Vec<_> = (0..n).filter_map(|i| s.event(i)).filter(|e| e.src == Src::Pocsag).collect();
+    let pager: Vec<_> = (0..n)
+        .filter_map(|i| s.event(i))
+        .filter(|e| e.src == Src::Pocsag)
+        .collect();
     assert_eq!(pager.len(), 2, "the two parts are left");
-    assert!(pager.iter().all(|e| e.is_part() && !e.unread && e.id == 7_777));
+    assert!(pager
+        .iter()
+        .all(|e| e.is_part() && !e.unread && e.id == 7_777));
     let mut a = app();
     s.restore(&mut a);
     assert_eq!(a.badge(), 0, "no page unread");

@@ -20,7 +20,10 @@ pub struct Heard {
 }
 
 impl Heard {
-    pub const NONE: Heard = Heard { d: [0; MAX / 2], n: 0 };
+    pub const NONE: Heard = Heard {
+        d: [0; MAX / 2],
+        n: 0,
+    };
 
     pub fn len(&self) -> usize {
         self.n as usize
@@ -66,7 +69,10 @@ pub struct Track {
 }
 
 impl Track {
-    pub const NEW: Track = Track { heard: Heard::NONE, at: 0 };
+    pub const NEW: Track = Track {
+        heard: Heard::NONE,
+        at: 0,
+    };
 
     /// A digit from the detector at `now` (ms).
     pub fn digit(&mut self, code: u8, now: u32) {
@@ -127,7 +133,10 @@ mod tests {
     fn held_then_cleared() {
         let mut t = Track::NEW;
         t.digit(5, 1000);
-        assert!(!t.tick(1000 + HOLD_MS + 10, true), "the carrier is still there");
+        assert!(
+            !t.tick(1000 + HOLD_MS + 10, true),
+            "the carrier is still there"
+        );
         assert!(!t.tick(1000 + HOLD_MS - 10, false));
         assert!(t.tick(1000 + HOLD_MS, false));
         assert!(t.heard.is_empty());

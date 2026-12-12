@@ -8,17 +8,20 @@ use ferrite_fuzzkit::testdata_file;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use uaprs::ax25::Tnc2;
-use uaprs::parse::{Format, MessageKind, Packet, Position, Weather};
 use uaprs::parse;
-
+use uaprs::parse::{Format, MessageKind, Packet, Position, Weather};
 
 /// FAP writes bytes as JSON strings, one character per byte.
 fn bytes(v: &Value) -> Option<Vec<u8>> {
-    v.as_str().map(|s| s.chars().map(|c| c as u32 as u8).collect())
+    v.as_str()
+        .map(|s| s.chars().map(|c| c as u32 as u8).collect())
 }
 
 fn f(v: &Value, k: &str) -> Option<f64> {
-    v.get(k).and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|s| s.parse().ok())))
+    v.get(k).and_then(|x| {
+        x.as_f64()
+            .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+    })
 }
 
 /// Field name -> (ours, FAP's) as comparable text; equal when both agree.
@@ -42,7 +45,11 @@ fn text(out: &mut Fields, k: &'static str, ours: Option<Vec<u8>>, fap: Option<Ve
     let s = |x: Option<Vec<u8>>| x.map_or("-".into(), |v| String::from_utf8_lossy(&v).into_owned());
     // FAP drops control characters and empty comments, and trims whitespace.
     let norm = |x: Option<Vec<u8>>| {
-        let mut v: Vec<u8> = x.unwrap_or_default().into_iter().filter(|&c| (0x20..0x7F).contains(&c) || (0x80..0xFF).contains(&c)).collect();
+        let mut v: Vec<u8> = x
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|&c| (0x20..0x7F).contains(&c) || (0x80..0xFF).contains(&c))
+            .collect();
         while v.first().is_some_and(|c| c.is_ascii_whitespace()) {
             v.remove(0);
         }
@@ -55,38 +62,114 @@ fn text(out: &mut Fields, k: &'static str, ours: Option<Vec<u8>>, fap: Option<Ve
 }
 
 fn position(out: &mut Fields, p: &Position, v: &Value) {
-    put(out, "lat", close(Some(p.lat as f64 / 1e6), f(v, "latitude"), 2e-5));
-    put(out, "lon", close(Some(p.lon as f64 / 1e6), f(v, "longitude"), 2e-5));
+    put(
+        out,
+        "lat",
+        close(Some(p.lat as f64 / 1e6), f(v, "latitude"), 2e-5),
+    );
+    put(
+        out,
+        "lon",
+        close(Some(p.lon as f64 / 1e6), f(v, "longitude"), 2e-5),
+    );
     out.insert(
         "symbol",
         (
             format!("{}{}", p.table as char, p.code as char),
-            format!("{}{}", v["symboltable"].as_str().unwrap_or("?"), v["symbolcode"].as_str().unwrap_or("?")),
+            format!(
+                "{}{}",
+                v["symboltable"].as_str().unwrap_or("?"),
+                v["symbolcode"].as_str().unwrap_or("?")
+            ),
         ),
     );
     if p.format != Format::Nmea {
-        put(out, "ambiguity", close(Some(p.ambiguity as f64), f(v, "posambiguity").or(Some(0.0)), 0.0));
+        put(
+            out,
+            "ambiguity",
+            close(
+                Some(p.ambiguity as f64),
+                f(v, "posambiguity").or(Some(0.0)),
+                0.0,
+            ),
+        );
     }
     // FAP: km/h, metres; course 0 for unknown.
-    put(out, "course", close(p.course.map(|c| c as f64), f(v, "course").filter(|&c| c != 0.0), 0.0));
-    put(out, "speed", close(p.speed.map(|s| s as f64 * 1.852), f(v, "speed"), 1.0));
-    put(out, "altitude", close(p.altitude.map(|a| a as f64 * 0.3048), f(v, "altitude"), 1.0));
+    put(
+        out,
+        "course",
+        close(
+            p.course.map(|c| c as f64),
+            f(v, "course").filter(|&c| c != 0.0),
+            0.0,
+        ),
+    );
+    put(
+        out,
+        "speed",
+        close(p.speed.map(|s| s as f64 * 1.852), f(v, "speed"), 1.0),
+    );
+    put(
+        out,
+        "altitude",
+        close(p.altitude.map(|a| a as f64 * 0.3048), f(v, "altitude"), 1.0),
+    );
 }
 
 fn weather(out: &mut Fields, w: &Weather, v: &Value) {
     let wx = &v["wx"];
     let mph = |x: Option<u16>| x.map(|x| x as f64 * 0.44704);
-    put(out, "wx.wind_dir", close(w.wind_dir.map(|x| x as f64), f(wx, "wind_direction"), 0.0));
-    put(out, "wx.wind_speed", close(mph(w.wind_speed), f(wx, "wind_speed"), 0.1));
-    put(out, "wx.wind_gust", close(mph(w.wind_gust), f(wx, "wind_gust"), 0.1));
+    put(
+        out,
+        "wx.wind_dir",
+        close(w.wind_dir.map(|x| x as f64), f(wx, "wind_direction"), 0.0),
+    );
+    put(
+        out,
+        "wx.wind_speed",
+        close(mph(w.wind_speed), f(wx, "wind_speed"), 0.1),
+    );
+    put(
+        out,
+        "wx.wind_gust",
+        close(mph(w.wind_gust), f(wx, "wind_gust"), 0.1),
+    );
     // Whole °F here; Ultimeter reports tenths, which FAP keeps.
-    put(out, "wx.temp", close(w.temp.map(|t| (t as f64 - 32.0) * 5.0 / 9.0), f(wx, "temp"), 0.35));
-    put(out, "wx.humidity", close(w.humidity.map(|x| x as f64), f(wx, "humidity"), 0.0));
-    put(out, "wx.pressure", close(w.pressure.map(|x| x as f64 / 10.0), f(wx, "pressure"), 0.1));
+    put(
+        out,
+        "wx.temp",
+        close(
+            w.temp.map(|t| (t as f64 - 32.0) * 5.0 / 9.0),
+            f(wx, "temp"),
+            0.35,
+        ),
+    );
+    put(
+        out,
+        "wx.humidity",
+        close(w.humidity.map(|x| x as f64), f(wx, "humidity"), 0.0),
+    );
+    put(
+        out,
+        "wx.pressure",
+        close(w.pressure.map(|x| x as f64 / 10.0), f(wx, "pressure"), 0.1),
+    );
     let mm = |x: Option<u16>| x.map(|x| x as f64 * 0.254);
-    put(out, "wx.rain_1h", close(mm(w.rain_1h), f(wx, "rain_1h"), 0.1));
-    put(out, "wx.rain_24h", close(mm(w.rain_24h), f(wx, "rain_24h"), 0.1));
-    put(out, "wx.rain_midnight", close(mm(w.rain_midnight), f(wx, "rain_midnight"), 0.1));
+    put(
+        out,
+        "wx.rain_1h",
+        close(mm(w.rain_1h), f(wx, "rain_1h"), 0.1),
+    );
+    put(
+        out,
+        "wx.rain_24h",
+        close(mm(w.rain_24h), f(wx, "rain_24h"), 0.1),
+    );
+    put(
+        out,
+        "wx.rain_midnight",
+        close(mm(w.rain_midnight), f(wx, "rain_midnight"), 0.1),
+    );
 }
 
 /// Our parse of one packet, compared with FAP's.
@@ -98,7 +181,10 @@ fn compare(v: &Value) -> Fields {
     let fap_ok = v["ok"].as_i64() == Some(1);
     let fap_type = v["type"].as_str().unwrap_or("-").to_string();
     let Some(t) = Tnc2::split(&raw) else {
-        out.insert("type", ("-".into(), if fap_ok { fap_type } else { "-".into() }));
+        out.insert(
+            "type",
+            ("-".into(), if fap_ok { fap_type } else { "-".into() }),
+        );
         return out;
     };
     // FAP checks an APRS-IS header too: path entries of 1 to 9 letters, digits and dashes. That is the caller's
@@ -108,13 +194,17 @@ fn compare(v: &Value) -> Fields {
     let path_ok = t.path.is_empty()
         || t.path.split(|&c| c == b',').all(|d| {
             let d = d.strip_suffix(b"*").unwrap_or(d);
-            let ok = (1..=9).contains(&d.len()) && d.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'-')
+            let ok = (1..=9).contains(&d.len())
+                && d.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'-')
                 || after_qai && !d.is_empty() && d.iter().all(u8::is_ascii_hexdigit);
             after_qai |= d == b"qAI";
             ok
         });
     if !path_ok {
-        out.insert("type", ("-".into(), if fap_ok { fap_type } else { "-".into() }));
+        out.insert(
+            "type",
+            ("-".into(), if fap_ok { fap_type } else { "-".into() }),
+        );
         return out;
     }
     let dest = t.dest.split(|&c| c == b'-').next().unwrap();
@@ -140,13 +230,26 @@ fn compare(v: &Value) -> Fields {
         Err(_) => ("-", None),
     };
     // Ham::APRS::FAP does not unwrap third-party packets; their contents are vectors of their own.
-    let fap_kind = if fap_ok { fap_type.as_str() } else if kind == "thirdparty" { "thirdparty" } else { "-" };
+    let fap_kind = if fap_ok {
+        fap_type.as_str()
+    } else if kind == "thirdparty" {
+        "thirdparty"
+    } else {
+        "-"
+    };
     out.insert("type", (kind.into(), fap_kind.into()));
     let Some(p) = p.filter(|_| kind == fap_kind) else {
         return out;
     };
     match p {
-        Packet::Position { pos, messaging, mic_e, weather: wx, comment, .. } => {
+        Packet::Position {
+            pos,
+            messaging,
+            mic_e,
+            weather: wx,
+            comment,
+            ..
+        } => {
             position(&mut out, pos, v);
             // FAP drops the comment and altitude of a weather-symbol station that sends no weather; uaprs keeps
             // them.
@@ -157,20 +260,40 @@ fn compare(v: &Value) -> Fields {
             }
             // FAP leaves `messaging` unset for Mic-E and NMEA.
             if pos.format != Format::Nmea && pos.format != Format::MicE {
-                put(&mut out, "messaging", close(Some(*messaging as u8 as f64), f(v, "messaging"), 0.0));
+                put(
+                    &mut out,
+                    "messaging",
+                    close(Some(*messaging as u8 as f64), f(v, "messaging"), 0.0),
+                );
             }
             if let Some(m) = mic_e {
-                out.insert("mic_e", (format!("{:03b}", m.bits), v["mbits"].as_str().unwrap_or("-").into()));
+                out.insert(
+                    "mic_e",
+                    (
+                        format!("{:03b}", m.bits),
+                        v["mbits"].as_str().unwrap_or("-").into(),
+                    ),
+                );
             }
             if let Some(w) = wx {
                 weather(&mut out, w, v);
             }
-            text(&mut out, "comment", Some(comment.bytes().collect()), bytes(&v["comment"]));
+            text(
+                &mut out,
+                "comment",
+                Some(comment.bytes().collect()),
+                bytes(&v["comment"]),
+            );
         }
         // FAP keeps what follows positionless weather (software and station type) out of the comment.
         Packet::Weather { weather: w, .. } => weather(&mut out, w, v),
         Packet::Message(m) => {
-            text(&mut out, "msg.addressee", Some(m.addressee.to_vec()), bytes(&v["destination"]));
+            text(
+                &mut out,
+                "msg.addressee",
+                Some(m.addressee.to_vec()),
+                bytes(&v["destination"]),
+            );
             // FAP 1.21 predates reply-acks and keeps "MM}AA" as the id.
             let tag = m.id.map(|id| match m.reply_ack {
                 Some(r) => [id, b"}", r].concat(),
@@ -182,25 +305,71 @@ fn compare(v: &Value) -> Fields {
                 MessageKind::Rej => (None, None, tag),
             };
             if m.kind == MessageKind::Message {
-                text(&mut out, "msg.text", Some(m.text.to_vec()), bytes(&v["message"]));
+                text(
+                    &mut out,
+                    "msg.text",
+                    Some(m.text.to_vec()),
+                    bytes(&v["message"]),
+                );
             }
             text(&mut out, "msg.id", id, bytes(&v["messageid"]));
             text(&mut out, "msg.ack", ack, bytes(&v["messageack"]));
             text(&mut out, "msg.rej", rej, bytes(&v["messagerej"]));
         }
-        Packet::Object { name, live, pos, comment, .. } => {
-            text(&mut out, "obj.name", Some(name.to_vec()), bytes(&v["objectname"]));
-            put(&mut out, "obj.live", close(Some(*live as u8 as f64), f(v, "alive"), 0.0));
+        Packet::Object {
+            name,
+            live,
+            pos,
+            comment,
+            ..
+        } => {
+            text(
+                &mut out,
+                "obj.name",
+                Some(name.to_vec()),
+                bytes(&v["objectname"]),
+            );
+            put(
+                &mut out,
+                "obj.live",
+                close(Some(*live as u8 as f64), f(v, "alive"), 0.0),
+            );
             position(&mut out, pos, v);
-            text(&mut out, "comment", Some(comment.bytes().collect()), bytes(&v["comment"]));
+            text(
+                &mut out,
+                "comment",
+                Some(comment.bytes().collect()),
+                bytes(&v["comment"]),
+            );
         }
-        Packet::Item { name, live, pos, comment } => {
-            text(&mut out, "obj.name", Some(name.to_vec()), bytes(&v["itemname"]));
-            put(&mut out, "obj.live", close(Some(*live as u8 as f64), f(v, "alive"), 0.0));
+        Packet::Item {
+            name,
+            live,
+            pos,
+            comment,
+        } => {
+            text(
+                &mut out,
+                "obj.name",
+                Some(name.to_vec()),
+                bytes(&v["itemname"]),
+            );
+            put(
+                &mut out,
+                "obj.live",
+                close(Some(*live as u8 as f64), f(v, "alive"), 0.0),
+            );
             position(&mut out, pos, v);
-            text(&mut out, "comment", Some(comment.bytes().collect()), bytes(&v["comment"]));
+            text(
+                &mut out,
+                "comment",
+                Some(comment.bytes().collect()),
+                bytes(&v["comment"]),
+            );
         }
-        Packet::Status { text: s, .. } => text(&mut out, "status", Some(s.to_vec()), bytes(&v["status"])),
+        Packet::Status { text: s, .. } => {
+            text(&mut out, "status", Some(s.to_vec()), bytes(&v["status"]))
+        }
         _ => {}
     }
     out
@@ -213,8 +382,11 @@ fn against_fap() {
     let mut results = Vec::new();
     println!("\nuaprs against Ham::APRS::FAP: packets where every compared field agrees, and fields that differ\n");
     for set in ["wa8lmf", "suite", "spec"] {
-        let Some(path) = testdata_file(&format!("aprs/{set}.jsonl")) else { continue };
-        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let Some(path) = testdata_file(&format!("aprs/{set}.jsonl")) else {
+            continue;
+        };
+        let text =
+            std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let (mut n, mut agree) = (0, 0);
         let mut by_field: BTreeMap<&str, (u32, u32)> = BTreeMap::new();
         for line in text.lines() {
@@ -231,9 +403,18 @@ fn against_fap() {
                     all = false;
                     if show {
                         let raw: Vec<u8> = (0..v["raw"].as_str().unwrap().len() / 2)
-                            .map(|i| u8::from_str_radix(&v["raw"].as_str().unwrap()[2 * i..2 * i + 2], 16).unwrap())
+                            .map(|i| {
+                                u8::from_str_radix(
+                                    &v["raw"].as_str().unwrap()[2 * i..2 * i + 2],
+                                    16,
+                                )
+                                .unwrap()
+                            })
                             .collect();
-                        eprintln!("  {set} {k}: ours {a:?}, FAP {b:?}\n      {}", String::from_utf8_lossy(&raw));
+                        eprintln!(
+                            "  {set} {k}: ours {a:?}, FAP {b:?}\n      {}",
+                            String::from_utf8_lossy(&raw)
+                        );
                     }
                 }
             }

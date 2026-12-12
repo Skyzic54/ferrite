@@ -55,8 +55,16 @@ mod tests {
     #[test]
     fn datasheet_points() {
         assert_eq!(temp_c10(raw_at(1280), VREF_3V3).map(whole), Some(25));
-        assert_eq!(temp_c10(raw_at(1280 + 85), VREF_3V3).map(whole), Some(45), "warmer: higher");
-        assert_eq!(temp_c10(raw_at(1280 - 43), VREF_3V3).map(whole), Some(15), "cooler: lower");
+        assert_eq!(
+            temp_c10(raw_at(1280 + 85), VREF_3V3).map(whole),
+            Some(45),
+            "warmer: higher"
+        );
+        assert_eq!(
+            temp_c10(raw_at(1280 - 43), VREF_3V3).map(whole),
+            Some(15),
+            "cooler: lower"
+        );
         // The bug's reading on the radio: a sensor 12 °C-worth above V25 read as 12 °C below.
         let warm = temp_c10(raw_at(1280 + 51), VREF_3V3).map(whole).unwrap();
         assert!((36..=37).contains(&warm), "{warm}");

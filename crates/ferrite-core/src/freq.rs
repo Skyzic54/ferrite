@@ -179,7 +179,12 @@ pub fn selftest() -> bool {
     let mut b = [0u8; 16];
     format(mhz(146) + 52_000, &mut b);
     let f = parse(b"443.475");
-    b[0] == b'1' && b[3] == b'.' && b[7] == b' ' && b[9] == b'0' && f == Some(44_347_500) && band(44_347_500).1 == 1
+    b[0] == b'1'
+        && b[3] == b'.'
+        && b[7] == b' '
+        && b[9] == b'0'
+        && f == Some(44_347_500)
+        && band(44_347_500).1 == 1
 }
 
 #[cfg(test)]
@@ -231,7 +236,14 @@ mod tests {
         for f in [mhz(18), mhz(146), mhz(630), mhz(756), mhz(1300)] {
             assert!(receivable(f), "{f}");
         }
-        for f in [mhz(18) - 1, mhz(630) + 1, mhz(700), mhz(756) - 1, mhz(1300) + 1, 0] {
+        for f in [
+            mhz(18) - 1,
+            mhz(630) + 1,
+            mhz(700),
+            mhz(756) - 1,
+            mhz(1300) + 1,
+            0,
+        ] {
             assert!(!receivable(f), "{f}");
         }
         assert!(needs_relay(mhz(28)) && !needs_relay(mhz(146)));
@@ -272,11 +284,29 @@ mod tests {
             ("121.500", "121.50000"),
             ("136.990", "136.99167"),
         ] {
-            assert_eq!(channel_freq(n(name.as_bytes())), Some(n(f.as_bytes())), "{name}");
+            assert_eq!(
+                channel_freq(n(name.as_bytes())),
+                Some(n(f.as_bytes())),
+                "{name}"
+            );
         }
         // Frequency to name: a block's base by its 8.33 kHz name (ferrite#297), except 121.500 (25 kHz only)
-        for (f, name) in [("118.00000", "118.005"), ("118.02500", "118.030"), ("118.05000", "118.055"), ("118.07500", "118.080"), ("118.00833", "118.010"), ("118.01667", "118.015"), ("118.04167", "118.040"), ("121.50000", "121.500"), ("117.97500", "117.980")] {
-            assert_eq!(channel_name(n(f.as_bytes())), Some(n(name.as_bytes())), "{f}");
+        for (f, name) in [
+            ("118.00000", "118.005"),
+            ("118.02500", "118.030"),
+            ("118.05000", "118.055"),
+            ("118.07500", "118.080"),
+            ("118.00833", "118.010"),
+            ("118.01667", "118.015"),
+            ("118.04167", "118.040"),
+            ("121.50000", "121.500"),
+            ("117.97500", "117.980"),
+        ] {
+            assert_eq!(
+                channel_name(n(f.as_bytes())),
+                Some(n(name.as_bytes())),
+                "{f}"
+            );
         }
         // Every name maps back to itself or to its block's base name, all through the band
         let mut g = AIR_COM.0;
@@ -288,11 +318,19 @@ mod tests {
             g += 2500;
         }
         // Not names: +20 kHz, VDL Mode 3's slots, the 10 Hz digits, off the band
-        for s in ["118.020", "118.045", "118.001", "118.024", "118.0083", "117.970", "137.000", "108.000", "146.010"] {
+        for s in [
+            "118.020", "118.045", "118.001", "118.024", "118.0083", "117.970", "137.000",
+            "108.000", "146.010",
+        ] {
             assert_eq!(channel_freq(n(s.as_bytes())), None, "{s}");
         }
         // Not on the grid or off the band: no name, and shown as the frequency
-        for f in [n(b"118.008"), n(b"118.010"), n(b"137.00000"), n(b"146.00833")] {
+        for f in [
+            n(b"118.008"),
+            n(b"118.010"),
+            n(b"137.00000"),
+            n(b"146.00833"),
+        ] {
             assert_eq!(channel_name(f), None);
             assert_eq!(shown_833(f), f);
         }

@@ -8,7 +8,11 @@ pub fn log2_q8(x: u64) -> i32 {
     }
     let e = 63 - x.leading_zeros() as i32;
     // Five bits below the leading one index a table of log2(1 + j/32), Q8; the next bits interpolate.
-    let frac = if e >= 13 { (x >> (e - 13)) as u32 & 0x1FFF } else { ((x << (13 - e)) as u32) & 0x1FFF };
+    let frac = if e >= 13 {
+        (x >> (e - 13)) as u32 & 0x1FFF
+    } else {
+        ((x << (13 - e)) as u32) & 0x1FFF
+    };
     let j = (frac >> 8) as usize;
     let t = (frac & 0xFF) as i32;
     let lo = LOG2_TABLE[j] as i32;
@@ -53,7 +57,11 @@ mod tests {
         assert_eq!((t[0], t[16], t[32]), (0, 150, 256)); // log2(1.5) = 0.585 = 149.8 / 256
         for j in 0..=32 {
             let want = (1.0 + j as f64 / 32.0).log2() * 256.0;
-            assert!((t[j] as f64 - want).abs() <= 0.5, "j {j}: {} vs {want}", t[j]);
+            assert!(
+                (t[j] as f64 - want).abs() <= 0.5,
+                "j {j}: {} vs {want}",
+                t[j]
+            );
         }
     }
 }

@@ -100,12 +100,24 @@ pub const SB_ANGLE: usize = 4;
 pub const SB_SLOPE_5: usize = 5;
 pub const SB_TURN_S: usize = 6;
 /// APRS-24.2: each value's lowest, highest and knob step.
-pub const SB_LIMITS: [(u8, u8, u8); SB_N] = [(1, 60, 1), (1, 60, 1), (5, 200, 5), (3, 60, 3), (5, 90, 1), (0, 200, 1), (5, 120, 5)];
+pub const SB_LIMITS: [(u8, u8, u8); SB_N] = [
+    (1, 60, 1),
+    (1, 60, 1),
+    (5, 200, 5),
+    (3, 60, 3),
+    (5, 90, 1),
+    (0, 200, 1),
+    (5, 120, 5),
+];
 /// APRS-24.2: the presets (decision 564). Walking is the one curve smart beacons had since decision 271 (a walk at
 /// 5 km/h every 500 m, 10 km/h and up every 3 min); Driving is the classic HamHUD SmartBeaconing set in km/h
 /// (5 mph, 60 mph rounded to 100 km/h, 3 and 30 min, 28 degrees, a slope of 255 degrees x mph as 410 x km/h,
 /// 15 s); Cycling sits between them.
-pub const SB_PRESETS: [[u8; SB_N]; 3] = [[3, 30, 10, 18, 28, 51, 30], [5, 20, 25, 12, 28, 51, 20], [8, 30, 100, 18, 28, 82, 15]];
+pub const SB_PRESETS: [[u8; SB_N]; 3] = [
+    [3, 30, 10, 18, 28, 51, 30],
+    [5, 20, 25, 12, 28, 51, 20],
+    [8, 30, 100, 18, 28, 82, 15],
+];
 pub const SB_NAMES: [&str; 4] = ["Walking", "Cycling", "Driving", "Custom"];
 pub const SB_CUSTOM: u8 = 3;
 
@@ -117,8 +129,17 @@ pub fn reply_pattern(pat: &[u8], call: &[u8]) -> bool {
         None if pat.is_empty() => true,
         None => {
             // SSID 0 may be written or not: VE7ABC and VE7ABC-0 are the same station
-            let bare = |c: &[u8]| if c.ends_with(b"-0") { c.len() - 2 } else { c.len() };
-            call[..bare(call)].iter().map(up).eq(pat[..bare(pat)].iter().map(up))
+            let bare = |c: &[u8]| {
+                if c.ends_with(b"-0") {
+                    c.len() - 2
+                } else {
+                    c.len()
+                }
+            };
+            call[..bare(call)]
+                .iter()
+                .map(up)
+                .eq(pat[..bare(pat)].iter().map(up))
         }
     }
 }
@@ -141,7 +162,16 @@ pub const REPLY_HOLD_S: u32 = 30 * 60;
 /// APRS-51: 0 5 5 6's names, by the digits dropped.
 pub const AMBIGUITY_NAMES: [&str; 5] = ["Exact", "1 digit", "2 digits", "3 digits", "4 digits"];
 /// APRS-52: 0 5 5 7's names; the status's message bits are 8 minus its place (Off duty 111 to Priority 001).
-pub const MIC_E_NAMES: [&str; 8] = ["Off", "Off duty", "En route", "In service", "Returning", "Committed", "Special", "Priority"];
+pub const MIC_E_NAMES: [&str; 8] = [
+    "Off",
+    "Off duty",
+    "En route",
+    "In service",
+    "Returning",
+    "Committed",
+    "Special",
+    "Priority",
+];
 
 /// APRS-5.3: a received Mic-E status as one number (the heard list's, a nibble of its stored row): 1 to 7 the
 /// standard ones as 0 5 5 7 numbers them (Off duty 111 to Priority 001), 8 Emergency (000, standard or custom
@@ -214,8 +244,22 @@ pub const FX25_DEFAULT: u8 = 16;
 /// (aprs.org/aprs11/SSIDs.txt), shortened to fit the row.
 pub const SSID_DEFAULT: u8 = 7;
 pub const SSID_NAMES: [&str; 16] = [
-    "Primary", "Generic", "Generic", "Generic", "Generic", "Phone/net", "Special", "Handheld", "Boat/RV",
-    "Mobile", "I-Gate/net", "Balloon/air", "Tracker", "Weather", "Truck", "Generic",
+    "Primary",
+    "Generic",
+    "Generic",
+    "Generic",
+    "Generic",
+    "Phone/net",
+    "Special",
+    "Handheld",
+    "Boat/RV",
+    "Mobile",
+    "I-Gate/net",
+    "Balloon/air",
+    "Tracker",
+    "Weather",
+    "Truck",
+    "Generic",
 ];
 
 /// The custom path's room: two entries of up to 9 characters would be 19, so two short ones (WIDE1-1,WIDE2-2).
@@ -236,11 +280,39 @@ impl<'a> core::ops::Deref for PathNames<'a> {
 }
 
 impl AprsCfg {
-    pub const DEFAULT: AprsCfg = AprsCfg { f5k: 0, beacon: 0, power: 0, path: PATH_DEFAULT, digi: 0, after_voice: false, custom: [0; CUSTOM_LEN], ssid: SSID_DEFAULT, fx25: FX25_DEFAULT, sound: ferrite_core::tonegen::CHIME_DEFAULT, symbol: 0, txdelay: TXDELAY_DEFAULT, tx_level: 1, comment: [0; COMMENT_LEN], ambiguity: 0, mic_e: 0, telemetry: false, text_every: 0, reply: 0, reply_to: REPLY_TO_DEFAULT, reply_text: [0; REPLY_TEXT_LEN], retries: RETRIES_DEFAULT, sb_preset: 0, sb: SB_PRESETS[0] };
+    pub const DEFAULT: AprsCfg = AprsCfg {
+        f5k: 0,
+        beacon: 0,
+        power: 0,
+        path: PATH_DEFAULT,
+        digi: 0,
+        after_voice: false,
+        custom: [0; CUSTOM_LEN],
+        ssid: SSID_DEFAULT,
+        fx25: FX25_DEFAULT,
+        sound: ferrite_core::tonegen::CHIME_DEFAULT,
+        symbol: 0,
+        txdelay: TXDELAY_DEFAULT,
+        tx_level: 1,
+        comment: [0; COMMENT_LEN],
+        ambiguity: 0,
+        mic_e: 0,
+        telemetry: false,
+        text_every: 0,
+        reply: 0,
+        reply_to: REPLY_TO_DEFAULT,
+        reply_text: [0; REPLY_TEXT_LEN],
+        retries: RETRIES_DEFAULT,
+        sb_preset: 0,
+        sb: SB_PRESETS[0],
+    };
 
     /// APRS-24.2: the SmartBeaconing values in use: the preset's, or the Custom ones.
     pub fn sb_values(&self) -> [u8; SB_N] {
-        SB_PRESETS.get(self.sb_preset as usize).copied().unwrap_or(self.sb)
+        SB_PRESETS
+            .get(self.sb_preset as usize)
+            .copied()
+            .unwrap_or(self.sb)
     }
 
     /// APRS-24.2: [`AprsCfg::sb_values`] as `uaprs` takes them.
@@ -278,7 +350,11 @@ impl AprsCfg {
     /// APRS-24.2: values the store or the link may keep: each within [`SB_LIMITS`], the slow speed under the fast
     /// one.
     pub fn sb_ok(v: &[u8]) -> bool {
-        v.len() == SB_N && v.iter().zip(SB_LIMITS).all(|(&x, (lo, hi, _))| (lo..=hi).contains(&x)) && v[SB_SLOW_KMH] < v[SB_FAST_KMH]
+        v.len() == SB_N
+            && v.iter()
+                .zip(SB_LIMITS)
+                .all(|(&x, (lo, hi, _))| (lo..=hi).contains(&x))
+            && v[SB_SLOW_KMH] < v[SB_FAST_KMH]
     }
 
     /// APRS-13.6: how often a message is tried in all: the first, then the retries (0 5 2's options).
@@ -288,9 +364,17 @@ impl AprsCfg {
 
     /// The path's entries: one of [`PATHS`], or the custom path split at its comma.
     pub fn path(&self) -> PathNames<'_> {
-        let mut p = PathNames { names: [b"", b""], n: 0 };
+        let mut p = PathNames {
+            names: [b"", b""],
+            n: 0,
+        };
         if self.path == PATH_CUSTOM {
-            for e in self.custom_text().split(|&c| c == b',').filter(|e| !e.is_empty()).take(2) {
+            for e in self
+                .custom_text()
+                .split(|&c| c == b',')
+                .filter(|e| !e.is_empty())
+                .take(2)
+            {
                 p.names[p.n] = e;
                 p.n += 1;
             }
@@ -305,13 +389,21 @@ impl AprsCfg {
 
     /// The custom path as typed (empty: none set).
     pub fn custom_text(&self) -> &[u8] {
-        let n = self.custom.iter().position(|&c| c == 0).unwrap_or(CUSTOM_LEN);
+        let n = self
+            .custom
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(CUSTOM_LEN);
         &self.custom[..n]
     }
 
     /// The comment as typed (APRS-50; empty: none).
     pub fn comment_text(&self) -> &[u8] {
-        let n = self.comment.iter().position(|&c| c == 0).unwrap_or(COMMENT_LEN);
+        let n = self
+            .comment
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(COMMENT_LEN);
         &self.comment[..n]
     }
 
@@ -327,13 +419,21 @@ impl AprsCfg {
 
     /// APRS-57: the pattern as typed (empty reads as everyone).
     pub fn reply_to_text(&self) -> &[u8] {
-        let n = self.reply_to.iter().position(|&c| c == 0).unwrap_or(REPLY_TO_LEN);
+        let n = self
+            .reply_to
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(REPLY_TO_LEN);
         &self.reply_to[..n]
     }
 
     /// APRS-57: the reply as typed.
     pub fn reply_text(&self) -> &[u8] {
-        let n = self.reply_text.iter().position(|&c| c == 0).unwrap_or(REPLY_TEXT_LEN);
+        let n = self
+            .reply_text
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(REPLY_TEXT_LEN);
         &self.reply_text[..n]
     }
 
@@ -365,19 +465,30 @@ impl AprsCfg {
 
     /// 0 5 9 1's name for the path in use.
     pub fn path_name(&self) -> &[u8] {
-        if self.path == PATH_CUSTOM { self.custom_text() } else { PATHS[self.path as usize % PATHS.len()].0.as_bytes() }
+        if self.path == PATH_CUSTOM {
+            self.custom_text()
+        } else {
+            PATHS[self.path as usize % PATHS.len()].0.as_bytes()
+        }
     }
 
     /// APRS-45: FX.25 check bytes for a frame the APRS task sends (`what`, as [`crate::aprs_live::Tick`] names
     /// it): 0 5 9 5's for our own frames (beacons, messages, acks, answers), 0 (plain AX.25) for a digipeat, which
     /// goes out as it came.
     pub fn fx25_for(&self, what: &str) -> u8 {
-        if what == "Digipeat" { 0 } else { self.fx25 }
+        if what == "Digipeat" {
+            0
+        } else {
+            self.fx25
+        }
     }
 
     /// 0 5 9 5's choice: an index into [`FX25_CHECKS`].
     pub fn fx25_index(&self) -> u8 {
-        FX25_CHECKS.iter().position(|&c| c == self.fx25).unwrap_or(0) as u8
+        FX25_CHECKS
+            .iter()
+            .position(|&c| c == self.fx25)
+            .unwrap_or(0) as u8
     }
 
     /// The digipeater is on (0 5 7 1).
@@ -397,12 +508,18 @@ impl AprsCfg {
 
     /// The beacon mode, 0 when off.
     pub fn mode(&self) -> u8 {
-        if self.beacon & BEACON_PAUSED != 0 { 0 } else { self.beacon & !BEACON_PAUSED }
+        if self.beacon & BEACON_PAUSED != 0 {
+            0
+        } else {
+            self.beacon & !BEACON_PAUSED
+        }
     }
 
     /// Minutes between timed beacons; None in the other modes.
     pub fn every_min(&self) -> Option<u8> {
-        BEACON_MINS.get((self.mode() as usize).wrapping_sub(TIMED)).copied()
+        BEACON_MINS
+            .get((self.mode() as usize).wrapping_sub(TIMED))
+            .copied()
     }
 
     /// Smart beaconing (APRS-24), and a distance mode saved before decision 272.
@@ -441,7 +558,10 @@ pub fn path_ok(t: &[u8]) -> bool {
             Some(i) => (&e[..i], Some(&e[i + 1..])),
             None => (e, None),
         };
-        let call_ok = (1..=6).contains(&call.len()) && call.iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
+        let call_ok = (1..=6).contains(&call.len())
+            && call
+                .iter()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
         let ssid_ok = ssid.is_none_or(|s| {
             !s.is_empty() && s.len() <= 2 && s.iter().all(u8::is_ascii_digit) && s[0] != b'0' && {
                 let v = s.iter().fold(0u32, |a, &c| a * 10 + (c - b'0') as u32);
@@ -450,7 +570,10 @@ pub fn path_ok(t: &[u8]) -> bool {
         });
         call_ok && ssid_ok
     };
-    !t.is_empty() && t.len() <= CUSTOM_LEN && t.split(|&c| c == b',').count() <= 2 && t.split(|&c| c == b',').all(entry)
+    !t.is_empty()
+        && t.len() <= CUSTOM_LEN
+        && t.split(|&c| c == b',').count() <= 2
+        && t.split(|&c| c == b',').all(entry)
 }
 /// WIDE1-1,WIDE2-1, the usual path and the default.
 pub const PATH_DEFAULT: u8 = 2;
@@ -493,11 +616,18 @@ pub const INFO_MAX: usize = 256;
 /// After try `n` (1-5): seconds until the next try, or (after the fifth) until it is marked failed.
 /// APRS-13.6: the wait after try `n` of `tries`: the schedule's, or [`LAST_WAIT_S`] after the last.
 pub fn retry_wait_of(n: u8, tries: u8) -> u16 {
-    if n >= tries { LAST_WAIT_S } else { retry_wait(n) }
+    if n >= tries {
+        LAST_WAIT_S
+    } else {
+        retry_wait(n)
+    }
 }
 
 pub fn retry_wait(n: u8) -> u16 {
-    RETRY_S.get((n as usize).wrapping_sub(1)).copied().unwrap_or(LAST_WAIT_S)
+    RETRY_S
+        .get((n as usize).wrapping_sub(1))
+        .copied()
+        .unwrap_or(LAST_WAIT_S)
 }
 
 /// The last automatic beacon, for the next one's decision: when, and the heading and position then.
@@ -510,7 +640,11 @@ pub struct LastBeacon {
 
 impl LastBeacon {
     pub fn new(at_s: u32, fix: Option<Fix>) -> LastBeacon {
-        LastBeacon { at_s, heading: fix.map_or(0, |f| f.heading), pos: fix.map(|f| f.pos) }
+        LastBeacon {
+            at_s,
+            heading: fix.map_or(0, |f| f.heading),
+            pos: fix.map(|f| f.pos),
+        }
     }
 }
 
@@ -600,7 +734,7 @@ impl Holder {
             Holder::Mode => "mode",
             Holder::Kiss => "kiss",
             Holder::Beacon => "beacon", // Tracker (APRS-29.2); the word Console's Live View reads, kept
-            Holder::Pager => "pager", // DEC-20.2
+            Holder::Pager => "pager",   // DEC-20.2
         }
     }
 
@@ -627,20 +761,27 @@ impl App {
     /// (into the heard list and messages; nothing is sent: transmitting is APRS mode's).
     pub fn aprs_flag_decode(&self) -> bool {
         let s = self.slot(self.active());
-        !self.set.aprs_mode && !self.low_power() && !s.vfo_mode && s.ch.is_some_and(|c| c.flags & crate::chan::FLAG_APRS != 0)
+        !self.set.aprs_mode
+            && !self.low_power()
+            && !s.vfo_mode
+            && s.ch.is_some_and(|c| c.flags & crate::chan::FLAG_APRS != 0)
     }
 
     /// The APRS decoder runs (APRS-22): APRS mode, KISS or a channel flagged APRS; never in HF mode (HF-6.1: what
     /// it heard there was HF mode's audio, not the APRS slot's; the Discord report, 0.9.11).
     pub fn aprs_decoding(&self) -> bool {
-        (self.aprs_on() || self.kiss_on() || self.aprs_flag_decode()) && !crate::screens::hf::in_hf(self)
+        (self.aprs_on() || self.kiss_on() || self.aprs_flag_decode())
+            && !crate::screens::hf::in_hf(self)
     }
 
     /// Automatic beacons are on (0 5 6 1 timed or smart; APRS-24), and only with 0 5 3 on On or Tracker: 0 5 3 is
     /// the master switch, so beacons never hold C or go out with it Off (APRS-29.1, decision 439; Alex: "if aprs is
     /// off dont beacon", ferrite#101). Manual ("Beacon now" only) doesn't count.
     pub fn beacons_on(&self) -> bool {
-        (self.set.aprs_mode || self.set.tracker) && self.aprs.beacons_on() && !self.low_power() && !self.set.kiss_on() // KISS-10
+        (self.set.aprs_mode || self.set.tracker)
+            && self.aprs.beacons_on()
+            && !self.low_power()
+            && !self.set.kiss_on() // KISS-10
     }
 
     /// KISS-10: why the radio won't send APRS of its own now (KISS on: the app sends), if so.
@@ -721,7 +862,10 @@ impl App {
     /// APRS-21.3: slot `s` (A or B) transmits on the APRS frequency while C is the APRS slot: voice there needs a
     /// person's PTT twice; VOX and remote PTT never key it.
     pub fn aprs_voice_gate(&self, s: u8) -> bool {
-        self.aprs_c() && !self.pager_on() && s < APRS_SLOT && crate::screens::transmit::tx_freq(self, s) == self.aprs_freq()
+        self.aprs_c()
+            && !self.pager_on()
+            && s < APRS_SLOT
+            && crate::screens::transmit::tx_freq(self, s) == self.aprs_freq()
     }
 
     /// Why the APRS slot can't change (APRS-19, KISS-9, APRS-29): what holds it, nothing more (decision 181).
@@ -742,8 +886,10 @@ impl App {
     /// The APRS-slot commands for the Radio task: C kept awake with receive priority (APRS mode, KISS:
     /// APRS-21.1), and C as the APRS slot (any holder: its squelch's open delay 0, SQL-17).
     pub(crate) fn send_aprs_slot(&mut self) {
-        self.out.push(RadioCmd::Awake((self.aprs_prio() as u8) << APRS_SLOT));
-        self.out.push(RadioCmd::AprsSlot((self.aprs_c() as u8) << APRS_SLOT));
+        self.out
+            .push(RadioCmd::Awake((self.aprs_prio() as u8) << APRS_SLOT));
+        self.out
+            .push(RadioCmd::AprsSlot((self.aprs_c() as u8) << APRS_SLOT));
     }
 
     /// C becomes the APRS slot or goes back, or what holds it changes (APRS-15, APRS-16, KISS-9, APRS-29): it
@@ -757,7 +903,10 @@ impl App {
         }
         if self.scan_mask & 1 << APRS_SLOT != 0 {
             self.scan_mask &= !(1 << APRS_SLOT);
-            self.out.push(RadioCmd::Scan { slot: APRS_SLOT, on: false }); // C stops scanning to listen to APRS
+            self.out.push(RadioCmd::Scan {
+                slot: APRS_SLOT,
+                on: false,
+            }); // C stops scanning to listen to APRS
         }
         self.send_slot(APRS_SLOT);
         self.out.push(RadioCmd::Watch(self.watch_mask()));
@@ -790,12 +939,20 @@ impl App {
 
     /// What C is held on: 0 4 2's frequency in Pager mode (DEC-20), else the APRS frequency.
     pub fn c_freq(&self) -> Freq10 {
-        if self.pager_on() { self.set.pocsag_freq } else { self.aprs_freq() }
+        if self.pager_on() {
+            self.set.pocsag_freq
+        } else {
+            self.aprs_freq()
+        }
     }
 
     /// What the slot is tuned to: its own frequency, or C's held one on the APRS slot.
     pub fn tuned_freq(&self, s: u8) -> Freq10 {
-        if self.aprs_slot(s) { self.c_freq() } else { self.slot(s).freq() }
+        if self.aprs_slot(s) {
+            self.c_freq()
+        } else {
+            self.slot(s).freq()
+        }
     }
 
     /// The slot's settings as the radio has them: on the APRS slot FM, no tones, simplex, busy lockout by
@@ -805,13 +962,24 @@ impl App {
         if !self.aprs_slot(s) {
             return own;
         }
-        SlotCfg { mode: 0, narrow: false, power: self.aprs.power % 3, busy: 1, squelch: own.squelch, ..SlotCfg::default() }
+        SlotCfg {
+            mode: 0,
+            narrow: false,
+            power: self.aprs.power % 3,
+            busy: 1,
+            squelch: own.squelch,
+            ..SlotCfg::default()
+        }
     }
 
     /// APRS-2, APRS-15.2: C's quick mute follows 0 5 9 6 while APRS mode is on, and is off without it.
     pub(crate) fn aprs_mute_sync(&mut self) {
         let on = self.set.aprs_mode && self.set.aprs_mute;
-        let m = if on { self.mute | 1 << APRS_SLOT } else { self.mute & !(1 << APRS_SLOT) };
+        let m = if on {
+            self.mute | 1 << APRS_SLOT
+        } else {
+            self.mute & !(1 << APRS_SLOT)
+        };
         if m != self.mute {
             self.mute = m;
             self.send_mute();
@@ -826,7 +994,11 @@ impl App {
         self.aprs_mute_sync();
         if on {
             let mut f = Buf::<20>::new();
-            let _ = uwrite!(f, "C on {}", Txt(crate::slot::mhz3(self.aprs_freq()).as_bytes()));
+            let _ = uwrite!(
+                f,
+                "C on {}",
+                Txt(crate::slot::mhz3(self.aprs_freq()).as_bytes())
+            );
             if self.set.aprs_mute {
                 f.push(b", muted");
             }
@@ -849,7 +1021,7 @@ impl App {
             self.pager_was = None;
         }
         self.set.pocsag_on = v == 4; // DEC-20: Pager, the same switch as 0 4 2 2
-        // Leaving Tracker: the beacon mode it set itself goes back to what it was (off or manual).
+                                     // Leaving Tracker: the beacon mode it set itself goes back to what it was (off or manual).
         if v != 1 {
             if let Some(was) = self.tracker_was.take() {
                 if self.aprs.beacon == TRACKER_BEACON {
@@ -872,12 +1044,20 @@ impl App {
                 self.beacon_mode_text(&mut b);
                 self.show_toast(b"Tracker on", b.as_bytes(), false);
             }
-            3 => self.show_toast(b"KISS on", crate::settings::KISS_VIA[(port as usize).saturating_sub(1) % 2].as_bytes(), false),
+            3 => self.show_toast(
+                b"KISS on",
+                crate::settings::KISS_VIA[(port as usize).saturating_sub(1) % 2].as_bytes(),
+                false,
+            ),
             0 if was == 4 => self.show_toast(b"Pager off", b"slot C restored", false),
             4 => {
                 // DEC-20: what Pager took C from
                 let mut b = Buf::<28>::new();
-                let _ = uwrite!(b, "C on {}", Txt(crate::slot::mhz3(self.set.pocsag_freq).as_bytes()));
+                let _ = uwrite!(
+                    b,
+                    "C on {}",
+                    Txt(crate::slot::mhz3(self.set.pocsag_freq).as_bytes())
+                );
                 if was != 0 && was != 4 {
                     let _ = uwrite!(b, ", {} off", crate::settings::APRS_WAS[was as usize]);
                 }
@@ -972,7 +1152,13 @@ impl App {
     pub(crate) fn step_aprs_freq(&mut self, d: i32) {
         let f = self.aprs_freq() as i64 + d as i64 * 500;
         let f = match f {
-            _ if f > F_MAX as i64 && f < F70_MIN as i64 => if d > 0 { F70_MIN } else { F_MAX },
+            _ if f > F_MAX as i64 && f < F70_MIN as i64 => {
+                if d > 0 {
+                    F70_MIN
+                } else {
+                    F_MAX
+                }
+            }
             _ => f.clamp(F_MIN as i64, F70_MAX as i64) as Freq10,
         };
         let _ = self.set_aprs_freq(f); // clamped and on the grid already
@@ -987,14 +1173,22 @@ impl App {
         if !f.is_multiple_of(500) {
             return Err("Off the grid: APRS takes 5 kHz steps");
         }
-        let f5k = if f == region_freq(self.set.region()) { 0 } else { f / 500 };
+        let f5k = if f == region_freq(self.set.region()) {
+            0
+        } else {
+            f / 500
+        };
         self.edit_aprs(f5k as i32, |c, v| c.f5k = v as u32);
         Ok(())
     }
 
     /// 0 5 6 1 by the knob.
     pub(crate) fn step_beacon(&mut self, d: i32) {
-        let at = if self.aprs.smart() { DROPPED } else { self.aprs.mode() as usize };
+        let at = if self.aprs.smart() {
+            DROPPED
+        } else {
+            self.aprs.mode() as usize
+        };
         let mut i = (at as i32 + d).rem_euclid(BEACON_STEPS as i32) as usize;
         // APRS-29.2: a tracker always beacons, so Tracker's steps skip off and manual
         let dir = if d < 0 { -1 } else { 1 };
@@ -1035,7 +1229,9 @@ impl App {
     /// APRS-19: the APRS slot can't be changed; the toast names what holds it (KISS-9, APRS-29; decision 181).
     /// True when refused.
     pub(crate) fn aprs_refuse(&mut self, s: u8) -> bool {
-        let Some(h) = self.aprs_holder().filter(|_| s == APRS_SLOT) else { return false };
+        let Some(h) = self.aprs_holder().filter(|_| s == APRS_SLOT) else {
+            return false;
+        };
         self.show_toast(b"Slot C held by", h.name().as_bytes(), false);
         true
     }
@@ -1113,7 +1309,9 @@ impl App {
 pub(crate) fn last_text<const N: usize>(data: &dyn Data, b: &mut Buf<N>) {
     b.clear();
     let st = data.station(0);
-    let msg = (0..data.messages().min(8)).filter_map(|i| data.message(i)).find(|m| m.inbound);
+    let msg = (0..data.messages().min(8))
+        .filter_map(|i| data.message(i))
+        .find(|m| m.inbound);
     match (st, msg) {
         (_, Some(m)) if st.is_none_or(|s| m.ago_s <= s.ago_s) => {
             let _ = uwrite!(b, "{}: {}", Txt(m.peer.as_bytes()), Txt(m.text.as_bytes()));
@@ -1121,7 +1319,12 @@ pub(crate) fn last_text<const N: usize>(data: &dyn Data, b: &mut Buf<N>) {
         (Some(s), _) => {
             let mut a = Buf::<12>::new();
             age_text(s.ago_s, &mut a);
-            let _ = uwrite!(b, "{} \u{b7} {} ago", Txt(s.call.as_bytes()), Txt(a.as_bytes()));
+            let _ = uwrite!(
+                b,
+                "{} \u{b7} {} ago",
+                Txt(s.call.as_bytes()),
+                Txt(a.as_bytes())
+            );
         }
         _ => b.set(b"Nothing heard yet"),
     }
@@ -1204,10 +1407,27 @@ mod tests {
     #[test]
     fn weather_reports() {
         let w = wx(b"270/007g012t072r001p000P000h65b10123 Ottawa WX").unwrap();
-        assert_eq!((w.dir, w.wind, w.gust, w.temp_f, w.rain, w.hum, w.baro), (Some(270), Some(7), Some(12), Some(72), Some(1), Some(65), Some(10123)));
-        assert_eq!(&b"270/007g012t072r001p000P000h65b10123 Ottawa WX"[w.rest..], b" Ottawa WX");
+        assert_eq!(
+            (w.dir, w.wind, w.gust, w.temp_f, w.rain, w.hum, w.baro),
+            (
+                Some(270),
+                Some(7),
+                Some(12),
+                Some(72),
+                Some(1),
+                Some(65),
+                Some(10123)
+            )
+        );
+        assert_eq!(
+            &b"270/007g012t072r001p000P000h65b10123 Ottawa WX"[w.rest..],
+            b" Ottawa WX"
+        );
         let w = wx(b"c...s...g...t-05h00").unwrap();
-        assert_eq!((w.dir, w.wind, w.temp_f, w.hum), (None, None, Some(-5), Some(100)));
+        assert_eq!(
+            (w.dir, w.wind, w.temp_f, w.hum),
+            (None, None, Some(-5), Some(100))
+        );
         assert!(wx(b"Mobile, on 146.520").is_none());
         assert!(wx(b"").is_none());
     }
@@ -1225,8 +1445,16 @@ mod tests {
         assert_eq!(region_freq(Some(Region::NewZealand)), 14_457_500);
         assert_eq!(region_freq(Some(Region::Japan)), 14_464_000);
         assert_eq!(region_freq(Some(Region::China)), 14_464_000);
-        assert_eq!(region_freq(Some(Region::LatinAmerica)), 14_439_000, "decision 557");
-        assert_eq!(region_freq(Some(Region::Philippines)), 14_439_000, "decision 557");
+        assert_eq!(
+            region_freq(Some(Region::LatinAmerica)),
+            14_439_000,
+            "decision 557"
+        );
+        assert_eq!(
+            region_freq(Some(Region::Philippines)),
+            14_439_000,
+            "decision 557"
+        );
     }
 
     #[test]
@@ -1238,7 +1466,12 @@ mod tests {
 
     #[test]
     fn beacon_modes() {
-        let at = |t| Some(LastBeacon { at_s: t, ..LastBeacon::default() });
+        let at = |t| {
+            Some(LastBeacon {
+                at_s: t,
+                ..LastBeacon::default()
+            })
+        };
         let mut c = AprsCfg::DEFAULT;
         assert_eq!((c.mode(), c.every_min()), (0, None));
         assert!(!beacon_due(&c, None, 0, None));

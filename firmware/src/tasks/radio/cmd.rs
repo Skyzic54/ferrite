@@ -10,7 +10,9 @@ impl Radio {
         if !crate::chan::RADIO.is_empty() {
             return;
         }
-        let Some(h) = self.lease.expired(now_ms() as u32) else { return };
+        let Some(h) = self.lease.expired(now_ms() as u32) else {
+            return;
+        };
         log(b"mode lease ran out, stopped ", h as u32);
         self.cmd(h.stop_cmd()).await;
         self.live.lease_drops = self.live.lease_drops.wrapping_add(1);
@@ -20,10 +22,17 @@ impl Radio {
     pub(super) async fn cmd(&mut self, c: RadioCmd) {
         let now = now_ms() as u32;
         // The single-receiver command is the active slot's tune.
-        let c = if let RadioCmd::Tune(freq) = c { RadioCmd::TuneSlot { slot: self.active, freq } } else { c };
+        let c = if let RadioCmd::Tune(freq) = c {
+            RadioCmd::TuneSlot {
+                slot: self.active,
+                freq,
+            }
+        } else {
+            c
+        };
         self.lease.note(&c, now); // MODE-3
-        // Channel scans: the set, priorities, resume rule, start, and the frequencies the UI answers with; one
-        // a stopped scan waited for is tuned now.
+                                  // Channel scans: the set, priorities, resume rule, start, and the frequencies the UI answers with; one
+                                  // a stopped scan waited for is tuned now.
         if let Some((i, f)) = self.chans.cmd(&c, &mut self.scans, now) {
             self.slots[i].freq = f;
             self.live.slots[i].freq = f;
@@ -71,7 +80,9 @@ impl Radio {
                 let changed = self.aprs_slots ^ m;
                 self.aprs_slots = m;
                 if self.path.keyed().is_none() {
-                    (0..SLOTS as u8).filter(|s| changed & 1 << s != 0).for_each(|s| self.retune(s));
+                    (0..SLOTS as u8)
+                        .filter(|s| changed & 1 << s != 0)
+                        .for_each(|s| self.retune(s));
                 }
             }
             RadioCmd::PauseWatch(secs) => self.watcher.pause(now, secs),
@@ -82,7 +93,14 @@ impl Radio {
                 let o = if self.chans.is_on(i) {
                     self.chans.skip_once(i, &mut self.scans[i], now)
                 } else {
-                    let r = Range { skipped: if self.preset_slot as usize == i { &self.preset_skips[..self.preset_n as usize] } else { &[] }, ..self.ranges[i] };
+                    let r = Range {
+                        skipped: if self.preset_slot as usize == i {
+                            &self.preset_skips[..self.preset_n as usize]
+                        } else {
+                            &[]
+                        },
+                        ..self.ranges[i]
+                    };
                     self.scans[i].skip_once(&r, now)
                 };
                 self.scan_out(i, o);
@@ -92,12 +110,21 @@ impl Radio {
                 let o = if self.chans.is_on(i) {
                     self.chans.dir(i, &mut self.scans[i], up, now)
                 } else {
-                    let r = Range { skipped: if self.preset_slot as usize == i { &self.preset_skips[..self.preset_n as usize] } else { &[] }, ..self.ranges[i] };
+                    let r = Range {
+                        skipped: if self.preset_slot as usize == i {
+                            &self.preset_skips[..self.preset_n as usize]
+                        } else {
+                            &[]
+                        },
+                        ..self.ranges[i]
+                    };
                     self.scans[i].dir(up, &r, now)
                 };
                 self.scan_out(i, o);
             }
-            RadioCmd::Monitor { slot, on } => self.monitor = self.monitor & !(1 << slot) | (on as u8) << slot,
+            RadioCmd::Monitor { slot, on } => {
+                self.monitor = self.monitor & !(1 << slot) | (on as u8) << slot
+            }
             RadioCmd::Mute(m) => self.user_mute = m,
             RadioCmd::SlotOff(m) => self.user_off = m,
             RadioCmd::ScanTx(on) => self.scan_tx = on,
@@ -114,11 +141,14 @@ impl Radio {
                     // no packet cut); a chip asleep or keyed has no receive set-up and takes them at its next tune
                     // (a bench override of REG_2B, TERM-42, keeps the register: noted, written at the next tune)
                     #[cfg(feature = "bench")]
-                    let bench_af = self.rxaf.is_some() || self.holds.iter().any(|h| h.0 == bk4829::reg::AF_FILTERS);
+                    let bench_af = self.rxaf.is_some()
+                        || self.holds.iter().any(|h| h.0 == bk4829::reg::AF_FILTERS);
                     #[cfg(not(feature = "bench"))]
                     let bench_af = false;
                     for n in 0..2u8 {
-                        if let (Some(was), Some((s, _))) = (self.rx_set[n as usize], self.tuned[n as usize]) {
+                        if let (Some(was), Some((s, _))) =
+                            (self.rx_set[n as usize], self.tuned[n as usize])
+                        {
                             let voice_off = self.voice_rx_off(s);
                             self.rx_set[n as usize] = Some(if bench_af {
                                 radio_chip::RxSetup { voice_off, ..was }
@@ -167,7 +197,9 @@ impl Radio {
                 self.apply(a).await;
             }
             RadioCmd::LowPower(on) => {
-                let a = self.save.set_cycle(on.then_some(ferrite_core::rxsleep::LOW_POWER), now_ms());
+                let a = self
+                    .save
+                    .set_cycle(on.then_some(ferrite_core::rxsleep::LOW_POWER), now_ms());
                 self.apply(a).await;
             }
             RadioCmd::Activity => {
@@ -178,12 +210,17 @@ impl Radio {
             RadioCmd::Broadcast(BroadcastCmd::Seek { up }) => self.bcast_seek(up).await,
             RadioCmd::Broadcast(b) => {
                 self.seek_cancel(); // a station, AM or off ends a seek
-                // Errors: the UI shows no station. The cable log (TERM-28) says what the SI4732 did.
+                                    // Errors: the UI shows no station. The cable log (TERM-28) says what the SI4732 did.
                 let r = broadcast(&mut self.si, b, self.si_opts).await;
                 // BCR-2, BCR-5: FM's live report (frequency, signal, stereo, RDS) from here on; the tick polls it.
                 self.fm = match (b, &r) {
                     (BroadcastCmd::Off, _) | (BroadcastCmd::Am(_), _) | (_, Err(_)) => None,
-                    (_, Ok(f)) => Some(FmRx { freq: *f, rds: si4732::rds::Rds::init(), poll_at: 0, rds_turn: false }),
+                    (_, Ok(f)) => Some(FmRx {
+                        freq: *f,
+                        rds: si4732::rds::Rds::init(),
+                        poll_at: 0,
+                        rds_turn: false,
+                    }),
                 };
                 // A new station (or none): nothing of the last one's RDS carries over.
                 if matches!(self.live.mode, ModeLive::Fm { .. }) {
@@ -194,7 +231,14 @@ impl Radio {
                     (BroadcastCmd::Fm(f), true) => log(b"si fm ok, 10 khz ", f as u32),
                     (BroadcastCmd::Am(k), true) => log(b"si am ok, khz ", k as u32),
                     (BroadcastCmd::Seek { .. }, true) => {} // its own arm above
-                    (_, false) => log(b"si FAILED, cmd ", match b { BroadcastCmd::Fm(_) => 1, BroadcastCmd::Am(_) => 2, _ => 3 }),
+                    (_, false) => log(
+                        b"si FAILED, cmd ",
+                        match b {
+                            BroadcastCmd::Fm(_) => 1,
+                            BroadcastCmd::Am(_) => 2,
+                            _ => 3,
+                        },
+                    ),
                 }
                 if r.is_ok() && b != BroadcastCmd::Off {
                     if let Ok(q) = self.si.rsq(&mut BusyDelay) {
@@ -214,11 +258,20 @@ impl Radio {
                         log(b"si opts FAILED", 0);
                     }
                     // SSB-18 v2 (local build): HF mode's filter on chip 1's SSB, straight to REG_43.
-                    if self.hf.as_ref().is_some_and(|h| !h.si && hf::is_ssb(h.mode)) && self.tuned[1].is_some_and(|(s, _)| s == HF_SLOT) {
-                        self.chip(1).write(bk4829::reg::RF_FILTER, radio_chip::SSB_FILTERS[o.am_filter as usize % 4]);
+                    if self
+                        .hf
+                        .as_ref()
+                        .is_some_and(|h| !h.si && hf::is_ssb(h.mode))
+                        && self.tuned[1].is_some_and(|(s, _)| s == HF_SLOT)
+                    {
+                        self.chip(1).write(
+                            bk4829::reg::RF_FILTER,
+                            radio_chip::SSB_FILTERS[o.am_filter as usize % 4],
+                        );
                         // SSB-21: and its AGC setting
                         if let Some(was) = self.agc_saved[1] {
-                            self.chip(1).write(radio_chip::REG_AGC, radio_chip::ssb_agc(was, o.am_agc));
+                            self.chip(1)
+                                .write(radio_chip::REG_AGC, radio_chip::ssb_agc(was, o.am_agc));
                         }
                     }
                 }
@@ -251,8 +304,13 @@ impl Radio {
             RadioCmd::Counter(on) => self.counter(on).await,
             RadioCmd::Lease => {} // MODE-3: renewed above (`Lease::note`)
             RadioCmd::Same(on) => self.same_on = on,
-            RadioCmd::Pager(baud) => self.pager.baud = baud, // DEC-23
-            RadioCmd::DtmfRx(on) => self.dtmf_on = on,
+RadioCmd::Pager(baud) => self.pager.baud = baud,
+RadioCmd::DtmfRx(on) => self.dtmf_on = on,
+RadioCmd::ToneId(on) => self.tone_id = on,
+RadioCmd::Sonde(v) => {
+    self.sonde_on = v != 0;
+    self.sonde_variant = v.saturating_sub(1);
+},
             RadioCmd::Beep { hz, ms } => self.beep(hz, ms).await,
             RadioCmd::PermitStep { i, hz, ms } => {
                 if let Some(s) = self.permit.get_mut(i as usize) {
@@ -267,12 +325,20 @@ impl Radio {
             #[cfg(feature = "tx")]
             RadioCmd::ToneBurst { on } => self.keyed_tone(if on { Some(1750) } else { None }, None),
             #[cfg(feature = "tx")]
-            RadioCmd::Dtmf { key, on } => self.keyed_tone(None, if on { tonegen::dtmf_symbol(key) } else { None }),
+            RadioCmd::Dtmf { key, on } => {
+                self.keyed_tone(None, if on { tonegen::dtmf_symbol(key) } else { None })
+            }
             // Without the `tx` build nothing is keyed, so there is nothing to send them on.
             #[cfg(not(feature = "tx"))]
             RadioCmd::ToneBurst { .. } | RadioCmd::Dtmf { .. } => {}
             #[cfg(feature = "tx")]
-            RadioCmd::TxTones { phase, cw, sidetone } => (self.tx.phase, self.tx.cw, self.tx.sidetone) = (phase.min(3), cw.min(2), sidetone),
+            RadioCmd::TxTones {
+                phase,
+                cw,
+                sidetone,
+            } => {
+                (self.tx.phase, self.tx.cw, self.tx.sidetone) = (phase.min(3), cw.min(2), sidetone)
+            }
             #[cfg(feature = "tx")]
             RadioCmd::CwCall { chunk, text } => {
                 let at = (chunk as usize).min(1) * 5;
@@ -280,7 +346,9 @@ impl Radio {
                 self.tx.cw_len = self.tx.cw_call.iter().position(|&c| c == 0).unwrap_or(10) as u8;
             }
             #[cfg(feature = "tx")]
-            RadioCmd::DtmfTiming { ms, delay_10ms } => self.tx.dtmf = (ms.clamp(50, 200), delay_10ms.min(100)),
+            RadioCmd::DtmfTiming { ms, delay_10ms } => {
+                self.tx.dtmf = (ms.clamp(50, 200), delay_10ms.min(100))
+            }
             #[cfg(feature = "tx")]
             RadioCmd::DtmfSeq { chunk, keys } => {
                 let at = (chunk as usize).min(3) * 5;
@@ -322,11 +390,26 @@ impl Radio {
             #[cfg(not(feature = "tx"))]
             RadioCmd::Crossband(c) => {
                 let stopped = ferrite_core::xb::Stop::NoTx as u8;
-                self.live.mode = if c.is_some() { ModeLive::Xb(ferrite_core::msg::XbLive { stopped, ..Default::default() }) } else { ModeLive::Off };
+                self.live.mode = if c.is_some() {
+                    ModeLive::Xb(ferrite_core::msg::XbLive {
+                        stopped,
+                        ..Default::default()
+                    })
+                } else {
+                    ModeLive::Off
+                };
             }
             #[cfg(feature = "tx")]
-            RadioCmd::TxPlan { tx, region, extend, confirmed } => {
-                let r = Region::ALL.get(region as usize).copied().unwrap_or(Region::Other);
+            RadioCmd::TxPlan {
+                tx,
+                region,
+                extend,
+                confirmed,
+            } => {
+                let r = Region::ALL
+                    .get(region as usize)
+                    .copied()
+                    .unwrap_or(Region::Other);
                 self.tx.plan = Some((tx, r, extend, confirmed));
                 self.tx.region = Some((r, extend));
             }
@@ -335,7 +418,10 @@ impl Radio {
             RadioCmd::SatUp(f) => self.sat_up(f).await,
             RadioCmd::SatTone { tone, hd, power } => self.sat_tone(tone, hd, power),
             #[cfg(feature = "tx")]
-            RadioCmd::Transmit { slot: sat::SAT_SLOT, on } if self.sat.is_some() => {
+            RadioCmd::Transmit {
+                slot: sat::SAT_SLOT,
+                on,
+            } if self.sat.is_some() => {
                 if on {
                     self.sat_key().await;
                 } else {
@@ -360,10 +446,15 @@ impl Radio {
                 self.xb_hold(false).await;
             }
             #[cfg(feature = "tx")]
-            RadioCmd::TransmitData { slot, power, on } => self.transmit(slot, on, Some(power)).await,
+            RadioCmd::TransmitData { slot, power, on } => {
+                self.transmit(slot, on, Some(power)).await
+            }
             // Transmit code is out of this build: the UI refuses first (RX-only build).
             #[cfg(not(feature = "tx"))]
-            RadioCmd::Transmit { .. } | RadioCmd::TxCut { .. } | RadioCmd::TransmitData { .. } | RadioCmd::TxPlan { .. } => {}
+            RadioCmd::Transmit { .. }
+            | RadioCmd::TxCut { .. }
+            | RadioCmd::TransmitData { .. }
+            | RadioCmd::TxPlan { .. } => {}
             RadioCmd::Tune(_) => {}
         }
     }

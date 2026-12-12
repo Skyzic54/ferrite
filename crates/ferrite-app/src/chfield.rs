@@ -6,7 +6,9 @@
 //! A change works on a copy and is kept only when the whole channel still passes [`check_edit`] (CHAN-22, CHAN-26,
 //! TX-37); a refusal names its field, so each caller heads it its own way ("Power: ...", `power: ...`).
 
-use crate::chan::{rx_ok, Channel, FLAG_APRS, FLAG_HIDDEN, FLAG_PRIORITY, FLAG_RX_ONLY, FLAG_SKIP, NO_ZONE, ZoneId};
+use crate::chan::{
+    rx_ok, Channel, ZoneId, FLAG_APRS, FLAG_HIDDEN, FLAG_PRIORITY, FLAG_RX_ONLY, FLAG_SKIP, NO_ZONE,
+};
 use crate::slot::{band_near, band_step, Item, STEPS};
 use ferrite_core::freq::{mhz, Freq10};
 use ferrite_core::txplan::Region;
@@ -135,7 +137,10 @@ pub fn check_edit(c: &Channel) -> Result<(), Refusal> {
             return Err(Refusal::Relay);
         }
         // both sides, whichever way reverse has them
-        if ![g.rx_of(c.rx), g.tx_of(c.rx)].iter().all(|f| (crate::screens::hf::CHIP1_FROM..crate::chan::HF_TOP).contains(f)) {
+        if ![g.rx_of(c.rx), g.tx_of(c.rx)]
+            .iter()
+            .all(|f| (crate::screens::hf::CHIP1_FROM..crate::chan::HF_TOP).contains(f))
+        {
             return Err(Refusal::HfTxRange);
         }
         return Ok(());
@@ -170,10 +175,20 @@ pub fn check(c: &Channel) -> Result<(), Refusal> {
 /// channel below 64 MHz, the others 64-1300 MHz stepping over 630-756 MHz, which no chip receives (CHAN-22).
 fn freq_step(f: Freq10, d: i32, region: Option<Region>) -> Freq10 {
     let step = STEPS[band_step(band_near(f), region) as usize].0 as i32;
-    let (lo, hi) = if f < crate::chan::HF_TOP { (crate::chan::CH_LO, crate::chan::HF_TOP - 1) } else { (mhz(64), mhz(1300)) };
+    let (lo, hi) = if f < crate::chan::HF_TOP {
+        (crate::chan::CH_LO, crate::chan::HF_TOP - 1)
+    } else {
+        (mhz(64), mhz(1300))
+    };
     let n = (f as i32 + d * step).clamp(lo as i32, hi as i32) as Freq10;
     match n {
-        _ if (mhz(630) + 1..mhz(756)).contains(&n) => if d > 0 { mhz(756) } else { mhz(630) },
+        _ if (mhz(630) + 1..mhz(756)).contains(&n) => {
+            if d > 0 {
+                mhz(756)
+            } else {
+                mhz(630)
+            }
+        }
         _ => n,
     }
 }
@@ -183,7 +198,11 @@ fn freq_step(f: Freq10, d: i32, region: Option<Region>) -> Freq10 {
 fn set_item(c: &mut Channel, it: Item, v: i32, region: Option<Region>) {
     if it == Item::Offset && v.rem_euclid(4) == 3 {
         let g = &mut c.cfg;
-        let tx = if g.split { g.offset.max(0) } else { (c.rx as i64 + g.offset as i64).max(0) as i32 };
+        let tx = if g.split {
+            g.offset.max(0)
+        } else {
+            (c.rx as i64 + g.offset as i64).max(0) as i32
+        };
         (g.split, g.offset) = (true, tx);
     } else {
         it.set(&mut c.cfg, v, crate::slot::shift_at(c.rx, region));
@@ -232,11 +251,21 @@ impl ChField {
     ///   home. The zone, name and frequencies have none: unchanged.
     /// - [`Op::Typed`]: the name (printable ASCII, 16 at most; CHAN-31 maps the rest), RX in MHz, or the split's TX in
     ///   MHz (split on).
-    pub fn change(self, c: &mut Channel, home: &mut Option<u16>, op: Op, cx: Ctx<'_>) -> Result<(), Refusal> {
+    pub fn change(
+        self,
+        c: &mut Channel,
+        home: &mut Option<u16>,
+        op: Op,
+        cx: Ctx<'_>,
+    ) -> Result<(), Refusal> {
         let mut n = *c;
         match (self, op) {
             (ChField::Home, Op::Step(_)) => {
-                *home = if *home == Some(c.num) { None } else { Some(c.num) };
+                *home = if *home == Some(c.num) {
+                    None
+                } else {
+                    Some(c.num)
+                };
                 return Ok(());
             }
             (ChField::Home, Op::Reset) => {
@@ -246,7 +275,11 @@ impl ChField {
             (ChField::Zone, Op::Step(d)) => {
                 // CHAN-35: a zone with 256 channels already is stepped over; none (no limit) always takes it
                 let z = cx.zones as i32 + 1;
-                let i = if c.zone == NO_ZONE { z - 1 } else { c.zone as i32 };
+                let i = if c.zone == NO_ZONE {
+                    z - 1
+                } else {
+                    c.zone as i32
+                };
                 for k in 1..=z {
                     let j = (i + d * k).rem_euclid(z);
                     n.zone = if j == z - 1 { NO_ZONE } else { j as ZoneId };
@@ -258,8 +291,13 @@ impl ChField {
             (ChField::Rx, Op::Step(d)) => n.rx = freq_step(c.rx, d, cx.region),
             (ChField::Tx, Op::Step(d)) if c.cfg.split => {
                 // CHAN-22, CHAN-26.4: a split's TX stays on RX's side of 64 MHz
-                let (lo, hi) = if c.is_hf() { (crate::screens::hf::CHIP1_FROM, crate::chan::HF_TOP - 1) } else { (mhz(64), mhz(1000) - 1) };
-                n.cfg.offset = freq_step(c.cfg.offset.max(0) as Freq10, d, cx.region).clamp(lo, hi) as i32
+                let (lo, hi) = if c.is_hf() {
+                    (crate::screens::hf::CHIP1_FROM, crate::chan::HF_TOP - 1)
+                } else {
+                    (mhz(64), mhz(1000) - 1)
+                };
+                n.cfg.offset =
+                    freq_step(c.cfg.offset.max(0) as Freq10, d, cx.region).clamp(lo, hi) as i32
             }
             (ChField::It(Item::Mode), Op::Step(d)) if d.abs() == 1 => {
                 // CHAN-26.2 (ferrite#84): the step goes on past the modes the frequency doesn't have (an 18-64 MHz
@@ -280,17 +318,23 @@ impl ChField {
                 return Err(why.unwrap_or(Refusal::HfMode));
             }
             (ChField::It(it), Op::Step(d)) => set_item(&mut n, it, it.get(&c.cfg).0 + d, cx.region),
-            (ChField::It(Item::Squelch), Op::Reset) => set_item(&mut n, Item::Squelch, 0, cx.region),
+            (ChField::It(Item::Squelch), Op::Reset) => {
+                set_item(&mut n, Item::Squelch, 0, cx.region)
+            }
             (ChField::It(it), Op::Reset) => set_item(&mut n, it, it.default_of(), cx.region),
             (ChField::Flag(bit), Op::Step(_)) => n.flags ^= bit,
             (ChField::Flag(bit), Op::Reset) => n.flags &= !bit,
             (ChField::Scan, Op::Step(d)) => n.set_scan((c.scan() as i32 + d).rem_euclid(3) as u8),
             (ChField::Scan, Op::Reset) => n.set_scan(0),
-            (ChField::Name, Op::Typed(s)) if s.iter().any(|b| !(0x20..0x7F).contains(b)) => return Err(Refusal::NameChars),
+            (ChField::Name, Op::Typed(s)) if s.iter().any(|b| !(0x20..0x7F).contains(b)) => {
+                return Err(Refusal::NameChars)
+            }
             (ChField::Name, Op::Typed(s)) if s.len() > 16 => return Err(Refusal::NameLong),
             (ChField::Name, Op::Typed(s)) => n.set_name(s),
             (ChField::Rx, Op::Typed(s)) => n.rx = parse_mhz(s).ok_or(Refusal::RxRange)?,
-            (ChField::Tx, Op::Typed(s)) => (n.cfg.split, n.cfg.offset) = (true, parse_mhz(s).ok_or(Refusal::TxRange)? as i32),
+            (ChField::Tx, Op::Typed(s)) => {
+                (n.cfg.split, n.cfg.offset) = (true, parse_mhz(s).ok_or(Refusal::TxRange)? as i32)
+            }
             _ => return Ok(()),
         }
         check_change(c, &n)?;

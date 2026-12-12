@@ -14,7 +14,9 @@ impl Radio {
             self.ldo_release(); // PWR-21.6: the supplies kept on for the broadcast go off with it
         }
         let turn = self.bturn.tick(now, slot_heard);
-        let muted = self.bcast_slot.is_some_and(|b| (self.user_mute | self.user_off) & 1 << b != 0); // HOME-15.1: off too
+        let muted = self
+            .bcast_slot
+            .is_some_and(|b| (self.user_mute | self.user_off) & 1 << b != 0); // HOME-15.1: off too
         let si_heard = broadcast && turn && !muted;
         if self.si_heard != si_heard {
             if broadcast {
@@ -23,7 +25,9 @@ impl Radio {
             self.si_heard = si_heard;
             self.live.bcast_heard = si_heard;
         }
-        speaker(ferrite_core::audioout::speaker(slot_heard, si_heard, self.muted));
+        speaker(ferrite_core::audioout::speaker(
+            slot_heard, si_heard, self.muted,
+        ));
     }
 
     /// HF mode's report: frequency, signal and which receiver (ModeLive::Hf).
@@ -35,7 +39,11 @@ impl Radio {
         let now = now_ms() as u32;
         let Some(fm) = self.fm.as_mut() else { return };
         // MODE-5: home's strip sweeping beside the broadcast has the mode report (nothing shows the RDS meanwhile).
-        if self.hf.is_some() || self.scope.is_some() || self.seek.is_some() || now.wrapping_sub(fm.poll_at) > u32::MAX / 2 {
+        if self.hf.is_some()
+            || self.scope.is_some()
+            || self.seek.is_some()
+            || now.wrapping_sub(fm.poll_at) > u32::MAX / 2
+        {
             return;
         }
         fm.poll_at = now.wrapping_add(100);
@@ -44,7 +52,10 @@ impl Radio {
         let q = self.si.rsq(d).ok();
         for _ in 0..if fm.rds_turn { 8 } else { 0 } {
             match self.si.rds_read(d) {
-                Ok(Some(g)) => fm.rds.feed(g.blocks[0], g.blocks[1], g.blocks[2], g.blocks[3], g.errors),
+                Ok(Some(g)) => {
+                    fm.rds
+                        .feed(g.blocks[0], g.blocks[1], g.blocks[2], g.blocks[3], g.errors)
+                }
                 _ => break,
             }
         }
@@ -74,7 +85,9 @@ impl Radio {
         if self.fm.is_none() {
             return 0;
         }
-        let relay = (0..SLOTS).filter(|&i| Sel::rx(self.slots[i].freq).relay()).fold(0u8, |m, i| m | 1 << i);
+        let relay = (0..SLOTS)
+            .filter(|&i| Sel::rx(self.slots[i].freq).relay())
+            .fold(0u8, |m, i| m | 1 << i);
         relay | self.bcast_slot.map_or(0, |s| 1 << s)
     }
 }

@@ -9,7 +9,11 @@ pub struct Decimator<const L: usize> {
 
 impl<const L: usize> Decimator<L> {
     pub const fn new() -> Self {
-        Decimator { ring: [0; L], pos: 0, count: 0 }
+        Decimator {
+            ring: [0; L],
+            pos: 0,
+            count: 0,
+        }
     }
 
     /// Feed one sample; every `decim` samples returns the filtered one.

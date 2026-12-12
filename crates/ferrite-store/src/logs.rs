@@ -24,7 +24,10 @@
 use crate::io::Flash;
 use crate::{crc16, scratch, u16_at, u32_at, Nor, Result, SECTOR};
 use core::cell::Cell;
-use ferrite_app::data::{Contact, Event, Message, MsgState, Pos, Src, Station, Sym, Waypoint, WpSrc, AGO_UNKNOWN, PART_LONG};
+use ferrite_app::data::{
+    Contact, Event, Message, MsgState, Pos, Src, Station, Sym, Waypoint, WpSrc, AGO_UNKNOWN,
+    PART_LONG,
+};
 use ferrite_ui::text::Buf;
 
 pub const REC: u32 = 128;
@@ -78,7 +81,14 @@ pub struct Ring {
 
 impl Ring {
     pub const fn new(start: u32, end: u32, body_end: usize) -> Self {
-        Ring { start, sectors: (end - start) / SECTOR, body_end, newest: Cell::new(None), oldest: Cell::new(0), boot: Cell::new(0) }
+        Ring {
+            start,
+            sectors: (end - start) / SECTOR,
+            body_end,
+            newest: Cell::new(None),
+            oldest: Cell::new(0),
+            boot: Cell::new(0),
+        }
     }
 
     pub fn cap(&self) -> u32 {
@@ -104,7 +114,9 @@ impl Ring {
 
     /// Records stored.
     pub fn len(&self) -> u16 {
-        self.newest.get().map_or(0, |n| (n - self.oldest.get() + 1) as u16)
+        self.newest
+            .get()
+            .map_or(0, |n| (n - self.oldest.get() + 1) as u16)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -241,9 +253,12 @@ impl Ring {
 
     /// Clears bits of one byte outside the CRC (`at` is 10 or past the body) of the record with this seq.
     pub async fn mark<N: Nor>(&self, f: &Flash<N>, seq: u32, at: usize, value: u8) -> Result {
-        let Some(b) = self.by_seq(f, seq) else { return Ok(()) };
+        let Some(b) = self.by_seq(f, seq) else {
+            return Ok(());
+        };
         if b[at] & value != b[at] {
-            f.program(self.addr(seq) + at as u32, &[b[at] & value]).await?;
+            f.program(self.addr(seq) + at as u32, &[b[at] & value])
+                .await?;
         }
         Ok(())
     }
@@ -274,7 +289,11 @@ fn put<const N: usize>(b: &mut [u8], s: &Buf<N>) {
 }
 
 fn text<const N: usize>(b: &[u8]) -> Buf<N> {
-    let n = b.iter().position(|&c| c == 0 || c == 0xFF).unwrap_or(b.len()).min(N);
+    let n = b
+        .iter()
+        .position(|&c| c == 0 || c == 0xFF)
+        .unwrap_or(b.len())
+        .min(N);
     Buf::from(&b[..n])
 }
 
@@ -335,7 +354,10 @@ pub fn event_rec(j: &[u8; EVENT_JOB], t: u32, utc: bool) -> [u8; REC as usize] {
 
 /// Event record `b`, `ago_s` its age ([`Ring::ago`]).
 pub fn event_decode(b: &[u8; REC as usize], ago_s: u32) -> Event {
-    let pos = (b[13] & 1 != 0).then(|| Pos { lat: u32_at(b, 26) as i32, lon: u32_at(b, 30) as i32 });
+    let pos = (b[13] & 1 != 0).then(|| Pos {
+        lat: u32_at(b, 26) as i32,
+        lon: u32_at(b, 30) as i32,
+    });
     Event {
         src: Src::ALL[(b[11] as usize).min(Src::ALL.len() - 1)],
         ago_s,
@@ -365,7 +387,15 @@ const TRIES: usize = 96;
 const FINAL: usize = 97;
 const NUMBER: core::ops::Range<usize> = 89..94;
 
-pub fn msg_rec(inbound: bool, peer: &Buf<10>, txt: &Buf<67>, id: &Buf<5>, to: &Buf<10>, t: u32, utc: bool) -> [u8; REC as usize] {
+pub fn msg_rec(
+    inbound: bool,
+    peer: &Buf<10>,
+    txt: &Buf<67>,
+    id: &Buf<5>,
+    to: &Buf<10>,
+    t: u32,
+    utc: bool,
+) -> [u8; REC as usize] {
     let mut r = [0xFFu8; REC as usize];
     r[4..8].copy_from_slice(&t.to_le_bytes());
     r[CLOCK] = if utc { 0 } else { 0xFF };
@@ -384,7 +414,11 @@ pub fn msg_rec(inbound: bool, peer: &Buf<10>, txt: &Buf<67>, id: &Buf<5>, to: &B
 /// APRS-32: whether record `b` is the message to us from `peer` with number `id` and text `txt` (a retry heard
 /// again after a power cycle).
 pub fn msg_same(b: &[u8; REC as usize], peer: &Buf<10>, id: &Buf<5>, txt: &Buf<67>) -> bool {
-    b[11] != 0 && !id.is_empty() && text::<5>(&b[NUMBER]) == *id && text::<10>(&b[12..22]) == *peer && text::<67>(&b[22..89]) == *txt
+    b[11] != 0
+        && !id.is_empty()
+        && text::<5>(&b[NUMBER]) == *id
+        && text::<10>(&b[12..22]) == *peer
+        && text::<67>(&b[22..89]) == *txt
 }
 
 /// APRS-13.8: the number kept with our message `b` (1 to 99); None for a message to us, or one stored without
@@ -392,7 +426,8 @@ pub fn msg_same(b: &[u8; REC as usize], peer: &Buf<10>, id: &Buf<5>, txt: &Buf<6
 pub fn msg_out_id(b: &[u8; REC as usize]) -> Option<u8> {
     let n = text::<5>(&b[NUMBER]);
     let d = n.as_bytes();
-    (b[11] == 0 && !d.is_empty() && d.len() <= 2 && d.iter().all(u8::is_ascii_digit)).then(|| d.iter().fold(0u8, |a, &c| a * 10 + (c - b'0')))
+    (b[11] == 0 && !d.is_empty() && d.len() <= 2 && d.iter().all(u8::is_ascii_digit))
+        .then(|| d.iter().fold(0u8, |a, &c| a * 10 + (c - b'0')))
 }
 
 /// Message record `b`, `ago_s` its age ([`Ring::ago`]).
@@ -400,7 +435,11 @@ pub fn msg_decode(b: &[u8; REC as usize], ago_s: u32) -> Message {
     let inbound = b[11] != 0;
     let tries = (!b[TRIES]).count_ones() as u8;
     let state = if inbound {
-        if b[READ] == 0xFF { MsgState::Unread } else { MsgState::Read }
+        if b[READ] == 0xFF {
+            MsgState::Unread
+        } else {
+            MsgState::Read
+        }
     } else if b[FINAL] & 1 == 0 {
         MsgState::Acked
     } else if b[FINAL] & 4 == 0 {
@@ -414,7 +453,14 @@ pub fn msg_decode(b: &[u8; REC as usize], ago_s: u32) -> Message {
     } else {
         MsgState::Pending
     };
-    Message { inbound, peer: text(&b[12..22]), text: text(&b[22..89]), ago_s, state, to: if inbound { text(&b[TO]) } else { Buf::new() } }
+    Message {
+        inbound,
+        peer: text(&b[12..22]),
+        text: text(&b[22..89]),
+        ago_s,
+        state,
+        to: if inbound { text(&b[TO]) } else { Buf::new() },
+    }
 }
 
 /// The byte and value that move an outgoing message to `state` (bits only cleared).
@@ -471,7 +517,11 @@ pub const HEARD_JOB: usize = HEARD_END - BODY;
 /// A station as the Storage task queues it ([`crate::store::Job::Heard`]): no seq or time yet.
 pub fn heard_job(s: &Station) -> [u8; HEARD_JOB] {
     let mut r = [0u8; REC as usize];
-    r[11] = s.pos.is_some() as u8 | (s.course.is_some() as u8) << 1 | (s.alt_m.is_some() as u8) << 2 | (s.fx25.is_some() as u8) << 3 | (s.mic_e & 15) << 4;
+    r[11] = s.pos.is_some() as u8
+        | (s.course.is_some() as u8) << 1
+        | (s.alt_m.is_some() as u8) << 2
+        | (s.fx25.is_some() as u8) << 3
+        | (s.mic_e & 15) << 4;
     put(&mut r[12..22], &s.call);
     r[22] = s.sym as u8;
     let p = s.pos.unwrap_or_default();
@@ -483,7 +533,10 @@ pub fn heard_job(s: &Station) -> [u8; HEARD_JOB] {
     r[35..39].copy_from_slice(&s.alt_m.unwrap_or(0).to_le_bytes());
     // The station's via is the digipeater with a `*` (APRS-3): the call alone is kept.
     let via = s.via.as_bytes();
-    put::<10>(&mut r[39..49], &Buf::from(via.strip_suffix(b"*").unwrap_or(via)));
+    put::<10>(
+        &mut r[39..49],
+        &Buf::from(via.strip_suffix(b"*").unwrap_or(via)),
+    );
     put(&mut r[49..89], &s.comment);
     r[89..91].copy_from_slice(&s.times.to_le_bytes());
     r[91] = s.fx25.unwrap_or(0);
@@ -519,7 +572,10 @@ pub fn heard_decode(b: &[u8; REC as usize], ago_s: u32) -> Station {
     Station {
         call: text(&b[12..22]),
         sym: Sym::ALL[(b[22] as usize).min(Sym::ALL.len() - 1)],
-        pos: (f & 1 != 0).then(|| Pos { lat: u32_at(b, 23) as i32, lon: u32_at(b, 27) as i32 }),
+        pos: (f & 1 != 0).then(|| Pos {
+            lat: u32_at(b, 23) as i32,
+            lon: u32_at(b, 27) as i32,
+        }),
         ago_s,
         via,
         course: (f & 2 != 0).then(|| (u16_at(b, 31), u16_at(b, 33))),
@@ -561,7 +617,14 @@ pub fn wp_decode(b: &[u8; WP_LEN as usize]) -> Option<Waypoint> {
         return None;
     }
     let src = [WpSrc::Marked, WpSrc::Aprs, WpSrc::Link, WpSrc::Grid][(b[24] as usize).min(3)];
-    Some(Waypoint { name: text(&b[..16]), pos: Pos { lat: u32_at(b, 16) as i32, lon: u32_at(b, 20) as i32 }, src })
+    Some(Waypoint {
+        name: text(&b[..16]),
+        pos: Pos {
+            lat: u32_at(b, 16) as i32,
+            lon: u32_at(b, 20) as i32,
+        },
+        src,
+    })
 }
 
 /// 32-byte records packed from slot 0 over whole sectors, 127 to a sector (the last 32 bytes stay free for the
@@ -575,7 +638,11 @@ pub struct Packed {
 
 impl Packed {
     pub const fn new(start: u32, max: u16) -> Self {
-        Packed { start, max, count: Cell::new(0) }
+        Packed {
+            start,
+            max,
+            count: Cell::new(0),
+        }
     }
 
     fn addr(&self, slot: u16) -> u32 {
@@ -651,7 +718,12 @@ impl Packed {
 
     /// Puts `rec` in `slot` (0..=len): the later ones move up a slot, last sector first, so a cut can leave one
     /// twice, never lose one.
-    pub async fn insert<N: Nor>(&self, f: &Flash<N>, slot: u16, rec: &[u8; WP_LEN as usize]) -> Result<bool> {
+    pub async fn insert<N: Nor>(
+        &self,
+        f: &Flash<N>,
+        slot: u16,
+        rec: &[u8; WP_LEN as usize],
+    ) -> Result<bool> {
         let n = self.count.get();
         if n >= self.max || slot > n {
             return Ok(false);
@@ -668,18 +740,27 @@ impl Packed {
     }
 
     /// Replaces the record in `slot` (one sector rewritten: before or after, whatever a cut).
-    pub async fn set<N: Nor>(&self, f: &Flash<N>, slot: u16, rec: &[u8; WP_LEN as usize]) -> Result<bool> {
+    pub async fn set<N: Nor>(
+        &self,
+        f: &Flash<N>,
+        slot: u16,
+        rec: &[u8; WP_LEN as usize],
+    ) -> Result<bool> {
         if slot >= self.count.get() {
             return Ok(false);
         }
         let at = (slot as u32 % WP_PER * WP_LEN) as usize;
-        scratch::rewrite(f, self.start + slot as u32 / WP_PER * SECTOR, &|o, piece| {
-            for (i, x) in piece.iter_mut().enumerate() {
-                if let Some(&b) = (o as usize + i).checked_sub(at).and_then(|k| rec.get(k)) {
-                    *x = b;
+        scratch::rewrite(
+            f,
+            self.start + slot as u32 / WP_PER * SECTOR,
+            &|o, piece| {
+                for (i, x) in piece.iter_mut().enumerate() {
+                    if let Some(&b) = (o as usize + i).checked_sub(at).and_then(|k| rec.get(k)) {
+                        *x = b;
+                    }
                 }
-            }
-        })
+            },
+        )
         .await?;
         Ok(true)
     }
@@ -699,7 +780,14 @@ impl Packed {
 
     /// Rewrites sector `sec` for a list of `len` records after an insert at `at` (`rec` Some: slot `at` gets it,
     /// later slots the one below) or a removal at `at` (None: later slots take the one above).
-    async fn shift<N: Nor>(&self, f: &Flash<N>, sec: u32, at: u16, len: u16, rec: Option<&[u8; WP_LEN as usize]>) -> Result {
+    async fn shift<N: Nor>(
+        &self,
+        f: &Flash<N>,
+        sec: u32,
+        at: u16,
+        len: u16,
+        rec: Option<&[u8; WP_LEN as usize]>,
+    ) -> Result {
         scratch::rewrite(f, self.start + sec * SECTOR, &|o, piece| {
             for (r, chunk) in piece.chunks_mut(WP_LEN as usize).enumerate() {
                 let k = o / WP_LEN + r as u32;
@@ -750,7 +838,11 @@ impl Waypoints {
 
     /// Waypoint `i`, newest first.
     pub fn get<N: Nor>(&self, f: &Flash<N>, i: u16) -> Option<Waypoint> {
-        wp_decode(&self.0.get(f, self.0.len().checked_sub(i)?.checked_sub(1)?)?)
+        wp_decode(
+            &self
+                .0
+                .get(f, self.0.len().checked_sub(i)?.checked_sub(1)?)?,
+        )
     }
 
     pub async fn add<N: Nor>(&self, f: &Flash<N>, w: &Waypoint) -> Result<bool> {
@@ -758,8 +850,16 @@ impl Waypoints {
     }
 
     /// Replaces the newest waypoint equal to `old` with `new` in its slot (LINK-55): its sector rewritten once.
-    pub async fn replace<N: Nor>(&self, f: &Flash<N>, old: &Waypoint, new: &Waypoint) -> Result<bool> {
-        match (0..self.0.len()).rev().find(|&s| self.0.get(f, s).and_then(|b| wp_decode(&b)).as_ref() == Some(old)) {
+    pub async fn replace<N: Nor>(
+        &self,
+        f: &Flash<N>,
+        old: &Waypoint,
+        new: &Waypoint,
+    ) -> Result<bool> {
+        match (0..self.0.len())
+            .rev()
+            .find(|&s| self.0.get(f, s).and_then(|b| wp_decode(&b)).as_ref() == Some(old))
+        {
             Some(k) => self.0.set(f, k, &wp_encode(new)).await,
             None => Ok(false),
         }
@@ -768,7 +868,10 @@ impl Waypoints {
     /// Deletes the newest waypoint equal to `w`: the later ones move down a slot.
     pub async fn delete<N: Nor>(&self, f: &Flash<N>, w: &Waypoint) -> Result<bool> {
         let n = self.0.len();
-        match (0..n).rev().find(|&s| self.0.get(f, s).and_then(|b| wp_decode(&b)).as_ref() == Some(w)) {
+        match (0..n)
+            .rev()
+            .find(|&s| self.0.get(f, s).and_then(|b| wp_decode(&b)).as_ref() == Some(w))
+        {
             Some(k) => self.0.remove(f, k).await,
             None => Ok(false),
         }
@@ -783,7 +886,10 @@ impl Waypoints {
 
 /// APRS-37: 8 sectors of 127 (decision 333).
 pub const CONTACT_MAX: u16 = 1016;
-const _: () = assert!(CONTACT_MAX == ferrite_app::screens::contacts::CONTACT_MAX && WP_MAX == ferrite_app::link::lists::WAYPOINTS_MAX);
+const _: () = assert!(
+    CONTACT_MAX == ferrite_app::screens::contacts::CONTACT_MAX
+        && WP_MAX == ferrite_app::link::lists::WAYPOINTS_MAX
+);
 
 /// Callsign (10) · name (12) · 0xFF (8) · CRC-16 of the 30 bytes before (2).
 pub fn contact_encode(c: &Contact) -> [u8; WP_LEN as usize] {
@@ -797,7 +903,10 @@ pub fn contact_encode(c: &Contact) -> [u8; WP_LEN as usize] {
 }
 
 pub fn contact_decode(b: &[u8; WP_LEN as usize]) -> Contact {
-    Contact { call: text(&b[..10]), name: text(&b[10..22]) }
+    Contact {
+        call: text(&b[..10]),
+        name: text(&b[10..22]),
+    }
 }
 
 /// The contacts, packed in callsign order (APRS-37).
@@ -817,7 +926,9 @@ impl Contacts {
         let (mut lo, mut hi) = (0u16, self.0.len());
         while lo < hi {
             let mid = (lo + hi) / 2;
-            let Some(c) = self.get(f, mid) else { return Err(lo) };
+            let Some(c) = self.get(f, mid) else {
+                return Err(lo);
+            };
             match c.call.as_bytes().cmp(call) {
                 core::cmp::Ordering::Less => lo = mid + 1,
                 core::cmp::Ordering::Greater => hi = mid,
@@ -872,13 +983,31 @@ mod tests {
         assert!(block(r.append(&f, &mut rec(2))).is_err());
         f.nor().power_on();
         assert!(!f.blank(r.addr(1), REC).unwrap(), "the slot is torn");
-        assert_eq!(block(r.append(&f, &mut rec(3))), Ok(1), "the same slot, the next seq");
+        assert_eq!(
+            block(r.append(&f, &mut rec(3))),
+            Ok(1),
+            "the same slot, the next seq"
+        );
         assert!(!r.is_empty());
-        assert_eq!((r.len(), r.read(&f, 0).unwrap()[BODY], r.by_seq(&f, 0).unwrap()[BODY]), (2, 3, 1));
+        assert_eq!(
+            (
+                r.len(),
+                r.read(&f, 0).unwrap()[BODY],
+                r.by_seq(&f, 0).unwrap()[BODY]
+            ),
+            (2, 3, 1)
+        );
         assert!(r.by_seq(&f, 2).is_none(), "not stored yet");
         let again = Ring::new(EVENT_LOG.start, EVENT_LOG.end, EVENT_END);
         block(again.mount(&f)).unwrap();
-        assert_eq!((again.len(), again.read(&f, 0).unwrap()[BODY], again.newest_time(&f)), (2, 3, Some(1_800_000_000)));
+        assert_eq!(
+            (
+                again.len(),
+                again.read(&f, 0).unwrap()[BODY],
+                again.newest_time(&f)
+            ),
+            (2, 3, Some(1_800_000_000))
+        );
     }
 
     /// APRS-37, GPS-10: saving a contact exactly as stored writes nothing; deleting one not saved, or a waypoint not
@@ -886,20 +1015,34 @@ mod tests {
     #[test]
     fn unchanged_or_missing_records_write_nothing() {
         let f = Flash::new(SimFlash::new());
-        let (c, w) = (Contacts::new(CONTACTS.start), Waypoints::new(WAYPOINTS.start));
+        let (c, w) = (
+            Contacts::new(CONTACTS.start),
+            Waypoints::new(WAYPOINTS.start),
+        );
         block(c.0.mount(&f)).unwrap();
         block(w.mount(&f)).unwrap();
         assert!(c.0.is_empty() && w.is_empty());
-        let k = Contact { call: Buf::from(b"VE3KPW-9"), name: Buf::from(b"Pat") };
+        let k = Contact {
+            call: Buf::from(b"VE3KPW-9"),
+            name: Buf::from(b"Pat"),
+        };
         assert_eq!(block(c.put(&f, &k)), Ok(true));
         let ops = f.nor().ops;
         assert_eq!(block(c.put(&f, &k)), Ok(true));
         assert_eq!(f.nor().ops, ops, "the same contact again: nothing written");
         assert_eq!(block(c.delete(&f, b"VA3RTX")), Ok(false));
-        let wp = Waypoint { name: Buf::from(b"Camp"), pos: Pos { lat: 1, lon: 2 }, src: WpSrc::Link };
+        let wp = Waypoint {
+            name: Buf::from(b"Camp"),
+            pos: Pos { lat: 1, lon: 2 },
+            src: WpSrc::Link,
+        };
         assert_eq!(block(w.delete(&f, &wp)), Ok(false));
         assert_eq!(block(w.add(&f, &wp)), Ok(true));
         assert!(!w.is_empty() && !c.0.is_empty());
-        assert_eq!(f.nor().ops - ops, 32, "only the waypoint's own record programmed");
+        assert_eq!(
+            f.nor().ops - ops,
+            32,
+            "only the waypoint's own record programmed"
+        );
     }
 }

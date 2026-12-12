@@ -124,7 +124,7 @@ pub fn cfft_packed(z: &mut [i16], m: usize) -> u32 {
             let mut a = 2 * k;
             while a < 2 * m {
                 let b = a + len; // 2 (start + k + half)
-                // SAFETY: a < b + 1 < 2m <= z.len(): start + k + half < m for every group.
+                                 // SAFETY: a < b + 1 < 2m <= z.len(): start + k + half < m for every group.
                 let (za, zb) = unsafe { (load2(z, a), load2(z, b)) };
                 let br = (smusd(zb, w) + (1 << 14)) >> 15;
                 let bi = (smuadx(zb, w) + (1 << 14)) >> 15;
@@ -143,7 +143,14 @@ pub fn cfft_packed(z: &mut [i16], m: usize) -> u32 {
 
 /// After [`cfft`] of a real frame packed as `z[k] = x[2k] + i x[2k+1]` (m = N/2 points), the power `|X[k]|^2` of real
 /// bins k = first, first + stride, ... (`count` of them, each < N/2), passed to `out` in order, in the FFT's units.
-pub fn real_power(z: &[i16], m: usize, first: usize, stride: usize, count: usize, mut out: impl FnMut(usize, u64)) {
+pub fn real_power(
+    z: &[i16],
+    m: usize,
+    first: usize,
+    stride: usize,
+    count: usize,
+    mut out: impl FnMut(usize, u64),
+) {
     let n = 2 * m;
     let per = 4096 / n; // table steps per bin
     for i in 0..count {
@@ -161,4 +168,3 @@ pub fn real_power(z: &[i16], m: usize, first: usize, stride: usize, count: usize
         out(k, ((xr * xr + xi * xi) >> 2) as u64);
     }
 }
-

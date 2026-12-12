@@ -57,11 +57,19 @@ pub fn check(read: Read) -> Option<u16> {
         return None;
     }
     let count = u16::from_le_bytes([h[6], h[7]]);
-    if h[..4] != MAGIC || u16::from_le_bytes([h[4], h[5]]) != VERSION || count == 0 || count > MAX_ROWS {
+    if h[..4] != MAGIC
+        || u16::from_le_bytes([h[4], h[5]]) != VERSION
+        || count == 0
+        || count > MAX_ROWS
+    {
         return None;
     }
     let want = u32::from_le_bytes([h[8], h[9], h[10], h[11]]);
-    let (mut crc, mut at, end) = (0, AIRLINES.start + HEADER as u32, AIRLINES.start + HEADER as u32 + count as u32 * ROW as u32);
+    let (mut crc, mut at, end) = (
+        0,
+        AIRLINES.start + HEADER as u32,
+        AIRLINES.start + HEADER as u32 + count as u32 * ROW as u32,
+    );
     let mut b = [0u8; 512];
     while at < end {
         let n = ((end - at) as usize).min(b.len());
@@ -93,7 +101,11 @@ pub fn lookup(read: Read, count: u16, iata: [u8; 2]) -> Option<Airline> {
                 if !read(row(mid), &mut r) {
                     return None;
                 }
-                let mut a = Airline { iata, icao: [0; 3], name: [0; NAME] };
+                let mut a = Airline {
+                    iata,
+                    icao: [0; 3],
+                    name: [0; NAME],
+                };
                 a.icao.copy_from_slice(&r[2..5]);
                 a.name.copy_from_slice(&r[5..]);
                 return Some(a);
@@ -130,7 +142,9 @@ pub fn row(iata: &[u8; 2], icao: &[u8], name: &[u8]) -> [u8; ROW] {
 pub fn check_table(b: &[u8]) -> Option<u16> {
     let mut r = |a: u32, buf: &mut [u8]| {
         let o = (a - AIRLINES.start) as usize;
-        b.get(o..o + buf.len()).map(|s| buf.copy_from_slice(s)).is_some()
+        b.get(o..o + buf.len())
+            .map(|s| buf.copy_from_slice(s))
+            .is_some()
     };
     let n = check(&mut r)?;
     (b.len() == HEADER + n as usize * ROW).then_some(n)
@@ -198,7 +212,11 @@ pub fn pack_csv(csv: &str, out: &mut [u8]) -> Option<Packed> {
             return None;
         }
         icao.0[..icao.1].make_ascii_uppercase();
-        out[at(rows)..at(rows + 1)].copy_from_slice(&row(&code, &icao.0[..icao.1], &name.0[..name.1]));
+        out[at(rows)..at(rows + 1)].copy_from_slice(&row(
+            &code,
+            &icao.0[..icao.1],
+            &name.0[..name.1],
+        ));
         rows += 1;
     }
     // Insertion sort by code, in place (a few hundred rows, once per pack): the rows' order stays stable.
@@ -216,7 +234,11 @@ pub fn pack_csv(csv: &str, out: &mut [u8]) -> Option<Packed> {
     }
     let h = header(&out[HEADER..len]);
     out[..HEADER].copy_from_slice(&h);
-    Some(Packed { len, rows: rows as u16, skipped })
+    Some(Packed {
+        len,
+        rows: rows as u16,
+        skipped,
+    })
 }
 
 /// A CSV line's fields, each trimmed and as ASCII (another character: `?`), at most 64 bytes kept.
@@ -227,7 +249,10 @@ struct Fields<'a> {
 
 impl<'a> Fields<'a> {
     fn new(line: &'a str) -> Self {
-        Fields { s: line.chars().peekable(), done: false }
+        Fields {
+            s: line.chars().peekable(),
+            done: false,
+        }
     }
 
     fn next_field(&mut self) -> Option<([u8; 64], usize)> {
@@ -284,7 +309,11 @@ pub const FIXTURE: [(&[u8; 2], &str, &str); 10] = [
 #[cfg(not(target_os = "none"))]
 pub fn fixture(out: &mut [u8; HEADER + FIXTURE.len() * ROW]) {
     for (k, (iata, icao, name)) in FIXTURE.iter().enumerate() {
-        out[HEADER + k * ROW..HEADER + (k + 1) * ROW].copy_from_slice(&row(iata, icao.as_bytes(), name.as_bytes()));
+        out[HEADER + k * ROW..HEADER + (k + 1) * ROW].copy_from_slice(&row(
+            iata,
+            icao.as_bytes(),
+            name.as_bytes(),
+        ));
     }
     let h = header(&out[HEADER..]);
     out[..HEADER].copy_from_slice(&h);
@@ -360,7 +389,12 @@ mod tests {
         let csv = include_str!("../../../tools/mkairlines-fixture.csv");
         let bin = include_bytes!("../../../tools/mkairlines-fixture.bin");
         let mut rows = Vec::new();
-        let mut lines: Vec<Vec<&str>> = csv.lines().skip(1).filter(|l| !l.trim().is_empty()).map(|l| l.split(',').collect()).collect();
+        let mut lines: Vec<Vec<&str>> = csv
+            .lines()
+            .skip(1)
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| l.split(',').collect())
+            .collect();
         lines.sort_by(|a, b| a[0].cmp(b[0]));
         for f in &lines {
             let iata: [u8; 2] = f[0].as_bytes().try_into().unwrap();
@@ -372,7 +406,11 @@ mod tests {
         assert_eq!(&bin[..], &table()[..], "and FIXTURE is the CSV");
         let mut out = [0u8; 1024];
         let p = pack_csv(csv, &mut out).unwrap();
-        assert_eq!(&out[..p.len], &bin[..], "pack_csv makes mkairlines.py's bytes");
+        assert_eq!(
+            &out[..p.len],
+            &bin[..],
+            "pack_csv makes mkairlines.py's bytes"
+        );
         assert_eq!((p.rows, p.skipped), (10, 0));
     }
 
@@ -392,11 +430,19 @@ mod tests {
         assert_eq!(check_table(&longer), None);
         let mut r = reader(t);
         let n = check(&mut r).unwrap();
-        assert_eq!(n as usize, csv.lines().skip(1).filter(|l| !l.trim().is_empty()).count());
+        assert_eq!(
+            n as usize,
+            csv.lines().skip(1).filter(|l| !l.trim().is_empty()).count()
+        );
         for l in csv.lines().skip(1).filter(|l| !l.trim().is_empty()) {
             let f: Vec<&str> = l.split(',').collect();
-            let a = lookup(&mut r, n, f[0].as_bytes().try_into().unwrap()).unwrap_or_else(|| panic!("{} not found", f[0]));
-            assert_eq!((a.icao(), a.name()), (f[1].as_bytes(), &f[2].as_bytes()[..f[2].len().min(NAME)]), "{l}");
+            let a = lookup(&mut r, n, f[0].as_bytes().try_into().unwrap())
+                .unwrap_or_else(|| panic!("{} not found", f[0]));
+            assert_eq!(
+                (a.icao(), a.name()),
+                (f[1].as_bytes(), &f[2].as_bytes()[..f[2].len().min(NAME)]),
+                "{l}"
+            );
         }
     }
 
@@ -413,7 +459,11 @@ mod tests {
             assert_eq!((a.icao(), a.name()), (&b"ABC"[..], &b"Air, \"Quoted\""[..]));
             assert_eq!(lookup(&mut r, 2, *b"AA").unwrap().name(), b"First");
         }
-        assert_eq!(pack_csv("iata,name\nAA,x\n", &mut out), None, "no icao column");
+        assert_eq!(
+            pack_csv("iata,name\nAA,x\n", &mut out),
+            None,
+            "no icao column"
+        );
         assert_eq!(pack_csv(csv, &mut out[..HEADER + ROW]), None, "too small");
     }
 
@@ -422,9 +472,15 @@ mod tests {
     #[test]
     fn the_shipped_list_is_the_data_repos() {
         let ours = include_str!("../../../tools/airlines.csv");
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../data/airlines/airlines.csv");
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../data/airlines/airlines.csv"
+        );
         match std::fs::read_to_string(path) {
-            Ok(theirs) => assert!(theirs == ours, "tools/airlines.csv differs from {path}: copy it over"),
+            Ok(theirs) => assert!(
+                theirs == ours,
+                "tools/airlines.csv differs from {path}: copy it over"
+            ),
             Err(_) => std::eprintln!("skipped: {path} not found"),
         }
     }

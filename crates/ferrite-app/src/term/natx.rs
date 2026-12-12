@@ -35,13 +35,22 @@ impl Term {
     }
 
     #[inline(never)]
-    pub(super) fn more<S: ChannelStore>(&mut self, id: u8, x: [i32; 4], cx: &mut Cx<S>, w: &mut W) -> i32 {
+    pub(super) fn more<S: ChannelStore>(
+        &mut self,
+        id: u8,
+        x: [i32; 4],
+        cx: &mut Cx<S>,
+        w: &mut W,
+    ) -> i32 {
         let (app, st, dev) = (&mut *cx.app, cx.store, cx.dev);
         let d = st.data();
         let a = x[0];
         match id {
             // the typed line as MHz (-1: not a frequency)
-            N_LMHZ => return ferrite_core::freq::parse(cmd_trim(self.pg.line.as_bytes())).map_or(-1, |f| f as i32),
+            N_LMHZ => {
+                return ferrite_core::freq::parse(cmd_trim(self.pg.line.as_bytes()))
+                    .map_or(-1, |f| f as i32)
+            }
             // SIDE2 on home (SCAN-1): a scan on the active slot starts, or the one running stops
             N_SCAN => crate::screens::scan::side2(app, st),
             // slot a: 0 its VFO tuned to x[2], 1 V/M, 2 the active slot, 3 on channel x[2] (0-based). 0 done; 1
@@ -60,8 +69,14 @@ impl Term {
                         if held != 0 {
                             return held;
                         }
-                        let to = if k == 1 { sl.ch.map(|c| c.num) } else { Some(x[2] as u16) };
-                        let Some((ch, pos)) = to.and_then(|n| st.by_num(n)) else { return if k == 1 { 5 } else { 6 } };
+                        let to = if k == 1 {
+                            sl.ch.map(|c| c.num)
+                        } else {
+                            Some(x[2] as u16)
+                        };
+                        let Some((ch, pos)) = to.and_then(|n| st.by_num(n)) else {
+                            return if k == 1 { 5 } else { 6 };
+                        };
                         app.set_channel(s, ch.zone, pos, st);
                         return 0;
                     }
@@ -83,7 +98,10 @@ impl Term {
                     3 => return why.is_some() as i32,
                     4 => match why {
                         Some(y) => w.s(y.as_bytes()),
-                        None => w.s(crate::text::load(it.help(!app.slot(app.active).on_channel())).as_bytes()),
+                        None => w.s(
+                            crate::text::load(it.help(!app.slot(app.active).on_channel()))
+                                .as_bytes(),
+                        ),
                     },
                     _ if why.is_some() => return self.no(why.unwrap_or_default().as_bytes()),
                     5 => app.reset(it),
@@ -160,9 +178,15 @@ impl Term {
                                 for (t, c) in to.iter_mut().zip(line) {
                                     *t = c.to_ascii_uppercase();
                                 }
-                                Draft { to: Buf::from(&to[..line.len().min(9)]), ..dr }
+                                Draft {
+                                    to: Buf::from(&to[..line.len().min(9)]),
+                                    ..dr
+                                }
                             }
-                            _ => Draft { text: Buf::from(&line[..line.len().min(67)]), ..dr },
+                            _ => Draft {
+                                text: Buf::from(&line[..line.len().min(67)]),
+                                ..dr
+                            },
                         };
                         d.request(Op::Draft(dr));
                         if a == 4 {
@@ -180,19 +204,30 @@ impl Term {
                             return 7;
                         }
                         if !d.request(Op::BeaconNow) {
-                            return if app.set.callsign.as_bytes().is_empty() { 2 } else { 6 };
+                            return if app.set.callsign.as_bytes().is_empty() {
+                                2
+                            } else {
+                                6
+                            };
                         }
                     }
                     6 => {
                         // INBOX-3.1, INBOX-7.1: one message fewer, its log entry read with it
-                        let unread = d.message(x[1] as u16).is_some_and(|m| m.inbound && m.state == MsgState::Unread);
+                        let unread = d
+                            .message(x[1] as u16)
+                            .is_some_and(|m| m.inbound && m.state == MsgState::Unread);
                         if d.request(Op::MessageRead(x[1] as u16)) && unread {
-                            (app.inbox, app.log_unread) = (app.inbox.saturating_sub(1), app.log_unread.saturating_sub(1));
+                            (app.inbox, app.log_unread) = (
+                                app.inbox.saturating_sub(1),
+                                app.log_unread.saturating_sub(1),
+                            );
                         }
                     }
                     7 => {
                         if d.request(Op::MessagesReadAll) {
-                            (app.log_unread, app.inbox, app.pages_unread) = (app.log_unread.saturating_sub(app.badge()), 0, 0); // INBOX-3.2, DEC-22
+                            (app.log_unread, app.inbox, app.pages_unread) =
+                                (app.log_unread.saturating_sub(app.badge()), 0, 0);
+                            // INBOX-3.2, DEC-22
                         }
                     }
                     // what was captured, as the typed line (a reply's callsign, from the list)
@@ -209,7 +244,9 @@ impl Term {
                     (1, ..) => w.s(p.age.as_bytes()),
                     (2, Some(f), _) => w.s(f.0.as_bytes()),
                     (3, Some(f), _) => w.s(f.1.as_bytes()),
-                    (4..=9, Some(_), _) => w.s(crate::screens::gps::tile_names().nth(i - 4).unwrap_or_default()),
+                    (4..=9, Some(_), _) => w.s(crate::screens::gps::tile_names()
+                        .nth(i - 4)
+                        .unwrap_or_default()),
                     (10..=15, Some(f), _) => w.s(f.2[i - 10].as_bytes()),
                     (16, _, Some(n)) => {
                         w.s(n.0.as_bytes());

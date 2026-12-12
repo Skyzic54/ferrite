@@ -38,7 +38,9 @@ const INFO_SLOT: u32 = 32;
 const INFO_SLOTS: u32 = (FOOTER_AT - LOG_AT) / INFO_SLOT;
 const PREF_SLOT: u32 = 16;
 const PREF_SLOTS: u32 = (FOOTER_AT - LOG_AT) / PREF_SLOT;
-const _: () = assert!(SATELLITES.end - SATELLITES.start == 2 * SECTOR && LOG_AT + INFO_SLOTS * INFO_SLOT <= FOOTER_AT);
+const _: () = assert!(
+    SATELLITES.end - SATELLITES.start == 2 * SECTOR && LOG_AT + INFO_SLOTS * INFO_SLOT <= FOOTER_AT
+);
 
 /// Place `k`'s address.
 pub fn rec_addr(k: u8) -> u32 {
@@ -104,7 +106,15 @@ pub(crate) struct SatState {
 
 impl SatState {
     pub const fn new() -> Self {
-        SatState { held: Cell::new(0), ver: Cell::new(0), info: Cell::new(None), stage: RefCell::new([0xFF; REC]), staged: Cell::new(false), prefs: Cell::new(None), pending: Cell::new(None) }
+        SatState {
+            held: Cell::new(0),
+            ver: Cell::new(0),
+            info: Cell::new(None),
+            stage: RefCell::new([0xFF; REC]),
+            staged: Cell::new(false),
+            prefs: Cell::new(None),
+            pending: Cell::new(None),
+        }
     }
 }
 
@@ -222,7 +232,11 @@ impl<N: Nor, D: Data> crate::FlashStore<N, D> {
                 self.sats.held.set(0);
             }
             Op::SatInfo(i) => {
-                let i = i.unwrap_or(Info { decl: None, stamp: 0, written: 0 });
+                let i = i.unwrap_or(Info {
+                    decl: None,
+                    stamp: 0,
+                    written: 0,
+                });
                 if self.info_newest()?.map(|x| x.1) != Some(i) {
                     let slot = info_slot(&i);
                     match self.log_free(INFO_SLOTS, INFO_SLOT, info_addr)? {
@@ -242,7 +256,14 @@ impl<N: Nor, D: Data> crate::FlashStore<N, D> {
                         }
                     }
                 }
-                self.sats.info.set((i != Info { decl: None, stamp: 0, written: 0 }).then_some(i));
+                self.sats.info.set(
+                    (i != Info {
+                        decl: None,
+                        stamp: 0,
+                        written: 0,
+                    })
+                    .then_some(i),
+                );
             }
             Op::SatPrefs(id, p) => {
                 if self.prefs_read(id) != Some(p) {
@@ -251,7 +272,9 @@ impl<N: Nor, D: Data> crate::FlashStore<N, D> {
                         None => self.prefs_compact(id, p).await?,
                     }
                 }
-                if self.sats.prefs.get().is_some_and(|c| c.0 == id) && self.sats.pending.get().is_none_or(|q| q.0 != id) {
+                if self.sats.prefs.get().is_some_and(|c| c.0 == id)
+                    && self.sats.pending.get().is_none_or(|q| q.0 != id)
+                {
                     self.sats.prefs.set(Some((id, Some(p))));
                 }
             }
@@ -304,7 +327,9 @@ impl<N: Nor, D: Data> crate::FlashStore<N, D> {
     /// The choices waiting, written once quiet for the save delay (or `now`: power off).
     pub(crate) fn sat_prefs_due(&self, now: Option<u32>) {
         if let Some((id, p, at)) = self.sats.pending.get() {
-            if now.is_none_or(|t| t.wrapping_sub(at) >= crate::store::SAVE_DELAY_MS) && self.request(Op::SatPrefs(id, p)) {
+            if now.is_none_or(|t| t.wrapping_sub(at) >= crate::store::SAVE_DELAY_MS)
+                && self.request(Op::SatPrefs(id, p))
+            {
                 self.sats.pending.set(None);
             }
         }
@@ -330,7 +355,9 @@ impl<N: Nor, D: Data> crate::FlashStore<N, D> {
     }
 
     pub(crate) fn sat_rec_at(&self, k: u8) -> Option<Sat> {
-        (self.sats.held.get() & 1u32.checked_shl(k as u32).unwrap_or(0) != 0).then(|| self.sat_read(k)).flatten()
+        (self.sats.held.get() & 1u32.checked_shl(k as u32).unwrap_or(0) != 0)
+            .then(|| self.sat_read(k))
+            .flatten()
     }
 
     /// Whether the store takes `op` now (None: not a satellite request).

@@ -24,7 +24,10 @@ impl Radio {
         let sides = [cfg.side1 % SLOTS as u8, cfg.side2 % SLOTS as u8];
         let f = sides.map(|s| self.slots[s as usize].freq);
         if let Err(why) = xb::sides_ok(f, self.path.relay()) {
-            self.live.mode = ModeLive::Xb(ferrite_core::msg::XbLive { stopped: why as u8, ..Default::default() });
+            self.live.mode = ModeLive::Xb(ferrite_core::msg::XbLive {
+                stopped: why as u8,
+                ..Default::default()
+            });
             log(b"xb refused ", why as u32);
             return;
         }
@@ -35,7 +38,12 @@ impl Radio {
         speaker(false);
         let rep = Repeater::new(cfg, now);
         self.live.mode = ModeLive::Xb(rep.live);
-        self.xb = Some(XbRun { rep, sides, hop: 0, hop_t: now });
+        self.xb = Some(XbRun {
+            rep,
+            sides,
+            hop: 0,
+            hop_t: now,
+        });
         log(b"xb on, side 1 khz ", f[0] / 100);
     }
 
@@ -80,7 +88,8 @@ impl Radio {
             let s = x.sides[i];
             let n = Sel::rx(self.slots[s as usize].freq).chip();
             if keyed_chip != Some(n) {
-                self.tune_chip(n, Some((s, self.slots[s as usize].rx_freq()))).await;
+                self.tune_chip(n, Some((s, self.slots[s as usize].rx_freq())))
+                    .await;
             }
         }
         let listen = match x.rep.from() {
@@ -103,7 +112,8 @@ impl Radio {
             let mut bk = self.chip(n);
             let (rssi, st) = (bk.rssi_dbm(), bk.status());
             let sl = self.slots[ls as usize];
-            let gate = x.rep.cfg.flags & ferrite_core::msg::XbCfg::TONE_GATE != 0 && sl.rx_tone != 0;
+            let gate =
+                x.rep.cfg.flags & ferrite_core::msg::XbCfg::TONE_GATE != 0 && sl.rx_tone != 0;
             let open = st.squelch_open && (!gate || radio_chip::tone_heard(sl.rx_tone, &st));
             heard[listen as usize] = Some(open);
             self.live.slots[ls as usize].rssi = rssi;
@@ -140,7 +150,8 @@ impl Radio {
                 heard_slot = Some(s);
             }
             if self.has(n) && keyed_chip != Some(n) {
-                self.chip(n).af_out(if open { AfOut::Normal } else { AfOut::Mute });
+                self.chip(n)
+                    .af_out(if open { AfOut::Normal } else { AfOut::Mute });
             }
             let sl = &mut self.live.slots[s as usize];
             sl.squelch_open = open;
@@ -224,20 +235,27 @@ impl Radio {
         }
         let tone = self.tx.tone[to as usize % 4];
         // TX-43 (TX audit F9): the cable stops before the pass keys; the snapshot after this tick corrects it.
-        crate::chan::RF_STATE.fetch_or(crate::chan::RF_BUSY_KEYED, core::sync::atomic::Ordering::Relaxed);
+        crate::chan::RF_STATE.fetch_or(
+            crate::chan::RF_BUSY_KEYED,
+            core::sync::atomic::Ordering::Relaxed,
+        );
         self.ldo_on(n);
         // Decision 95: the TX side's own bandwidth (stock takes the receiving channel's).
         let narrow = self.slots[to as usize].narrow;
         // the user's mic gain, as stock's repeater; stock's filters, never SND-15's (SND-15.3): it passes on received
         // audio, whose sub-tone the high-pass keeps out
-        let setup = radio_chip::TxSetup { voice_off: 0, ..self.tx_chip_setup(f, narrow, tone, false) };
+        let setup = radio_chip::TxSetup {
+            voice_off: 0,
+            ..self.tx_chip_setup(f, narrow, tone, false)
+        };
         self.tx_take(n); // TX-49, TX-49.2: no decoder's tone under the relayed audio, and each set up again after
         radio_chip::tx_setup(&mut self.chip(n), &setup);
         self.rx_set[n as usize] = None; // SQL-18.10: the next receive tune is the full one
         self.tuned[n as usize] = Some((to, f));
         self.maybe_awake |= 1 << n;
         self.tx.pa = pa;
-        (self.tx.fault, self.tx.data, self.tx.slot, self.tx.dialled) = (false, Some(power), to, false);
+        (self.tx.fault, self.tx.data, self.tx.slot, self.tx.dialled) =
+            (false, Some(power), to, false);
         // Decision 95: stock's TX setup clears PB8 unless the accessory detect (PC15) is low; its PTT state 1
         // sets it again with the repeat audio (`Act::RepeatAudio`).
         pb8(false);
@@ -257,7 +275,17 @@ impl Radio {
             return log(b"xb read-back failed", 0);
         }
         self.tx.chip = Some(n);
-        self.live.tx = TxLive { keyed: true, slot: to, mic: 0, refused: None, refusals: self.live.tx.refusals, dtmf_sent: self.live.tx.dtmf_sent, voice: self.live.tx.voice, ptt_stuck: self.live.tx.ptt_stuck, mic_src: 0 };
+        self.live.tx = TxLive {
+            keyed: true,
+            slot: to,
+            mic: 0,
+            refused: None,
+            refusals: self.live.tx.refusals,
+            dtmf_sent: self.live.tx.dtmf_sent,
+            voice: self.live.tx.voice,
+            ptt_stuck: self.live.tx.ptt_stuck,
+            mic_src: 0,
+        };
         log(b"xb pass to khz ", f / 100);
     }
 

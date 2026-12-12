@@ -6,7 +6,14 @@ use crate::data::Data;
 use crate::screens::aprs::Aprs;
 
 fn station(t: &mut T, i: u16) -> String {
-    t.app.screen = Screen::Aprs(Aprs { cur: crate::screens::lists::Cursor { sel: i, top: i.saturating_sub(3) }, station: true, call: 0 });
+    t.app.screen = Screen::Aprs(Aprs {
+        cur: crate::screens::lists::Cursor {
+            sel: i,
+            top: i.saturating_sub(3),
+        },
+        station: true,
+        call: 0,
+    });
     t.draw();
     t.texts()
 }
@@ -29,14 +36,18 @@ fn every_station_page() {
     }
     assert_eq!(t.screen().mockup(), Some("AprsStation.png"));
     t.reads("title=\"APRS\"");
-    let wx = (0..n).find(|&i| t.s.station(i).unwrap().call.as_bytes() == b"VE3OBW").unwrap();
+    let wx = (0..n)
+        .find(|&i| t.s.station(i).unwrap().call.as_bytes() == b"VE3OBW")
+        .unwrap();
     t.app.set.units = 1;
     let s = station(&mut t, wx);
     assert!(s.contains("mph") && s.contains("\u{b0}F"), "{s}");
     t.app.set.units = 2;
     let s = station(&mut t, wx);
     assert!(s.contains("kn"), "{s}");
-    let multi = (0..n).find(|&i| t.s.station(i).unwrap().call.as_bytes() == b"VA3MAR").unwrap();
+    let multi = (0..n)
+        .find(|&i| t.s.station(i).unwrap().call.as_bytes() == b"VA3MAR")
+        .unwrap();
     assert!(station(&mut t, multi).contains("VE3RSB-1*, WIDE2-1"));
 }
 
@@ -46,7 +57,9 @@ fn every_station_page() {
 fn no_position_and_no_fix() {
     let mut t = T::new();
     t.open(Dest::AprsHeard);
-    let i = (0..t.s.stations()).find(|&i| t.s.station(i).unwrap().pos.is_none()).unwrap();
+    let i = (0..t.s.stations())
+        .find(|&i| t.s.station(i).unwrap().pos.is_none())
+        .unwrap();
     let s = station(&mut t, i);
     assert!(s.contains("No position"), "{s}");
     t.tap(Key::Hash);
@@ -54,7 +67,11 @@ fn no_position_and_no_fix() {
     t.s.fix.set(None);
     let s = station(&mut t, 0);
     assert!(s.contains("No GPS fix here"), "{s}");
-    t.app.screen = Screen::Aprs(Aprs { cur: Default::default(), station: false, call: 0 });
+    t.app.screen = Screen::Aprs(Aprs {
+        cur: Default::default(),
+        station: false,
+        call: 0,
+    });
     t.draw();
     t.shows("VE3KPW-9");
 }
@@ -70,7 +87,9 @@ fn fx25_station() {
             break;
         }
     }
-    let i = (0..t.s.stations()).find(|&i| t.s.station(i).unwrap().fx25.is_some()).expect("an FX.25 station heard");
+    let i = (0..t.s.stations())
+        .find(|&i| t.s.station(i).unwrap().fx25.is_some())
+        .expect("an FX.25 station heard");
     t.open(Dest::AprsHeard);
     let s = station(&mut t, i);
     assert!(s.contains("FX.25, 3") && s.contains("fixed"), "{s}"); // wrapped onto two lines
@@ -88,12 +107,21 @@ fn next_station_leaves_nothing_behind() {
         station(&mut t, i);
         t.knob(1);
         t.draw();
-        let Screen::Aprs(a) = t.app.screen else { panic!("left the station page") };
+        let Screen::Aprs(a) = t.app.screen else {
+            panic!("left the station page")
+        };
         let mut fresh = T::new();
         fresh.app.screen = Screen::Aprs(a);
         fresh.draw();
         // the content area: the hint bar shows the knob's input for a moment, not the page
-        let (a0, a1) = (ferrite_ui::widgets::SBAR_H as usize * 240, ferrite_ui::widgets::HINT_Y as usize * 240);
-        assert!(t.fb.px[a0..a1] == fresh.fb.px[a0..a1], "station {i} -> {}: the page differs from a fresh one", a.cur.sel);
+        let (a0, a1) = (
+            ferrite_ui::widgets::SBAR_H as usize * 240,
+            ferrite_ui::widgets::HINT_Y as usize * 240,
+        );
+        assert!(
+            t.fb.px[a0..a1] == fresh.fb.px[a0..a1],
+            "station {i} -> {}: the page differs from a fresh one",
+            a.cur.sel
+        );
     }
 }

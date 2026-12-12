@@ -25,13 +25,41 @@ const AUTO_GAP_S: u32 = 30;
 
 // call, symbol, position, comment
 const NEW: [(&str, Sym, Option<Pos>, &str); 4] = [
-    ("VE3OCB-7", Sym::Ht, Some(Pos { lat: 454_252_000, lon: -756_901_000 }), "Walking the canal"),
-    ("VA3MBK-9", Sym::Car, Some(Pos { lat: 453_901_000, lon: -757_552_000 }), "Mobile, 146.520"),
+    (
+        "VE3OCB-7",
+        Sym::Ht,
+        Some(Pos {
+            lat: 454_252_000,
+            lon: -756_901_000,
+        }),
+        "Walking the canal",
+    ),
+    (
+        "VA3MBK-9",
+        Sym::Car,
+        Some(Pos {
+            lat: 453_901_000,
+            lon: -757_552_000,
+        }),
+        "Mobile, 146.520",
+    ),
     ("VE3BTV", Sym::Home, None, "Barrhaven"),
-    ("VE3OTW-10", Sym::IGate, Some(Pos { lat: 454_401_000, lon: -756_310_000 }), "Ottawa iGate"),
+    (
+        "VE3OTW-10",
+        Sym::IGate,
+        Some(Pos {
+            lat: 454_401_000,
+            lon: -756_310_000,
+        }),
+        "Ottawa iGate",
+    ),
 ];
 
-const INBOUND: [(&str, &str); 3] = [("VE3KPW-9", "Are you on the net tonight?"), ("VE3OCB-7", "QSL, see you at the shack"), ("VA3RTX", "Repeater is back up, 73")];
+const INBOUND: [(&str, &str); 3] = [
+    ("VE3KPW-9", "Are you on the net tonight?"),
+    ("VE3OCB-7", "QSL, see you at the shack"),
+    ("VA3RTX", "Repeater is back up, 73"),
+];
 
 #[derive(Clone, Copy)]
 struct Live {
@@ -136,7 +164,10 @@ impl AprsSim {
 
     pub fn message(&self, i: u16) -> Option<Message> {
         let l = self.live.get(i as usize)?.get()?;
-        Some(Message { ago_s: self.now_s().saturating_sub(l.at_s), ..l.msg })
+        Some(Message {
+            ago_s: self.now_s().saturating_sub(l.at_s),
+            ..l.msg
+        })
     }
 
     /// Op::ClearMessages: every message goes.
@@ -155,8 +186,21 @@ impl AprsSim {
 
     /// Our message (Op::Send): pending, its first try at the next tick.
     pub fn send(&self, to: &[u8], text: Buf<67>) {
-        let msg = Message { inbound: false, peer: Buf::from(to), text, ago_s: 0, state: MsgState::Pending, to: Buf::new() };
-        self.push(Live { msg, at_s: self.now_s(), tries: 0, next_s: self.now_s(), ack_s: None });
+        let msg = Message {
+            inbound: false,
+            peer: Buf::from(to),
+            text,
+            ago_s: 0,
+            state: MsgState::Pending,
+            to: Buf::new(),
+        };
+        self.push(Live {
+            msg,
+            at_s: self.now_s(),
+            tries: 0,
+            next_s: self.now_s(),
+            ack_s: None,
+        });
     }
 
     /// APRS-46.1: message i goes (one of ours being tried stops with it); the ones after it move up.
@@ -174,8 +218,14 @@ impl AprsSim {
 
     /// APRS-13.1: ours being tried stops, cancelled.
     pub fn stop(&self, i: u16) -> bool {
-        let Some(c) = self.live.get(i as usize) else { return false };
-        let Some(mut l) = c.get().filter(|l| !l.msg.inbound && matches!(l.msg.state, MsgState::Pending | MsgState::Retrying(_))) else { return false };
+        let Some(c) = self.live.get(i as usize) else {
+            return false;
+        };
+        let Some(mut l) = c.get().filter(|l| {
+            !l.msg.inbound && matches!(l.msg.state, MsgState::Pending | MsgState::Retrying(_))
+        }) else {
+            return false;
+        };
         l.msg.state = MsgState::Cancelled;
         c.set(Some(l));
         true
@@ -183,7 +233,11 @@ impl AprsSim {
 
     /// APRS-13.2: ours that failed or was cancelled goes again, as a new message.
     pub fn resend(&self, i: u16) -> bool {
-        let Some(l) = self.live.get(i as usize).and_then(Cell::get).filter(|l| !l.msg.inbound && matches!(l.msg.state, MsgState::Failed | MsgState::Cancelled)) else { return false };
+        let Some(l) = self.live.get(i as usize).and_then(Cell::get).filter(|l| {
+            !l.msg.inbound && matches!(l.msg.state, MsgState::Failed | MsgState::Cancelled)
+        }) else {
+            return false;
+        };
         self.send(l.msg.peer.as_bytes(), l.msg.text);
         true
     }
@@ -204,7 +258,9 @@ impl AprsSim {
     }
 
     pub fn station(&self, i: u16) -> Option<Station> {
-        let k = (self.heard.get() as usize).checked_sub(1 + i as usize).filter(|_| i < self.stations())?;
+        let k = (self.heard.get() as usize)
+            .checked_sub(1 + i as usize)
+            .filter(|_| i < self.stations())?;
         let (call, sym, pos, comment) = NEW[k];
         let ago_s = self.now_s().saturating_sub(self.heard_at[k].get());
         Some(Station {
@@ -239,7 +295,9 @@ impl AprsSim {
     }
 
     pub fn heard(&self, call: &[u8]) -> bool {
-        NEW[..self.heard.get() as usize].iter().any(|n| n.0.as_bytes() == call)
+        NEW[..self.heard.get() as usize]
+            .iter()
+            .any(|n| n.0.as_bytes() == call)
     }
 
     pub fn beacon(&self) -> Beacon {
@@ -248,13 +306,24 @@ impl AprsSim {
             Some(l) => (l.at_s + m as u32 * 60).saturating_sub(self.now_s()),
             None => 0,
         });
-        Beacon { waiting: self.waiting.get(), next_s: next_s.filter(|_| self.on_since.get().is_some()), ..Beacon::default() }
+        Beacon {
+            waiting: self.waiting.get(),
+            next_s: next_s.filter(|_| self.on_since.get().is_some()),
+            ..Beacon::default()
+        }
     }
 
     /// A second of the APRS task: `on` is APRS mode, `relay_ok` whether slot C can transmit with the band
     /// relay where the active slot holds it, `known` whether a station acks (it has been heard), `fix` the GPS's
     /// for distance and smart beacons (APRS-24).
-    pub fn tick(&self, now_s: u32, on: bool, relay_ok: bool, known: &dyn Fn(&[u8]) -> bool, fix: Option<Fix>) -> AprsNews {
+    pub fn tick(
+        &self,
+        now_s: u32,
+        on: bool,
+        relay_ok: bool,
+        known: &dyn Fn(&[u8]) -> bool,
+        fix: Option<Fix>,
+    ) -> AprsNews {
         self.now_s.set(now_s);
         self.traffic.set_now(now_s);
         let mut news = AprsNews::default();
@@ -277,7 +346,11 @@ impl AprsSim {
             self.heard_at[h as usize].set(now_s);
             self.heard.set(h + 1);
             let (call, _, pos, _) = NEW[h as usize];
-            let kind = if pos.is_some() { crate::aprs_traffic::Kind::Position } else { crate::aprs_traffic::Kind::Status };
+            let kind = if pos.is_some() {
+                crate::aprs_traffic::Kind::Position
+            } else {
+                crate::aprs_traffic::Kind::Status
+            };
             self.traffic.push(kind, true, call.as_bytes(), b"", b"");
             news.changed = true;
         }
@@ -285,9 +358,28 @@ impl AprsSim {
         let k = self.inbound.get();
         if up >= IN_FIRST_S + k as u32 * IN_EVERY_S {
             let (from, text) = INBOUND[k as usize % INBOUND.len()];
-            self.traffic.push(crate::aprs_traffic::Kind::Message, true, from.as_bytes(), b"VA7FER-9", text.as_bytes());
-            let msg = Message { inbound: true, peer: Buf::from(from.as_bytes()), text: Buf::from(text.as_bytes()), ago_s: 0, state: MsgState::Unread, to: Buf::new() };
-            self.push(Live { msg, at_s: now_s, tries: 0, next_s: 0, ack_s: None });
+            self.traffic.push(
+                crate::aprs_traffic::Kind::Message,
+                true,
+                from.as_bytes(),
+                b"VA7FER-9",
+                text.as_bytes(),
+            );
+            let msg = Message {
+                inbound: true,
+                peer: Buf::from(from.as_bytes()),
+                text: Buf::from(text.as_bytes()),
+                ago_s: 0,
+                state: MsgState::Unread,
+                to: Buf::new(),
+            };
+            self.push(Live {
+                msg,
+                at_s: now_s,
+                tries: 0,
+                next_s: 0,
+                ack_s: None,
+            });
             self.inbound.set(k + 1);
             self.acks_due.set(self.acks_due.get() + 1);
             news.inbound = Some((msg.peer, msg.text));
@@ -295,7 +387,11 @@ impl AprsSim {
         }
         // acks for ours, and the ones that ran out of tries
         for c in &self.live {
-            let Some(mut l) = c.get().filter(|l| !l.msg.inbound && matches!(l.msg.state, MsgState::Pending | MsgState::Retrying(_))) else { continue };
+            let Some(mut l) = c.get().filter(|l| {
+                !l.msg.inbound && matches!(l.msg.state, MsgState::Pending | MsgState::Retrying(_))
+            }) else {
+                continue;
+            };
             if l.ack_s.is_some_and(|t| now_s >= t) {
                 l.msg.state = MsgState::Acked;
             } else if l.tries >= TRIES && now_s >= l.next_s {
@@ -309,7 +405,8 @@ impl AprsSim {
         }
         // one transmission a tick, on C's frequency: the relay must already be where C needs it (APRS-20)
         let auto_ok = self.last_auto.get().is_none_or(|t| now_s - t >= AUTO_GAP_S);
-        let beacon = self.beacon_now.get() || beacon_due(&self.cfg.get(), self.beacon_last.get(), now_s, fix);
+        let beacon = self.beacon_now.get()
+            || beacon_due(&self.cfg.get(), self.beacon_last.get(), now_s, fix);
         let waiting = beacon && !relay_ok;
         news.changed |= self.waiting.replace(waiting) != waiting;
         if !relay_ok {
@@ -321,12 +418,23 @@ impl AprsSim {
             return news;
         }
         for c in &self.live {
-            let Some(mut l) = c.get().filter(|l| !l.msg.inbound && l.tries < TRIES && now_s >= l.next_s) else { continue };
-            if !matches!(l.msg.state, MsgState::Pending | MsgState::Retrying(_)) || l.tries > 0 && !auto_ok {
+            let Some(mut l) = c
+                .get()
+                .filter(|l| !l.msg.inbound && l.tries < TRIES && now_s >= l.next_s)
+            else {
+                continue;
+            };
+            if !matches!(l.msg.state, MsgState::Pending | MsgState::Retrying(_))
+                || l.tries > 0 && !auto_ok
+            {
                 continue;
             }
             l.tries += 1;
-            l.msg.state = if l.tries == 1 { MsgState::Pending } else { MsgState::Retrying(l.tries) };
+            l.msg.state = if l.tries == 1 {
+                MsgState::Pending
+            } else {
+                MsgState::Retrying(l.tries)
+            };
             l.next_s = now_s + retry_wait(l.tries) as u32;
             if l.tries == 2 && known(l.msg.peer.as_bytes()) {
                 l.ack_s = Some(now_s + ACK_AFTER_S);
@@ -357,7 +465,11 @@ impl AprsSim {
 /// digipeaters, one not heard back, one through one.
 fn sample_sent() -> SentLog {
     let l = SentLog::new();
-    for (ago, by) in [(31 * 60, &[&b"VE3RSB-1"[..], b"VE3OTW-10"][..]), (21 * 60, &[]), (11 * 60, &[&b"VE3RSB-1"[..]])] {
+    for (ago, by) in [
+        (31 * 60, &[&b"VE3RSB-1"[..], b"VE3OTW-10"][..]),
+        (21 * 60, &[]),
+        (11 * 60, &[&b"VE3RSB-1"[..]]),
+    ] {
         l.push(0u32.wrapping_sub(ago));
         for b in by {
             l.heard_by(b);

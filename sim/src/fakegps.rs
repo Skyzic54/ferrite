@@ -9,7 +9,9 @@
 //! takes GPS-34's `$PCAS03` set (in RAM: gone at power-off) and sends its GSV as the set says ([`FakeGps::gsv`]).
 
 use ferrite_app::gpsdata::RECENT_MS;
-use ferrite_core::gpspower::{casic, GpsDemand, GpsManager, GpsPhase, NmeaSet, CAS_NMEA, CAS_STANDBY};
+use ferrite_core::gpspower::{
+    casic, GpsDemand, GpsManager, GpsPhase, NmeaSet, CAS_NMEA, CAS_STANDBY,
+};
 use ferrite_core::msg::GpsState;
 
 /// A fix this long into a wake from standby (the datasheet's hot start, 1 s or less, plus margin).
@@ -47,7 +49,21 @@ impl Default for FakeGps {
 
 impl FakeGps {
     pub fn new() -> Self {
-        FakeGps { mgr: GpsManager::new(), indoor: false, poke_wakes: true, powered: false, awake: None, asleep_until: None, last_sentence: 0, last_fix: None, nmea: NmeaSet::new(), gsv_every: None, gsv: 0, reports: 0, log: Vec::new() }
+        FakeGps {
+            mgr: GpsManager::new(),
+            indoor: false,
+            poke_wakes: true,
+            powered: false,
+            awake: None,
+            asleep_until: None,
+            last_sentence: 0,
+            last_fix: None,
+            nmea: NmeaSet::new(),
+            gsv_every: None,
+            gsv: 0,
+            reports: 0,
+            log: Vec::new(),
+        }
     }
 
     /// One look at `now` (ms), as the firmware's GPS task makes them.
@@ -59,7 +75,10 @@ impl FakeGps {
         if out.power != self.powered {
             self.powered = out.power;
             self.mgr.powered(now, out.power);
-            self.log.push((now, String::from(if out.power { "power on" } else { "power off" })));
+            self.log.push((
+                now,
+                String::from(if out.power { "power on" } else { "power off" }),
+            ));
             (self.awake, self.asleep_until) = (out.power.then_some((now, COLD_MS)), None);
             if !out.power && !d.on {
                 self.last_fix = None;
@@ -71,7 +90,8 @@ impl FakeGps {
         if let Some(s) = out.standby_s {
             let mut b = [0u8; ferrite_core::gpspower::CASIC_MAX];
             let n = casic(CAS_STANDBY, s, &mut b);
-            self.log.push((now, String::from_utf8_lossy(&b[..n - 2]).into_owned()));
+            self.log
+                .push((now, String::from_utf8_lossy(&b[..n - 2]).into_owned()));
             (self.awake, self.asleep_until) = (None, Some(now + s as u32 * 1000));
         }
         if out.poke {
@@ -81,18 +101,28 @@ impl FakeGps {
             }
         }
         // GPS-34: the set once heard after a power-up or wake, the sky variant with the position or satellites page.
-        if let Some(sky) = self.nmea.step(now, d.sky, self.mgr.awake(), keyed).filter(|_| self.powered) {
+        if let Some(sky) = self
+            .nmea
+            .step(now, d.sky, self.mgr.awake(), keyed)
+            .filter(|_| self.powered)
+        {
             let mut b = [0u8; ferrite_core::gpspower::CASIC_MAX];
             let n = casic(CAS_NMEA, 1 + sky as u16, &mut b);
-            self.log.push((now, String::from_utf8_lossy(&b[..n - 2]).into_owned()));
+            self.log
+                .push((now, String::from_utf8_lossy(&b[..n - 2]).into_owned()));
             if self.awake.is_some() {
                 self.gsv_every = Some(if sky { 1 } else { 5 });
             }
         }
         // A report a second while awake: GGA and RMC each time, GSV as the set says.
-        if let Some((at, fix_ms)) = self.awake.filter(|_| self.powered && now.wrapping_sub(self.last_sentence) >= 1000) {
+        if let Some((at, fix_ms)) = self
+            .awake
+            .filter(|_| self.powered && now.wrapping_sub(self.last_sentence) >= 1000)
+        {
             self.last_sentence = now;
-            self.gsv += self.reports.is_multiple_of(self.gsv_every.unwrap_or(1) as u32) as u32;
+            self.gsv += self
+                .reports
+                .is_multiple_of(self.gsv_every.unwrap_or(1) as u32) as u32;
             self.reports += 1;
             if !self.indoor && now - at >= fix_ms {
                 self.mgr.fix(now, 0);
@@ -123,11 +153,23 @@ impl FakeGps {
 
     /// The CAS03 sets sent (GPS-34): (ms, the sentence).
     pub fn sets(&self) -> Vec<(u32, &str)> {
-        self.log.iter().filter(|(_, s)| s.starts_with("$PCAS03,")).map(|(t, s)| (*t, s.as_str())).collect()
+        self.log
+            .iter()
+            .filter(|(_, s)| s.starts_with("$PCAS03,"))
+            .map(|(t, s)| (*t, s.as_str()))
+            .collect()
     }
 
     /// The CAS12 standbys sent: (ms, seconds).
     pub fn standbys(&self) -> Vec<(u32, u16)> {
-        self.log.iter().filter_map(|(t, s)| s.strip_prefix("$PCAS12,").and_then(|r| r.split('*').next()).and_then(|n| n.parse().ok()).map(|n| (*t, n))).collect()
+        self.log
+            .iter()
+            .filter_map(|(t, s)| {
+                s.strip_prefix("$PCAS12,")
+                    .and_then(|r| r.split('*').next())
+                    .and_then(|n| n.parse().ok())
+                    .map(|n| (*t, n))
+            })
+            .collect()
     }
 }

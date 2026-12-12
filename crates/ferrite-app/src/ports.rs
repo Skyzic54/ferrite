@@ -109,7 +109,22 @@ impl Ports {
     pub const fn new() -> Self {
         let mut bt = Session::new(false);
         bt.set_max_baud(0); // LINK-15.1: Bluetooth's `BAUD` takes only the module's two rates
-        Ports { term: Term::new(), links: [Session::new(true), bt], owner: Port::Cable, bt_last: 0, bt_seen: false, cable_last: None, dropped: 0, dbg: None, now: 0, ui: ferrite_core::liveview::Track::new(), ui_owner: None, z: link::z::Zip::new(), audio_at: 0, audio_noroom: 0 }
+        Ports {
+            term: Term::new(),
+            links: [Session::new(true), bt],
+            owner: Port::Cable,
+            bt_last: 0,
+            bt_seen: false,
+            cable_last: None,
+            dropped: 0,
+            dbg: None,
+            now: 0,
+            ui: ferrite_core::liveview::Track::new(),
+            ui_owner: None,
+            z: link::z::Zip::new(),
+            audio_at: 0,
+            audio_noroom: 0,
+        }
     }
 
     /// LINK-13.4: blocks not sent for want of room in the cable's send ring (the bench's readback).
@@ -131,7 +146,13 @@ impl Ports {
 
     /// LINK-13.4: one block of receive audio for the cable's session: sent while a slot's squelch is open
     /// (with the slot heard), else only a keep-alive each [`AUDIO_KEEPALIVE_MS`]; nothing unless it listens.
-    pub fn audio(&mut self, blk: &ferrite_core::rxaudio::Block, live: &LiveAll, now: u32, cable: &mut impl Sink) {
+    pub fn audio(
+        &mut self,
+        blk: &ferrite_core::rxaudio::Block,
+        live: &LiveAll,
+        now: u32,
+        cable: &mut impl Sink,
+    ) {
         use ferrite_core::rxaudio::{NO_SLOT, SQ_OPEN};
         if self.links[0].audio_on(now) != 1 {
             return; // LINK-13.9: the raw stream is the DSP task's alone
@@ -204,7 +225,11 @@ impl Ports {
         if kiss {
             return To::Kiss;
         }
-        let mode = if port == Port::Cable { app.set.cable_port } else { 0 };
+        let mode = if port == Port::Cable {
+            app.set.cable_port
+        } else {
+            0
+        };
         match link::route(mode, self.links[port.i()].active(now), b) {
             Route::Link => To::Link(port),
             Route::Term => {
@@ -222,7 +247,16 @@ impl Ports {
 
     /// A routed byte to the terminal or a link session (call the App's `pop_write` after each: a channel edit
     /// writes one channel per key).
-    pub fn feed<S: ChannelStore>(&mut self, app: &mut App, store: &S, dev: &Device, live: &LiveAll, to: To, b: u8, now: u32) {
+    pub fn feed<S: ChannelStore>(
+        &mut self,
+        app: &mut App,
+        store: &S,
+        dev: &Device,
+        live: &LiveAll,
+        to: To,
+        b: u8,
+        now: u32,
+    ) {
         match to {
             To::Term => self.term.feed(app, b, now, store, dev, live),
             To::Link(p) if self.z.owner == Some(p.i()) => {
@@ -237,7 +271,16 @@ impl Ports {
     /// The terminal redrawn into its port's output and each session's waiting frame answered into its own. Ends a
     /// Bluetooth connection gone quiet; a Bluetooth terminal asks for the PIN while the PIN lock is on (LINK-30).
     #[allow(clippy::too_many_arguments)]
-    pub fn poll<S: ChannelStore>(&mut self, app: &mut App, store: &S, dev: &Device, live: &LiveAll, now: u32, cable: &mut impl Sink, bt: &mut impl Sink) {
+    pub fn poll<S: ChannelStore>(
+        &mut self,
+        app: &mut App,
+        store: &S,
+        dev: &Device,
+        live: &LiveAll,
+        now: u32,
+        cable: &mut impl Sink,
+        bt: &mut impl Sink,
+    ) {
         self.now = now;
         if self.bt_seen && (now.wrapping_sub(self.bt_last) >= BT_IDLE_MS || !app.set.bt) {
             self.bt_seen = false;
@@ -246,7 +289,8 @@ impl Ports {
             }
             self.links[1].set_port(false, 0); // LINK-29: the next connection starts over (its PIN too)
         }
-        self.term.set_pin_needed(self.owner == Port::Bt && app.pin_required());
+        self.term
+            .set_pin_needed(self.owner == Port::Bt && app.pin_required());
         match self.owner {
             Port::Cable => self.term.poll(app, store, dev, live, now, cable),
             Port::Bt => self.term.poll(app, store, dev, live, now, bt),
@@ -256,7 +300,11 @@ impl Ports {
         self.links[0].set_other_writing(writing[1]);
         self.links[1].set_other_writing(writing[0]);
         // LINK-51: the block's owner gives it back when its session ends or goes quiet; it is free for whoever asks.
-        if let Some(o) = self.z.owner.filter(|&o| !self.links[o].lz || !self.links[o].active(now)) {
+        if let Some(o) = self
+            .z
+            .owner
+            .filter(|&o| !self.links[o].lz || !self.links[o].active(now))
+        {
             self.links[o].lz = false;
             self.z.owner = None;
             self.z.reset();
@@ -266,13 +314,27 @@ impl Ports {
         }
         let z = &mut self.z;
         if z.owner == Some(0) {
-            self.links[0].poll(app, store, dev, live, now, &mut link::z::ZOut { z, inner: cable });
+            self.links[0].poll(
+                app,
+                store,
+                dev,
+                live,
+                now,
+                &mut link::z::ZOut { z, inner: cable },
+            );
         } else {
             self.links[0].poll(app, store, dev, live, now, cable);
         }
         let z = &mut self.z;
         if z.owner == Some(1) {
-            self.links[1].poll(app, store, dev, live, now, &mut link::z::ZOut { z, inner: bt });
+            self.links[1].poll(
+                app,
+                store,
+                dev,
+                live,
+                now,
+                &mut link::z::ZOut { z, inner: bt },
+            );
         } else {
             self.links[1].poll(app, store, dev, live, now, bt);
         }
@@ -300,22 +362,65 @@ impl Ports {
         let z = &mut self.z;
         let zo = z.owner;
         if zo == Some(0) {
-            c.events(app, store, dev, live, now, if owner == Some(0) { Some(&mut *ui) } else { None }, &mut link::z::ZOut { z, inner: cable });
+            c.events(
+                app,
+                store,
+                dev,
+                live,
+                now,
+                if owner == Some(0) {
+                    Some(&mut *ui)
+                } else {
+                    None
+                },
+                &mut link::z::ZOut { z, inner: cable },
+            );
         } else {
-            c.events(app, store, dev, live, now, if owner == Some(0) { Some(&mut *ui) } else { None }, cable);
+            c.events(
+                app,
+                store,
+                dev,
+                live,
+                now,
+                if owner == Some(0) {
+                    Some(&mut *ui)
+                } else {
+                    None
+                },
+                cable,
+            );
         }
         let z = &mut self.z;
         if zo == Some(1) {
-            b.events(app, store, dev, live, now, if owner == Some(1) { Some(ui) } else { None }, &mut link::z::ZOut { z, inner: bt });
+            b.events(
+                app,
+                store,
+                dev,
+                live,
+                now,
+                if owner == Some(1) { Some(ui) } else { None },
+                &mut link::z::ZOut { z, inner: bt },
+            );
         } else {
-            b.events(app, store, dev, live, now, if owner == Some(1) { Some(ui) } else { None }, bt);
+            b.events(
+                app,
+                store,
+                dev,
+                live,
+                now,
+                if owner == Some(1) { Some(ui) } else { None },
+                bt,
+            );
         }
     }
 
     /// A debug command's next request for the firmware (TERM-21), from the terminal or from a command run over
     /// either link session (LINK-34): one in flight at a time. Answer with [`Ports::debug_answer`].
     pub fn debug_req(&mut self) -> Option<DebugReq> {
-        if self.dbg.is_some_and(|(_, at)| self.now.wrapping_sub(at) < DEBUG_WAIT_MS) {
+        if self
+            .dbg
+            .is_some_and(|(_, at)| self.now.wrapping_sub(at) < DEBUG_WAIT_MS)
+        {
             return None;
         }
         self.dbg = None;
@@ -403,7 +508,9 @@ impl Ports {
     pub fn live(&self, app: &App, now: u32) -> bool {
         use ferrite_core::clocktree::LINK_MS;
         self.links.iter().any(|l| l.active(now))
-            || self.cable_last.is_some_and(|t| now.wrapping_sub(t) < LINK_MS)
+            || self
+                .cable_last
+                .is_some_and(|t| now.wrapping_sub(t) < LINK_MS)
             || self.bt_connected(app, now) && now.wrapping_sub(self.bt_last) < LINK_MS
     }
 }

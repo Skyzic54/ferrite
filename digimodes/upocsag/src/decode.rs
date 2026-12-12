@@ -39,7 +39,9 @@ impl<'a> Message<'a> {
 
     fn take(&self, at: usize, n: usize) -> u8 {
         // Characters are sent least significant bit first.
-        (0..n).fold(0, |v, k| v | ((self.data[(at + k) / 8] >> (7 - (at + k) % 8)) & 1) << k)
+        (0..n).fold(0, |v, k| {
+            v | ((self.data[(at + k) / 8] >> (7 - (at + k) % 8)) & 1) << k
+        })
     }
 
     /// The message as numeric characters (4 bits each).

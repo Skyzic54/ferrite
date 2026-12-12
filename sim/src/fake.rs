@@ -8,13 +8,16 @@ use ferrite_app::chan::ChannelStore;
 use ferrite_app::sample::Sample;
 use ferrite_app::slot::{band_of, BANDS, DEFAULT_CFG};
 use ferrite_core::freq::{mhz, Freq10};
+use ferrite_core::msg::{
+    BroadcastCmd, Device, GpsState, LiveAll, ModeLive, RadioCmd, SlotLive, TxLive, XbLive,
+    SCOPE_BARS, XB_COLS,
+};
+use ferrite_core::msg::{CalState, LinkLive, SameDecoded, SelfTest};
 use ferrite_core::path::{Cause, Path, Rx, Sel, Steps};
 use ferrite_core::scan::{Range, Resume, Scan};
+use ferrite_core::txplan::Region;
 use ferrite_core::txseq::{self, Kind, Req, TxSeq};
 use ferrite_core::watch::{self, BcastTurn, Watch};
-use ferrite_core::msg::{BroadcastCmd, Device, GpsState, LiveAll, ModeLive, RadioCmd, SlotLive, TxLive, XbLive, SCOPE_BARS, XB_COLS};
-use ferrite_core::txplan::Region;
-use ferrite_core::msg::{CalState, LinkLive, SameDecoded, SelfTest};
 
 const fn cfg(tone: u16, offset: i32) -> ferrite_app::slot::SlotCfg {
     let mut c = DEFAULT_CFG;
@@ -60,28 +63,58 @@ pub fn store() -> Sample {
 enum Fake {
     Off,
     /// The band scope: listening on `listen` (0 = sweeping) since `tl`, the bars held still meanwhile.
-    Scope { centre: Freq10, step: u16, n: u8, dwell: u8, t0: f32, listen: Freq10, tl: f32 },
-    Tone { t0: f32 },
-    Counter { t0: f32 },
+    Scope {
+        centre: Freq10,
+        step: u16,
+        n: u8,
+        dwell: u8,
+        t0: f32,
+        listen: Freq10,
+        tl: f32,
+    },
+    Tone {
+        t0: f32,
+    },
+    Counter {
+        t0: f32,
+    },
     /// FM broadcast, tuned (or a seek landed) at t0 s: the station name comes 0.4 s in, the radio text once
     /// complete, 1.5 s in (BCR-30).
-    Fm { t0: f32 },
-    Hf { t0: f32, freq: Freq10, mode: u8 },
+    Fm {
+        t0: f32,
+    },
+    Hf {
+        t0: f32,
+        freq: Freq10,
+        mode: u8,
+    },
     /// The crossband repeater: the real engine, fed made-up signals (decision 93); or the radio's refusal.
-    Xb { t0: f32, rep: ferrite_core::xb::Repeater },
+    Xb {
+        t0: f32,
+        rep: ferrite_core::xb::Repeater,
+    },
     XbStopped(u8),
     /// Satellite mode (SAT-1): the downlink heard, and the uplink a key-up goes out on.
-    Sat { up: Freq10 },
+    Sat {
+        up: Freq10,
+    },
     /// ACARS (ACARS-11): the VHF chip on this frequency.
     Acars(Freq10),
 }
 
 /// Carriers the scope and counter "hear": frequency and level (dBm).
-const CARRIERS: [(Freq10, f32); 5] =
-    [(mhz(146) + 83_500, -60.0), (mhz(146) + 61_000, -88.0), (mhz(146) + 88_000, -92.0), (mhz(146) + 52_000, -100.0), (mhz(443) + 47_500, -80.0)];
+const CARRIERS: [(Freq10, f32); 5] = [
+    (mhz(146) + 83_500, -60.0),
+    (mhz(146) + 61_000, -88.0),
+    (mhz(146) + 88_000, -92.0),
+    (mhz(146) + 52_000, -100.0),
+    (mhz(443) + 47_500, -80.0),
+];
 /// FM stations for seek: frequency (10 kHz), RDS name and text.
 /// AM broadcasters an HF seek stops on (10 Hz units): LW, MW and shortwave.
-const HF_STATIONS: [Freq10; 9] = [19_800, 90_900, 108_900, 502_500, 607_000, 733_500, 958_000, 1_173_500, 1_540_000];
+const HF_STATIONS: [Freq10; 9] = [
+    19_800, 90_900, 108_900, 502_500, 607_000, 733_500, 958_000, 1_173_500, 1_540_000,
+];
 
 /// The fake's FM stations: frequency (10 kHz), RDS station name, radio texts (the station swaps to the next
 /// every 20 s, flipping the A/B flag: BCR-30), signal (dBuV), SNR (dB), stereo and the programme type (RBDS numbers: BCR-26.8; 100.5 sends none). 99.1 sends no radio text, so its
@@ -89,15 +122,61 @@ const HF_STATIONS: [Freq10; 9] = [19_800, 90_900, 108_900, 502_500, 607_000, 733
 pub type Station = (u16, &'static str, [&'static str; 2], u8, u8, bool, u8);
 
 pub const STATIONS: [Station; 6] = [
-    (8_890, "CBC R2", ["Tempo with Julie Nesrallah", "Tempo with Julie Nesrallah"], 38, 16, true, 15),
-    (9_150, "CBC R1", ["Ottawa Morning: traffic and weather on the hour", "Ottawa Morning: traffic and weather on the hour"], 41, 18, true, 2),
-    (9_810, "JAZZ FM", ["Now playing: Take Five, Dave Brubeck Quartet", "Up next: So What, Miles Davis"], 36, 15, true, 14),
+    (
+        8_890,
+        "CBC R2",
+        ["Tempo with Julie Nesrallah", "Tempo with Julie Nesrallah"],
+        38,
+        16,
+        true,
+        15,
+    ),
+    (
+        9_150,
+        "CBC R1",
+        [
+            "Ottawa Morning: traffic and weather on the hour",
+            "Ottawa Morning: traffic and weather on the hour",
+        ],
+        41,
+        18,
+        true,
+        2,
+    ),
+    (
+        9_810,
+        "JAZZ FM",
+        [
+            "Now playing: Take Five, Dave Brubeck Quartet",
+            "Up next: So What, Miles Davis",
+        ],
+        36,
+        15,
+        true,
+        14,
+    ),
     (9_910, "CHEZ 99", ["", ""], 31, 11, false, 6),
-    (10_050, "RDS TEST", [
-        "Now playing: Harvest Moon by Neil Young, live at Massey Hall 71",
-        "Up next: the 9 o'clock news, then Ottawa traffic and weather now",
-    ], 48, 24, true, 0),
-    (10_650, "KISS", ["The Morning Show", "The Morning Show"], 44, 20, true, 9),
+    (
+        10_050,
+        "RDS TEST",
+        [
+            "Now playing: Harvest Moon by Neil Young, live at Massey Hall 71",
+            "Up next: the 9 o'clock news, then Ottawa traffic and weather now",
+        ],
+        48,
+        24,
+        true,
+        0,
+    ),
+    (
+        10_650,
+        "KISS",
+        ["The Morning Show", "The Morning Show"],
+        44,
+        20,
+        true,
+        9,
+    ),
 ];
 
 /// Three slots: A has a signal 3 s in every 10, B one for 2 s in every 25 (a watched slot opening), C scans.
@@ -189,10 +268,28 @@ pub const SAME_HEADER: &[u8] = b"ZCZC-WXR-SVR-024031-024033+0045-2761828-KLWX/NW
 
 impl FakeRadio {
     pub fn new() -> Self {
-        let mut live = LiveAll { chips: 3, ..Default::default() };
-        live.slots[0] = SlotLive { freq: mhz(146) + 52_000, rssi: -121, ..Default::default() };
-        live.slots[1] = SlotLive { freq: mhz(443) + 47_500, rssi: -121, ..Default::default() };
-        live.slots[2] = SlotLive { freq: mhz(118) + 95_000, rssi: -121, scanning: true, hits: 3, last_hit: mhz(121) + 50_000, ..Default::default() };
+        let mut live = LiveAll {
+            chips: 3,
+            ..Default::default()
+        };
+        live.slots[0] = SlotLive {
+            freq: mhz(146) + 52_000,
+            rssi: -121,
+            ..Default::default()
+        };
+        live.slots[1] = SlotLive {
+            freq: mhz(443) + 47_500,
+            rssi: -121,
+            ..Default::default()
+        };
+        live.slots[2] = SlotLive {
+            freq: mhz(118) + 95_000,
+            rssi: -121,
+            scanning: true,
+            hits: 3,
+            last_hit: mhz(121) + 50_000,
+            ..Default::default()
+        };
         let mut scans = [Scan::new(); 3];
         for sc in &mut scans {
             sc.resume = Resume::Time(2);
@@ -200,7 +297,13 @@ impl FakeRadio {
         }
         scans[2].start(scan_pos(live.slots[2].freq), 0);
         let mut path = Path::new();
-        path.rx(Rx::Bk(Sel::rx(live.slots[0].freq)), Cause::ActiveSlot, 0, &mut Steps::default()).ok();
+        path.rx(
+            Rx::Bk(Sel::rx(live.slots[0].freq)),
+            Cause::ActiveSlot,
+            0,
+            &mut Steps::default(),
+        )
+        .ok();
         FakeRadio {
             live,
             paged_at: 0.0,
@@ -261,7 +364,14 @@ impl FakeRadio {
     fn rx_path(&mut self) {
         let f = self.live.slots[self.active as usize % 3].freq;
         let now = self.ms();
-        self.path.rx(Rx::Bk(Sel::rx(f)), Cause::ActiveSlot, now, &mut Steps::default()).ok();
+        self.path
+            .rx(
+                Rx::Bk(Sel::rx(f)),
+                Cause::ActiveSlot,
+                now,
+                &mut Steps::default(),
+            )
+            .ok();
     }
 
     /// Key up through the sequencer (TX-17): the app has checked already, so the fake keys wherever the
@@ -291,13 +401,26 @@ impl FakeRadio {
             power: self.power[slot as usize % 4],
         };
         let now = self.ms();
-        let r = self.seq.key(&req, &mut self.path, now, &mut Steps::default());
-        self.live.tx = TxLive { keyed: r.is_ok(), slot, mic: 0, refused: r.err(), refusals: self.live.tx.refusals.wrapping_add(r.is_err() as u8), dtmf_sent: self.live.tx.dtmf_sent, voice: self.live.tx.voice, ptt_stuck: self.live.tx.ptt_stuck, mic_src: 0 };
+        let r = self
+            .seq
+            .key(&req, &mut self.path, now, &mut Steps::default());
+        self.live.tx = TxLive {
+            keyed: r.is_ok(),
+            slot,
+            mic: 0,
+            refused: r.err(),
+            refusals: self.live.tx.refusals.wrapping_add(r.is_err() as u8),
+            dtmf_sent: self.live.tx.dtmf_sent,
+            voice: self.live.tx.voice,
+            ptt_stuck: self.live.tx.ptt_stuck,
+            mic_src: 0,
+        };
     }
 
     fn unkey(&mut self) {
         let now = self.ms();
-        self.seq.release(&TX_CFG, &mut self.path, now, &mut Steps::default());
+        self.seq
+            .release(&TX_CFG, &mut self.path, now, &mut Steps::default());
         self.live.tx.keyed = false;
     }
 
@@ -357,8 +480,12 @@ impl FakeRadio {
                         self.preset_arm |= 1 << i;
                         self.preset_skips.clear();
                     }
-                    RANGE_HI => self.preset[i] = self.preset[i].map(|(lo, _, st)| (lo, f.max(lo), st)),
-                    RANGE_STEP => self.preset[i] = self.preset[i].map(|(lo, hi, _)| (lo, hi, f.max(1))),
+                    RANGE_HI => {
+                        self.preset[i] = self.preset[i].map(|(lo, _, st)| (lo, f.max(lo), st))
+                    }
+                    RANGE_STEP => {
+                        self.preset[i] = self.preset[i].map(|(lo, hi, _)| (lo, hi, f.max(1)))
+                    }
                     RANGE_SKIP => self.preset_skips.push(f),
                     _ => {}
                 }
@@ -367,11 +494,23 @@ impl FakeRadio {
             RadioCmd::KeepFirst(on) => self.keep_first = on,
             RadioCmd::Awake(m) => self.prio = m,
             RadioCmd::AprsSlot(m) => self.aprs_slot = m,
-            RadioCmd::SlotParam { slot, param: ferrite_core::msg::Param::RxTone, .. } => self.hint = self.hint.filter(|h| h.0 != slot),
-            RadioCmd::SlotParam { slot, param: ferrite_core::msg::Param::Squelch, value } if slot < 3 => {
+            RadioCmd::SlotParam {
+                slot,
+                param: ferrite_core::msg::Param::RxTone,
+                ..
+            } => self.hint = self.hint.filter(|h| h.0 != slot),
+            RadioCmd::SlotParam {
+                slot,
+                param: ferrite_core::msg::Param::Squelch,
+                value,
+            } if slot < 3 => {
                 self.sq0 = self.sq0 & !(1 << slot) | u8::from(value == 0) << slot;
             }
-            RadioCmd::SlotParam { slot, param: ferrite_core::msg::Param::Power, value } => self.power[slot as usize % 4] = value.clamp(0, 2) as u8,
+            RadioCmd::SlotParam {
+                slot,
+                param: ferrite_core::msg::Param::Power,
+                value,
+            } => self.power[slot as usize % 4] = value.clamp(0, 2) as u8,
             RadioCmd::PauseWatch(secs) => {
                 let now = self.ms();
                 self.watcher.pause(now, secs);
@@ -386,11 +525,16 @@ impl FakeRadio {
                 let o = if self.chans.is_on(i) {
                     self.chans.skip_once(i, &mut self.scans[i], now)
                 } else {
-                    self.scans[i].skip_once(&range_of(self.preset[i], &self.preset_skips, self.live.slots[i].freq), now)
+                    self.scans[i].skip_once(
+                        &range_of(self.preset[i], &self.preset_skips, self.live.slots[i].freq),
+                        now,
+                    )
                 };
                 self.scan_out(i, o);
             }
-            RadioCmd::Monitor { slot, on } => self.monitor = self.monitor & !(1 << slot) | (on as u8) << slot,
+            RadioCmd::Monitor { slot, on } => {
+                self.monitor = self.monitor & !(1 << slot) | (on as u8) << slot
+            }
             RadioCmd::Mute(m) => self.mute = m,
             RadioCmd::SlotOff(m) => self.slot_off = m,
             RadioCmd::ScanDir { slot, up, .. } => {
@@ -400,7 +544,11 @@ impl FakeRadio {
                 let o = if self.chans.is_on(i) {
                     self.chans.dir(i, &mut self.scans[i], up, now)
                 } else {
-                    self.scans[i].dir(up, &range_of(self.preset[i], &self.preset_skips, self.live.slots[i].freq), now)
+                    self.scans[i].dir(
+                        up,
+                        &range_of(self.preset[i], &self.preset_skips, self.live.slots[i].freq),
+                        now,
+                    )
                 };
                 self.scan_out(i, o);
             }
@@ -408,24 +556,51 @@ impl FakeRadio {
             RadioCmd::Sweep { centre, step, on } => {
                 let (n, dwell) = self.scope_cfg;
                 let off = self.fm_t0.map_or(Fake::Off, |t0| Fake::Fm { t0 }); // the broadcast beside it plays on
-                self.set(if on { Fake::Scope { centre, step, n, dwell, t0: self.now, listen: 0, tl: 0.0 } } else { off })
+                self.set(if on {
+                    Fake::Scope {
+                        centre,
+                        step,
+                        n,
+                        dwell,
+                        t0: self.now,
+                        listen: 0,
+                        tl: 0.0,
+                    }
+                } else {
+                    off
+                })
             }
             RadioCmd::ScopeListen { freq, .. } => {
                 if let Fake::Scope { listen, tl, .. } = &mut self.mode {
                     (*listen, *tl) = (freq, self.now);
                 }
             }
-            RadioCmd::ToneSearch { on, .. } => self.set(if on { Fake::Tone { t0: self.now } } else { Fake::Off }),
-            RadioCmd::Counter(on) => self.set(if on { Fake::Counter { t0: self.now } } else { Fake::Off }),
+            RadioCmd::ToneSearch { on, .. } => self.set(if on {
+                Fake::Tone { t0: self.now }
+            } else {
+                Fake::Off
+            }),
+            RadioCmd::Counter(on) => self.set(if on {
+                Fake::Counter { t0: self.now }
+            } else {
+                Fake::Off
+            }),
             RadioCmd::Broadcast(BroadcastCmd::Fm(f)) => {
                 self.fm = f;
                 self.fm_on();
             }
             RadioCmd::Broadcast(BroadcastCmd::Seek { up }) => {
                 let next = if up {
-                    STATIONS.iter().find(|s| s.0 > self.fm).unwrap_or(&STATIONS[0])
+                    STATIONS
+                        .iter()
+                        .find(|s| s.0 > self.fm)
+                        .unwrap_or(&STATIONS[0])
                 } else {
-                    STATIONS.iter().rev().find(|s| s.0 < self.fm).unwrap_or(&STATIONS[STATIONS.len() - 1])
+                    STATIONS
+                        .iter()
+                        .rev()
+                        .find(|s| s.0 < self.fm)
+                        .unwrap_or(&STATIONS[STATIONS.len() - 1])
                 };
                 self.fm = next.0;
                 self.fm_on(); // a new station: its RDS starts over
@@ -442,12 +617,23 @@ impl FakeRadio {
                     Fake::Hf { t0, .. } => t0,
                     _ => self.now,
                 };
-                self.set(if on { Fake::Hf { t0, freq, mode } } else { Fake::Off });
+                self.set(if on {
+                    Fake::Hf { t0, freq, mode }
+                } else {
+                    Fake::Off
+                });
                 // HF-11: the receiver HF mode uses, the relay with it (a BK4829 at 18 MHz and up, where HF mode
                 // transmits); off, the active slot's again (WATCH-10)
                 if on && freq >= mhz(18) {
                     let now = self.ms();
-                    self.path.rx(Rx::Bk(Sel::rx(freq)), Cause::HfReceiver, now, &mut Steps::default()).ok();
+                    self.path
+                        .rx(
+                            Rx::Bk(Sel::rx(freq)),
+                            Cause::HfReceiver,
+                            now,
+                            &mut Steps::default(),
+                        )
+                        .ok();
                 } else if !on {
                     self.rx_path();
                 }
@@ -455,8 +641,16 @@ impl FakeRadio {
             RadioCmd::HfSeek { up } => {
                 if let Fake::Hf { freq, .. } = &mut self.mode {
                     let f = *freq;
-                    let next = if up { HF_STATIONS.iter().find(|&&s| s > f) } else { HF_STATIONS.iter().rev().find(|&&s| s < f) };
-                    *freq = *next.unwrap_or(if up { &HF_STATIONS[0] } else { &HF_STATIONS[HF_STATIONS.len() - 1] });
+                    let next = if up {
+                        HF_STATIONS.iter().find(|&&s| s > f)
+                    } else {
+                        HF_STATIONS.iter().rev().find(|&&s| s < f)
+                    };
+                    *freq = *next.unwrap_or(if up {
+                        &HF_STATIONS[0]
+                    } else {
+                        &HF_STATIONS[HF_STATIONS.len() - 1]
+                    });
                 }
             }
             RadioCmd::Crossband(Some(cfg)) => {
@@ -473,7 +667,9 @@ impl FakeRadio {
             RadioCmd::Crossband(None) => self.set(Fake::Off),
             RadioCmd::SatRx(0) | RadioCmd::AcarsRx(0) => self.set(Fake::Off),
             RadioCmd::AcarsRx(f) => self.set(Fake::Acars(f)),
-            RadioCmd::SatRx(_) if !matches!(self.mode, Fake::Sat { .. }) => self.set(Fake::Sat { up: 0 }),
+            RadioCmd::SatRx(_) if !matches!(self.mode, Fake::Sat { .. }) => {
+                self.set(Fake::Sat { up: 0 })
+            }
             RadioCmd::SatUp(f) => {
                 if let Fake::Sat { up } = &mut self.mode {
                     *up = f;
@@ -489,7 +685,11 @@ impl FakeRadio {
             RadioCmd::Vox { level, tail } => self.vox = (level, tail),
             RadioCmd::VoxScreen(_) => {}
             RadioCmd::DtmfSend { len } if self.live.tx.keyed => {
-                let ms = ferrite_core::tonegen::dtmf_seq_ms(len as usize, self.dtmf.0 as u16, self.dtmf.1 as u16 * 10);
+                let ms = ferrite_core::tonegen::dtmf_seq_ms(
+                    len as usize,
+                    self.dtmf.0 as u16,
+                    self.dtmf.1 as u16 * 10,
+                );
                 self.dialling = Some(self.now + ms as f32 / 1000.0);
             }
             _ => {}
@@ -506,8 +706,16 @@ impl FakeRadio {
     /// short list (text, numeric, tone only), as the DSP task's decoder would hand them to the UI task.
     pub fn take_page(&mut self, wanted: bool) -> Option<ferrite_core::decoders::Page> {
         use ferrite_core::decoders::{Page, PAGE_TEXT};
-        const PAGES: [(u32, u16, u8, &[u8]); 3] =
-            [(1_234_567, 1200, 3, b"NET TONIGHT 1930 ON 146.520 ALL WELCOME"), (1_234_570, 512, 0, b"5551234"), (1_234_571, 2400, 2, b"")];
+        const PAGES: [(u32, u16, u8, &[u8]); 3] = [
+            (
+                1_234_567,
+                1200,
+                3,
+                b"NET TONIGHT 1930 ON 146.520 ALL WELCOME",
+            ),
+            (1_234_570, 512, 0, b"5551234"),
+            (1_234_571, 2400, 2, b""),
+        ];
         if !wanted {
             self.paged_at = self.now;
             return None;
@@ -517,19 +725,34 @@ impl FakeRadio {
         }
         self.paged_at = self.now;
         let (capcode, baud, function, text) = PAGES[(self.now / 20.0) as usize % PAGES.len()];
-        let mut p = Page { capcode, baud, function, numeric: function == 0, len: text.len() as u8, text: [0; PAGE_TEXT] };
+        let mut p = Page {
+            capcode,
+            baud,
+            function,
+            numeric: function == 0,
+            len: text.len() as u8,
+            text: [0; PAGE_TEXT],
+        };
         p.text[..text.len()].copy_from_slice(text);
         Some(p)
     }
 
     /// While a slot sits on a weather channel, a warning comes 8 s in (once per visit).
     fn same_step(&mut self, t: f32) {
-        let wx = self.live.slots.iter().position(|s| (mhz(162) + 40_000..=mhz(162) + 55_000).contains(&s.freq));
+        let wx = self
+            .live
+            .slots
+            .iter()
+            .position(|s| (mhz(162) + 40_000..=mhz(162) + 55_000).contains(&s.freq));
         match (wx, self.wx_since) {
             (Some(_), None) => self.wx_since = Some(t),
             (Some(i), Some(t0)) if t - t0 >= 8.0 && t0 >= 0.0 => {
                 if let Some(header) = ferrite_core::same::parse(SAME_HEADER) {
-                    self.same = Some(SameDecoded { header, slot: i as u8, freq: self.live.slots[i].freq });
+                    self.same = Some(SameDecoded {
+                        header,
+                        slot: i as u8,
+                        freq: self.live.slots[i].freq,
+                    });
                 }
                 self.wx_since = Some(-1.0); // heard; not again until the slot leaves
             }
@@ -558,10 +781,28 @@ impl FakeRadio {
         let noise = |x: f32| -122.0 + (x * 12.9).sin() * 3.0 + (x * 3.3).cos() * 2.0;
         self.live.mode = match self.mode {
             Fake::Off => ModeLive::Off,
-            Fake::Scope { centre, step, n, dwell, t0, listen, tl } => {
+            Fake::Scope {
+                centre,
+                step,
+                n,
+                dwell,
+                t0,
+                listen,
+                tl,
+            } => {
                 // Which chip (and relay state) a frequency needs: HF on chip 1 with the relay, VHF chip 0, UHF
                 // chip 1; points needing another than the centre's are blank (SCOPE-5).
-                let chip = |f: Freq10| if f < mhz(18) { 3 } else if f < mhz(64) { 2 } else if f < mhz(300) { 0 } else { 1 };
+                let chip = |f: Freq10| {
+                    if f < mhz(18) {
+                        3
+                    } else if f < mhz(64) {
+                        2
+                    } else if f < mhz(300) {
+                        0
+                    } else {
+                        1
+                    }
+                };
                 let tt = if listen != 0 { tl } else { t };
                 let n = (n as usize).clamp(1, SCOPE_BARS);
                 let mut bars = [0u8; SCOPE_BARS];
@@ -582,14 +823,40 @@ impl FakeRadio {
                 }
                 // Sweeps a second: n points at the dwell plus about 0.3 ms each to retune.
                 let rate = 1000.0 / (n as f32 * (dwell.max(1) as f32 / 10.0 + 0.3)).max(50.0);
-                let open = listen != 0 && CARRIERS.iter().any(|&(cf, _)| (cf as i64 - listen as i64).abs() < 1_250);
-                ModeLive::Scope { centre, bars, n: n as u8, sweeps: ((tt - t0) * rate) as u8, listen, open }
+                let open = listen != 0
+                    && CARRIERS
+                        .iter()
+                        .any(|&(cf, _)| (cf as i64 - listen as i64).abs() < 1_250);
+                ModeLive::Scope {
+                    centre,
+                    bars,
+                    n: n as u8,
+                    sweeps: ((tt - t0) * rate) as u8,
+                    listen,
+                    open,
+                }
             }
-            Fake::Tone { t0 } => ModeLive::Probe { freq: 0, rssi: -84, tone: if t - t0 > 2.5 { 1000 } else { 0 } },
+            Fake::Tone { t0 } => ModeLive::Probe {
+                freq: 0,
+                rssi: -84,
+                tone: if t - t0 > 2.5 { 1000 } else { 0 },
+            },
             Fake::Counter { t0 } => {
                 let p = (t - t0) % 6.0;
-                let (freq, rssi) = if p < 1.0 { (0, -127) } else if p < 3.0 { (mhz(147) + 15_000, -42) } else if p < 4.5 { (mhz(446) + 6_250, -51) } else { (mhz(146) + 94_000, -58) };
-                ModeLive::Probe { freq, rssi, tone: 0 }
+                let (freq, rssi) = if p < 1.0 {
+                    (0, -127)
+                } else if p < 3.0 {
+                    (mhz(147) + 15_000, -42)
+                } else if p < 4.5 {
+                    (mhz(446) + 6_250, -51)
+                } else {
+                    (mhz(146) + 94_000, -58)
+                };
+                ModeLive::Probe {
+                    freq,
+                    rssi,
+                    tone: 0,
+                }
             }
             Fake::Fm { t0 } => {
                 let st = STATIONS.iter().find(|s| s.0 == self.fm);
@@ -608,31 +875,61 @@ impl FakeRadio {
                         rt[..n].copy_from_slice(&text[..n]);
                     }
                 }
-                let (rssi, snr, stereo) = st.map_or((8, 2, false), |s| (s.3 + ((t * 1.3).sin() * 2.0) as u8, s.4, s.5));
+                let (rssi, snr, stereo) = st.map_or((8, 2, false), |s| {
+                    (s.3 + ((t * 1.3).sin() * 2.0) as u8, s.4, s.5)
+                });
                 let pty = st.filter(|_| t - t0 >= 0.4).map_or(0, |s| s.6); // with the station name
-                ModeLive::Fm { freq: self.fm, ps, rt, rssi, snr, stereo, pty, heard }
+                ModeLive::Fm {
+                    freq: self.fm,
+                    ps,
+                    rt,
+                    rssi,
+                    snr,
+                    stereo,
+                    pty,
+                    heard,
+                }
             }
             Fake::Hf { t0, freq, mode } => {
                 let p = ((t - t0) / 2.0 * 100.0) as u32;
                 let si4732 = freq < mhz(18) || matches!(mode, 3..=5); // USB, LSB, CW as Param::Mode
-                ModeLive::Hf { freq, rssi: -95 + ((t * 1.3).sin() * 8.0) as i16, snr: 12, si4732, loading: if p > 100 { 255 } else { p as u8 } }
+                ModeLive::Hf {
+                    freq,
+                    rssi: -95 + ((t * 1.3).sin() * 8.0) as i16,
+                    snr: 12,
+                    si4732,
+                    loading: if p > 100 { 255 } else { p as u8 },
+                }
             }
             Fake::Xb { t0, mut rep } => {
                 // Side 1 heard 12 s of every 30, side 2 8 s of every 45 (from 20 s), as the mock-ups show; the
                 // engine makes the passes, hangs and strip.
                 let s = t - t0;
-                let heard = [Some(s % 30.0 < 12.0), Some(s % 45.0 > 20.0 && s % 45.0 < 28.0)];
+                let heard = [
+                    Some(s % 30.0 < 12.0),
+                    Some(s % 45.0 > 20.0 && s % 45.0 < 28.0),
+                ];
                 rep.set_rssi(-79);
                 let _ = rep.tick(self.ms(), heard);
                 self.mode = Fake::Xb { t0, rep };
                 ModeLive::Xb(rep.live)
             }
-            Fake::XbStopped(stopped) => ModeLive::Xb(XbLive { stopped, ..Default::default() }),
+            Fake::XbStopped(stopped) => ModeLive::Xb(XbLive {
+                stopped,
+                ..Default::default()
+            }),
             Fake::Sat { .. } => {
                 let rssi = -97 + ((t * 0.9).sin() * 9.0) as i16;
-                ModeLive::Sat { rssi, open: rssi > -100 }
+                ModeLive::Sat {
+                    rssi,
+                    open: rssi > -100,
+                }
             }
-            Fake::Acars(freq) => ModeLive::Acars { freq, rssi: -110, open: false },
+            Fake::Acars(freq) => ModeLive::Acars {
+                freq,
+                rssi: -110,
+                open: false,
+            },
         };
         // Transmit: speech, the mic level wandering 30-85%.
         if self.live.tx.keyed {
@@ -647,7 +944,11 @@ impl FakeRadio {
             s.freq = f;
         }
         s.held = self.scans[i].on_hit();
-        s.chan = if self.chans.is_on(i) { self.chans.chan(&self.scans[i]) + 1 } else { 0 };
+        s.chan = if self.chans.is_on(i) {
+            self.chans.chan(&self.scans[i]) + 1
+        } else {
+            0
+        };
         if o.hit.is_some() {
             s.hits = s.hits.saturating_add(1);
             s.last_hit = s.freq;
@@ -690,7 +991,11 @@ impl FakeRadio {
             self.live.tx.dtmf_sent = self.live.tx.dtmf_sent.wrapping_add(1);
         }
         // The sequencer's timeout and duty limit (the app keeps its own timeout screen).
-        if self.seq.tick(&TX_CFG, true, &mut self.path, now, &mut Steps::default()).is_some_and(|e| e != txseq::Event::PreAlert) {
+        if self
+            .seq
+            .tick(&TX_CFG, true, &mut self.path, now, &mut Steps::default())
+            .is_some_and(|e| e != txseq::Event::PreAlert)
+        {
             self.live.tx.keyed = false;
         }
         self.mode_step(t);
@@ -717,27 +1022,58 @@ impl FakeRadio {
                 return (true, -121.0 + (t * 0.9 + i as f32).sin() * 2.0);
             }
             match i {
-                0 => ((t % 10.0) > 6.0 && (t % 10.0) < 9.0, -85.0 + (t * 1.7).sin() * 6.0),
-                1 => ((t % 25.0) > 20.0 && (t % 25.0) < 22.0, -97.0 + (t * 2.3).sin() * 4.0),
+                0 => (
+                    (t % 10.0) > 6.0 && (t % 10.0) < 9.0,
+                    -85.0 + (t * 1.7).sin() * 6.0,
+                ),
+                1 => (
+                    (t % 25.0) > 20.0 && (t % 25.0) < 22.0,
+                    -97.0 + (t * 2.3).sin() * 4.0,
+                ),
                 _ => (false, 0.0),
             }
         };
         // Watch (WATCH-2): each chip's squelch for the slot it was on, then the engine's next turn.
-        let sq = self.on_chip.map(|o| o.is_some_and(|i| carrier(i as usize, &self.live.slots[i as usize]).0));
+        let sq = self
+            .on_chip
+            .map(|o| o.is_some_and(|i| carrier(i as usize, &self.live.slots[i as usize]).0));
         // BCR-23: while FM plays, no chip on the broadcast slot or on a slot needing the relay.
         let off = match self.fm_t0 {
             Some(_) => {
-                let relay = (0..3).filter(|&i| Sel::rx(self.live.slots[i].freq).relay()).fold(0u8, |m, i| m | 1 << i);
+                let relay = (0..3)
+                    .filter(|&i| Sel::rx(self.live.slots[i].freq).relay())
+                    .fold(0u8, |m, i| m | 1 << i);
                 relay | self.bcast.map_or(0, |s| 1 << s)
             }
             _ => 0,
         };
-        let cfg = watch::Cfg { set: self.watch, active: self.active, freq: self.live.slots.map(|s| s.freq), muted: self.mute, off: off | self.slot_off, held: self.monitor, prio: self.prio, aprs: self.aprs_slot, scan: (0..3).filter(|&i| self.scans[i].running() && self.scans[i].fast).fold(0, |m, i| m | 1 << i) , first: watch::aprs_first(), swap: 0, keep_first: self.keep_first };
+        let cfg = watch::Cfg {
+            set: self.watch,
+            active: self.active,
+            freq: self.live.slots.map(|s| s.freq),
+            muted: self.mute,
+            off: off | self.slot_off,
+            held: self.monitor,
+            prio: self.prio,
+            aprs: self.aprs_slot,
+            scan: (0..3)
+                .filter(|&i| self.scans[i].running() && self.scans[i].fast)
+                .fold(0, |m, i| m | 1 << i),
+            first: watch::aprs_first(),
+            swap: 0,
+            keep_first: self.keep_first,
+        };
         let out = self.watcher.tick(now, &cfg, sq, self.live.tx.keyed);
         // BCR-24: the broadcast plays while no slot is heard, and 2 s after one goes quiet; a muted broadcast slot
         // never plays (HOME-15).
-        let turn = self.bturn.tick(now, out.audio.is_some() || self.monitor & !(self.mute | self.slot_off) & 1 << self.active != 0);
-        let bmuted = self.bcast.is_some_and(|b| (self.mute | self.slot_off) & 1 << b != 0);
+        let turn = self.bturn.tick(
+            now,
+            out.audio.is_some()
+                || self.monitor & !(self.mute | self.slot_off) & 1 << self.active != 0,
+        );
+        let bmuted = self
+            .bcast
+            .is_some_and(|b| (self.mute | self.slot_off) & 1 << b != 0);
         if let ModeLive::Fm { heard, .. } = &mut self.live.mode {
             *heard = turn && !bmuted;
         }
@@ -745,11 +1081,16 @@ impl FakeRadio {
         // Scans step only while their slot has a chip.
         for i in 0..3 {
             if self.live.slots[i].scanning && out.chip.contains(&Some(i as u8)) {
-                let open = self.on_chip.contains(&Some(i as u8)) && carrier(i, &self.live.slots[i]).0;
+                let open =
+                    self.on_chip.contains(&Some(i as u8)) && carrier(i, &self.live.slots[i]).0;
                 let o = if self.chans.is_on(i) {
                     self.chans.tick(i, &mut self.scans[i], now, open)
                 } else {
-                    self.scans[i].tick(&range_of(self.preset[i], &self.preset_skips, self.live.slots[i].freq), now, open)
+                    self.scans[i].tick(
+                        &range_of(self.preset[i], &self.preset_skips, self.live.slots[i].freq),
+                        now,
+                        open,
+                    )
                 };
                 self.scan_out(i, o);
             }
@@ -762,7 +1103,13 @@ impl FakeRadio {
             let (on, level) = carrier(i, s);
             s.squelch_open = self.watcher.open(i as u8) || self.monitor & 1 << i != 0;
             s.carrier = s.squelch_open && on; // SQL-13.1: a carrier, not level 0 or monitor
-            s.rssi = if s.squelch_open { level as i16 } else if quiet { -121 } else { -121 + ((t * 0.9 + i as f32).sin() * 2.0) as i16 };
+            s.rssi = if s.squelch_open {
+                level as i16
+            } else if quiet {
+                -121
+            } else {
+                -121 + ((t * 0.9 + i as f32).sin() * 2.0) as i16
+            };
             s.rssi_raw = if on { level as i16 } else { s.rssi }; // SQL-12.1
             s.relay = out.cancelled && self.watch & 1 << i != 0 && relay(s.freq) != active_relay; // WATCH-11
             s.heard_tone = self.hint.filter(|h| h.0 as usize == i).map_or(0, |h| h.1);
@@ -771,7 +1118,14 @@ impl FakeRadio {
 }
 
 /// The fake's transmit settings: the longest timeout (the app shows its own).
-const TX_CFG: txseq::Cfg = txseq::Cfg { timeout_s: 600, prealert_s: 0, end_tone: false, cw_id: false, cw_each: false, tail: false };
+const TX_CFG: txseq::Cfg = txseq::Cfg {
+    timeout_s: 600,
+    prealert_s: 0,
+    end_tone: false,
+    cw_id: false,
+    cw_each: false,
+    tail: false,
+};
 
 /// The step the fake scans at.
 const SCAN_STEP: Freq10 = 2_500;
@@ -779,13 +1133,23 @@ const SCAN_STEP: Freq10 = 2_500;
 /// A scanning slot's range: its band at 2.5 kHz.
 fn scan_range(f: Freq10) -> Range<'static> {
     let b = &BANDS[band_of(f).unwrap_or(2)];
-    Range { lo: b.lo, hi: b.hi - SCAN_STEP, step: SCAN_STEP, skipped: &[] }
+    Range {
+        lo: b.lo,
+        hi: b.hi - SCAN_STEP,
+        step: SCAN_STEP,
+        skipped: &[],
+    }
 }
 
 /// A slot's scan range: its range preset with the skips (SCAN-27, SCAN-10), or its band's.
 fn range_of(preset: Option<(Freq10, Freq10, Freq10)>, skips: &[Freq10], f: Freq10) -> Range<'_> {
     match preset {
-        Some((lo, hi, step)) => Range { lo, hi, step, skipped: skips },
+        Some((lo, hi, step)) => Range {
+            lo,
+            hi,
+            step,
+            skipped: skips,
+        },
         None => scan_range(f),
     }
 }
@@ -805,14 +1169,19 @@ fn scan_carrier(f: Freq10, t: f32) -> bool {
 
 /// The crossband repeater's past in the simulators (shown as 1 h 12 m in): the strip's earlier columns.
 const XB_PAST: [i8; XB_COLS] = [
-    0, 0, 0, 0, 0, 12, 22, 25, 20, 0, -8, -14, 0, 0, 0, 0, 16, 24, 22, 18, 12, 0, -20, -26, -18, -10, 0, 0, 0, 0, 0, 0,
-    14, 20, 0, 0, 0, 0, 18, 22, 25, 24, 20, 16, 0, 0, 0, -12, -22, -16, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0,
+    0, 0, 0, 0, 0, 12, 22, 25, 20, 0, -8, -14, 0, 0, 0, 0, 16, 24, 22, 18, 12, 0, -20, -26, -18,
+    -10, 0, 0, 0, 0, 0, 0, 14, 20, 0, 0, 0, 0, 18, 22, 25, 24, 20, 16, 0, 0, 0, -12, -22, -16, 0,
+    0, 0, 0, 0, 0, 10, 0, 0, 0,
 ];
 
 /// GPS fix with 9 satellites, 7.7 V (what the radio reads, Alex Oct 27), the MCU at 24 C; the clock from the PC's UTC time.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn device() -> Device {
-    device_at(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()))
+    device_at(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs()),
+    )
 }
 
 /// [`device`] with the clock at `secs` UTC (seconds since 1970).
@@ -857,11 +1226,14 @@ pub fn device_at(secs: u64) -> Device {
             battery_trim: 0,
             store: 1, // LINK-19.6: mounted
         },
-        link: LinkLive { cable: true, baud_100: 9216, write_pct: None },
+        link: LinkLive {
+            cable: true,
+            baud_100: 9216,
+            write_pct: None,
+        },
         mcu: Default::default(), // PWR-26.6: no MCU clock in the simulator ("Not measured", `mcu=0`)
     }
 }
-
 
 #[cfg(feature = "bench")]
 /// The fake BK4829s' registers: the ID in REG_00 and stock's receive-mode REG_30, the rest 0.
@@ -880,9 +1252,9 @@ impl FakeRadio {
     /// of each address, peripherals as 0, the GPIO input registers as a pattern; BK4829 registers from the fake
     /// register file (the same refusals as the radio); the SI4732 answers its status byte 0x80 and zeros.
     pub fn debug(&mut self, r: ferrite_core::msg::DebugReq) -> ferrite_core::msg::DebugAns {
-        use ferrite_core::msg::{DebugAns, DebugReq};
         #[cfg(feature = "bench")]
         use ferrite_core::msg::{bk_write_refused, DEBUG_MEM};
+        use ferrite_core::msg::{DebugAns, DebugReq};
         match r {
             #[cfg(feature = "bench")]
             DebugReq::Mem { addr, n, words } => {
@@ -894,12 +1266,26 @@ impl FakeRadio {
                 }
                 for (i, b) in data[..n].iter_mut().enumerate() {
                     let a = addr + i as u32;
-                    *b = if (0x4001_0808..0x4001_1C00).contains(&(a & !3)) && (a & 0x3FF) == 0x008 { 0xA5 } else if periph { 0 } else { a as u8 };
+                    *b = if (0x4001_0808..0x4001_1C00).contains(&(a & !3)) && (a & 0x3FF) == 0x008 {
+                        0xA5
+                    } else if periph {
+                        0
+                    } else {
+                        a as u8
+                    };
                 }
-                DebugAns::Mem { addr, data, n: n as u8 }
+                DebugAns::Mem {
+                    addr,
+                    data,
+                    n: n as u8,
+                }
             }
             #[cfg(feature = "bench")]
-            DebugReq::BkRead { chip, reg } => DebugAns::Reg { chip, reg, val: self.bk[chip as usize % 2][reg as usize % 128] },
+            DebugReq::BkRead { chip, reg } => DebugAns::Reg {
+                chip,
+                reg,
+                val: self.bk[chip as usize % 2][reg as usize % 128],
+            },
             #[cfg(feature = "bench")]
             DebugReq::BkWrite { chip, reg, val } => {
                 if let Some(why) = bk_write_refused(reg, val) {
@@ -912,26 +1298,43 @@ impl FakeRadio {
             DebugReq::Si { reply, .. } => {
                 let mut data = [0u8; 16];
                 data[0] = 0x80;
-                DebugAns::Si { data, n: reply.clamp(1, 16) }
+                DebugAns::Si {
+                    data,
+                    n: reply.clamp(1, 16),
+                }
             }
             // TERM-30: the sentence suspected on the black radio (field 9 about 17 m low, field 11 empty), 1 s old.
             DebugReq::Gga => {
                 let s = b"$GNGGA,143210.000,4525.2950,N,07541.8600,W,1,09,0.9,-12.3,M,,M,,*57";
                 let mut data = [0u8; ferrite_core::msg::GGA_MAX];
                 data[..s.len()].copy_from_slice(s);
-                DebugAns::Gga { data, n: s.len() as u8, age_s: 1 }
+                DebugAns::Gga {
+                    data,
+                    n: s.len() as u8,
+                    age_s: 1,
+                }
             }
             #[cfg(feature = "bench")]
             // TERM-36: a module that answers a query with its firmware version, and nothing to a standby.
             DebugReq::Gps { id, .. } => {
-                let s: &[u8] = if id == ferrite_core::gpspower::CAS_QUERY { b"$GPTXT,01,01,02,SW=URANUS5,V5.3.0.0*1D" } else { b"" };
+                let s: &[u8] = if id == ferrite_core::gpspower::CAS_QUERY {
+                    b"$GPTXT,01,01,02,SW=URANUS5,V5.3.0.0*1D"
+                } else {
+                    b""
+                };
                 let mut data = [0u8; ferrite_core::msg::GGA_MAX];
                 data[..s.len()].copy_from_slice(s);
-                DebugAns::GpsSent { data, n: s.len() as u8 }
+                DebugAns::GpsSent {
+                    data,
+                    n: s.len() as u8,
+                }
             }
             #[cfg(feature = "bench")]
             // TERM-27: a module that, like the radio's, says nothing back.
-            DebugReq::Bt { .. } => DebugAns::Bt { data: [0; 48], n: 0 },
+            DebugReq::Bt { .. } => DebugAns::Bt {
+                data: [0; 48],
+                n: 0,
+            },
             #[cfg(feature = "bench")]
             // `bt linkz`: no cycle counter in the simulator: the sizes only
             DebugReq::Linkz => DebugAns::Linkz([0; 11]),
@@ -947,8 +1350,12 @@ impl FakeRadio {
             #[cfg(feature = "bench")]
             DebugReq::RxBoth(Some(on)) => match self.path.set_both(on, &mut Steps::default()) {
                 Ok(()) => DebugAns::RxBoth(on),
-                Err(ferrite_core::path::Blocked::Keyed) => DebugAns::Refused("transmitting: try again after the unkey"),
-                Err(_) => DebugAns::Refused("an HF slot has the relay energised: tune VHF or UHF first"),
+                Err(ferrite_core::path::Blocked::Keyed) => {
+                    DebugAns::Refused("transmitting: try again after the unkey")
+                }
+                Err(_) => {
+                    DebugAns::Refused("an HF slot has the relay energised: tune VHF or UHF first")
+                }
             },
             #[cfg(feature = "bench")]
             // TERM-31: kept and answered, as the Radio task does.
@@ -967,22 +1374,41 @@ impl FakeRadio {
             }
             #[cfg(feature = "bench")]
             // WATCH-17.1: the simulator's turns aren't the chips' (it has none to retune).
-            DebugReq::Turns { .. } => DebugAns::Refused("the simulator has no chips to time: bk turns is the radio's"),
+            DebugReq::Turns { .. } => {
+                DebugAns::Refused("the simulator has no chips to time: bk turns is the radio's")
+            }
             #[cfg(feature = "bench")]
-            DebugReq::Spi { .. } => DebugAns::Refused("the simulator has no chip bus: bk spi is the radio's"),
+            DebugReq::Spi { .. } => {
+                DebugAns::Refused("the simulator has no chip bus: bk spi is the radio's")
+            }
             #[cfg(feature = "bench")]
             // SAFE-8.1: the fault and the watchdog's restart are the radio's.
-            DebugReq::Crash(_) => DebugAns::Refused("the simulator doesn't crash: crash is the radio's"),
+            DebugReq::Crash(_) => {
+                DebugAns::Refused("the simulator doesn't crash: crash is the radio's")
+            }
             #[cfg(feature = "bench")]
             // TERM-40, TERM-41: the power bench's switches are the radio's.
-            DebugReq::Save(_) | DebugReq::Lcd(_) => DebugAns::Refused("the power bench's switches are the radio's"),
+            DebugReq::Save(_) | DebugReq::Lcd(_) => {
+                DebugAns::Refused("the power bench's switches are the radio's")
+            }
             #[cfg(feature = "bench")]
-            DebugReq::Mic(_) => DebugAns::Mic(ferrite_core::vox::MicCapture::from_samples(&[0; ferrite_core::vox::MIC_SAMPLES], 32_000)),
+            DebugReq::Mic(_) => DebugAns::Mic(ferrite_core::vox::MicCapture::from_samples(
+                &[0; ferrite_core::vox::MIC_SAMPLES],
+                32_000,
+            )),
             // TERM-42 - TERM-46: register overrides, the meter, FSK tests and the audio pins act on real chips and pins
             #[cfg(feature = "bench")]
-            DebugReq::RxAf(_) | DebugReq::RxIf(_) | DebugReq::Hold(_) | DebugReq::Swap(_) | DebugReq::Meter(_) | DebugReq::Fsk(_) | DebugReq::SynthFsk(_) | DebugReq::Pin { .. } | DebugReq::Dac { .. } => {
-                DebugAns::Refused("a bench test of the radio's chips and pins: not in the simulator")
-            }
+            DebugReq::RxAf(_)
+            | DebugReq::RxIf(_)
+            | DebugReq::Hold(_)
+            | DebugReq::Swap(_)
+            | DebugReq::Meter(_)
+            | DebugReq::Fsk(_)
+            | DebugReq::SynthFsk(_)
+            | DebugReq::Pin { .. }
+            | DebugReq::Dac { .. } => DebugAns::Refused(
+                "a bench test of the radio's chips and pins: not in the simulator",
+            ),
         }
     }
 }

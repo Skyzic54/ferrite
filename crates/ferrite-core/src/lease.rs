@@ -26,16 +26,33 @@ pub enum Held {
     Acars,
 }
 
-const HELD: [Held; 8] = [Held::Scope, Held::Counter, Held::Broadcast, Held::Hf, Held::Crossband, Held::ToneSearch, Held::Sat, Held::Acars];
+const HELD: [Held; 8] = [
+    Held::Scope,
+    Held::Counter,
+    Held::Broadcast,
+    Held::Hf,
+    Held::Crossband,
+    Held::ToneSearch,
+    Held::Sat,
+    Held::Acars,
+];
 
 impl Held {
     /// The command that stops it, as the UI would send it.
     pub fn stop_cmd(self) -> RadioCmd {
         match self {
-            Held::Scope => RadioCmd::Sweep { centre: 0, step: 0, on: false },
+            Held::Scope => RadioCmd::Sweep {
+                centre: 0,
+                step: 0,
+                on: false,
+            },
             Held::Counter => RadioCmd::Counter(false),
             Held::Broadcast => RadioCmd::Broadcast(BroadcastCmd::Off),
-            Held::Hf => RadioCmd::Hf { freq: 0, mode: 0, on: false },
+            Held::Hf => RadioCmd::Hf {
+                freq: 0,
+                mode: 0,
+                on: false,
+            },
             Held::Crossband => RadioCmd::Crossband(None),
             Held::ToneSearch => RadioCmd::ToneSearch { slot: 0, on: false },
             Held::Sat => RadioCmd::SatRx(0),
@@ -151,7 +168,10 @@ mod tests {
         l.renew(700);
         assert_eq!(l.deadline(), Some(700 + WINDOW_MS));
         l.stop(Held::Hf);
-        assert_eq!((l.held(), l.deadline(), l.expired(u32::MAX / 2)), (None, None, None));
+        assert_eq!(
+            (l.held(), l.deadline(), l.expired(u32::MAX / 2)),
+            (None, None, None)
+        );
     }
 
     /// Commands start, stop and renew; each held mode's stop command ends it again.
@@ -161,17 +181,38 @@ mod tests {
         l.note(&RadioCmd::Lease, 50);
         assert_eq!(l.held(), None, "a renewal holds nothing");
         let starts = [
-            (RadioCmd::Sweep { centre: 14_652_000, step: 2500, on: true }, Held::Scope),
+            (
+                RadioCmd::Sweep {
+                    centre: 14_652_000,
+                    step: 2500,
+                    on: true,
+                },
+                Held::Scope,
+            ),
             (RadioCmd::Counter(true), Held::Counter),
-            (RadioCmd::Broadcast(BroadcastCmd::Fm(10_110)), Held::Broadcast),
-            (RadioCmd::Hf { freq: 707_500, mode: 2, on: true }, Held::Hf),
+            (
+                RadioCmd::Broadcast(BroadcastCmd::Fm(10_110)),
+                Held::Broadcast,
+            ),
+            (
+                RadioCmd::Hf {
+                    freq: 707_500,
+                    mode: 2,
+                    on: true,
+                },
+                Held::Hf,
+            ),
             (RadioCmd::ToneSearch { slot: 1, on: true }, Held::ToneSearch),
         ];
         for (c, h) in starts {
             l.note(&c, 100);
             assert_eq!(l.held(), Some(h));
             l.note(&RadioCmd::Activity, 1_000);
-            assert_eq!(l.expired(1_000 + WINDOW_MS - 1), None, "{h:?}: renewed by any command");
+            assert_eq!(
+                l.expired(1_000 + WINDOW_MS - 1),
+                None,
+                "{h:?}: renewed by any command"
+            );
             l.note(&h.stop_cmd(), 1_200);
             assert_eq!(l.held(), None, "{h:?}: its stop ends it");
         }
@@ -183,12 +224,37 @@ mod tests {
     fn two_held() {
         let mut l = Lease::new();
         l.note(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_050)), 100);
-        l.note(&RadioCmd::Sweep { centre: 14_652_000, step: 400, on: true }, 200);
+        l.note(
+            &RadioCmd::Sweep {
+                centre: 14_652_000,
+                step: 400,
+                on: true,
+            },
+            200,
+        );
         l.note(&RadioCmd::Lease, 600);
         assert_eq!(l.expired(600 + WINDOW_MS - 1), None);
-        l.note(&RadioCmd::Sweep { centre: 0, step: 0, on: false }, 700);
-        assert_eq!(l.held(), Some(Held::Broadcast), "the strip stopped, the broadcast plays on");
-        l.note(&RadioCmd::Sweep { centre: 14_652_000, step: 400, on: true }, 800);
+        l.note(
+            &RadioCmd::Sweep {
+                centre: 0,
+                step: 0,
+                on: false,
+            },
+            700,
+        );
+        assert_eq!(
+            l.held(),
+            Some(Held::Broadcast),
+            "the strip stopped, the broadcast plays on"
+        );
+        l.note(
+            &RadioCmd::Sweep {
+                centre: 14_652_000,
+                step: 400,
+                on: true,
+            },
+            800,
+        );
         assert_eq!(l.expired(800 + WINDOW_MS), Some(Held::Scope));
         assert_eq!(l.expired(800 + WINDOW_MS), Some(Held::Broadcast));
         assert_eq!((l.expired(u32::MAX / 2), l.deadline()), (None, None));
@@ -210,17 +276,29 @@ mod tests {
     fn every_mode_starts_and_stops() {
         use crate::msg::XbCfg;
         let starts = [
-            RadioCmd::Sweep { centre: 1, step: 1, on: true },
+            RadioCmd::Sweep {
+                centre: 1,
+                step: 1,
+                on: true,
+            },
             RadioCmd::Counter(true),
             RadioCmd::Broadcast(BroadcastCmd::Fm(9_810)),
-            RadioCmd::Hf { freq: 1, mode: 0, on: true },
+            RadioCmd::Hf {
+                freq: 1,
+                mode: 0,
+                on: true,
+            },
             RadioCmd::Crossband(Some(XbCfg::DEFAULT)),
             RadioCmd::ToneSearch { slot: 0, on: true },
         ];
         for (h, c) in HELD.into_iter().zip(starts) {
             let mut l = Lease::new();
             l.note(&c, 50);
-            assert_eq!((l.held(), l.deadline()), (Some(h), Some(50 + WINDOW_MS)), "{c:?}");
+            assert_eq!(
+                (l.held(), l.deadline()),
+                (Some(h), Some(50 + WINDOW_MS)),
+                "{c:?}"
+            );
             l.note(&RadioCmd::Accessory(true), 900);
             assert_eq!(l.deadline(), Some(50 + WINDOW_MS), "not a renewal");
             l.note(&h.stop_cmd(), 1_000);

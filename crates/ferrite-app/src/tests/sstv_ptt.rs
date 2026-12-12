@@ -31,7 +31,14 @@ fn sending() -> T {
 }
 
 fn transmits(c: &[RadioCmd]) -> bool {
-    c.iter().any(|c| matches!(c, RadioCmd::Transmit { .. } | RadioCmd::TxCut { .. } | RadioCmd::TransmitData { on: false, .. }))
+    c.iter().any(|c| {
+        matches!(
+            c,
+            RadioCmd::Transmit { .. }
+                | RadioCmd::TxCut { .. }
+                | RadioCmd::TransmitData { on: false, .. }
+        )
+    })
 }
 
 /// SSTV-5.6: on the SSTV screen PTT does nothing but say so: the screen stays, nothing keys or unkeys, and BACK
@@ -40,13 +47,28 @@ fn transmits(c: &[RadioCmd]) -> bool {
 fn ptt_while_sending_leaves_the_picture_going() {
     let mut t = sending();
     t.press(Key::PTT, 300);
-    assert!(matches!(t.app.screen(), Screen::Sstv(_)), "still on SSTV: {:?}", t.app.screen());
+    assert!(
+        matches!(t.app.screen(), Screen::Sstv(_)),
+        "still on SSTV: {:?}",
+        t.app.screen()
+    );
     assert_eq!(t.app.radio.keyed, None);
     let c = t.cmds();
-    assert!(!transmits(&c), "PTT neither keys nor unkeys during a picture: {c:?}");
-    assert!(t.app.toast.is_some_and(|x| x.head.as_bytes() == b"Sending SSTV"), "the toast says why");
+    assert!(
+        !transmits(&c),
+        "PTT neither keys nor unkeys during a picture: {c:?}"
+    );
+    assert!(
+        t.app
+            .toast
+            .is_some_and(|x| x.head.as_bytes() == b"Sending SSTV"),
+        "the toast says why"
+    );
     let (h, b) = (b"Sending SSTV", b"BACK stops it");
-    assert!(ferrite_ui::widgets::toast_fits(h, b, false), "HOME-9: one line");
+    assert!(
+        ferrite_ui::widgets::toast_fits(h, b, false),
+        "HOME-9: one line"
+    );
     // BACK stops it (the UI task's stop), and the picture's end frees the screen
     t.tap(Key::Exit);
     assert!(t.app.sstv.stop, "BACK still stops the picture");
@@ -54,7 +76,11 @@ fn ptt_while_sending_leaves_the_picture_going() {
     t.app.sstv_sent(false);
     t.live.tx.keyed = false;
     t.tap(Key::Exit);
-    assert_eq!(t.app.screen(), Screen::Home, "BACK leaves once the picture has ended");
+    assert_eq!(
+        t.app.screen(),
+        Screen::Home,
+        "BACK leaves once the picture has ended"
+    );
 }
 
 /// SSTV-5.6, TX-24.2: off the SSTV screen (any PTT path: KEY-7's from any screen, VOX, a remote key-up) a data
@@ -67,13 +93,22 @@ fn ptt_during_a_data_key_up_is_refused_before_the_radio() {
     t.cmds();
     let s = store();
     t.app.key_down(Key::PTT, t.t, &s);
-    assert_eq!(t.app.screen(), Screen::TxRefused(TxRefused { why: Refusal::InProgress, slot: 0 }));
+    assert_eq!(
+        t.app.screen(),
+        Screen::TxRefused(TxRefused {
+            why: Refusal::InProgress,
+            slot: 0
+        })
+    );
     t.app.key_up(Key::PTT, t.t + 300, &s);
     t.wait(300);
     assert_eq!(t.app.radio.keyed, None);
     let c = t.cmds();
     assert!(!transmits(&c), "{c:?}");
-    assert!(!c.iter().any(|x| matches!(x, RadioCmd::Beep { .. })), "no refusal beep while DAC1 plays the picture: {c:?}");
+    assert!(
+        !c.iter().any(|x| matches!(x, RadioCmd::Beep { .. })),
+        "no refusal beep while DAC1 plays the picture: {c:?}"
+    );
     // the picture's end: PTT keys again
     data_unkey(&mut t.app, 0);
     t.app.sstv_sent(true);
@@ -81,5 +116,9 @@ fn ptt_during_a_data_key_up_is_refused_before_the_radio() {
     t.tap(Key::Exit);
     t.app.go_home();
     t.app.key_down(Key::PTT, t.t, &s);
-    assert!(matches!(t.app.screen(), Screen::Transmit(_)), "{:?}", t.app.screen());
+    assert!(
+        matches!(t.app.screen(), Screen::Transmit(_)),
+        "{:?}",
+        t.app.screen()
+    );
 }

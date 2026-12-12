@@ -51,11 +51,23 @@ pub struct SatScr {
 }
 
 impl SatScr {
-    pub const LIST: SatScr = SatScr { page: LIST, filter: ALL, picker: 0, opt: 0, sat: 0, aos: 0 };
+    pub const LIST: SatScr = SatScr {
+        page: LIST,
+        filter: ALL,
+        picker: 0,
+        opt: 0,
+        sat: 0,
+        aos: 0,
+    };
 
     /// The pass page on a pass.
     pub fn pass_of(p: &Pass) -> SatScr {
-        SatScr { page: PASS, sat: p.sat, aos: p.aos, ..Self::LIST }
+        SatScr {
+            page: PASS,
+            sat: p.sat,
+            aos: p.aos,
+            ..Self::LIST
+        }
     }
 
     fn page(self) -> u8 {
@@ -72,7 +84,15 @@ impl SatScr {
 /// MENU 0 3 6 (SAT-1): the pass list; refused while transmitting or repeating, as HF mode.
 pub fn open(app: &mut App) -> Screen {
     if app.radio.keyed.is_some() || app.radio.mode == super::activity::Mode::Xb {
-        app.show_toast(b"Satellites", if app.radio.keyed.is_some() { b"not keyed" } else { b"stop repeater first" }, false);
+        app.show_toast(
+            b"Satellites",
+            if app.radio.keyed.is_some() {
+                b"not keyed"
+            } else {
+                b"stop repeater first"
+            },
+            false,
+        );
         return app.screen;
     }
     Screen::Sat(SatScr::LIST)
@@ -85,12 +105,16 @@ pub fn open(app: &mut App) -> Screen {
 fn shown(app: &App, filter: u8) -> impl Iterator<Item = Pass> + '_ {
     let d = app.sat_data();
     let min = app.min_el();
-    (0..d.passes()).filter_map(move |i| d.pass(i)).filter(move |p| (filter == ALL || p.sat == filter) && p.max_el >= min)
+    (0..d.passes())
+        .filter_map(move |i| d.pass(i))
+        .filter(move |p| (filter == ALL || p.sat == filter) && p.max_el >= min)
 }
 
 /// The row of the selected pass (by identity; the first when it is gone).
 fn sel_row(app: &App, s: SatScr) -> usize {
-    shown(app, s.filter).position(|p| p.sat == s.sat && p.aos.abs_diff(s.aos) < 120).unwrap_or(0)
+    shown(app, s.filter)
+        .position(|p| p.sat == s.sat && p.aos.abs_diff(s.aos) < 120)
+        .unwrap_or(0)
 }
 
 fn nth(app: &App, s: SatScr, i: usize) -> Option<Pass> {
@@ -99,7 +123,11 @@ fn nth(app: &App, s: SatScr, i: usize) -> Option<Pass> {
 
 /// The pass the list or the page acts on.
 fn target(app: &App, s: SatScr) -> Option<Pass> {
-    if s.page() == LIST { nth(app, s, sel_row(app, s)) } else { app.sat.cur }
+    if s.page() == LIST {
+        nth(app, s, sel_row(app, s))
+    } else {
+        app.sat.cur
+    }
 }
 
 const ROWS: usize = 11;
@@ -109,7 +137,11 @@ const ROW_H: i32 = 22;
 /// Local time of UTC seconds: "hh:mm", or "2:32p" with the 12 h clock (MENU 0 6 6, SBAR-2.1).
 fn hhmm(app: &App, utc: u32, b: &mut Buf<8>) {
     let (m, z) = crate::gpsdata::local_clock(utc, app.settings().tz);
-    let _ = uwrite!(b, "{}", ferrite_ui::text::Clock(m, app.settings().clock == 1 && !z));
+    let _ = uwrite!(
+        b,
+        "{}",
+        ferrite_ui::text::Clock(m, app.settings().clock == 1 && !z)
+    );
 }
 
 fn name_of(app: &App, sat: u8) -> Buf<16> {
@@ -125,7 +157,15 @@ fn mhz(f: Freq10, four: bool, b: &mut Buf<12>) {
     let (m, r) = (f / 100_000, f % 100_000);
     if four {
         let r = r / 10;
-        let _ = uwrite!(b, "{}.{}{}{}{}", m, r / 1000, r / 100 % 10, r / 10 % 10, r % 10);
+        let _ = uwrite!(
+            b,
+            "{}.{}{}{}{}",
+            m,
+            r / 1000,
+            r / 100 % 10,
+            r / 10 % 10,
+            r % 10
+        );
     } else {
         let r = (r + 50) / 100;
         let (m, r) = if r >= 1000 { (m + 1, 0) } else { (m, r) };
@@ -182,13 +222,21 @@ impl App {
             self.sat.awake_until = 0;
             return false;
         };
-        let Some(now) = self.sat_now() else { return false };
-        let near = |p: &Pass| now.saturating_add(AWAKE_S) >= p.aos && now <= p.los().saturating_add(AWAKE_S);
+        let Some(now) = self.sat_now() else {
+            return false;
+        };
+        let near = |p: &Pass| {
+            now.saturating_add(AWAKE_S) >= p.aos && now <= p.los().saturating_add(AWAKE_S)
+        };
         let d = self.sat_data();
         let p = if s.page() == LIST {
             shown(self, s.filter).find(near)
         } else {
-            self.sat.cur.filter(near).or_else(|| (0..d.passes()).filter_map(|i| d.pass(i)).find(|p| p.sat == s.sat && near(p)))
+            self.sat.cur.filter(near).or_else(|| {
+                (0..d.passes())
+                    .filter_map(|i| d.pass(i))
+                    .find(|p| p.sat == s.sat && near(p))
+            })
         };
         if let Some(p) = p {
             self.sat.awake_until = p.los() + AWAKE_S;
@@ -206,9 +254,14 @@ impl App {
     fn sat_follow(&mut self, s: SatScr) {
         let now = self.sat_now().unwrap_or(0);
         let d = self.sat_data();
-        let mut best = (0..d.passes()).filter_map(|i| d.pass(i)).find(|p| p.sat == s.sat && p.aos.abs_diff(s.aos) < 120);
+        let mut best = (0..d.passes())
+            .filter_map(|i| d.pass(i))
+            .find(|p| p.sat == s.sat && p.aos.abs_diff(s.aos) < 120);
         if best.is_none_or(|p| p.los() + 30 < now) {
-            if let Some(n) = (0..d.passes()).filter_map(|i| d.pass(i)).find(|p| p.sat == s.sat && p.los() > now) {
+            if let Some(n) = (0..d.passes())
+                .filter_map(|i| d.pass(i))
+                .find(|p| p.sat == s.sat && p.los() > now)
+            {
                 best = Some(n);
             }
         }
@@ -248,20 +301,41 @@ impl View for SatScr {
     fn key(self, app: &mut App, e: KeyEvent, _: &impl ChannelStore) {
         // SAT-22.1: hold 2 on the pass or pointing page cycles the satellite's uplink power, as hold 2 cycles TX
         // power on home (KEY-11); the same value as the options page's, used from the next key-up.
-        if e.press == Press::Long && e.key == Key::Digit(2) && self.opt == 0 && self.picker == 0 && self.page() != LIST {
+        if e.press == Press::Long
+            && e.key == Key::Digit(2)
+            && self.opt == 0
+            && self.picker == 0
+            && self.page() != LIST
+        {
             let mut pr = app.sat_data().prefs(self.sat);
             pr.power = (pr.power + 1) % 3;
             set_prefs(app, self.sat, pr);
             let name: &[u8] = [&b"Low"[..], b"Mid", b"High"][pr.power as usize];
-            let body: &[u8] = if self.page & TX != 0 { b"from the next key-up" } else { name };
-            let head: &[u8] = if self.page & TX != 0 { [&b"Uplink power: Low"[..], b"Uplink power: Mid", b"Uplink power: High"][pr.power as usize] } else { b"Uplink power" };
+            let body: &[u8] = if self.page & TX != 0 {
+                b"from the next key-up"
+            } else {
+                name
+            };
+            let head: &[u8] = if self.page & TX != 0 {
+                [
+                    &b"Uplink power: Low"[..],
+                    b"Uplink power: Mid",
+                    b"Uplink power: High",
+                ][pr.power as usize]
+            } else {
+                b"Uplink power"
+            };
             app.show_popup(head, body);
             return;
         }
         // SAT-AUTO (local build): hold * follows the selected satellite (the list's pass, or the page's): its passes
         // watched in the background and its page opened when it rises; again, with SSTV; again, off.
         if e.press == Press::Long && e.key == Key::Star && self.opt == 0 && self.picker == 0 {
-            let sat = if self.page() == LIST { nth(app, self, sel_row(app, self)).map(|p| p.sat) } else { Some(self.sat) };
+            let sat = if self.page() == LIST {
+                nth(app, self, sel_row(app, self)).map(|p| p.sat)
+            } else {
+                Some(self.sat)
+            };
             match sat {
                 Some(i) => app.auto_cycle(i),
                 None => app.show_toast(b"No satellite here", b"", false),
@@ -269,7 +343,12 @@ impl View for SatScr {
             return;
         }
         // SAT-AUTO: hold 0 on the pass or pointing page opens SSTV over it (the downlink and its Doppler kept)
-        if e.press == Press::Long && e.key == Key::Digit(0) && self.opt == 0 && self.picker == 0 && self.page() != LIST {
+        if e.press == Press::Long
+            && e.key == Key::Digit(0)
+            && self.opt == 0
+            && self.picker == 0
+            && self.page() != LIST
+        {
             return app.open(super::nav::Dest::Sstv);
         }
         if !matches!(e.press, Press::Short | Press::Repeat) {
@@ -298,8 +377,19 @@ impl View for SatScr {
         }
         if e.key == Key::Hash {
             // SAT-12: the picker on the pass's own lead when it has the alarm, else the last choice
-            let on = target(app, s).filter(|p| app.sat_data().alarm().is_some_and(|a| a.sat == p.sat && a.aos.abs_diff(p.aos) < 120));
-            let lead = if on.is_some() { LEADS.iter().position(|&m| m == app.sat.alarm_lead).unwrap_or(2) as u8 } else { app.sat.lead };
+            let on = target(app, s).filter(|p| {
+                app.sat_data()
+                    .alarm()
+                    .is_some_and(|a| a.sat == p.sat && a.aos.abs_diff(p.aos) < 120)
+            });
+            let lead = if on.is_some() {
+                LEADS
+                    .iter()
+                    .position(|&m| m == app.sat.alarm_lead)
+                    .unwrap_or(2) as u8
+            } else {
+                app.sat.lead
+            };
             if target(app, s).is_some() {
                 s.picker = lead + 1;
             }
@@ -322,7 +412,11 @@ impl View for SatScr {
                     // then one satellite at a time, and past either end all again (Alex, Nov 3: it always showed
                     // the first satellite)
                     let k = app.sat_data().sats();
-                    let f = if s.filter == ALL { None } else { Some(s.filter) };
+                    let f = if s.filter == ALL {
+                        None
+                    } else {
+                        Some(s.filter)
+                    };
                     let next = match (e.key, f) {
                         (_, None) => nth(app, s, row).map(|p| p.sat),
                         (Key::Right, Some(f)) => (f + 1 < k).then_some(f + 1),
@@ -331,14 +425,21 @@ impl View for SatScr {
                     let keep = (s.sat, s.aos);
                     s.filter = next.filter(|_| k > 0).unwrap_or(ALL);
                     // the same pass if the new list has it, else its first
-                    if !shown(app, s.filter).any(|p| p.sat == keep.0 && p.aos.abs_diff(keep.1) < 120) {
+                    if !shown(app, s.filter)
+                        .any(|p| p.sat == keep.0 && p.aos.abs_diff(keep.1) < 120)
+                    {
                         pick(app, &mut s, 0);
                     }
                 }
                 Key::Menu => {
                     if let Some(p) = nth(app, s, row) {
                         app.sat.cur = Some(p);
-                        app.screen = Screen::Sat(SatScr { page: PASS, sat: p.sat, aos: p.aos, ..s });
+                        app.screen = Screen::Sat(SatScr {
+                            page: PASS,
+                            sat: p.sat,
+                            aos: p.aos,
+                            ..s
+                        });
                         return;
                     }
                 }
@@ -355,7 +456,9 @@ impl View for SatScr {
         let mut pr = app.sat_data().prefs(s.sat);
         let ntp = app.sat_data().sat(s.sat).map_or(0, |x| x.ntp);
         match e.key {
-            Key::Left | Key::Right => pr.trim = (pr.trim + if e.key == Key::Right { 10 } else { -10 }).clamp(-500, 500),
+            Key::Left | Key::Right => {
+                pr.trim = (pr.trim + if e.key == Key::Right { 10 } else { -10 }).clamp(-500, 500)
+            }
             Key::Digit(d @ 1..=5) if d <= ntp => pr.tp = d - 1,
             Key::Star => pr.hd = !pr.hd, // SAT-11: even keyed
             Key::Digit(0) => s.page = if s.page() == POINT { PASS } else { POINT } | tx,
@@ -373,8 +476,16 @@ impl View for SatScr {
             app.show_toast(b"Options", b"after you release PTT", false);
             return true;
         }
-        let Some(p) = target(app, self) else { return false };
-        app.screen = Screen::Sat(SatScr { opt: 1, picker: 0, sat: p.sat, aos: if self.page() == LIST { p.aos } else { self.aos }, ..self });
+        let Some(p) = target(app, self) else {
+            return false;
+        };
+        app.screen = Screen::Sat(SatScr {
+            opt: 1,
+            picker: 0,
+            sat: p.sat,
+            aos: if self.page() == LIST { p.aos } else { self.aos },
+            ..self
+        });
         true
     }
 
@@ -388,7 +499,14 @@ impl View for SatScr {
         };
         for _ in 0..d.unsigned_abs().min(5) {
             if let Screen::Sat(s) = app.screen {
-                s.key(app, KeyEvent { key, press: Press::Short }, store);
+                s.key(
+                    app,
+                    KeyEvent {
+                        key,
+                        press: Press::Short,
+                    },
+                    store,
+                );
             }
         }
     }
@@ -413,7 +531,8 @@ impl View for SatScr {
             app.sat_follow(self);
         } else if self.opt == 0 {
             // SAT-6: the selection is a pass, not a row: once there is one, rows arriving above it don't move it
-            let row = shown(app, self.filter).position(|p| p.sat == self.sat && p.aos.abs_diff(self.aos) < 120);
+            let row = shown(app, self.filter)
+                .position(|p| p.sat == self.sat && p.aos.abs_diff(self.aos) < 120);
             if let (None, Some(p)) = (row, nth(app, self, 0)) {
                 if let Screen::Sat(m) = &mut app.screen {
                     (m.sat, m.aos) = (p.sat, p.aos);
@@ -424,8 +543,13 @@ impl View for SatScr {
         if keyed {
             // the Radio task refused (calibration, read-back, battery under load)
             // TX-50: a refusal after this key-up; unkeyed all the same, in case it keyed
-            if let Some(r) = live.tx.refused.filter(|_| live.tx.slot == SAT_SLOT && live.tx.refusals != app.radio.refusals_at_key) {
-                app.out.push(ferrite_core::msg::RadioCmd::Transmit { slot: SAT_SLOT, on: false });
+            if let Some(r) = live.tx.refused.filter(|_| {
+                live.tx.slot == SAT_SLOT && live.tx.refusals != app.radio.refusals_at_key
+            }) {
+                app.out.push(ferrite_core::msg::RadioCmd::Transmit {
+                    slot: SAT_SLOT,
+                    on: false,
+                });
                 app.radio.keyed = None;
                 super::transmit::refuse(app, SAT_SLOT, r);
                 return;
@@ -445,7 +569,10 @@ impl View for SatScr {
     }
 
     fn render(self, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
-        let fresh = app.page(lcd, (self.page, self.picker != 0, self.filter, self.opt != 0));
+        let fresh = app.page(
+            lcd,
+            (self.page, self.picker != 0, self.filter, self.opt != 0),
+        );
         // SAT-12.1: while the alarm picker is up the page under it waits (drawn once as it opens, whole again as it
         // closes): its countdown and live values redrew every second over the box and tore it (Nov 18, 2026)
         if self.picker != 0 && !fresh {
@@ -467,7 +594,18 @@ impl View for SatScr {
     fn hints(self, app: &App) -> Hints {
         let keyed = self.page & TX != 0;
         if self.opt != 0 {
-            Hints::new(&[("OK", if self.opt == OPT_TRIM { "Reset" } else { "Change" }), ("0", "Full menu"), ("BACK", "Back")])
+            Hints::new(&[
+                (
+                    "OK",
+                    if self.opt == OPT_TRIM {
+                        "Reset"
+                    } else {
+                        "Change"
+                    },
+                ),
+                ("0", "Full menu"),
+                ("BACK", "Back"),
+            ])
         } else if self.picker != 0 {
             Hints::new(&[("OK", "Set"), (ARROWS_UD, "Choose"), ("BACK", "Cancel")])
         } else if self.page() == LIST {
@@ -477,14 +615,33 @@ impl View for SatScr {
                 Hints::new(&[("OK", "Open"), ("#", "Alarm"), (ARROWS_LR, "Satellite")])
             }
         } else if keyed {
-            Hints::new(&[("PTT", "Release"), ("*", if app.sat_data().prefs(self.sat).hd { "HD" } else { "FD" }), (ARROWS_LR, "Trim")])
+            Hints::new(&[
+                ("PTT", "Release"),
+                (
+                    "*",
+                    if app.sat_data().prefs(self.sat).hd {
+                        "HD"
+                    } else {
+                        "FD"
+                    },
+                ),
+                (ARROWS_LR, "Trim"),
+            ])
         } else if self.page() == POINT {
             Hints::new(&[("PTT", "Talk"), ("0", "Plot"), ("BACK", "Back")])
         } else if app.sat.cur.zip(app.sat_now()).is_some_and(|(p, n)| p.up(n)) {
             Hints::new(&[("PTT", "Talk"), (ARROWS_LR, "Trim"), ("1-5", "Mode")])
         } else {
-            let on = app.sat_data().alarm().zip(app.sat.cur).is_some_and(|(a, p)| a.sat == p.sat && a.aos.abs_diff(p.aos) < 120);
-            Hints::new(&[("1-5", "Mode"), ("#", if on { "Alarm on" } else { "Alarm" }), ("BACK", "Back")])
+            let on = app
+                .sat_data()
+                .alarm()
+                .zip(app.sat.cur)
+                .is_some_and(|(a, p)| a.sat == p.sat && a.aos.abs_diff(p.aos) < 120);
+            Hints::new(&[
+                ("1-5", "Mode"),
+                ("#", if on { "Alarm on" } else { "Alarm" }),
+                ("BACK", "Back"),
+            ])
         }
     }
 }
@@ -498,7 +655,10 @@ pub(crate) const OPT_ROWS: [(&str, crate::text::Txt); 7] = [
     ("Duplex", txt!("Half mutes the downlink while you talk")),
     ("Transponder", txt!("Which mode PTT and the page use")),
     ("Trim", txt!("Downlink fine tune; OK sets it to 0")),
-    ("Lowest pass", txt!("Every satellite: passes peaking lower aren't listed")),
+    (
+        "Lowest pass",
+        txt!("Every satellite: passes peaking lower aren't listed"),
+    ),
     ("Auto follow", txt!("Hold * on a satellite: follow it")),
 ];
 const OPT_TRIM: u8 = 5;
@@ -520,11 +680,19 @@ fn set_prefs(app: &mut App, sat: u8, pr: ferrite_core::sat::data::Prefs) {
 pub(crate) fn opt_value(app: &App, sat: u8, i: u8, b: &mut Buf<16>) {
     let pr = app.sat_data().prefs(sat);
     match i {
-        1 => b.set(if pr.uhf_only { b"70 cm only" } else { b"Both sides" }),
+        1 => b.set(if pr.uhf_only {
+            b"70 cm only"
+        } else {
+            b"Both sides"
+        }),
         2 => b.set([&b"Low"[..], b"Mid", b"High"][pr.power.min(2) as usize]),
         3 => b.set(if pr.hd { b"Half" } else { b"Full" }),
         4 => {
-            let kind = app.sat_data().sat(sat).and_then(|s| s.tp(pr.tp).map(|t| t.kind.name())).unwrap_or("none");
+            let kind = app
+                .sat_data()
+                .sat(sat)
+                .and_then(|s| s.tp(pr.tp).map(|t| t.kind.name()))
+                .unwrap_or("none");
             let _ = uwrite!(b, "{} {}", pr.tp + 1, kind);
         }
         5 => {
@@ -576,7 +744,9 @@ fn opts_key(app: &mut App, mut s: SatScr, key: Key) {
             app.sat.seek_at = 0;
         }
         // SAT-22 (decision 341): the minimum elevation, round 0, 5, 10, 15, 20 degrees; the list predicts again
-        _ => app.set.sat_min_el = (app.set.sat_min_el + 1) % crate::settings::SAT_MIN_EL.len() as u8,
+        _ => {
+            app.set.sat_min_el = (app.set.sat_min_el + 1) % crate::settings::SAT_MIN_EL.len() as u8
+        }
     };
     match key {
         Key::Up => s.opt = if s.opt > 1 { s.opt - 1 } else { n },
@@ -600,11 +770,25 @@ fn opts_page(app: &mut App, lcd: &mut impl Panel, s: SatScr) {
     for (i, v) in vals.iter_mut().enumerate() {
         opt_value(app, s.sat, i as u8 + 1, v);
     }
-    super::opts::options_page(app, lcd, OPT_ROWS.iter().zip(vals.iter()).map(|((l, _), v)| (l.as_bytes(), v.as_bytes())), s.opt - 1);
+    super::opts::options_page(
+        app,
+        lcd,
+        OPT_ROWS
+            .iter()
+            .zip(vals.iter())
+            .map(|((l, _), v)| (l.as_bytes(), v.as_bytes())),
+        s.opt - 1,
+    );
     let mut p = Buf::<24>::new();
     p.set(name_of(app, s.sat).as_bytes());
     p.push(b" MENU");
-    app.help_txt(lcd, super::opts::opts_help_y(OPT_ROWS.len()), 46, OPT_ROWS[(s.opt - 1) as usize % OPT_ROWS.len()].1, p.as_bytes());
+    app.help_txt(
+        lcd,
+        super::opts::opts_help_y(OPT_ROWS.len()),
+        46,
+        OPT_ROWS[(s.opt - 1) as usize % OPT_ROWS.len()].1,
+        p.as_bytes(),
+    );
 }
 
 // ---- drawing parts ----
@@ -637,7 +821,14 @@ fn bars(lcd: &mut impl Panel, x: i32, y: i32, width: i32, h: i32, n: i32, lit: i
 }
 
 /// "m:ss" (or "h:mm:ss") in a digits-only font, its colons drawn as two squares; returns the width.
-fn big_time(lcd: &mut impl Panel, x: i32, baseline: i32, secs: u32, f: &'static Font4, c: u16) -> i32 {
+fn big_time(
+    lcd: &mut impl Panel,
+    x: i32,
+    baseline: i32,
+    secs: u32,
+    f: &'static Font4,
+    c: u16,
+) -> i32 {
     let (h, m, s) = (secs / 3600, secs / 60 % 60, secs % 60);
     let mut t = Buf::<12>::new();
     if h > 0 {
@@ -677,29 +868,66 @@ fn list(app: &mut App, lcd: &mut impl Panel, s: SatScr) {
         let _ = uwrite!(l, "Predicting {} of {}...", done.min(all) + 1, all.max(1));
     } else if s.filter != ALL {
         let nm = name_of(app, s.filter);
-        let _ = uwrite!(l, "{} \u{b7} {} passes", crate::screens::lists::Txt(nm.as_bytes()), n);
+        let _ = uwrite!(
+            l,
+            "{} \u{b7} {} passes",
+            crate::screens::lists::Txt(nm.as_bytes()),
+            n
+        );
     } else {
         let _ = uwrite!(l, "{} passes in 24 h", n);
     }
     // SAT-9: the oldest elements' age, read from every satellite only when the line is drawn (each a record read
     // from the SPI flash on the radio): its key is the source's version and the hour
     let aged = nsats > 0 && now != 0 && state != State::Busy;
-    if app.dirty(1, Mix::new().b(l.as_bytes()).n(app.sat_data().version()).n(if aged { now / 3600 + 1 } else { 0 }).get()) {
+    if app.dirty(
+        1,
+        Mix::new()
+            .b(l.as_bytes())
+            .n(app.sat_data().version())
+            .n(if aged { now / 3600 + 1 } else { 0 })
+            .get(),
+    ) {
         let d = app.sat_data();
-        let (age, lvl) = (0..d.sats()).filter_map(|i| d.sat(i)).map(|x| (x.el.age_days(now), x.age_level(now))).max().unwrap_or((0, 0));
+        let (age, lvl) = (0..d.sats())
+            .filter_map(|i| d.sat(i))
+            .map(|x| (x.el.age_days(now), x.age_level(now)))
+            .max()
+            .unwrap_or((0, 0));
         let mut r = Buf::<16>::new();
         if aged {
             let _ = uwrite!(r, "Elements {} d", age);
         }
         let c = [GREEN, AMBER, RED][lvl as usize % 3];
-        let rw = w::field(lcd, 120, 112, 22, 40, 34, r.as_bytes(), &w::st(&UI_12, c, BG, Align::Right));
+        let rw = w::field(
+            lcd,
+            120,
+            112,
+            22,
+            40,
+            34,
+            r.as_bytes(),
+            &w::st(&UI_12, c, BG, Align::Right),
+        );
         // one satellite's name beside the elements' age didn't fit ("LILACSAT-2 · 4 passes", 147 px in 134): the
         // count alone then, as each row names it
-        if s.filter != ALL && state != State::Busy && text4_width(l.as_bytes(), &UI_12) > 224 - rw - 6 {
+        if s.filter != ALL
+            && state != State::Busy
+            && text4_width(l.as_bytes(), &UI_12) > 224 - rw - 6
+        {
             l.clear();
             let _ = uwrite!(l, "{} passes", n);
         }
-        w::field(lcd, 8, 224 - rw - 6, 22, 40, 34, l.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+        w::field(
+            lcd,
+            8,
+            224 - rw - 6,
+            22,
+            40,
+            34,
+            l.as_bytes(),
+            const { &w::st(&UI_12, SUB, BG, Align::Left) },
+        );
     }
     let msg: Option<(&[u8], &[u8])> = match state {
         State::NoSats => Some((b"No satellites", b"Load them from Ferrite Console")),
@@ -719,7 +947,12 @@ fn list(app: &mut App, lcd: &mut impl Panel, s: SatScr) {
     }
     if app.dirty(2, 1) {
         lcd.fill(0, 40, 240, 18, BG);
-        for (t, x) in [(&b"Satellite"[..], 8), (b"Rises", 124), (b"Max", 172), (b"Min", 208)] {
+        for (t, x) in [
+            (&b"Satellite"[..], 8),
+            (b"Rises", 124),
+            (b"Max", 172),
+            (b"Min", 208),
+        ] {
             lcd.text4_rows(x, 51, t, &UI_12, DIM, BG, 40, 56);
         }
         lcd.fill(0, 56, 240, 1, LINE);
@@ -733,7 +966,9 @@ fn list(app: &mut App, lcd: &mut impl Panel, s: SatScr) {
         let y = ROW_Y + k as i32 * ROW_H;
         let sel = top + k == row;
         let up = p.is_some_and(|p| p.up(now));
-        let marked = p.zip(alarm).is_some_and(|(p, a)| p.sat == a.sat && p.aos.abs_diff(a.aos) < 120);
+        let marked = p
+            .zip(alarm)
+            .is_some_and(|(p, a)| p.sat == a.sat && p.aos.abs_diff(a.aos) < 120);
         // the time column: the rise, or UP; the length, or the time to set while up
         let mut t = Buf::<8>::new();
         let mut m = Buf::<8>::new();
@@ -748,14 +983,28 @@ fn list(app: &mut App, lcd: &mut impl Panel, s: SatScr) {
             }
             let _ = uwrite!(el, "{}\u{b0}", p.max_el);
         }
-        let h = Mix::new().n(p.map_or(0, |p| 1 + p.sat as u32 * 256 + p.max_el as u32)).b(t.as_bytes()).b(m.as_bytes()).n(sel as u32 | (marked as u32) << 1 | (up as u32) << 2 | (app.sat.alarm_lead as u32) << 3).get();
+        let h = Mix::new()
+            .n(p.map_or(0, |p| 1 + p.sat as u32 * 256 + p.max_el as u32))
+            .b(t.as_bytes())
+            .b(m.as_bytes())
+            .n(sel as u32
+                | (marked as u32) << 1
+                | (up as u32) << 2
+                | (app.sat.alarm_lead as u32) << 3)
+            .get();
         if !app.dirty(3 + k, h) {
             continue;
         }
         // the name only for a row drawn (a record read from the SPI flash on the radio)
         let nm = p.map_or(Buf::new(), |p| name_of(app, p.sat));
         let low = p.is_some_and(|p| p.max_el < 10);
-        let bg = if sel { FOCUS } else if up { rgb565(0x12, 0x32, 0x1D) } else { BG };
+        let bg = if sel {
+            FOCUS
+        } else if up {
+            rgb565(0x12, 0x32, 0x1D)
+        } else {
+            BG
+        };
         let fg = if low { DIM } else { TEXT };
         // the rows stop short of the scroll cue's column (DISP-24), which draws itself
         let rw = w::CUE_X - 2;
@@ -769,22 +1018,60 @@ fn list(app: &mut App, lcd: &mut impl Panel, s: SatScr) {
                 lcd.fill(0, y, 3, ROW_H - 1, if up { GREEN } else { BLUE });
             }
             let b = y + 15;
-            w::field(lcd, 8, 88, y, y + ROW_H - 1, b, nm.as_bytes(), &w::st(&UI_12B, fg, bg, Align::Left));
+            w::field(
+                lcd,
+                8,
+                88,
+                y,
+                y + ROW_H - 1,
+                b,
+                nm.as_bytes(),
+                &w::st(&UI_12B, fg, bg, Align::Left),
+            );
             if marked {
                 bell(lcd, 100, y + 5, AMBER);
                 let mut lt = Buf::<4>::new();
                 let _ = uwrite!(lt, "{}", app.sat.alarm_lead);
                 lcd.text4(110, b, lt.as_bytes(), &UI_12, AMBER, bg);
             }
-            lcd.text4(124, b, t.as_bytes(), &UI_12B, if up { GREEN } else { fg }, bg);
+            lcd.text4(
+                124,
+                b,
+                t.as_bytes(),
+                &UI_12B,
+                if up { GREEN } else { fg },
+                bg,
+            );
             lcd.text4(172, b, el.as_bytes(), &UI_12B, fg, bg);
             // while up, the time to set ("10:30") is wider than the length's column: right-aligned from the Max
             // column's end (its "90°" ends by 193)
-            let (mx, al) = if up { (198, Align::Right) } else { (208, Align::Left) };
-            w::field(lcd, mx, rw - mx, y, y + ROW_H - 1, b, m.as_bytes(), &w::st(&UI_12B, fg, bg, al));
+            let (mx, al) = if up {
+                (198, Align::Right)
+            } else {
+                (208, Align::Left)
+            };
+            w::field(
+                lcd,
+                mx,
+                rw - mx,
+                y,
+                y + ROW_H - 1,
+                b,
+                m.as_bytes(),
+                &w::st(&UI_12B, fg, bg, al),
+            );
         });
     }
-    app.scroll_cue(lcd, (2, ROWS), ROW_Y, ROWS as i32 * ROW_H, n > ROWS, top as u32, ROWS as u32, n as u32);
+    app.scroll_cue(
+        lcd,
+        (2, ROWS),
+        ROW_Y,
+        ROWS as i32 * ROW_H,
+        n > ROWS,
+        top as u32,
+        ROWS as u32,
+        n as u32,
+    );
 }
 
 /// SAT-6's progress: satellites done and in all (the source says nothing but busy: the list's own count then).
@@ -795,7 +1082,12 @@ fn predict_progress(app: &App) -> (u8, u8) {
     for p in (0..d.passes()).filter_map(|i| d.pass(i)) {
         seen[p.sat as usize % 32] = true;
     }
-    (d.progress().unwrap_or((seen.iter().filter(|&&x| x).count() as u8, all)).0, all)
+    (
+        d.progress()
+            .unwrap_or((seen.iter().filter(|&&x| x).count() as u8, all))
+            .0,
+        all,
+    )
 }
 
 // ---- the alarm picker (SAT-12) ----
@@ -808,7 +1100,16 @@ fn picker(app: &mut App, lcd: &mut impl Panel, sel: u8) {
     ferrite_ui::canvas::banded(lcd, x, y, wd, 150, BG, |lcd| {
         lcd.fill_r(x, y, wd, 150, 6, SURFACE);
         lcd.frame_r(x, y, wd, 150, 6, LINE);
-        lcd.text4_rows(x + 12, y + 20, b"Alarm before it rises", &UI_12B, TEXT, SURFACE, y + 4, y + 24);
+        lcd.text4_rows(
+            x + 12,
+            y + 20,
+            b"Alarm before it rises",
+            &UI_12B,
+            TEXT,
+            SURFACE,
+            y + 4,
+            y + 24,
+        );
         for (i, &m) in LEADS.iter().enumerate() {
             let ry = y + 28 + i as i32 * 23;
             let on = i as u8 == sel;
@@ -823,7 +1124,14 @@ fn picker(app: &mut App, lcd: &mut impl Panel, sel: u8) {
             } else {
                 let _ = uwrite!(t, "{} min", m);
             }
-            lcd.text4(x + 16, ry + 15, t.as_bytes(), &UI_12B, if on { TEXT } else { SUB }, bg);
+            lcd.text4(
+                x + 16,
+                ry + 15,
+                t.as_bytes(),
+                &UI_12B,
+                if on { TEXT } else { SUB },
+                bg,
+            );
         }
     });
 }
@@ -846,44 +1154,71 @@ fn xy(l: &Look, (cx, cy, r): (i32, i32, i32)) -> (i32, i32) {
 fn plot(app: &mut App, lcd: &mut impl Panel, p: &Pass, now: u32, g: (i32, i32, i32), r_dot: i32) {
     let (cx, cy, r) = g;
     let up = p.up(now);
-    let h = Mix::new().n(p.aos).n(p.sat as u32).n(g.2 as u32).n(if up { now } else { 0 }).get();
+    let h = Mix::new()
+        .n(p.aos)
+        .n(p.sat as u32)
+        .n(g.2 as u32)
+        .n(if up { now } else { 0 })
+        .get();
     if !app.dirty(1, h) {
         return;
     }
     let d = app.sat_data();
-    ferrite_ui::canvas::banded(lcd, cx - r - 2, cy - r - 2, 2 * r + 5, 2 * r + 5, BG, |lcd| {
-        super::lists::ring(lcd, cx, cy, r, 1, LINE);
-        super::lists::ring(lcd, cx, cy, r * 2 / 3, 1, rgb565(0x1F, 0x24, 0x2B));
-        super::lists::ring(lcd, cx, cy, r / 3, 1, rgb565(0x1F, 0x24, 0x2B));
-        lcd.fill(cx - r, cy, 2 * r + 1, 1, rgb565(0x1F, 0x24, 0x2B));
-        lcd.fill(cx, cy - r, 1, 2 * r + 1, rgb565(0x1F, 0x24, 0x2B));
-        lcd.text4(cx - 3, cy - r + 13, b"N", &UI_12, SUB, BG);
-        const N: u32 = 24;
-        let mut prev: Option<(i32, i32, u32)> = None;
-        for k in 0..=N {
-            let t = p.aos + p.dur as u32 * k / N;
-            let Some(l) = d.look(p.sat, t) else { continue };
-            let (x, y) = xy(&l, g);
-            if let Some((px, py, pt)) = prev {
-                if pt < now && up {
-                    lcd.line(px, py, x, y, GREEN);
-                    lcd.line(px + 1, py, x + 1, y, GREEN);
-                } else if k % 2 == 1 {
-                    lcd.line(px, py, x, y, SUB);
-                }
-            }
-            prev = Some((x, y, t));
-        }
-        if up {
-            if let Some(l) = d.look(p.sat, now) {
+    ferrite_ui::canvas::banded(
+        lcd,
+        cx - r - 2,
+        cy - r - 2,
+        2 * r + 5,
+        2 * r + 5,
+        BG,
+        |lcd| {
+            super::lists::ring(lcd, cx, cy, r, 1, LINE);
+            super::lists::ring(lcd, cx, cy, r * 2 / 3, 1, rgb565(0x1F, 0x24, 0x2B));
+            super::lists::ring(lcd, cx, cy, r / 3, 1, rgb565(0x1F, 0x24, 0x2B));
+            lcd.fill(cx - r, cy, 2 * r + 1, 1, rgb565(0x1F, 0x24, 0x2B));
+            lcd.fill(cx, cy - r, 1, 2 * r + 1, rgb565(0x1F, 0x24, 0x2B));
+            lcd.text4(cx - 3, cy - r + 13, b"N", &UI_12, SUB, BG);
+            const N: u32 = 24;
+            let mut prev: Option<(i32, i32, u32)> = None;
+            for k in 0..=N {
+                let t = p.aos + p.dur as u32 * k / N;
+                let Some(l) = d.look(p.sat, t) else { continue };
                 let (x, y) = xy(&l, g);
-                lcd.fill_r(x - r_dot, y - r_dot, 2 * r_dot + 1, 2 * r_dot + 1, r_dot, GREEN);
+                if let Some((px, py, pt)) = prev {
+                    if pt < now && up {
+                        lcd.line(px, py, x, y, GREEN);
+                        lcd.line(px + 1, py, x + 1, y, GREEN);
+                    } else if k % 2 == 1 {
+                        lcd.line(px, py, x, y, SUB);
+                    }
+                }
+                prev = Some((x, y, t));
             }
-        } else if let Some(l) = d.look(p.sat, p.aos) {
-            let (x, y) = xy(&l, g);
-            lcd.fill_r(x - r_dot, y - r_dot, 2 * r_dot + 1, 2 * r_dot + 1, r_dot, AMBER);
-        }
-    });
+            if up {
+                if let Some(l) = d.look(p.sat, now) {
+                    let (x, y) = xy(&l, g);
+                    lcd.fill_r(
+                        x - r_dot,
+                        y - r_dot,
+                        2 * r_dot + 1,
+                        2 * r_dot + 1,
+                        r_dot,
+                        GREEN,
+                    );
+                }
+            } else if let Some(l) = d.look(p.sat, p.aos) {
+                let (x, y) = xy(&l, g);
+                lcd.fill_r(
+                    x - r_dot,
+                    y - r_dot,
+                    2 * r_dot + 1,
+                    2 * r_dot + 1,
+                    r_dot,
+                    AMBER,
+                );
+            }
+        },
+    );
 }
 
 #[inline(never)]
@@ -899,7 +1234,11 @@ fn pass_page(app: &mut App, lcd: &mut impl Panel, s: SatScr, live: &LiveAll) {
     let keyed = s.page & TX != 0;
     let up = p.up(now);
     // SAT-8: the frequencies as corrected now, or at the rise before it
-    let at = if up || now > p.los() { l } else { app.sat_data().look(p.sat, p.aos).unwrap_or_default() };
+    let at = if up || now > p.los() {
+        l
+    } else {
+        app.sat_data().look(p.sat, p.aos).unwrap_or_default()
+    };
     let (down, upl) = crate::sat::corrected(&t, &at, &pr);
     if keyed {
         return keyed_page(app, lcd, &p, &sat, &t, &pr, now, &l, (down, upl), live);
@@ -910,7 +1249,12 @@ fn pass_page(app: &mut App, lcd: &mut impl Panel, s: SatScr, live: &LiveAll) {
     let mut tm = Buf::<8>::new();
     hhmm(app, p.aos + p.tmax as u32, &mut tm);
     let (head, secs, c): (&[u8], u32, u16) = if up {
-        let _ = uwrite!(lines[0], "Az {}\u{b0} El {}\u{b0}", (l.az + 0.5) as u32 % 360, l.el.max(0.0) as u32);
+        let _ = uwrite!(
+            lines[0],
+            "Az {}\u{b0} El {}\u{b0}",
+            (l.az + 0.5) as u32 % 360,
+            l.el.max(0.0) as u32
+        );
         // SAT-ALT (local build): its height and speed, from where it is seen (range and elevation) on a round Earth
         let (alt, kmh) = height_speed(&l);
         let _ = uwrite!(lines[1], "Alt {} km", alt);
@@ -926,7 +1270,12 @@ fn pass_page(app: &mut App, lcd: &mut impl Panel, s: SatScr, live: &LiveAll) {
         }
         (b"Sets in", p.los() - now, GREEN)
     } else if now < p.aos {
-        let _ = uwrite!(lines[0], "Max {}\u{b0} {}", p.max_el, crate::screens::lists::Txt(tm.as_bytes()));
+        let _ = uwrite!(
+            lines[0],
+            "Max {}\u{b0} {}",
+            p.max_el,
+            crate::screens::lists::Txt(tm.as_bytes())
+        );
         let _ = uwrite!(lines[1], "{} min pass", (p.dur as u32 + 30) / 60);
         let _ = uwrite!(lines[2], "rises {}", look::point8(p.aos_az as f32 * 2.0));
         if p.max_el < 10 {
@@ -940,14 +1289,30 @@ fn pass_page(app: &mut App, lcd: &mut impl Panel, s: SatScr, live: &LiveAll) {
     if !app.sat.by_gps {
         lines[3].set(b"time \xc2\xb11 min"); // SAT-5
     }
-    if app.dirty(2, Mix::new().b(head).n(secs).b(lines[0].as_bytes()).b(lines[1].as_bytes()).b(lines[2].as_bytes()).b(lines[3].as_bytes()).get()) {
+    if app.dirty(
+        2,
+        Mix::new()
+            .b(head)
+            .n(secs)
+            .b(lines[0].as_bytes())
+            .b(lines[1].as_bytes())
+            .b(lines[2].as_bytes())
+            .b(lines[3].as_bytes())
+            .get(),
+    ) {
         ferrite_ui::canvas::banded(lcd, 128, 24, 112, 122, BG, |lcd| {
             lcd.text4(132, 38, head, &UI_12, SUB, BG);
             if secs > 0 {
                 big_time(lcd, 132, 70, secs, &DIG_26, c);
             }
             for (i, b) in lines.iter().enumerate() {
-                let col = if i == 3 && !(up && app.sat.by_gps) { AMBER } else if up && i < 2 { TEXT } else { SUB };
+                let col = if i == 3 && !(up && app.sat.by_gps) {
+                    AMBER
+                } else if up && i < 2 {
+                    TEXT
+                } else {
+                    SUB
+                };
                 lcd.text4(132, 92 + i as i32 * 17, b.as_bytes(), &UI_12, col, BG);
             }
         });
@@ -966,10 +1331,25 @@ fn pass_page(app: &mut App, lcd: &mut impl Panel, s: SatScr, live: &LiveAll) {
         });
     }
     let (su, open) = s_level(live);
-    if app.dirty(4, Mix::new().n(up as u32 | (open as u32) << 1).n(su as u32).get()) {
+    if app.dirty(
+        4,
+        Mix::new()
+            .n(up as u32 | (open as u32) << 1)
+            .n(su as u32)
+            .get(),
+    ) {
         ferrite_ui::canvas::banded(lcd, 0, 183, 240, 10, BG, |lcd| {
             if up {
-                bars(lcd, 26, 184, 168, 7, 7, (su as i32 * 7 + 8) / 9, if open { GREEN } else { DIM });
+                bars(
+                    lcd,
+                    26,
+                    184,
+                    168,
+                    7,
+                    7,
+                    (su as i32 * 7 + 8) / 9,
+                    if open { GREEN } else { DIM },
+                );
                 let mut sb = Buf::<4>::new();
                 let _ = uwrite!(sb, "S{}", su);
                 lcd.text4_rows(200, 193, sb.as_bytes(), &UI_12B, TEXT, BG, 183, 193);
@@ -1007,28 +1387,67 @@ fn pass_page(app: &mut App, lcd: &mut impl Panel, s: SatScr, live: &LiveAll) {
     if t.arm != 0 && !up {
         let mut a = Buf::<12>::new();
         tone(t.arm, &mut a);
-        let _ = uwrite!(info, " \u{b7} arms with {} first", crate::screens::lists::Txt(a.as_bytes()));
+        let _ = uwrite!(
+            info,
+            " \u{b7} arms with {} first",
+            crate::screens::lists::Txt(a.as_bytes())
+        );
     } else if pr.trim != 0 {
         let mut k = Buf::<12>::new();
         khz(pr.trim as i32, &mut k);
-        let _ = uwrite!(info, " \u{b7} trim {}", crate::screens::lists::Txt(k.as_bytes()));
+        let _ = uwrite!(
+            info,
+            " \u{b7} trim {}",
+            crate::screens::lists::Txt(k.as_bytes())
+        );
     }
     let age = sat.el.age_days(now);
     let lvl = sat.age_level(now);
-    if app.dirty(6, Mix::new().b(info.as_bytes()).n(pr.hd as u32 | (lvl as u32) << 1 | (pr.power as u32) << 3).n(age).get()) {
+    if app.dirty(
+        6,
+        Mix::new()
+            .b(info.as_bytes())
+            .n(pr.hd as u32 | (lvl as u32) << 1 | (pr.power as u32) << 3)
+            .n(age)
+            .get(),
+    ) {
         ferrite_ui::canvas::banded(lcd, 0, 219, 240, 18, BG, |lcd| {
             let wd = lcd.text4(8, 232, info.as_bytes(), &UI_12, SUB, BG);
-            let mut x = lcd.text4(14 + wd, 232, if pr.hd { b"* HD" } else { b"* FD" }, &UI_12B, TEXT, BG) + 14 + wd;
+            let mut x = lcd.text4(
+                14 + wd,
+                232,
+                if pr.hd { b"* HD" } else { b"* FD" },
+                &UI_12B,
+                TEXT,
+                BG,
+            ) + 14
+                + wd;
             let mut a = Buf::<8>::new();
             let _ = uwrite!(a, "{} d", age);
             // SAT-22.1: hold 2's hint, the uplink power, when it fits before the age (a long mode line leaves it off)
             let pw: &[u8] = [&b"Low"[..], b"Mid", b"High"][pr.power as usize % 3];
-            let need = ferrite_ui::gfx::text4_width(b"2", &UI_12B) + 4 + ferrite_ui::gfx::text4_width(pw, &UI_12);
+            let need = ferrite_ui::gfx::text4_width(b"2", &UI_12B)
+                + 4
+                + ferrite_ui::gfx::text4_width(pw, &UI_12);
             if x + 10 + need + 8 + ferrite_ui::gfx::text4_width(a.as_bytes(), &UI_12) <= 232 {
                 let k = lcd.text4(x + 10, 232, b"2", &UI_12B, TEXT, BG);
                 x += 10 + k + 4 + lcd.text4(x + 10 + k + 4, 232, pw, &UI_12, SUB, BG);
             }
-            w::field(lcd, x + 6, 226 - x, 219, 237, 232, a.as_bytes(), &w::st(&UI_12, [DIM, AMBER, RED][lvl as usize % 3], BG, Align::Right));
+            w::field(
+                lcd,
+                x + 6,
+                226 - x,
+                219,
+                237,
+                232,
+                a.as_bytes(),
+                &w::st(
+                    &UI_12,
+                    [DIM, AMBER, RED][lvl as usize % 3],
+                    BG,
+                    Align::Right,
+                ),
+            );
         });
     }
     timeline(app, lcd, &p, now, 244);
@@ -1055,7 +1474,11 @@ fn lcd_rule(app: &mut App, lcd: &mut impl Panel, y: i32) {
 /// SAT-16: the pass as a timeline: rise, top (time and elevation), set, a marker at now (amber before the
 /// rise, green while up); under it the same satellite's next pass.
 fn timeline(app: &mut App, lcd: &mut impl Panel, p: &Pass, now: u32, y: i32) {
-    let frac = if now <= p.aos { 0 } else { ((now - p.aos) * 1000 / (p.dur as u32).max(1)).min(1000) as i32 };
+    let frac = if now <= p.aos {
+        0
+    } else {
+        ((now - p.aos) * 1000 / (p.dur as u32).max(1)).min(1000) as i32
+    };
     let up = p.up(now);
     let mut a = Buf::<8>::new();
     let mut m = Buf::<8>::new();
@@ -1064,18 +1487,40 @@ fn timeline(app: &mut App, lcd: &mut impl Panel, p: &Pass, now: u32, y: i32) {
     hhmm(app, p.aos + p.tmax as u32, &mut m);
     hhmm(app, p.los(), &mut z);
     let mut mid = Buf::<16>::new();
-    let _ = uwrite!(mid, "{} {}\u{b0}", crate::screens::lists::Txt(m.as_bytes()), p.max_el);
+    let _ = uwrite!(
+        mid,
+        "{} {}\u{b0}",
+        crate::screens::lists::Txt(m.as_bytes()),
+        p.max_el
+    );
     let d = app.sat_data();
-    let next = (0..d.passes()).filter_map(|i| d.pass(i)).find(|q| q.sat == p.sat && q.aos > p.aos);
+    let next = (0..d.passes())
+        .filter_map(|i| d.pass(i))
+        .find(|q| q.sat == p.sat && q.aos > p.aos);
     let mut nl = Buf::<40>::new();
     if let Some(q) = next {
         let mut t = Buf::<8>::new();
         hhmm(app, q.aos, &mut t);
         let nm = name_of(app, q.sat);
         let _ = nm;
-        let _ = uwrite!(nl, "Next pass {}, {}\u{b0} high", crate::screens::lists::Txt(t.as_bytes()), q.max_el);
+        let _ = uwrite!(
+            nl,
+            "Next pass {}, {}\u{b0} high",
+            crate::screens::lists::Txt(t.as_bytes()),
+            q.max_el
+        );
     }
-    if !app.dirty(7, Mix::new().n(frac as u32).n(up as u32).b(a.as_bytes()).b(mid.as_bytes()).b(z.as_bytes()).b(nl.as_bytes()).get()) {
+    if !app.dirty(
+        7,
+        Mix::new()
+            .n(frac as u32)
+            .n(up as u32)
+            .b(a.as_bytes())
+            .b(mid.as_bytes())
+            .b(z.as_bytes())
+            .b(nl.as_bytes())
+            .get(),
+    ) {
         return;
     }
     let c = if up { GREEN } else { AMBER };
@@ -1088,8 +1533,26 @@ fn timeline(app: &mut App, lcd: &mut impl Panel, p: &Pass, now: u32, y: i32) {
         lcd.fill(mx, y + 2, 2, 13, SUB);
         lcd.fill_r(fx - 6, y + 2, 13, 13, 6, c);
         lcd.text4(8, y + 30, a.as_bytes(), &UI_12, SUB, BG);
-        w::field(lcd, 70, 100, y + 18, y + 34, y + 30, mid.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Center) });
-        w::field(lcd, 170, 62, y + 18, y + 34, y + 30, z.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Right) });
+        w::field(
+            lcd,
+            70,
+            100,
+            y + 18,
+            y + 34,
+            y + 30,
+            mid.as_bytes(),
+            const { &w::st(&UI_12, SUB, BG, Align::Center) },
+        );
+        w::field(
+            lcd,
+            170,
+            62,
+            y + 18,
+            y + 34,
+            y + 30,
+            z.as_bytes(),
+            const { &w::st(&UI_12, SUB, BG, Align::Right) },
+        );
         lcd.text4(8, y + 48, nl.as_bytes(), &UI_12, c, BG);
     });
 }
@@ -1097,7 +1560,18 @@ fn timeline(app: &mut App, lcd: &mut impl Panel, p: &Pass, now: u32, y: i32) {
 /// Keyed up (B23, SAT-11): the red frame and bar, the uplink large, the downlink live with the "you" meter in
 /// full duplex, or muted in half duplex.
 #[inline(never)]
-fn keyed_page(app: &mut App, lcd: &mut impl Panel, p: &Pass, sat: &ferrite_core::sat::Sat, t: &ferrite_core::sat::Transponder, pr: &ferrite_core::sat::data::Prefs, now: u32, l: &Look, (down, upl): (Freq10, Freq10), live: &LiveAll) {
+fn keyed_page(
+    app: &mut App,
+    lcd: &mut impl Panel,
+    p: &Pass,
+    sat: &ferrite_core::sat::Sat,
+    t: &ferrite_core::sat::Transponder,
+    pr: &ferrite_core::sat::data::Prefs,
+    now: u32,
+    l: &Look,
+    (down, upl): (Freq10, Freq10),
+    live: &LiveAll,
+) {
     let secs = app.now.wrapping_sub(app.radio.t0) / 1000;
     let mut tt = Buf::<8>::new();
     crate::screens::activity::mmss(secs, &mut tt);
@@ -1107,16 +1581,48 @@ fn keyed_page(app: &mut App, lcd: &mut impl Panel, p: &Pass, sat: &ferrite_core:
             let mut n = Buf::<20>::new();
             n.set(b"TX \xc2\xb7 ");
             n.push(sat.name());
-            w::field(lcd, 8, 100, 0, 20, 15, n.as_bytes(), const { &w::st(&UI_12B, BLACK, RED, Align::Left) });
-            w::field(lcd, 108, 44, 0, 20, 15, tt.as_bytes(), const { &w::st(&UI_12B, BLACK, RED, Align::Center) });
-            w::field(lcd, 152, 80, 0, 20, 15, crate::sat::POWER_NAMES[pr.power.min(2) as usize].as_bytes(), const { &w::st(&UI_12B, BLACK, RED, Align::Right) });
+            w::field(
+                lcd,
+                8,
+                100,
+                0,
+                20,
+                15,
+                n.as_bytes(),
+                const { &w::st(&UI_12B, BLACK, RED, Align::Left) },
+            );
+            w::field(
+                lcd,
+                108,
+                44,
+                0,
+                20,
+                15,
+                tt.as_bytes(),
+                const { &w::st(&UI_12B, BLACK, RED, Align::Center) },
+            );
+            w::field(
+                lcd,
+                152,
+                80,
+                0,
+                20,
+                15,
+                crate::sat::POWER_NAMES[pr.power.min(2) as usize].as_bytes(),
+                const { &w::st(&UI_12B, BLACK, RED, Align::Right) },
+            );
         });
         lcd.fill(0, w::SBAR_H, 2, w::HINT_Y - w::SBAR_H, RED);
         lcd.fill(238, w::SBAR_H, 2, w::HINT_Y - w::SBAR_H, RED);
     }
     plot(app, lcd, p, now, PLOT_TX, 4);
     let mut a = Buf::<24>::new();
-    let _ = uwrite!(a, "Az {}\u{b0} \u{b7} El {}\u{b0}", (l.az + 0.5) as u32 % 360, l.el.max(0.0) as u32);
+    let _ = uwrite!(
+        a,
+        "Az {}\u{b0} \u{b7} El {}\u{b0}",
+        (l.az + 0.5) as u32 % 360,
+        l.el.max(0.0) as u32
+    );
     let left = p.los().saturating_sub(now);
     if app.dirty(2, Mix::new().b(a.as_bytes()).n(left).get()) {
         ferrite_ui::canvas::banded(lcd, 96, 24, 140, 86, BG, |lcd| {
@@ -1134,18 +1640,39 @@ fn keyed_page(app: &mut App, lcd: &mut impl Panel, p: &Pass, sat: &ferrite_core:
     sh.set(k.as_bytes());
     if t.tone != 0 {
         let mut tn = Buf::<12>::new();
-        tone(if app.now.wrapping_sub(app.sat.arm_until) > u32::MAX / 2 { t.arm } else { t.tone }, &mut tn);
+        tone(
+            if app.now.wrapping_sub(app.sat.arm_until) > u32::MAX / 2 {
+                t.arm
+            } else {
+                t.tone
+            },
+            &mut tn,
+        );
         sh.push(b" \xc2\xb7 ");
         sh.push(tn.as_bytes());
     }
     let pw = crate::sat::POWER_BARS[pr.power.min(2) as usize];
-    if app.dirty(3, Mix::new().b(f.as_bytes()).b(sh.as_bytes()).n(pw as u32).get()) {
+    if app.dirty(
+        3,
+        Mix::new()
+            .b(f.as_bytes())
+            .b(sh.as_bytes())
+            .n(pw as u32)
+            .get(),
+    ) {
         let bg = rgb565(0x2A, 0x0F, 0x0F);
         ferrite_ui::canvas::banded(lcd, 4, 117, 232, 54, BG, |lcd| {
             lcd.fill_r(6, 118, 228, 34, 4, bg);
             arrow(lcd, 12, 128, true, RED);
             let wd = lcd.text4(30, 146, f.as_bytes(), &DIG_26, TEXT, bg);
-            lcd.text4(36 + wd, 145, sh.as_bytes(), &UI_12, rgb565(0xFF, 0xB3, 0xB3), bg);
+            lcd.text4(
+                36 + wd,
+                145,
+                sh.as_bytes(),
+                &UI_12,
+                rgb565(0xFF, 0xB3, 0xB3),
+                bg,
+            );
             lcd.text4(30, 166, b"power", &UI_12, SUB, BG);
             bars(lcd, 76, 158, 150, 6, 5, pw, RED);
         });
@@ -1155,10 +1682,24 @@ fn keyed_page(app: &mut App, lcd: &mut impl Panel, p: &Pass, sat: &ferrite_core:
     mhz(down, true, &mut df);
     let mut ds = Buf::<12>::new();
     khz(down as i32 - t.down as i32 - pr.trim as i32, &mut ds);
-    if app.dirty(5, Mix::new().b(df.as_bytes()).b(ds.as_bytes()).n(su as u32 | (open as u32) << 8 | (pr.hd as u32) << 9).get()) {
+    if app.dirty(
+        5,
+        Mix::new()
+            .b(df.as_bytes())
+            .b(ds.as_bytes())
+            .n(su as u32 | (open as u32) << 8 | (pr.hd as u32) << 9)
+            .get(),
+    ) {
         ferrite_ui::canvas::banded(lcd, 4, 172, 232, 64, BG, |lcd| {
             arrow(lcd, 12, 178, false, if pr.hd { DIM } else { GREEN });
-            let wd = lcd.text4(30, 192, df.as_bytes(), &DIG_17, if pr.hd { DIM } else { TEXT }, BG);
+            let wd = lcd.text4(
+                30,
+                192,
+                df.as_bytes(),
+                &DIG_17,
+                if pr.hd { DIM } else { TEXT },
+                BG,
+            );
             lcd.text4(36 + wd, 191, ds.as_bytes(), &UI_12, SUB, BG);
             if pr.hd {
                 lcd.text4(30, 214, b"Muted while you talk (HD)", &UI_12, SUB, BG);
@@ -1169,7 +1710,11 @@ fn keyed_page(app: &mut App, lcd: &mut impl Panel, p: &Pass, sat: &ferrite_core:
             let mut sb = Buf::<4>::new();
             let _ = uwrite!(sb, "S{}", su);
             lcd.text4(200, 212, sb.as_bytes(), &UI_12B, TEXT, BG);
-            let say: &[u8] = if open { b"Hearing yourself through it" } else { b"Listening for yourself" };
+            let say: &[u8] = if open {
+                b"Hearing yourself through it"
+            } else {
+                b"Listening for yourself"
+            };
             lcd.text4(30, 230, say, &UI_12, GREEN, BG);
         });
     }
@@ -1178,7 +1723,16 @@ fn keyed_page(app: &mut App, lcd: &mut impl Panel, p: &Pass, sat: &ferrite_core:
     b.set("Doppler on \u{b7} timeout ".as_bytes());
     mmss_after(&mut b, to);
     if app.dirty(10, Mix::new().b(b.as_bytes()).get()) {
-        w::field(lcd, 8, 224, 278, 296, 291, b.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+        w::field(
+            lcd,
+            8,
+            224,
+            278,
+            296,
+            291,
+            b.as_bytes(),
+            const { &w::st(&UI_12, SUB, BG, Align::Left) },
+        );
     }
 }
 
@@ -1230,12 +1784,25 @@ fn point(app: &mut App, lcd: &mut impl Panel, s: SatScr, live: &LiveAll) {
     if now < p.aos {
         mv.set(b"where it rises");
     } else if rate >= 5 {
-        let _ = uwrite!(mv, "moving {}, {}.{}\u{b0} a second", if daz > 0.0 { "right" } else { "left" }, rate / 10, rate % 10);
+        let _ = uwrite!(
+            mv,
+            "moving {}, {}.{}\u{b0} a second",
+            if daz > 0.0 { "right" } else { "left" },
+            rate / 10,
+            rate % 10
+        );
     } else {
         let _ = uwrite!(mv, "moving {}", if daz > 0.0 { "right" } else { "left" });
     }
     if app.dirty(1, Mix::new().n(az).b(mv.as_bytes()).get()) {
-        big_angle(lcd, 24, b"Azimuth \xc2\xb7 point to", az, look::point16(l.az).as_bytes(), mv.as_bytes());
+        big_angle(
+            lcd,
+            24,
+            b"Azimuth \xc2\xb7 point to",
+            az,
+            look::point16(l.az).as_bytes(),
+            mv.as_bytes(),
+        );
     }
     let el = l.el.max(0.0) as u32;
     let mut em = Buf::<32>::new();
@@ -1247,7 +1814,14 @@ fn point(app: &mut App, lcd: &mut impl Panel, s: SatScr, live: &LiveAll) {
         em.set(b"falling");
     }
     if app.dirty(2, Mix::new().n(el).b(em.as_bytes()).get()) {
-        big_angle(lcd, 112, b"Elevation \xc2\xb7 tilt up", el, b"", em.as_bytes());
+        big_angle(
+            lcd,
+            112,
+            b"Elevation \xc2\xb7 tilt up",
+            el,
+            b"",
+            em.as_bytes(),
+        );
     }
     // SAT-18: the compass bearing; SAT-19: from the sun while it is over 10°
     let decl = app.sat_data().declination();
@@ -1257,35 +1831,76 @@ fn point(app: &mut App, lcd: &mut impl Panel, s: SatScr, live: &LiveAll) {
         Some(dc) => {
             let _ = uwrite!(c1, "{}\u{b0}", look::magnetic(l.az, dc));
             let a = dc.unsigned_abs();
-            let _ = uwrite!(c2, "magnetic {}\u{b0}{}", (a + 5) / 10, if dc < 0 { "W" } else { "E" });
+            let _ = uwrite!(
+                c2,
+                "magnetic {}\u{b0}{}",
+                (a + 5) / 10,
+                if dc < 0 { "W" } else { "E" }
+            );
         }
         None => {
             let _ = uwrite!(c1, "{}\u{b0}", az);
             c2.set(b"true bearing");
         }
     }
-    let sun = app.sat.here.map(|(a, o, h)| look::Observer::new(a, o, h).sun(at));
+    let sun = app
+        .sat
+        .here
+        .map(|(a, o, h)| look::Observer::new(a, o, h).sun(at));
     let mut s1 = Buf::<12>::new();
     let mut s2 = Buf::<24>::new();
     match sun.filter(|s| s.1 > 10.0) {
         Some(sp) => {
             let (across, upd) = look::from_sun((l.az, l.el), sp);
-            let _ = uwrite!(s1, "{}\u{b0} {}", across.unsigned_abs(), if across < 0 { "left" } else { "right" });
-            let _ = uwrite!(s2, "{}\u{b0} {} it", upd.unsigned_abs(), if upd < 0 { "below" } else { "above" });
+            let _ = uwrite!(
+                s1,
+                "{}\u{b0} {}",
+                across.unsigned_abs(),
+                if across < 0 { "left" } else { "right" }
+            );
+            let _ = uwrite!(
+                s2,
+                "{}\u{b0} {} it",
+                upd.unsigned_abs(),
+                if upd < 0 { "below" } else { "above" }
+            );
         }
         None => {
             s1.set(b"-");
             s2.set(b"sun too low");
         }
     }
-    if app.dirty(3, Mix::new().b(c1.as_bytes()).b(c2.as_bytes()).b(s1.as_bytes()).b(s2.as_bytes()).get()) {
+    if app.dirty(
+        3,
+        Mix::new()
+            .b(c1.as_bytes())
+            .b(c2.as_bytes())
+            .b(s1.as_bytes())
+            .b(s2.as_bytes())
+            .get(),
+    ) {
         ferrite_ui::canvas::banded(lcd, 0, 200, 240, 62, BG, |lcd| {
-            for (i, (h, a, b, c)) in [(&b"On a compass"[..], &c1, &c2, TEXT), (b"From the sun", &s1, &s2, AMBER)].into_iter().enumerate() {
+            for (i, (h, a, b, c)) in [
+                (&b"On a compass"[..], &c1, &c2, TEXT),
+                (b"From the sun", &s1, &s2, AMBER),
+            ]
+            .into_iter()
+            .enumerate()
+            {
                 let x = 8 + i as i32 * 114;
                 lcd.frame_r(x, 202, 110, 56, 4, LINE);
                 lcd.text4(x + 6, 217, h, &UI_12, SUB, BG);
                 lcd.text4(x + 6, 237, a.as_bytes(), &UI_15B, c, BG);
-                w::field(lcd, x + 6, 100, 241, 255, 252, b.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+                w::field(
+                    lcd,
+                    x + 6,
+                    100,
+                    241,
+                    255,
+                    252,
+                    b.as_bytes(),
+                    const { &w::st(&UI_12, SUB, BG, Align::Left) },
+                );
             }
         });
     }
@@ -1307,7 +1922,21 @@ fn point(app: &mut App, lcd: &mut impl Panel, s: SatScr, live: &LiveAll) {
             lcd.fill(0, 266, 240, 2, LINE);
             arrow(lcd, 14, 276, false, GREEN);
             lcd.text4(30, 289, f.as_bytes(), &UI_15B, TEXT, BG);
-            w::field(lcd, 128, 100, 272, 296, 289, r.as_bytes(), &w::st(&UI_15B, if p.up(now) { GREEN } else { AMBER }, BG, Align::Right));
+            w::field(
+                lcd,
+                128,
+                100,
+                272,
+                296,
+                289,
+                r.as_bytes(),
+                &w::st(
+                    &UI_15B,
+                    if p.up(now) { GREEN } else { AMBER },
+                    BG,
+                    Align::Right,
+                ),
+            );
         });
     }
 }
@@ -1327,24 +1956,54 @@ pub(crate) fn shown_list(app: &App, s: &SatScr) -> Shown {
     let (done, all) = predict_progress(app);
     let rows = shown(app, s.filter).count();
     let sel = sel_row(app, *s);
-    Shown { state: app.sat_data().state(), done, all, rows: rows as u8, sel: sel as u8, top: sel.saturating_sub(ROWS - 1) as u8 }
+    Shown {
+        state: app.sat_data().state(),
+        done,
+        all,
+        rows: rows as u8,
+        sel: sel as u8,
+        top: sel.saturating_sub(ROWS - 1) as u8,
+    }
 }
 
 /// A list row as the readback gives it: the name, and "rises max min" ("UP" and the time to set while up), the
 /// alarm's bell and lead.
-pub(crate) fn row_text(app: &App, s: &SatScr, i: usize, name: &mut Buf<16>, value: &mut Buf<32>) -> bool {
-    let Some(p) = nth(app, *s, i) else { return false };
+pub(crate) fn row_text(
+    app: &App,
+    s: &SatScr,
+    i: usize,
+    name: &mut Buf<16>,
+    value: &mut Buf<32>,
+) -> bool {
+    let Some(p) = nth(app, *s, i) else {
+        return false;
+    };
     let now = app.sat_now().unwrap_or(0);
     *name = name_of(app, p.sat);
     let mut t = Buf::<8>::new();
     if p.up(now) {
         crate::screens::activity::mmss(p.los() - now, &mut t);
-        let _ = uwrite!(value, "UP {}\u{b0} {}", p.max_el, crate::screens::lists::Txt(t.as_bytes()));
+        let _ = uwrite!(
+            value,
+            "UP {}\u{b0} {}",
+            p.max_el,
+            crate::screens::lists::Txt(t.as_bytes())
+        );
     } else {
         hhmm(app, p.aos, &mut t);
-        let _ = uwrite!(value, "{} {}\u{b0} {}", crate::screens::lists::Txt(t.as_bytes()), p.max_el, (p.dur as u32 + 30) / 60);
+        let _ = uwrite!(
+            value,
+            "{} {}\u{b0} {}",
+            crate::screens::lists::Txt(t.as_bytes()),
+            p.max_el,
+            (p.dur as u32 + 30) / 60
+        );
     }
-    if app.sat_data().alarm().is_some_and(|a| a.sat == p.sat && a.aos.abs_diff(p.aos) < 120) {
+    if app
+        .sat_data()
+        .alarm()
+        .is_some_and(|a| a.sat == p.sat && a.aos.abs_diff(p.aos) < 120)
+    {
         let _ = uwrite!(value, " bell={}", app.sat.alarm_lead);
     }
     true
@@ -1354,7 +2013,11 @@ pub(crate) fn row_text(app: &App, s: &SatScr, i: usize, name: &mut Buf<16>, valu
 pub(crate) fn pass_freqs(app: &App) -> Option<(Freq10, Freq10)> {
     let (p, _, t, pr) = app.sat_cur()?;
     let now = app.sat_now()?;
-    let at = if p.up(now) || now > p.los() { now } else { p.aos };
+    let at = if p.up(now) || now > p.los() {
+        now
+    } else {
+        p.aos
+    };
     let l = app.sat_data().look(p.sat, at)?;
     Some(crate::sat::corrected(&t, &l, &pr))
 }

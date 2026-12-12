@@ -22,7 +22,14 @@ struct Probe {
 
 impl Probe {
     fn new() -> Self {
-        Probe { fb: FrameBuffer::new(), windows: 0, px: 0, calls: 0, open: None, order: Vec::new() }
+        Probe {
+            fb: FrameBuffer::new(),
+            windows: 0,
+            px: 0,
+            calls: 0,
+            open: None,
+            order: Vec::new(),
+        }
     }
     fn bytes(&self) -> u64 {
         2 * self.px + 11 * self.windows
@@ -35,7 +42,11 @@ impl Probe {
     }
     /// The most writes any pixel of rows y0..y1 got since [`Probe::reset`].
     fn most(&self, y0: i32, y1: i32) -> u16 {
-        self.fb.writes[(y0 * 240) as usize..(y1 * 240) as usize].iter().copied().max().unwrap_or(0)
+        self.fb.writes[(y0 * 240) as usize..(y1 * 240) as usize]
+            .iter()
+            .copied()
+            .max()
+            .unwrap_or(0)
     }
     fn sent(&mut self, n: u64) {
         if let Some(y) = self.open.take() {
@@ -65,13 +76,24 @@ impl Panel for Probe {
 }
 
 fn dev() -> Device {
-    Device { clock_min: Some(600), gps: GpsState::Fix, battery_pct: 80, ..Default::default() }
+    Device {
+        clock_min: Some(600),
+        gps: GpsState::Fix,
+        battery_pct: 80,
+        ..Default::default()
+    }
 }
 
 /// Home with A receiving, drawn once whole.
 fn home() -> (T, Probe) {
     let mut t = T::new();
-    t.live.slots[0] = SlotLive { freq: t.freq(), squelch_open: true, carrier: true, rssi: -100, ..Default::default() };
+    t.live.slots[0] = SlotLive {
+        freq: t.freq(),
+        squelch_open: true,
+        carrier: true,
+        rssi: -100,
+        ..Default::default()
+    };
     let mut p = Probe::new();
     t.app.render(&mut p, &t.live, &dev(), &store());
     (t, p)
@@ -92,7 +114,11 @@ fn a_still_home_frame_costs_nothing() {
     for _ in 0..3 {
         t.wait(100);
         let runs = frame(&mut t, &mut p);
-        assert_eq!((p.bytes(), p.windows, p.calls, runs), (0, 0, 0, 0), "nothing changed, nothing drawn");
+        assert_eq!(
+            (p.bytes(), p.windows, p.calls, runs),
+            (0, 0, 0, 0),
+            "nothing changed, nothing drawn"
+        );
     }
 }
 
@@ -114,29 +140,61 @@ fn a_held_peak_costs_one_segment_to_let_go() {
         t.live.slots[0].rssi = -73;
         assert!(step(&mut t, &mut p) > 0, "layout {layout}: the bar up");
         t.live.slots[0].rssi = -100;
-        assert!(step(&mut t, &mut p) > 0, "layout {layout}: the bar down, the peak marked");
+        assert!(
+            step(&mut t, &mut p) > 0,
+            "layout {layout}: the bar down, the peak marked"
+        );
         let costs: Vec<u64> = (0..30).map(|_| step(&mut t, &mut p)).collect();
         let drawn: Vec<_> = costs.iter().enumerate().filter(|(_, &b)| b > 0).collect();
-        assert_eq!(drawn.len(), 1, "layout {layout}: one frame lets the peak go: {costs:?}");
+        assert_eq!(
+            drawn.len(),
+            1,
+            "layout {layout}: one frame lets the peak go: {costs:?}"
+        );
         let (at, &bytes) = drawn[0];
-        assert!((17..=19).contains(&at), "layout {layout}: about 2 s after the peak: frame {at}");
-        assert!(bytes <= 2 * 64 + 4 * 11, "layout {layout}: one 8 x 8 segment: {bytes} bytes");
+        assert!(
+            (17..=19).contains(&at),
+            "layout {layout}: about 2 s after the peak: frame {at}"
+        );
+        assert!(
+            bytes <= 2 * 64 + 4 * 11,
+            "layout {layout}: one 8 x 8 segment: {bytes} bytes"
+        );
         // closed: the meter falls to the clamped level once, then the still meter sends nothing and holds no peak
-        (t.live.slots[0].squelch_open, t.live.slots[0].carrier, t.live.slots[0].rssi) = (false, false, -121);
+        (
+            t.live.slots[0].squelch_open,
+            t.live.slots[0].carrier,
+            t.live.slots[0].rssi,
+        ) = (false, false, -121);
         step(&mut t, &mut p);
         t.wait(2_100);
         frame(&mut t, &mut p);
         for _ in 0..30 {
-            assert_eq!(step(&mut t, &mut p), 0, "layout {layout}: a closed, still meter sends nothing");
+            assert_eq!(
+                step(&mut t, &mut p),
+                0,
+                "layout {layout}: a closed, still meter sends nothing"
+            );
         }
         // a running scan: a new position each frame, open and strong on every other one, never a peak marked
-        t.live.slots[0] = SlotLive { freq: t.freq(), squelch_open: true, scanning: true, chan: 1, rssi: -73, ..Default::default() };
+        t.live.slots[0] = SlotLive {
+            freq: t.freq(),
+            squelch_open: true,
+            scanning: true,
+            chan: 1,
+            rssi: -73,
+            ..Default::default()
+        };
         for k in 2..20u16 {
             t.live.slots[0].rssi = if k % 2 == 0 { -73 } else { -100 };
             (t.live.slots[0].chan, t.live.slots[0].freq) = (k, t.freq() + 2_500 * k as u32);
             step(&mut t, &mut p);
             let a = t.app.active() as usize;
-            assert_eq!(t.app.drawn.meter[a].map_or(0, |m| m.2), 0, "layout {layout}: no peak on a running scan");
+            assert_eq!(
+                t.app.drawn.meter[a].map_or(0, |m| m.2),
+                0,
+                "layout {layout}: no peak on a running scan"
+            );
         }
     }
 }
@@ -154,8 +212,15 @@ fn slot_draws_the_large_card_first_and_once() {
         let runs = frame(&mut new, &mut pn);
         let a = new.app.active();
         let (y, h) = crate::screens::home::card(a, a);
-        assert!((y..y + h).contains(&pn.order[0]), "the large card first: rows {:?}", &pn.order[..4]);
-        assert!(runs <= 4, "each card's drawing once (and the hint bar's): {runs}");
+        assert!(
+            (y..y + h).contains(&pn.order[0]),
+            "the large card first: rows {:?}",
+            &pn.order[..4]
+        );
+        assert!(
+            runs <= 4,
+            "each card's drawing once (and the hint bar's): {runs}"
+        );
         assert!(pn.most(21, 300) <= 1, "a pixel written twice");
         set_single_pass(false);
         old.tap(Key::Slot);
@@ -163,7 +228,12 @@ fn slot_draws_the_large_card_first_and_once() {
         set_single_pass(true);
         assert!(old_runs > 30, "before: once per band ({old_runs})");
         assert!(po.fb.px == pn.fb.px, "the same picture");
-        assert!(pn.bytes() <= po.bytes() + 100, "no more bytes: {} vs {}", pn.bytes(), po.bytes());
+        assert!(
+            pn.bytes() <= po.bytes() + 100,
+            "no more bytes: {} vs {}",
+            pn.bytes(),
+            po.bytes()
+        );
     }
 }
 
@@ -189,22 +259,47 @@ fn new_screens_drop_the_clear() {
         }
         set_single_pass(true);
         let (new, old) = (&runs[0], &runs[1]);
-        assert!(new.0 == old.0, "{dest:?}: not the picture clearing first gives");
+        assert!(
+            new.0 == old.0,
+            "{dest:?}: not the picture clearing first gives"
+        );
         let area = (w::SBAR_H * 240) as usize..(w::HINT_Y * 240) as usize;
         // each pixel: as before, or one write fewer (never none); outside the content area as before
-        assert!(new.1.iter().zip(&old.1).all(|(&n, &o)| n <= o && n >= o.saturating_sub(1).max(1).min(o)), "{dest:?}: writes");
-        assert!(new.1[..area.start] == old.1[..area.start] && new.1[area.end..] == old.1[area.end..], "{dest:?}: outside");
+        assert!(
+            new.1
+                .iter()
+                .zip(&old.1)
+                .all(|(&n, &o)| n <= o && n >= o.saturating_sub(1).max(1).min(o)),
+            "{dest:?}: writes"
+        );
+        assert!(
+            new.1[..area.start] == old.1[..area.start] && new.1[area.end..] == old.1[area.end..],
+            "{dest:?}: outside"
+        );
         // without the clear, most of the area has one write fewer (outlines and rounded corners keep a background)
         let fewer = area.clone().filter(|&i| new.1[i] < old.1[i]).count();
         fresh += (fewer > area.len() / 2) as u32;
         // a screen too big to record (SSTV's picture, 240 x 192 pushed row by row) may spend a few bytes more on its
         // windows; its writes are checked above
-        assert!(new.2 <= old.2 + 64, "{dest:?}: {} bytes vs {}", new.2, old.2);
+        assert!(
+            new.2 <= old.2 + 64,
+            "{dest:?}: {} bytes vs {}",
+            new.2,
+            old.2
+        );
         saved += old.2.saturating_sub(new.2);
     }
     // the few screens too big to record clear first, as before
-    assert!(fresh as usize >= dests.len() * 9 / 10, "{fresh} of {} screens without the clear", dests.len());
-    assert!(saved / dests.len() as u64 > 50_000, "{} bytes saved a screen", saved / dests.len() as u64);
+    assert!(
+        fresh as usize >= dests.len() * 9 / 10,
+        "{fresh} of {} screens without the clear",
+        dests.len()
+    );
+    assert!(
+        saved / dests.len() as u64 > 50_000,
+        "{} bytes saved a screen",
+        saved / dests.len() as u64
+    );
     // the panel woken, and home itself
     let (mut t, mut p) = home();
     for _ in 0..2 {
@@ -215,7 +310,10 @@ fn new_screens_drop_the_clear() {
         frame(&mut t, &mut p);
         t.tap(Key::Exit);
         frame(&mut t, &mut p);
-        assert!(p.most(w::SBAR_H, w::HINT_Y) <= 1, "home again: a pixel written twice");
+        assert!(
+            p.most(w::SBAR_H, w::HINT_Y) <= 1,
+            "home again: a pixel written twice"
+        );
     }
 }
 
@@ -226,10 +324,23 @@ fn new_screens_drop_the_clear() {
 fn redraw_cost_report() {
     for single in [false, true] {
         set_single_pass(single);
-        std::println!("--- {}", if single { "new: each pixel once" } else { "old: clear, then paint" });
+        std::println!(
+            "--- {}",
+            if single {
+                "new: each pixel once"
+            } else {
+                "old: clear, then paint"
+            }
+        );
         let (mut t, mut p) = home();
         let say = |what: &str, p: &Probe, runs: u32, ns: u128| {
-            std::println!("{what}: {} B, {} windows, {} region runs, {} us host", p.bytes(), p.windows, runs, ns / 1000);
+            std::println!(
+                "{what}: {} B, {} windows, {} region runs, {} us host",
+                p.bytes(),
+                p.windows,
+                runs,
+                ns / 1000
+            );
         };
         let t0 = std::time::Instant::now();
         let runs = frame(&mut t, &mut p);
@@ -241,7 +352,12 @@ fn redraw_cost_report() {
         t.tap(Key::Menu);
         let t0 = std::time::Instant::now();
         let runs = frame(&mut t, &mut p);
-        say(&std::format!("open {}", t.app.screen().name()), &p, runs, t0.elapsed().as_nanos());
+        say(
+            &std::format!("open {}", t.app.screen().name()),
+            &p,
+            runs,
+            t0.elapsed().as_nanos(),
+        );
         t.tap(Key::Exit);
         let t0 = std::time::Instant::now();
         let runs = frame(&mut t, &mut p);
@@ -256,11 +372,21 @@ fn redraw_cost_report() {
         t.tap(Key::Exit);
         let base = t.freq();
         for i in 0..3u32 {
-            t.live.slots[0] = SlotLive { freq: base + i * 2_500, scanning: true, rssi: -121, ..Default::default() };
+            t.live.slots[0] = SlotLive {
+                freq: base + i * 2_500,
+                scanning: true,
+                rssi: -121,
+                ..Default::default()
+            };
             t.wait(100);
             let t0 = std::time::Instant::now();
             let runs = frame(&mut t, &mut p);
-            say(&std::format!("scan step {i} on {}", t.app.screen().name()), &p, runs, t0.elapsed().as_nanos());
+            say(
+                &std::format!("scan step {i} on {}", t.app.screen().name()),
+                &p,
+                runs,
+                t0.elapsed().as_nanos(),
+            );
         }
     }
     set_single_pass(true);

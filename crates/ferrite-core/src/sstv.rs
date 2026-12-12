@@ -54,7 +54,16 @@ pub struct Header {
 impl Header {
     /// A received picture's header as it starts (lines and flags programmed at the end: [`Header::end`]).
     pub fn receiving(vis: u8, utc: u32, freq: u32, seq: u32) -> Header {
-        Header { kind: KIND_RX, vis, complete: false, lines: None, utc, freq, name: [0; 16], seq }
+        Header {
+            kind: KIND_RX,
+            vis,
+            complete: false,
+            lines: None,
+            utc,
+            freq,
+            name: [0; 16],
+            seq,
+        }
     }
 
     pub fn encode(&self) -> [u8; HEADER_LEN] {
@@ -91,7 +100,16 @@ impl Header {
                 *c = 0;
             }
         }
-        Some(Header { kind: b[5], vis: b[6], complete: b[7] & 1 == 0, lines, utc: u32_at(12), freq: u32_at(16), name, seq: u32_at(36) })
+        Some(Header {
+            kind: b[5],
+            vis: b[6],
+            complete: b[7] & 1 == 0,
+            lines,
+            utc: u32_at(12),
+            freq: u32_at(16),
+            name,
+            seq: u32_at(36),
+        })
     }
 
     /// Slot `slot`'s header (SSTV-4.1): None unless its kind is the slot's (to send below [`FIRST_RX`], received
@@ -106,14 +124,24 @@ impl Header {
     /// came whole, the complete flag (offset 7). NOR: they only clear bits of what was written at the start.
     pub fn end(lines: u16, complete: bool) -> [(u32, u8); 3] {
         let l = lines.to_le_bytes();
-        [(7, if complete { 0xFE } else { 0xFF }), (10, l[0]), (11, l[1])]
+        [
+            (7, if complete { 0xFE } else { 0xFF }),
+            (10, l[0]),
+            (11, l[1]),
+        ]
     }
 }
 
 /// The slot the next received picture goes into: an empty received slot, else the oldest (SSTV-4.1); and the
 /// sequence number it gets.
 pub fn next_rx(headers: &[Option<Header>; SLOTS as usize]) -> (u8, u32) {
-    let seq = headers.iter().flatten().filter(|h| h.kind == KIND_RX).map(|h| h.seq).max().map_or(1, |s| s.wrapping_add(1));
+    let seq = headers
+        .iter()
+        .flatten()
+        .filter(|h| h.kind == KIND_RX)
+        .map(|h| h.seq)
+        .max()
+        .map_or(1, |s| s.wrapping_add(1));
     let slot = (FIRST_RX..SLOTS)
         .find(|&s| headers[s as usize].is_none())
         .or_else(|| (FIRST_RX..SLOTS).min_by_key(|&s| headers[s as usize].map_or(0, |h| h.seq)))
@@ -221,7 +249,16 @@ fn text_at(text: &[u8], x0: i32, y0: i32, scale: i32, x: i32, y: i32) -> bool {
 /// The test card (SSTV-6), 320 x 256: colour bars over the top, the callsign large in white on black, "FERRITE"
 /// and a grey ramp under it. `call` is 0-padded ("NO CALL" when empty).
 /// The test card's tables: named statics, as the DSP task reads them for every sample (slowcheck).
-static BARS: [(u8, u8, u8); 8] = [(255, 255, 255), (255, 255, 0), (0, 255, 255), (0, 255, 0), (255, 0, 255), (255, 0, 0), (0, 0, 255), (0, 0, 0)];
+static BARS: [(u8, u8, u8); 8] = [
+    (255, 255, 255),
+    (255, 255, 0),
+    (0, 255, 255),
+    (0, 255, 0),
+    (255, 0, 255),
+    (255, 0, 0),
+    (0, 0, 255),
+    (0, 0, 0),
+];
 static NO_CALL: [u8; 7] = *b"NO CALL";
 static FERRITE: [u8; 7] = *b"FERRITE";
 
@@ -240,7 +277,14 @@ pub fn test_card(x: usize, y: usize, call: &[u8]) -> (u8, u8, u8) {
                 return (255, 255, 255);
             }
             let f = &FERRITE;
-            if text_at(f, (WIDTH as i32 - (f.len() as i32 * 18 - 3)) / 2, 160, 3, xi, yi) {
+            if text_at(
+                f,
+                (WIDTH as i32 - (f.len() as i32 * 18 - 3)) / 2,
+                160,
+                3,
+                xi,
+                yi,
+            ) {
                 return (255, 140, 0);
             }
             (0, 0, 0)
@@ -272,7 +316,11 @@ mod tests {
         }
         let d = Header::decode(&e).unwrap();
         assert_eq!((d.lines, d.complete), (Some(256), true));
-        assert_eq!(Header::decode(&[0xFF; HEADER_LEN]), None, "an erased slot is empty");
+        assert_eq!(
+            Header::decode(&[0xFF; HEADER_LEN]),
+            None,
+            "an erased slot is empty"
+        );
     }
 
     /// SSTV-4.1: received pictures go into slots 2 and 3 in turn, an empty one first, else the oldest (so with one
@@ -280,8 +328,14 @@ mod tests {
     #[test]
     fn sstv_4_1_next_slot() {
         let mut hs = [None; SLOTS as usize];
-        hs[0] = Some(Header { kind: KIND_SEND, ..Header::receiving(0, 0, 0, 0) });
-        hs[1] = Some(Header { kind: KIND_SEND, ..Header::receiving(0, 0, 0, 0) });
+        hs[0] = Some(Header {
+            kind: KIND_SEND,
+            ..Header::receiving(0, 0, 0, 0)
+        });
+        hs[1] = Some(Header {
+            kind: KIND_SEND,
+            ..Header::receiving(0, 0, 0, 0)
+        });
         assert_eq!(next_rx(&hs), (2, 1), "never a send slot");
         hs[2] = Some(Header::receiving(8, 0, 0, 5));
         assert_eq!(next_rx(&hs), (3, 6), "the empty one, the next number");
@@ -298,11 +352,25 @@ mod tests {
     #[test]
     fn sstv_4_1_slot_kind() {
         let rx = Header::receiving(8, 0, 0, 3).encode();
-        let send = Header { kind: KIND_SEND, ..Header::receiving(0, 0, 0, 0) }.encode();
-        assert_eq!(Header::decode_slot(1, &rx), None, "an old received picture in slot 1");
+        let send = Header {
+            kind: KIND_SEND,
+            ..Header::receiving(0, 0, 0, 0)
+        }
+        .encode();
+        assert_eq!(
+            Header::decode_slot(1, &rx),
+            None,
+            "an old received picture in slot 1"
+        );
         assert_eq!(Header::decode_slot(0, &rx), None);
-        assert_eq!(Header::decode_slot(1, &send).map(|h| h.kind), Some(KIND_SEND));
-        assert_eq!(Header::decode_slot(0, &send).map(|h| h.kind), Some(KIND_SEND));
+        assert_eq!(
+            Header::decode_slot(1, &send).map(|h| h.kind),
+            Some(KIND_SEND)
+        );
+        assert_eq!(
+            Header::decode_slot(0, &send).map(|h| h.kind),
+            Some(KIND_SEND)
+        );
         assert_eq!(Header::decode_slot(2, &rx).map(|h| h.seq), Some(3));
         assert_eq!(Header::decode_slot(3, &send), None);
     }
@@ -313,12 +381,18 @@ mod tests {
         assert_eq!(test_card(0, 0, &call), (255, 255, 255));
         assert_eq!(test_card(319, 10, &call), (0, 0, 0));
         // some of the callsign is white in the middle band
-        let lit = (64..192).flat_map(|y| (0..WIDTH).map(move |x| (x, y))).filter(|&(x, y)| test_card(x, y, &call) == (255, 255, 255)).count();
+        let lit = (64..192)
+            .flat_map(|y| (0..WIDTH).map(move |x| (x, y)))
+            .filter(|&(x, y)| test_card(x, y, &call) == (255, 255, 255))
+            .count();
         assert!(lit > 2000, "{lit}");
         assert_eq!(test_card(0, 255, &call), (0, 0, 0));
         assert_eq!(test_card(319, 255, &call), (255, 255, 255));
         let empty = [0u8; 10];
-        assert!((64..192).any(|y| (0..WIDTH).any(|x| test_card(x, y, &empty) == (255, 255, 255))), "NO CALL");
+        assert!(
+            (64..192).any(|y| (0..WIDTH).any(|x| test_card(x, y, &empty) == (255, 255, 255))),
+            "NO CALL"
+        );
     }
 
     #[test]
@@ -327,7 +401,11 @@ mod tests {
         for _ in 0..SLOT_LEN {
             c ^= 0xFF;
             for _ in 0..8 {
-                c = if c & 1 != 0 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 };
+                c = if c & 1 != 0 {
+                    (c >> 1) ^ 0xEDB8_8320
+                } else {
+                    c >> 1
+                };
             }
         }
         assert_eq!(!c, ERASED_CRC);

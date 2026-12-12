@@ -76,12 +76,30 @@ impl View for Edit {
         app.head_text(a, live, cx.store, &mut head);
         if app.dirty(R_TOP, Mix::new().h(&a).h(&head).get()) {
             w::badge(lcd, 7, 26, a, true, BG);
-            w::field(lcd, 21, 6, 25, 42, 38, b"", const { &w::st(&UI_12, SUB, BG, Align::Left) });
-            w::field(lcd, 27, 160, 25, 42, 38, w::fit(head.as_bytes(), &UI_12, 160), const { &w::st(&UI_12, SUB, BG, Align::Left) }); // HOME-4.3
+            w::field(
+                lcd,
+                21,
+                6,
+                25,
+                42,
+                38,
+                b"",
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
+            w::field(
+                lcd,
+                27,
+                160,
+                25,
+                42,
+                38,
+                w::fit(head.as_bytes(), &UI_12, 160),
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            ); // HOME-4.3
             w::tag(lcd, 232, 25, b"EDIT", BLUE, BG); // EDIT-1
         }
         let f = app.label(a, app.shown_freq(a, live)); // VFO-18.2: the 8.33 kHz channel name
-        // R_FREQ is grid cell 6's region (R_ROW + 6): the frequency uses R_SUB.
+                                                       // R_FREQ is grid cell 6's region (R_ROW + 6): the frequency uses R_SUB.
         if app.dirty(R_SUB, Mix::new().h(&f).get()) {
             w::freq(lcd, 7, 232, 76, f, &DIG_46, &DIG_28, TEXT, SUB, BG);
         }
@@ -96,7 +114,18 @@ impl View for Edit {
             let focused = i as u8 == cell;
             let grey = app.greyed(item).is_some();
             let (x, y) = (7 + (i as i32 % 3) * 77, 85 + (i as i32 / 3) * 36);
-            app.grid_cell(lcd, i, x, y, 72, 31, item.label().as_bytes(), v.as_bytes(), focused, grey);
+            app.grid_cell(
+                lcd,
+                i,
+                x,
+                y,
+                72,
+                31,
+                item.label().as_bytes(),
+                v.as_bytes(),
+                focused,
+                grey,
+            );
         }
         // The note under the grid: why the focused setting is greyed (EDIT-7), or what hold 9 does.
         let why = app.greyed(GRID[cell as usize]);
@@ -108,7 +137,16 @@ impl View for Edit {
                     b.push(GRID[cell as usize].label().as_bytes());
                     b.push(b": ");
                     b.push(t.as_bytes());
-                    w::field(lcd, 7, 226, 190, 207, 202, b.as_bytes(), const { &w::st(&UI_12, AMBER, BG, Align::Left) });
+                    w::field(
+                        lcd,
+                        7,
+                        226,
+                        190,
+                        207,
+                        202,
+                        b.as_bytes(),
+                        const { &w::st(&UI_12, AMBER, BG, Align::Left) },
+                    );
                 }
                 None if vfo => w::key_line(lcd, 7, 233, 202, "Hold 9", "save as a channel", BG),
                 None => w::key_line(lcd, 7, 233, 202, "Hold 0", "jumps to the home channel", BG),
@@ -138,7 +176,12 @@ pub(crate) fn other_slots(app: &mut App, lcd: &mut impl Panel, live: &ferrite_co
         let sl = &app.slots[s as usize];
         let lv = &live.slots[s as usize];
         if lv.scanning {
-            let _ = uwrite!(t, " \u{b7} {} \u{b7} {} hits", crate::slot::band_name(lv.freq), lv.hits);
+            let _ = uwrite!(
+                t,
+                " \u{b7} {} \u{b7} {} hits",
+                crate::slot::band_name(lv.freq),
+                lv.hits
+            );
         } else {
             if let Some(c) = sl.ch.filter(|_| sl.on_channel()) {
                 t.push(" \u{b7} ".as_bytes());
@@ -154,9 +197,27 @@ pub(crate) fn other_slots(app: &mut App, lcd: &mut impl Panel, live: &ferrite_co
             // DISP-31: never into the hint bar's line (y 300): the second line's box reached it, and each scan hit
             // erased it
             let y1 = (y + 16).min(w::HINT_Y);
-            w::field(lcd, 21, 4, y - 1, y1, y + 11, b"", const { &w::st(&UI_12, SUB, BG, Align::Left) });
+            w::field(
+                lcd,
+                21,
+                4,
+                y - 1,
+                y1,
+                y + 11,
+                b"",
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
             // a long channel name with its state ("443.475 · Club repeater · paused", 224 px) is cut on purpose, with "…"
-            w::field(lcd, 25, 211, y - 1, y1, y + 11, w::fit(t.as_bytes(), &UI_12, 211), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+            w::field(
+                lcd,
+                25,
+                211,
+                y - 1,
+                y1,
+                y + 11,
+                w::fit(t.as_bytes(), &UI_12, 211),
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
         }
     }
 }

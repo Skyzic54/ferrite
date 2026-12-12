@@ -51,9 +51,18 @@ impl App {
     pub(crate) fn region_start(&mut self) {
         use ferrite_core::freq::mhz;
         let region = self.set.tx_region();
-        for (i, (factory, start)) in [(mhz(146) + 52_000, mhz(145) + 50_000), (mhz(443) + 47_500, mhz(433) + 50_000)].into_iter().enumerate() {
+        for (i, (factory, start)) in [
+            (mhz(146) + 52_000, mhz(145) + 50_000),
+            (mhz(443) + 47_500, mhz(433) + 50_000),
+        ]
+        .into_iter()
+        .enumerate()
+        {
             let s = &mut self.slots[i];
-            if s.vfo_mode && s.vfo == factory && ferrite_core::txplan::check(factory, region, false).is_err() {
+            if s.vfo_mode
+                && s.vfo == factory
+                && ferrite_core::txplan::check(factory, region, false).is_err()
+            {
                 s.vfo = start;
             }
         }
@@ -63,14 +72,16 @@ impl App {
     /// region's (VFO-18), and a VFO in FM or NFM on an FM band the region's mode (SETUP-7). A step the user picked
     /// is left alone.
     pub(crate) fn region_steps(&mut self) {
-        use crate::slot::{band_near, band_step, BAND_125M, BAND_VHF, BANDS, STEP_5K};
+        use crate::slot::{band_near, band_step, BANDS, BAND_125M, BAND_VHF, STEP_5K};
         self.send_si_opts(); // BCR-32: FM de-emphasis and band, MW spacing follow the region
         let region = self.set.region();
         for i in 0..self.slots.len() {
             let s = &mut self.slots[i];
             let was = s.cfg;
             let b = band_near(s.vfo);
-            if matches!(b, BAND_VHF | BAND_125M) && (s.cfg.step == BANDS[b].step || s.cfg.step == STEP_5K) {
+            if matches!(b, BAND_VHF | BAND_125M)
+                && (s.cfg.step == BANDS[b].step || s.cfg.step == STEP_5K)
+            {
                 s.cfg.step = band_step(b, region);
             }
             // SETUP-7: a VFO still on its band's FM default follows the region's (wide or NFM)
@@ -94,7 +105,7 @@ impl App {
         let b = band_near(f);
         if band_near(s.vfo) != b || !s.vfo_mode {
             s.cfg.mode = crate::slot::band_mode(b, region);
-                s.cfg.narrow = crate::slot::mode_narrow(s.cfg.mode);
+            s.cfg.narrow = crate::slot::mode_narrow(s.cfg.mode);
             s.cfg.step = band_step(b, region);
             (s.cfg.offset, s.cfg.split) = (0, false);
         }
@@ -216,7 +227,13 @@ impl Cursor {
     }
 
     /// The indexes on the page, top first, through `f(row, index)`.
-    pub fn rows(self, n: u16, vis: u16, keep: &impl Fn(u16) -> bool, mut f: impl FnMut(usize, u16)) -> usize {
+    pub fn rows(
+        self,
+        n: u16,
+        vis: u16,
+        keep: &impl Fn(u16) -> bool,
+        mut f: impl FnMut(usize, u16),
+    ) -> usize {
         let mut row = 0;
         let mut i = self.top;
         while row < vis as usize && i < n {
@@ -265,8 +282,22 @@ struct Geo {
 }
 
 static GEO: [Geo; 2] = [
-    Geo { h: ROW2_H, tag: (4, 15, 16, 5, 18), arrow: 12, base: 17, rows: (1, 21), sub: (29, 18) },
-    Geo { h: ROW2C_H, tag: (0, 13, 10, 1, 12), arrow: 6, base: 10, rows: (0, 13), sub: (22, 13) },
+    Geo {
+        h: ROW2_H,
+        tag: (4, 15, 16, 5, 18),
+        arrow: 12,
+        base: 17,
+        rows: (1, 21),
+        sub: (29, 18),
+    },
+    Geo {
+        h: ROW2C_H,
+        tag: (0, 13, 10, 1, 12),
+        arrow: 6,
+        base: 10,
+        rows: (0, 13),
+        sub: (22, 13),
+    },
 ];
 
 impl Row2<'_> {
@@ -291,7 +322,11 @@ fn row2_now(lcd: &mut impl Panel, y: i32, r: &Row2) {
     let g = &GEO[r.compact as usize];
     let h = g.h;
     let bg = if r.selected { BLUE } else { BG };
-    let (fg, sub) = if r.selected { (BLUE_FG, BLUE_FG) } else { (TEXT, SUB) };
+    let (fg, sub) = if r.selected {
+        (BLUE_FG, BLUE_FG)
+    } else {
+        (TEXT, SUB)
+    };
     lcd.fill(0, y, 240, h - 1, bg);
     lcd.fill(0, y + h - 1, 240, 1, LINE);
     let (ty, th, tb, t0, t1) = g.tag;
@@ -320,24 +355,75 @@ fn row2_now(lcd: &mut impl Panel, y: i32, r: &Row2) {
     }
     if !r.right.is_empty() {
         let rw = text4_width(r.right, &UI_12B);
-        lcd.text4_rows(xr - rw, y + g.base, r.right, &UI_12B, fg, bg, y + g.rows.0, y + g.rows.1);
+        lcd.text4_rows(
+            xr - rw,
+            y + g.base,
+            r.right,
+            &UI_12B,
+            fg,
+            bg,
+            y + g.rows.0,
+            y + g.rows.1,
+        );
         xr -= rw + 6;
     }
     // the big title on the tag's baseline: its capitals end 3 px above the sub line's (ferrite#33: 1 px at y + 18)
-    let (f, base) = if r.big && !r.compact { (&UI_15B, y + 16) } else { (&UI_12B, y + g.base) };
+    let (f, base) = if r.big && !r.compact {
+        (&UI_15B, y + 16)
+    } else {
+        (&UI_12B, y + g.base)
+    };
     let mut tx = x;
     if r.dot {
-        lcd.fill_r(x, y + g.arrow - 4, 6, 6, 3, if r.selected { BLUE_FG } else { BLUE });
+        lcd.fill_r(
+            x,
+            y + g.arrow - 4,
+            6,
+            6,
+            3,
+            if r.selected { BLUE_FG } else { BLUE },
+        );
         tx += 10;
     }
-    lcd.text4_rows(tx, base, w::fit(r.title, f, xr - tx), f, fg, bg, y + g.rows.0.max(1), y + g.rows.1);
+    lcd.text4_rows(
+        tx,
+        base,
+        w::fit(r.title, f, xr - tx),
+        f,
+        fg,
+        bg,
+        y + g.rows.0.max(1),
+        y + g.rows.1,
+    );
     // line 2
     let srw = text4_width(r.sub_right, &UI_12);
     if srw > 0 {
-        lcd.text4_rows(232 - srw, y + g.sub.0, r.sub_right, &UI_12, sub, bg, y + g.sub.1, y + h - 1);
+        lcd.text4_rows(
+            232 - srw,
+            y + g.sub.0,
+            r.sub_right,
+            &UI_12,
+            sub,
+            bg,
+            y + g.sub.1,
+            y + h - 1,
+        );
     }
-    let sc = if r.selected || r.sub_c == 0 { sub } else { r.sub_c };
-    lcd.text4_rows(x, y + g.sub.0, w::fit(r.sub, &UI_12, 232 - x - srw - 6), &UI_12, sc, bg, y + g.sub.1, y + h - 1);
+    let sc = if r.selected || r.sub_c == 0 {
+        sub
+    } else {
+        r.sub_c
+    };
+    lcd.text4_rows(
+        x,
+        y + g.sub.0,
+        w::fit(r.sub, &UI_12, 232 - x - srw - 6),
+        &UI_12,
+        sc,
+        bg,
+        y + g.sub.1,
+        y + h - 1,
+    );
 }
 
 impl App {
@@ -349,8 +435,24 @@ impl App {
     }
 
     /// One-line row `i` (name, value, dot) of a list page.
-    pub(crate) fn row1(&mut self, lcd: &mut impl Panel, i: usize, name: &[u8], value: &[u8], dot: bool, selected: bool, grey: bool) {
-        let r = w::Row { num: None, name, value, dot, selected, grey };
+    pub(crate) fn row1(
+        &mut self,
+        lcd: &mut impl Panel,
+        i: usize,
+        name: &[u8],
+        value: &[u8],
+        dot: bool,
+        selected: bool,
+        grey: bool,
+    ) {
+        let r = w::Row {
+            num: None,
+            name,
+            value,
+            dot,
+            selected,
+            grey,
+        };
         self.list_row(lcd, i, LIST_Y + i as i32 * ROW1_H, ROW1_H, &r);
     }
 
@@ -375,9 +477,27 @@ impl App {
     /// DISP-24: the scroll cue beside a list page drawn by [`Cursor::rows`] (`rows` of `vis`, `h` each, from
     /// [`LIST_Y`]); the thumb's place is the top index's share of `n` (for a filtered list, of the whole store).
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn list_cue(&mut self, lcd: &mut impl Panel, cur: Cursor, n: u16, vis: u16, h: i32, rows: usize, keep: &impl Fn(u16) -> bool) {
+    pub(crate) fn list_cue(
+        &mut self,
+        lcd: &mut impl Panel,
+        cur: Cursor,
+        n: u16,
+        vis: u16,
+        h: i32,
+        rows: usize,
+        keep: &impl Fn(u16) -> bool,
+    ) {
         let more = cur.more(n, vis, rows, keep);
-        self.scroll_cue(lcd, (0, vis as usize), LIST_Y, vis as i32 * h, more, cur.top as u32, vis as u32, n as u32);
+        self.scroll_cue(
+            lcd,
+            (0, vis as usize),
+            LIST_Y,
+            vis as i32 * h,
+            more,
+            cur.top as u32,
+            vis as u32,
+            n as u32,
+        );
     }
 
     /// The list header: a count or title at the left, what the list holds at the right, a line under it.
@@ -395,13 +515,36 @@ impl App {
     }
 
     pub(crate) fn empty_now(lcd: &mut impl Panel, line1: &[u8], line2: &[u8]) {
-        w::field(lcd, 8, 224, 130, 147, 143, line1, const { &w::st(&UI_12B, SUB, BG, Align::Center) });
-        w::field(lcd, 8, 224, 152, 169, 165, line2, const { &w::st(&UI_12, DIM, BG, Align::Center) });
+        w::field(
+            lcd,
+            8,
+            224,
+            130,
+            147,
+            143,
+            line1,
+            const { &w::st(&UI_12B, SUB, BG, Align::Center) },
+        );
+        w::field(
+            lcd,
+            8,
+            224,
+            152,
+            169,
+            165,
+            line2,
+            const { &w::st(&UI_12, DIM, BG, Align::Center) },
+        );
     }
 
     /// The box asking before a destructive action (MENU-23): what goes, and the keys.
     /// [`Self::confirm_box`] with its second line from the text pack (UPD-22), read only when the box is drawn.
-    pub(crate) fn confirm_box_t(&mut self, lcd: &mut impl Panel, what: &[u8], name: crate::text::Txt) {
+    pub(crate) fn confirm_box_t(
+        &mut self,
+        lcd: &mut impl Panel,
+        what: &[u8],
+        name: crate::text::Txt,
+    ) {
         if self.dirty(R_HELP, Mix::new().h(&what).h(&name.0).get()) {
             self.confirm_box_draw(lcd, what, crate::text::load(name).as_bytes());
         }
@@ -411,9 +554,36 @@ impl App {
         let (y, h) = (104, 92);
         lcd.fill_r(16, y, 208, h, 3, SURFACE);
         lcd.frame_r(16, y, 208, h, 3, RED);
-        w::field(lcd, 24, 192, y + 12, y + 30, y + 26, what, const { &w::st(&UI_12B, TEXT, SURFACE, Align::Center) });
-        w::field(lcd, 24, 192, y + 34, y + 52, y + 48, name, const { &w::st(&UI_12, TEXT, SURFACE, Align::Center) });
-        w::field(lcd, 24, 192, y + 62, y + 80, y + 76, "OK confirms \u{b7} BACK keeps it".as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Center) });
+        w::field(
+            lcd,
+            24,
+            192,
+            y + 12,
+            y + 30,
+            y + 26,
+            what,
+            const { &w::st(&UI_12B, TEXT, SURFACE, Align::Center) },
+        );
+        w::field(
+            lcd,
+            24,
+            192,
+            y + 34,
+            y + 52,
+            y + 48,
+            name,
+            const { &w::st(&UI_12, TEXT, SURFACE, Align::Center) },
+        );
+        w::field(
+            lcd,
+            24,
+            192,
+            y + 62,
+            y + 80,
+            y + 76,
+            "OK confirms \u{b7} BACK keeps it".as_bytes(),
+            const { &w::st(&UI_12, SUB, SURFACE, Align::Center) },
+        );
     }
 }
 
@@ -426,8 +596,26 @@ pub(crate) fn head_at(lcd: &mut impl Panel, y: i32, left: &[u8], right: &[u8]) {
     let rw = text4_width(right, &UI_12);
     // in bands: the old line goes straight to the new (DISP-25)
     ferrite_ui::canvas::banded(lcd, 0, y, 240, 21, BG, |lcd| {
-        lcd.text4_rows(8, y + 14, w::fit(left, &UI_12, 224 - rw - 12), &UI_12, SUB, BG, y, y + 20);
-        w::field(lcd, 232 - rw, rw + 8, y, y + 20, y + 14, right, const { &w::st(&UI_12, SUB, BG, Align::Left) });
+        lcd.text4_rows(
+            8,
+            y + 14,
+            w::fit(left, &UI_12, 224 - rw - 12),
+            &UI_12,
+            SUB,
+            BG,
+            y,
+            y + 20,
+        );
+        w::field(
+            lcd,
+            232 - rw,
+            rw + 8,
+            y,
+            y + 20,
+            y + 14,
+            right,
+            const { &w::st(&UI_12, SUB, BG, Align::Left) },
+        );
         lcd.fill(0, y + 20, 240, 1, LINE);
     });
 }
@@ -435,7 +623,10 @@ pub(crate) fn head_at(lcd: &mut impl Panel, y: i32, left: &[u8], right: &[u8]) {
 /// Record text (ASCII) into ufmt.
 pub(crate) struct Txt<'a>(pub &'a [u8]);
 impl ufmt::uDisplay for Txt<'_> {
-    fn fmt<W: ufmt::uWrite + ?Sized>(&self, f: &mut ufmt::Formatter<'_, W>) -> Result<(), W::Error> {
+    fn fmt<W: ufmt::uWrite + ?Sized>(
+        &self,
+        f: &mut ufmt::Formatter<'_, W>,
+    ) -> Result<(), W::Error> {
         f.write_str(core::str::from_utf8(self.0).unwrap_or("?"))
     }
 }
@@ -464,7 +655,10 @@ pub fn arrow(lcd: &mut impl Panel, cx: i32, cy: i32, r: i32, deg: i32, c: u16, b
     let p = pts.map(|(x, y)| {
         let (x, y) = (x as i64 * r as i64, y as i64 * r as i64);
         // rotate clockwise on screen (y down): x' = x cos - y sin, y' = x sin + y cos
-        (((x * co - y * s) / 4096 / 16) as i32 + cx, ((x * s + y * co) / 4096 / 16) as i32 + cy)
+        (
+            ((x * co - y * s) / 4096 / 16) as i32 + cx,
+            ((x * s + y * co) / 4096 / 16) as i32 + cy,
+        )
     });
     for t in [[p[0], p[1], p[2]], [p[0], p[2], p[3]]] {
         tri_fill(lcd, t, c, cx - r, cy - r, 2 * r + 1);
@@ -473,7 +667,9 @@ pub fn arrow(lcd: &mut impl Panel, cx: i32, cy: i32, r: i32, deg: i32, c: u16, b
 
 /// A filled triangle, clipped to the box x0, y0, size.
 fn tri_fill(lcd: &mut impl Panel, t: [(i32, i32); 3], c: u16, x0: i32, y0: i32, size: i32) {
-    let edge = |a: (i32, i32), b: (i32, i32), x: i32, y: i32| (b.0 - a.0) * (y - a.1) - (b.1 - a.1) * (x - a.0);
+    let edge = |a: (i32, i32), b: (i32, i32), x: i32, y: i32| {
+        (b.0 - a.0) * (y - a.1) - (b.1 - a.1) * (x - a.0)
+    };
     let area = edge(t[0], t[1], t[2].0, t[2].1);
     if area == 0 {
         return;
@@ -482,7 +678,11 @@ fn tri_fill(lcd: &mut impl Panel, t: [(i32, i32); 3], c: u16, x0: i32, y0: i32, 
         let mut run: Option<i32> = None;
         for x in x0..=x0 + size {
             let inside = x < x0 + size && {
-                let e = [edge(t[0], t[1], x, y), edge(t[1], t[2], x, y), edge(t[2], t[0], x, y)];
+                let e = [
+                    edge(t[0], t[1], x, y),
+                    edge(t[1], t[2], x, y),
+                    edge(t[2], t[0], x, y),
+                ];
                 e.iter().all(|&v| v * area.signum() >= 0)
             };
             match (inside, run) {
@@ -514,17 +714,25 @@ pub fn ring(lcd: &mut impl Panel, cx: i32, cy: i32, r: i32, t: i32, c: u16) {
 
 /// The compass (AprsStation, waypoint go): a ring, N at the top, the arrow to the target; None draws a dash.
 pub fn compass(lcd: &mut impl Panel, cx: i32, cy: i32, r: i32, deg: Option<u16>) {
-    ferrite_ui::canvas::banded(lcd, cx - r - 1, cy - r - 1, 2 * r + 3, 2 * r + 3, BG, |lcd| {
-        ring(lcd, cx, cy, r, 2, LINE);
-        lcd.text4(cx - 4, cy - r + 17, b"N", &UI_12, SUB, BG);
-        match deg {
-            Some(d) => {
-                arrow(lcd, cx, cy, r / 2, d as i32, BLUE, BG);
-                lcd.fill_r(cx - 2, cy - 2, 5, 5, 2, TEXT);
+    ferrite_ui::canvas::banded(
+        lcd,
+        cx - r - 1,
+        cy - r - 1,
+        2 * r + 3,
+        2 * r + 3,
+        BG,
+        |lcd| {
+            ring(lcd, cx, cy, r, 2, LINE);
+            lcd.text4(cx - 4, cy - r + 17, b"N", &UI_12, SUB, BG);
+            match deg {
+                Some(d) => {
+                    arrow(lcd, cx, cy, r / 2, d as i32, BLUE, BG);
+                    lcd.fill_r(cx - 2, cy - 2, 5, 5, 2, TEXT);
+                }
+                None => lcd.fill(cx - 6, cy, 13, 2, SUB),
             }
-            None => lcd.fill(cx - 6, cy, 13, 2, SUB),
-        }
-    });
+        },
+    );
 }
 
 pub fn isqrt(v: u64) -> u64 {
@@ -547,7 +755,8 @@ pub fn isqrt(v: u64) -> u64 {
 pub fn dist_bearing(a: Pos, b: Pos) -> (u32, u16) {
     let mid = ((a.lat as i64 + b.lat as i64) / 2 / 1_000_000) as i32; // tenths of a degree
     let dy = (b.lat as i64 - a.lat as i64).clamp(-2_000_000_000, 2_000_000_000);
-    let dx = ((b.lon as i64 - a.lon as i64) * cos10(mid) as i64 / 4096).clamp(-2_000_000_000, 2_000_000_000);
+    let dx = ((b.lon as i64 - a.lon as i64) * cos10(mid) as i64 / 4096)
+        .clamp(-2_000_000_000, 2_000_000_000);
     let d = isqrt((dx * dx) as u64 + (dy * dy) as u64);
     let m = (d * 111_195 / 10_000_000) as u32;
     (m, atan2_deg(dx, dy))
@@ -564,7 +773,11 @@ fn atan2_deg(x: i64, y: i64) -> u16 {
     let (lo, hi) = if ax < ay { (ax, ay) } else { (ay, ax) };
     let r = lo * 8 * 256 / hi; // 0..2048
     let k = (r / 256) as usize;
-    let a = if k >= 8 { T[8] } else { T[k] + (T[k + 1] - T[k]) * (r % 256) / 256 };
+    let a = if k >= 8 {
+        T[8]
+    } else {
+        T[k] + (T[k + 1] - T[k]) * (r % 256) / 256
+    };
     // a is the angle off the major axis
     let from_north = if ax < ay { a } else { 9000 - a };
     let deg = match (x >= 0, y >= 0) {
@@ -607,7 +820,11 @@ pub fn dist_short(m: u32, units: u8, b: &mut Buf<12>) {
         uwrite!(b, "{}.{}{}", tenths / 10, tenths % 10, u)
     } else {
         let whole = ((m as u64 * 1000 + per / 2) / per) as u32;
-        if whole < 1000 { uwrite!(b, "{}{}", whole, u) } else { uwrite!(b, "far") }
+        if whole < 1000 {
+            uwrite!(b, "{}{}", whole, u)
+        } else {
+            uwrite!(b, "far")
+        }
     };
 }
 
@@ -627,7 +844,9 @@ pub fn age_text(s: u32, b: &mut Buf<12>) {
         crate::data::AGO_UNKNOWN => uwrite!(b, "earlier"), // INBOX-6.1
         0..=59 => uwrite!(b, "{} s", s),
         60..=3599 => uwrite!(b, "{} min", m),
-        _ if m < 24 * 60 && !m.is_multiple_of(60) && m < 10 * 60 => uwrite!(b, "{} h {}", m / 60, m % 60),
+        _ if m < 24 * 60 && !m.is_multiple_of(60) && m < 10 * 60 => {
+            uwrite!(b, "{} h {}", m / 60, m % 60)
+        }
         _ if m < 24 * 60 => uwrite!(b, "{} h", m / 60),
         _ => uwrite!(b, "{} d", m / 1440),
     };
@@ -639,7 +858,13 @@ pub fn clock_text(now_min: Option<u16>, ago_s: u32, b: &mut Buf<12>) {
     match now_min.filter(|_| ago_s != crate::data::AGO_UNKNOWN) {
         Some(n) => {
             let t = (n as i32 - (ago_s / 60) as i32).rem_euclid(1440);
-            let _ = uwrite!(b, "{}:{}{}", t / 60, if t % 60 < 10 { "0" } else { "" }, t % 60);
+            let _ = uwrite!(
+                b,
+                "{}:{}{}",
+                t / 60,
+                if t % 60 < 10 { "0" } else { "" },
+                t % 60
+            );
         }
         None => b.set(b"--:--"),
     }
@@ -668,12 +893,31 @@ pub fn pos_text(p: Pos, fmt: u8, b: &mut Buf<32>) {
             }
             2 => {
                 let s = ((a % 10_000_000) * 3600 / 10_000_000) as u32; // whole seconds
-                uwrite!(b, "{}\u{b0}{}{}'{}{}\"{}", deg, z(s / 60), s / 60, z(s % 60), s % 60, h)
+                uwrite!(
+                    b,
+                    "{}\u{b0}{}{}'{}{}\"{}",
+                    deg,
+                    z(s / 60),
+                    s / 60,
+                    z(s % 60),
+                    s % 60,
+                    h
+                )
             }
             _ => {
                 let mm = ((a % 10_000_000) * 60_000 / 10_000_000) as u32; // thousandths of a minute
                 let (mi, f) = (mm / 1000, mm % 1000);
-                uwrite!(b, "{}\u{b0}{}{}.{}{}{}'{}", deg, z(mi), mi, f / 100, f / 10 % 10, f % 10, h)
+                uwrite!(
+                    b,
+                    "{}\u{b0}{}{}.{}{}{}'{}",
+                    deg,
+                    z(mi),
+                    mi,
+                    f / 100,
+                    f / 10 % 10,
+                    f % 10,
+                    h
+                )
             }
         };
     }
@@ -693,12 +937,32 @@ pub(crate) fn coord(v: i32, pos: &str, neg: &str, fmt: u8, b: &mut Buf<24>) {
         2 => {
             let ds = (a % 10_000_000) * 36_000 / 10_000_000; // tenths of a second
             let (mi, se) = ((ds / 600) as u32, (ds % 600) as u32);
-            uwrite!(b, "{}\u{b0}{}{}'{}{}.{}\" {}", deg, z(mi), mi, z(se / 10), se / 10, se % 10, h)
+            uwrite!(
+                b,
+                "{}\u{b0}{}{}'{}{}.{}\" {}",
+                deg,
+                z(mi),
+                mi,
+                z(se / 10),
+                se / 10,
+                se % 10,
+                h
+            )
         }
         _ => {
             let mm = (a % 10_000_000) * 60_000 / 10_000_000; // thousandths of a minute
             let (mi, f) = ((mm / 1000) as u32, (mm % 1000) as u32);
-            uwrite!(b, "{}\u{b0}{}{}.{}{}{}' {}", deg, z(mi), mi, f / 100, f / 10 % 10, f % 10, h)
+            uwrite!(
+                b,
+                "{}\u{b0}{}{}.{}{}{}' {}",
+                deg,
+                z(mi),
+                mi,
+                f / 100,
+                f / 10 % 10,
+                f % 10,
+                h
+            )
         }
     };
 }
@@ -706,7 +970,10 @@ pub(crate) fn coord(v: i32, pos: &str, neg: &str, fmt: u8, b: &mut Buf<24>) {
 /// Zeros in front of a five-digit fraction.
 struct Z5(u32);
 impl ufmt::uDisplay for Z5 {
-    fn fmt<W: ufmt::uWrite + ?Sized>(&self, f: &mut ufmt::Formatter<'_, W>) -> Result<(), W::Error> {
+    fn fmt<W: ufmt::uWrite + ?Sized>(
+        &self,
+        f: &mut ufmt::Formatter<'_, W>,
+    ) -> Result<(), W::Error> {
         let mut d = 10_000;
         while d > 1 && self.0 < d {
             f.write_str("0")?;
@@ -718,7 +985,11 @@ impl ufmt::uDisplay for Z5 {
 
 /// "0" before a single digit.
 pub(crate) fn z(v: u32) -> &'static str {
-    if v < 10 { "0" } else { "" }
+    if v < 10 {
+        "0"
+    } else {
+        ""
+    }
 }
 
 /// The Maidenhead grid square, six characters ("FN25dk"). GPS-3.2: a position off the globe is taken at its edge, and
@@ -745,7 +1016,12 @@ pub fn grid_pos(g: &[u8]) -> Option<Pos> {
         return None;
     }
     let up = |i: usize| g[i].to_ascii_uppercase();
-    let letter = |i: usize, max: u8| up(i).checked_sub(b'A').filter(|&v| v < max).map(|v| v as i64);
+    let letter = |i: usize, max: u8| {
+        up(i)
+            .checked_sub(b'A')
+            .filter(|&v| v < max)
+            .map(|v| v as i64)
+    };
     let digit = |i: usize| g[i].checked_sub(b'0').filter(|&v| v < 10).map(|v| v as i64);
     let d = 10_000_000i64;
     // degrees x 1e7 from the south-west corner (-180, -90)
@@ -759,7 +1035,10 @@ pub fn grid_pos(g: &[u8]) -> Option<Pos> {
         lon += d; // the square's centre: 1 degree in, half a degree up
         lat += d / 2;
     }
-    Some(Pos { lat: (lat - 90 * d) as i32, lon: (lon - 180 * d) as i32 })
+    Some(Pos {
+        lat: (lat - 90 * d) as i32,
+        lon: (lon - 180 * d) as i32,
+    })
 }
 
 /// A frequency as "146.520" (MHz, at least three decimals, more when they aren't zero).
@@ -767,7 +1046,14 @@ pub fn mhz_text(f: u32, b: &mut Buf<16>) {
     b.clear();
     let khz = f / 100;
     let rest = f % 100;
-    let _ = uwrite!(b, "{}.{}{}{}", khz / 1000, khz % 1000 / 100, khz % 100 / 10, khz % 10);
+    let _ = uwrite!(
+        b,
+        "{}.{}{}{}",
+        khz / 1000,
+        khz % 1000 / 100,
+        khz % 100 / 10,
+        khz % 10
+    );
     if rest != 0 {
         let _ = uwrite!(b, "{}", rest / 10);
         if !rest.is_multiple_of(10) {
@@ -783,18 +1069,43 @@ mod tests {
     #[test]
     fn grid_off_the_globe() {
         use crate::data::Pos;
-        let g = |lat: i32, lon: i32| std::string::String::from_utf8(grid(Pos { lat, lon }).to_vec()).unwrap();
-        assert_eq!(g(900_000_000, 1_800_000_000), "RR99xx", "the north pole on the date line");
-        assert_eq!(g(-900_000_000, -1_800_000_000), "AA00aa", "the south pole, the other side");
+        let g = |lat: i32, lon: i32| {
+            std::string::String::from_utf8(grid(Pos { lat, lon }).to_vec()).unwrap()
+        };
+        assert_eq!(
+            g(900_000_000, 1_800_000_000),
+            "RR99xx",
+            "the north pole on the date line"
+        );
+        assert_eq!(
+            g(-900_000_000, -1_800_000_000),
+            "AA00aa",
+            "the south pole, the other side"
+        );
         assert_eq!(g(i32::MAX, i32::MAX), "RR99xx");
         assert_eq!(g(i32::MIN, i32::MIN), "AA00aa");
-        assert_eq!(g(950_000_000, 0), g(900_000_000, 0), "past the pole: the pole");
-        let p = Pos { lat: -950_000_000, lon: 2_000_000_000 }.on_globe();
+        assert_eq!(
+            g(950_000_000, 0),
+            g(900_000_000, 0),
+            "past the pole: the pole"
+        );
+        let p = Pos {
+            lat: -950_000_000,
+            lon: 2_000_000_000,
+        }
+        .on_globe();
         assert_eq!((p.lat, p.lon), (-900_000_000, 1_800_000_000));
         let mut s = crate::settings::Settings::DEFAULT;
-        s.fixed = Pos { lat: i32::MAX, lon: i32::MIN };
+        s.fixed = Pos {
+            lat: i32::MAX,
+            lon: i32::MIN,
+        };
         s.sanitize();
-        assert_eq!((s.fixed.lat, s.fixed.lon), (900_000_000, -1_800_000_000), "a loaded record's position kept on the globe");
+        assert_eq!(
+            (s.fixed.lat, s.fixed.lon),
+            (900_000_000, -1_800_000_000),
+            "a loaded record's position kept on the globe"
+        );
     }
 
     /// DISP-24: more above or below, with and without a filter.
@@ -802,12 +1113,21 @@ mod tests {
     fn more_rows() {
         use super::Cursor;
         let all = |_: u16| true;
-        assert!(Cursor::first(20, &all).more(20, 8, 8, &all), "20 rows, 8 shown");
+        assert!(
+            Cursor::first(20, &all).more(20, 8, 8, &all),
+            "20 rows, 8 shown"
+        );
         assert!(!Cursor::first(5, &all).more(5, 8, 5, &all), "all fit");
         let even = |i: u16| i.is_multiple_of(2);
-        assert!(Cursor { sel: 14, top: 14 }.more(20, 3, 3, &even), "rows above");
+        assert!(
+            Cursor { sel: 14, top: 14 }.more(20, 3, 3, &even),
+            "rows above"
+        );
         let c = Cursor { sel: 0, top: 0 };
-        assert!(!c.more(6, 3, 3, &even), "0, 2, 4 fill the page and nothing follows");
+        assert!(
+            !c.more(6, 3, 3, &even),
+            "0, 2, 4 fill the page and nothing follows"
+        );
         assert!(c.more(8, 3, 3, &even), "6 follows");
     }
 
@@ -817,10 +1137,22 @@ mod tests {
     #[test]
     fn geo() {
         // The sample's VE3KPW-9: 4.2 km at 48 degrees.
-        let (m, b) = dist_bearing(HERE, Pos { lat: 454_467_741, lon: -756_572_082 });
+        let (m, b) = dist_bearing(
+            HERE,
+            Pos {
+                lat: 454_467_741,
+                lon: -756_572_082,
+            },
+        );
         assert!((4150..4250).contains(&m), "{m}");
         assert!((47..=49).contains(&b), "{b}");
-        let (m, b) = dist_bearing(HERE, Pos { lat: 452_277_209, lon: -764_557_333 });
+        let (m, b) = dist_bearing(
+            HERE,
+            Pos {
+                lat: 452_277_209,
+                lon: -764_557_333,
+            },
+        );
         assert!((62_500..63_500).contains(&m), "{m}");
         assert!((249..=251).contains(&b), "{b}");
         assert_eq!(dist_bearing(HERE, HERE), (0, 0));
@@ -829,7 +1161,10 @@ mod tests {
         assert_eq!(&grid(HERE), b"FN25dk");
         for d in (0..3600).step_by(37) {
             let s = sin10(d) as f64 / 4096.0;
-            assert!((s - (d as f64 / 10.0).to_radians().sin()).abs() < 0.003, "{d}");
+            assert!(
+                (s - (d as f64 / 10.0).to_radians().sin()).abs() < 0.003,
+                "{d}"
+            );
         }
     }
 
@@ -837,7 +1172,11 @@ mod tests {
     /// GPS-16.1: a list's distance in 0 6 4's units.
     #[test]
     fn texts() {
-        assert_eq!(crate::settings::COORD_FORMATS, ["Decimal", "DDM", "DMS", "Grid square"], "GPS-15.5");
+        assert_eq!(
+            crate::settings::COORD_FORMATS,
+            ["Decimal", "DDM", "DMS", "Grid square"],
+            "GPS-15.5"
+        );
         let mut b = Buf::<12>::new();
         let s = |b: &Buf<12>| std::string::String::from_utf8(b.as_bytes().to_vec()).unwrap();
         dist_text(4200, 0, &mut b);
@@ -861,11 +1200,19 @@ mod tests {
         assert_eq!(s(&b), "14:10");
         let mut p = Buf::<32>::new();
         pos_text(HERE, 1, &mut p);
-        assert_eq!(p.as_bytes(), "45\u{b0}25.290'N 75\u{b0}41.832'W".as_bytes(), "GPS-15.5: DDM, with its symbols");
+        assert_eq!(
+            p.as_bytes(),
+            "45\u{b0}25.290'N 75\u{b0}41.832'W".as_bytes(),
+            "GPS-15.5: DDM, with its symbols"
+        );
         pos_text(HERE, 0, &mut p);
         assert_eq!(p.as_bytes(), "45.42150\u{b0}N 75.69720\u{b0}W".as_bytes());
         pos_text(HERE, 2, &mut p);
-        assert_eq!(p.as_bytes(), "45\u{b0}25'17\"N 75\u{b0}41'49\"W".as_bytes(), "DMS to the whole second (49.9 s reads 49)");
+        assert_eq!(
+            p.as_bytes(),
+            "45\u{b0}25'17\"N 75\u{b0}41'49\"W".as_bytes(),
+            "DMS to the whole second (49.9 s reads 49)"
+        );
         pos_text(HERE, 3, &mut p);
         assert_eq!(p.as_bytes(), b"FN25dk", "the grid square, six characters");
         let mut f = Buf::<16>::new();

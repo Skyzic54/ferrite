@@ -8,8 +8,8 @@ use crate::board::{LED_ACTIVE_HIGH, LED_GREEN};
 use crate::chan::{TERM_IN, TERM_OUT};
 use crate::store::{self, Store};
 use embassy_time::Timer;
-use ferrite_core::link::{self as wire, msg, Status, MAX_PAYLOAD, MAX_WIRE};
 use ferrite_app::lights::{xfer_flash, XFER_LINGER_MS};
+use ferrite_core::link::{self as wire, msg, Status, MAX_PAYLOAD, MAX_WIRE};
 use ferrite_core::VERSION;
 use ferrite_store::restore::{serve, start, After};
 use ferrite_ui::boot::{self, BootInfo};
@@ -22,14 +22,23 @@ fn now_ms() -> u32 {
 fn screen(lcd: &mut impl Panel, note: &[u8]) {
     // The line holds about 24 characters in its font ("Back to stock: keep the cable in" was cut, Nov 16, 2026):
     // the cable goes in the status line below.
-    let b = BootInfo { version: VERSION, callsign: None, line: Some(b"Back to stock"), owner: None, checks: &[], note: Some(note) };
+    let b = BootInfo {
+        version: VERSION,
+        callsign: None,
+        line: Some(b"Back to stock"),
+        owner: None,
+        checks: &[],
+        note: Some(note),
+    };
     boot::draw(lcd, &b);
 }
 
 /// One answer out on the cable, whole (the ring has room for it: answers are short and the PC waits for each).
 async fn send(ty: u8, seq: u8, ans: &[u8]) {
     let mut w = [0u8; MAX_WIRE];
-    let Some(k) = wire::build(ty | wire::ANSWER, seq, ans, &mut w) else { return };
+    let Some(k) = wire::build(ty | wire::ANSWER, seq, ans, &mut w) else {
+        return;
+    };
     while (TERM_OUT.room() as usize) < k {
         Timer::after_millis(1).await;
     }
@@ -97,7 +106,8 @@ pub async fn run(store: &'static Store, lcd: &mut impl Panel, seq: u8, leds: boo
                 let mut p = [0u8; MAX_PAYLOAD];
                 let pl = f.payload.len();
                 p[..pl].copy_from_slice(f.payload);
-                let (n, after) = serve(&mut *store.nor(), chip, ranges, uid, &p[..pl], &mut ans).await;
+                let (n, after) =
+                    serve(&mut *store.nor(), chip, ranges, uid, &p[..pl], &mut ans).await;
                 (ty, seq, n, after)
             }
         };

@@ -16,7 +16,10 @@ use std::rc::Rc;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    assert!(args.len() >= 3 && args.len() % 2 == 1, "usage: ferrite-sim-record OUT_DIR SETUP SCRIPT [SETUP SCRIPT ...]");
+    assert!(
+        args.len() >= 3 && args.len() % 2 == 1,
+        "usage: ferrite-sim-record OUT_DIR SETUP SCRIPT [SETUP SCRIPT ...]"
+    );
     let out = std::path::PathBuf::from(&args[0]);
     std::fs::create_dir_all(&out).unwrap();
     let mut r = common::Radio::new();
@@ -40,8 +43,14 @@ fn main() {
             *f2.borrow_mut() += 1;
         }));
         // Step by step, so each step's first frame is known.
-        let mut keys = std::io::BufWriter::new(std::fs::File::create(out.join(format!("{k:02}.keys"))).unwrap());
-        for step in script.split([';', '\n']).map(str::trim).filter(|s| !s.is_empty()) {
+        let mut keys = std::io::BufWriter::new(
+            std::fs::File::create(out.join(format!("{k:02}.keys"))).unwrap(),
+        );
+        for step in script
+            .split([';', '\n'])
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
             writeln!(keys, "{}\t{step}", frames.borrow()).unwrap();
             r.run(step);
         }

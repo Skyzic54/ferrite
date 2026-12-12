@@ -84,8 +84,16 @@ pub fn look_at(st: &dyn TrackStore, i: u8, t: u32) -> Option<Look> {
         return None;
     }
     let x = (off % STEP_S) as f32 / STEP_S as f32;
-    let get = |j: i32| st.sample(i, j.clamp(0, n as i32 - 1) as u16).unwrap_or_default();
-    let (a, b, c, d) = (get(k as i32 - 1), get(k as i32), get(k as i32 + 1), get(k as i32 + 2));
+    let get = |j: i32| {
+        st.sample(i, j.clamp(0, n as i32 - 1) as u16)
+            .unwrap_or_default()
+    };
+    let (a, b, c, d) = (
+        get(k as i32 - 1),
+        get(k as i32),
+        get(k as i32 + 1),
+        get(k as i32 + 2),
+    );
     // azimuth unwrapped around b's
     let un = |v: f32| {
         let d = v - b.az();
@@ -103,7 +111,12 @@ pub fn look_at(st: &dyn TrackStore, i: u8, t: u32) -> Option<Look> {
     } else if az >= 360.0 {
         az -= 360.0;
     }
-    Some(Look { az, el: cubic(a.el(), b.el(), c.el(), d.el(), x), range: 0.0, rate: cubic(a.rate(), b.rate(), c.rate(), d.rate(), x) })
+    Some(Look {
+        az,
+        el: cubic(a.el(), b.el(), c.el(), d.el(), x),
+        range: 0.0,
+        rate: cubic(a.rate(), b.rate(), c.rate(), d.rate(), x),
+    })
 }
 
 /// Satellite mode's data from stored tracks.
@@ -116,7 +129,12 @@ pub struct Tracks<S: SatSource, T: TrackStore> {
 
 impl<S: SatSource, T: TrackStore> Tracks<S, T> {
     pub fn new(src: S, store: T) -> Self {
-        Tracks { src, store, now: None, alarm: None }
+        Tracks {
+            src,
+            store,
+            now: None,
+            alarm: None,
+        }
     }
 }
 
@@ -147,7 +165,11 @@ impl<S: SatSource, T: TrackStore> SatData for Tracks<S, T> {
     }
     fn look(&self, sat: u8, t: u32) -> Option<Look> {
         // the pass of that satellite around t (a sample before the rise to a sample after the set)
-        let i = (0..self.store.passes()).find(|&i| self.store.pass(i).is_some_and(|p| p.sat == sat && t + STEP_S >= p.aos && t < p.los() + STEP_S))?;
+        let i = (0..self.store.passes()).find(|&i| {
+            self.store
+                .pass(i)
+                .is_some_and(|p| p.sat == sat && t + STEP_S >= p.aos && t < p.los() + STEP_S)
+        })?;
         look_at(&self.store, i, t)
     }
     fn tick(&mut self, now: Option<u32>, _obs: Option<Observer>, _open: bool, _budget: u32) {
@@ -186,7 +208,13 @@ pub struct RamTracks<const P: usize, const N: usize> {
 
 impl<const P: usize, const N: usize> RamTracks<P, N> {
     pub fn new() -> Self {
-        RamTracks { passes: [(Pass::default(), 0); P], n: 0, samples: [Sample(0); N], used: 0, version: 1 }
+        RamTracks {
+            passes: [(Pass::default(), 0); P],
+            n: 0,
+            samples: [Sample(0); N],
+            used: 0,
+            version: 1,
+        }
     }
 
     /// Every pass of `d` that fits, with its samples (as Console would compute them).
@@ -251,7 +279,10 @@ mod tests {
     /// limits (pointing 0.5°, Doppler 100 Hz at 437.8 MHz).
     #[test]
     fn interpolated_tracks_match_the_propagator() {
-        let sats = [ISS, SO50].map(|(a, b)| Sat { el: tle::parse(a, b).unwrap(), ..Default::default() });
+        let sats = [ISS, SO50].map(|(a, b)| Sat {
+            el: tle::parse(a, b).unwrap(),
+            ..Default::default()
+        });
         let mut live = Live::new(List(&sats));
         let here = Observer::new(453_000_000, -757_000_000, 70);
         let now = 1_793_480_000;
@@ -276,7 +307,9 @@ mod tests {
                 n += 1;
             }
         }
-        std::println!("tracks: {n} s of passes: worst pointing {worst_deg:.3}°, Doppler {worst_hz:.1} Hz");
+        std::println!(
+            "tracks: {n} s of passes: worst pointing {worst_deg:.3}°, Doppler {worst_hz:.1} Hz"
+        );
         assert!(worst_deg < 0.5 && worst_hz < 100.0);
     }
 
@@ -286,9 +319,27 @@ mod tests {
 
     #[test]
     fn samples_round_trip() {
-        let l = Look { az: 212.34, el: 61.2, range: 0.0, rate: -6.85 };
+        let l = Look {
+            az: 212.34,
+            el: 61.2,
+            range: 0.0,
+            rate: -6.85,
+        };
         let s = Sample::new(&l);
-        assert!((s.az() - 212.3).abs() < 0.06 && (s.el() - 61.2).abs() < 0.11 && (s.rate() + 6.85).abs() < 0.005);
-        assert_eq!(Sample::new(&Look { az: 400.0, el: -9.0, range: 0.0, rate: 99.0 }).0 >> 21, 2047);
+        assert!(
+            (s.az() - 212.3).abs() < 0.06
+                && (s.el() - 61.2).abs() < 0.11
+                && (s.rate() + 6.85).abs() < 0.005
+        );
+        assert_eq!(
+            Sample::new(&Look {
+                az: 400.0,
+                el: -9.0,
+                range: 0.0,
+                rate: 99.0
+            })
+            .0 >> 21,
+            2047
+        );
     }
 }

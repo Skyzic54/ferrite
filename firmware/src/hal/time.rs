@@ -1,9 +1,9 @@
 //! Busy-wait timing on the cycle counter (usable before and outside the executors), and a free-running
 //! 16-bit microsecond counter on TMR7 that keeps counting while the core sleeps. Mirrors fw/hal/hal_time.
 use super::clock;
-use ferrite_core::clocktree::Tree;
 use super::regs::*;
 use super::{modify, rd, wr};
+use ferrite_core::clocktree::Tree;
 
 pub fn init() {
     modify(DEMCR, 0, 1 << 24); // TRCENA

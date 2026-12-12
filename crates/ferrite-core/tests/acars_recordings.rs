@@ -24,13 +24,24 @@ fn resample(x: &[i16], from: u32, to: u32) -> Vec<i16> {
 /// ACARS-11: each recording gives at least the good frames its name says, and nothing that doesn't parse.
 #[test]
 fn recordings_decode() {
-    let Some(dir) = testdata_private_file("acars") else { return };
-    let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "wav")).collect();
+    let Some(dir) = testdata_private_file("acars") else {
+        return;
+    };
+    let mut files: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "wav"))
+        .collect();
     files.sort();
     assert!(!files.is_empty());
     for p in files {
         let name = p.file_stem().unwrap().to_string_lossy().to_string();
-        let want: usize = name.rsplit('-').next().and_then(|n| n.parse().ok()).expect("name ends in -N");
+        let want: usize = name
+            .rsplit('-')
+            .next()
+            .and_then(|n| n.parse().ok())
+            .expect("name ends in -N");
         let (x, rate) = read_wav(&p).unwrap();
         let x = resample(&x, rate, 24_000);
         let mut d = Demod::new(24_000);

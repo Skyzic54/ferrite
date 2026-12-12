@@ -6,9 +6,9 @@
 //! could key the transmitter (ferrite_core::msg::bk_write_refused).
 
 use super::cmd::Line;
-use ferrite_core::msg::{DebugAns, DebugReq};
 #[cfg(feature = "bench")]
 use ferrite_core::msg::DEBUG_MEM;
+use ferrite_core::msg::{DebugAns, DebugReq};
 
 #[cfg(feature = "bench")]
 /// GPIO port A's input data register; ports B to E follow every 0x400, the output register 4 bytes after.
@@ -88,7 +88,11 @@ pub enum Kind {
     Turns { reset: bool },
     #[cfg(feature = "bench")]
     /// `bk spi [HALF [READS]]`, `bk spi use RD WR`: the BK4829 bus speed test and speeds (TERM-53).
-    Spi { half: Option<u8>, reads: u16, set: Option<[u8; 2]> },
+    Spi {
+        half: Option<u8>,
+        reads: u16,
+        set: Option<[u8; 2]>,
+    },
     #[cfg(feature = "bench")]
     /// `bk rxaf [HEX|off]`: the receive AF filter override (TERM-42).
     RxAf(Option<Option<u16>>),
@@ -106,7 +110,10 @@ pub enum Kind {
     SynthFsk(ferrite_core::synthfsk::Cfg),
     #[cfg(feature = "bench")]
     /// `pin PIN 0|1|u|d`: an audio pin (TERM-46).
-    Pin { which: u8, mode: ferrite_core::msg::PinMode },
+    Pin {
+        which: u8,
+        mode: ferrite_core::msg::PinMode,
+    },
     #[cfg(feature = "bench")]
     /// `dac HZ [LEVEL]` or `dac off`: DAC1's tone (TERM-54).
     Dac { hz: u16, level: u8 },
@@ -156,8 +163,15 @@ pub struct Job {
 
 impl Job {
     pub fn new(kind: Kind) -> Self {
-        Job { kind, done: 0, st: St::Ask, ans: None, line: 0, #[cfg(feature = "bench")]
-            acc: [0; 8] }
+        Job {
+            kind,
+            done: 0,
+            st: St::Ask,
+            ans: None,
+            line: 0,
+            #[cfg(feature = "bench")]
+            acc: [0; 8],
+        }
     }
 
     /// The next request for the firmware, once; `now` starts its answer time.
@@ -170,16 +184,27 @@ impl Job {
             #[cfg(feature = "bench")]
             Kind::Mem { addr, len, words } => {
                 let n = (len - self.done).min(DEBUG_MEM as u16) as u8;
-                DebugReq::Mem { addr: addr + self.done as u32, n, words }
+                DebugReq::Mem {
+                    addr: addr + self.done as u32,
+                    n,
+                    words,
+                }
             }
             #[cfg(feature = "bench")]
-            Kind::Gpio => DebugReq::Mem { addr: GPIOA_IDR + self.done as u32 * 0x400, n: 8, words: true },
+            Kind::Gpio => DebugReq::Mem {
+                addr: GPIOA_IDR + self.done as u32 * 0x400,
+                n: 8,
+                words: true,
+            },
             #[cfg(feature = "bench")]
             Kind::BkRead { chip, reg } => DebugReq::BkRead { chip, reg },
             #[cfg(feature = "bench")]
             Kind::BkWrite { chip, reg, val } => DebugReq::BkWrite { chip, reg, val },
             #[cfg(feature = "bench")]
-            Kind::BkDump { chip } => DebugReq::BkRead { chip, reg: self.done as u8 },
+            Kind::BkDump { chip } => DebugReq::BkRead {
+                chip,
+                reg: self.done as u8,
+            },
             #[cfg(feature = "bench")]
             Kind::Si { cmd, n, reply } => DebugReq::Si { cmd, n, reply },
             #[cfg(feature = "bench")]
@@ -272,24 +297,42 @@ impl Job {
             (Kind::Mem { len, words, .. }, DebugAns::Mem { addr, data, n }) => {
                 let k = self.line as usize * 16;
                 if k < n as usize {
-                    mem_line(addr + k as u32, &data[k..(k + 16).min(n as usize)], words, out);
+                    mem_line(
+                        addr + k as u32,
+                        &data[k..(k + 16).min(n as usize)],
+                        words,
+                        out,
+                    );
                     self.line += 1;
                     return Step::Line;
                 }
                 self.done += n as u16;
-                self.st = if self.done < len && n > 0 { St::Ask } else { St::Over };
+                self.st = if self.done < len && n > 0 {
+                    St::Ask
+                } else {
+                    St::Over
+                };
                 self.line(now, out)
             }
             #[cfg(feature = "bench")]
             (Kind::Gpio, DebugAns::Mem { data, .. }) => {
-                let word = |i: usize| u32::from_le_bytes([data[i], data[i + 1], data[i + 2], data[i + 3]]);
+                let word =
+                    |i: usize| u32::from_le_bytes([data[i], data[i + 1], data[i + 2], data[i + 3]]);
                 let (idr, odr) = (word(0) as u16, word(4) as u16);
-                put!(out, "  P{}  in ", ["A", "B", "C", "D", "E"][self.done as usize % 5]);
+                put!(
+                    out,
+                    "  P{}  in ",
+                    ["A", "B", "C", "D", "E"][self.done as usize % 5]
+                );
                 bits16(idr, out);
                 out.push(b"   out ");
                 bits16(odr, out);
                 self.done += 1;
-                self.st = if self.done < GPIO_PORTS { St::Ask } else { St::Over };
+                self.st = if self.done < GPIO_PORTS {
+                    St::Ask
+                } else {
+                    St::Over
+                };
                 Step::Line
             }
             #[cfg(feature = "bench")]
@@ -304,7 +347,14 @@ impl Job {
                 Step::Line
             }
             #[cfg(feature = "bench")]
-            (Kind::BkWrite { val, .. }, DebugAns::Reg { chip, reg, val: back }) => {
+            (
+                Kind::BkWrite { val, .. },
+                DebugAns::Reg {
+                    chip,
+                    reg,
+                    val: back,
+                },
+            ) => {
                 put!(out, "  bk{} REG_", chip);
                 hex(reg as u32, 2, out);
                 out.push(b" <- 0x");
@@ -321,7 +371,11 @@ impl Job {
             (Kind::BkDump { chip }, DebugAns::Reg { val, .. }) => {
                 self.acc[self.done as usize % 8] = val;
                 self.done += 1;
-                self.st = if self.done < BK_REGS { St::Ask } else { St::Over };
+                self.st = if self.done < BK_REGS {
+                    St::Ask
+                } else {
+                    St::Over
+                };
                 if !self.done.is_multiple_of(8) {
                     return Step::Wait;
                 }
@@ -353,11 +407,27 @@ impl Job {
             (Kind::Linkz, DebugAns::Linkz(v)) => {
                 let us = |c: u32, mhz: u32| c / mhz.max(1);
                 match self.line {
-                    0 => put!(out, "  linkz: {} B plain, {} MHz now; cycles, then us at 24 and 120 MHz", v[1], v[0]),
+                    0 => put!(
+                        out,
+                        "  linkz: {} B plain, {} MHz now; cycles, then us at 24 and 120 MHz",
+                        v[1],
+                        v[0]
+                    ),
                     k @ 1..=2 => {
                         let i = 2 + (k as usize - 1) * 3;
                         let name = ["down", "up  "][k as usize - 1];
-                        put!(out, "  {} {} B, encode {} cyc ({} / {} us), decode {} cyc ({} / {} us)", name, v[i], v[i + 1], us(v[i + 1], 24), us(v[i + 1], 120), v[i + 2], us(v[i + 2], 24), us(v[i + 2], 120));
+                        put!(
+                            out,
+                            "  {} {} B, encode {} cyc ({} / {} us), decode {} cyc ({} / {} us)",
+                            name,
+                            v[i],
+                            v[i + 1],
+                            us(v[i + 1], 24),
+                            us(v[i + 1], 120),
+                            v[i + 2],
+                            us(v[i + 2], 24),
+                            us(v[i + 2], 120)
+                        );
                         if k == 2 {
                             self.st = St::Over;
                         }
@@ -370,11 +440,34 @@ impl Job {
             #[cfg(feature = "bench")]
             (Kind::BtStat(..), DebugAns::BtStat(b)) => {
                 match self.line {
-                    0 => put!(out, "  bt: USART1 {} baud, module {}", b.baud, if b.on { "on (PB9 high)" } else { "off" }),
-                    1 if b.pace.burst == 0 => put!(out, "  pace: off, back to back (~{} B/s)", b.pace.bytes_per_s(b.baud)),
-                    1 => put!(out, "  pace: {} B bursts, {} ms gaps (~{} B/s)", b.pace.burst, b.pace.gap_ms, b.pace.bytes_per_s(b.baud)),
+                    0 => put!(
+                        out,
+                        "  bt: USART1 {} baud, module {}",
+                        b.baud,
+                        if b.on { "on (PB9 high)" } else { "off" }
+                    ),
+                    1 if b.pace.burst == 0 => put!(
+                        out,
+                        "  pace: off, back to back (~{} B/s)",
+                        b.pace.bytes_per_s(b.baud)
+                    ),
+                    1 => put!(
+                        out,
+                        "  pace: {} B bursts, {} ms gaps (~{} B/s)",
+                        b.pace.burst,
+                        b.pace.gap_ms,
+                        b.pace.bytes_per_s(b.baud)
+                    ),
                     _ => {
-                        put!(out, "  in {} out {} bytes, framing {}, overrun {}, dropped {}", b.rx, b.tx, b.framing, b.overrun, b.dropped);
+                        put!(
+                            out,
+                            "  in {} out {} bytes, framing {}, overrun {}, dropped {}",
+                            b.rx,
+                            b.tx,
+                            b.framing,
+                            b.overrun,
+                            b.dropped
+                        );
                         self.st = St::Over;
                     }
                 }
@@ -392,7 +485,14 @@ impl Job {
                 Step::Line
             }
             #[cfg(feature = "bench")]
-            (Kind::Save(_), DebugAns::Save { cycle, level, asleep }) => {
+            (
+                Kind::Save(_),
+                DebugAns::Save {
+                    cycle,
+                    level,
+                    asleep,
+                },
+            ) => {
                 let now = if asleep { "asleep" } else { "awake" };
                 match (cycle, level) {
                     (Some(c), _) => put!(out, "  bk save: {}/{} ms, hold {} s, then 300/300 for {} s (override), {} now", c.on_ms as u32, c.off_ms as u32, c.hold_ms / 1000, c.recent_ms / 1000, now),
@@ -405,40 +505,107 @@ impl Job {
             #[cfg(feature = "bench")]
             (Kind::Lcd(_), DebugAns::Lcd(l)) => {
                 let pct = |p: Option<u8>| p.map_or(Num(None), |p| Num(Some(p)));
-                put!(out, "  lcd: idle {}, partial {}, sleep {}, fps {}, bl {}, keys {}", onoff(l.idle), onoff(l.partial), onoff(l.sleep),
-                     if l.fps == 0 { Num(None) } else { Num(Some(l.fps)) }, pct(l.bl), pct(l.keys));
+                put!(
+                    out,
+                    "  lcd: idle {}, partial {}, sleep {}, fps {}, bl {}, keys {}",
+                    onoff(l.idle),
+                    onoff(l.partial),
+                    onoff(l.sleep),
+                    if l.fps == 0 {
+                        Num(None)
+                    } else {
+                        Num(Some(l.fps))
+                    },
+                    pct(l.bl),
+                    pct(l.keys)
+                );
                 // DISP-23.1: the screen light's PWM as set (the bench's or the rule's) and whether it dithers now.
-                let (hz, d) = (l.hz.map_or(ferrite_core::screenpwm::SCREEN_HZ, u32::from), l.dither.unwrap_or(ferrite_core::screenpwm::DITHER_TENTHS));
+                let (hz, d) = (
+                    l.hz.map_or(ferrite_core::screenpwm::SCREEN_HZ, u32::from),
+                    l.dither.unwrap_or(ferrite_core::screenpwm::DITHER_TENTHS),
+                );
                 let now = match (l.dithering, l.dither_hw) {
                     (true, true) => "running",
                     (false, false) => "plain",
                     (true, false) => "MISMATCH: on, hardware off",
                     (false, true) => "MISMATCH: off, hardware on",
                 };
-                put!(out, ", light {}.{} %, hz {}, dither {}.{} % ({})", l.light / 10, l.light % 10, hz, d / 10, d % 10, now);
+                put!(
+                    out,
+                    ", light {}.{} %, hz {}, dither {}.{} % ({})",
+                    l.light / 10,
+                    l.light % 10,
+                    hz,
+                    d / 10,
+                    d % 10,
+                    now
+                );
                 if let Some((us, mhz)) = l.bus {
-                    put!(out, "; bus: full-screen fill {} us, {} ns a byte at {} MHz", us, us * 1000 / 153_600, mhz as u32);
+                    put!(
+                        out,
+                        "; bus: full-screen fill {} us, {} ns a byte at {} MHz",
+                        us,
+                        us * 1000 / 153_600,
+                        mhz as u32
+                    );
                 }
                 self.st = St::Over;
                 Step::Line
             }
             #[cfg(feature = "bench")]
             #[cfg(feature = "bench")]
-            (Kind::Spi { .. }, DebugAns::Spi { half, reads, rd, wr, us, now }) => {
+            (
+                Kind::Spi { .. },
+                DebugAns::Spi {
+                    half,
+                    reads,
+                    rd,
+                    wr,
+                    us,
+                    now,
+                },
+            ) => {
                 if reads == 0 {
-                    put!(out, "  bk spi: reads {}.{} us, writes {}.{} us", now[0] / 10, now[0] % 10, now[1] / 10, now[1] % 10);
+                    put!(
+                        out,
+                        "  bk spi: reads {}.{} us, writes {}.{} us",
+                        now[0] / 10,
+                        now[0] % 10,
+                        now[1] / 10,
+                        now[1] % 10
+                    );
                     self.st = St::Over;
                     return Step::Line;
                 }
-                put!(out, "  bk spi: half {}.{} us, {} rounds a chip:", half / 10, half % 10, reads);
+                put!(
+                    out,
+                    "  bk spi: half {}.{} us, {} rounds a chip:",
+                    half / 10,
+                    half % 10,
+                    reads
+                );
                 for n in 0..2 {
                     if rd[n] == u16::MAX {
                         put!(out, " chip {} absent", n);
                     } else {
-                        put!(out, " chip {} reads {} wrong, writes {} wrong", n, rd[n], wr[n]);
+                        put!(
+                            out,
+                            " chip {} reads {} wrong, writes {} wrong",
+                            n,
+                            rd[n],
+                            wr[n]
+                        );
                     }
                 }
-                put!(out, "; {} us an operation; now reads {}.{} us, writes {}.{} us", us, now[0] / 10, now[0] % 10, now[1] / 10, now[1] % 10);
+                put!(
+                    out,
+                    "; {} us an operation; now reads {}.{} us, writes {}.{} us",
+                    us,
+                    now[0] / 10,
+                    now[0] % 10,
+                    now[1] / 10,
+                    now[1] % 10
+                );
                 self.st = St::Over;
                 Step::Line
             }
@@ -446,14 +613,34 @@ impl Job {
             (Kind::Turns { reset }, DebugAns::Turns(t)) => {
                 out.push(b"  bk turns:");
                 for (s, name) in ["A", "B", "C"].into_iter().enumerate() {
-                    put!(out, " {} {} {} ms{}", name, t.n[s], t.ms[s], if s < 2 { "," } else { "" });
+                    put!(
+                        out,
+                        " {} {} {} ms{}",
+                        name,
+                        t.n[s],
+                        t.ms[s],
+                        if s < 2 { "," } else { "" }
+                    );
                 }
                 // WATCH-17.4: the steps inside turns (a scan's channels), and the retunes' time
                 out.push(b"; steps:");
                 for (s, name) in ["A", "B", "C"].into_iter().enumerate() {
-                    put!(out, " {} {} {} ms{}", name, t.steps[s], t.step_ms[s], if s < 2 { "," } else { "" });
+                    put!(
+                        out,
+                        " {} {} {} ms{}",
+                        name,
+                        t.steps[s],
+                        t.step_ms[s],
+                        if s < 2 { "," } else { "" }
+                    );
                 }
-                put!(out, "; tunes {}, {} us each, {} us max", t.tunes, t.tune_us.checked_div(t.tunes).unwrap_or(0), t.tune_max_us);
+                put!(
+                    out,
+                    "; tunes {}, {} us each, {} us max",
+                    t.tunes,
+                    t.tune_us.checked_div(t.tunes).unwrap_or(0),
+                    t.tune_max_us
+                );
                 if reset {
                     out.push(b" (reset)");
                 }
@@ -485,7 +672,9 @@ impl Job {
             #[cfg(feature = "bench")]
             (Kind::RxIf(_), DebugAns::RxIf(v)) => {
                 match v {
-                    None => out.push(b"  bk rxif: off (an FM tune writes REG_43 for the slot's bandwidth)"),
+                    None => out.push(
+                        b"  bk rxif: off (an FM tune writes REG_43 for the slot's bandwidth)",
+                    ),
                     Some(v) => {
                         out.push(b"  bk rxif: REG_43 = 0x");
                         hex(v as u32, 4, out);
@@ -511,7 +700,13 @@ impl Job {
                     PinMode::PullUp => "input, pull-up",
                     PinMode::PullDown => "input, pull-down",
                 };
-                put!(out, "  pin {} {}: reads {} (until the radio's next path step sets it)", PINS[which as usize % PINS.len()], m, high as u8);
+                put!(
+                    out,
+                    "  pin {} {}: reads {} (until the radio's next path step sets it)",
+                    PINS[which as usize % PINS.len()],
+                    m,
+                    high as u8
+                );
                 self.st = St::Over;
                 Step::Line
             }
@@ -533,7 +728,11 @@ impl Job {
                         out.push(&[b' ', b'A' + s]);
                     }
                 }
-                out.push(if m != 0 { &b" on the other band's chip; bk swap off ends it"[..] } else { b" none" });
+                out.push(if m != 0 {
+                    &b" on the other band's chip; bk swap off ends it"[..]
+                } else {
+                    b" none"
+                });
                 self.st = St::Over;
                 Step::Line
             }
@@ -548,7 +747,11 @@ impl Job {
                     hex(*v as u32, 4, out);
                     any = true;
                 }
-                out.push(if any { &b" after every FM tune; until bk hold off or power-off"[..] } else { b" none" });
+                out.push(if any {
+                    &b" after every FM tune; until bk hold off or power-off"[..]
+                } else {
+                    b" none"
+                });
                 self.st = St::Over;
                 Step::Line
             }
@@ -558,7 +761,12 @@ impl Job {
                 // TERM-44: a head line, then five bins a line: Hz and dBFS
                 const PER: usize = 5;
                 if self.line == 0 {
-                    put!(out, "  meter {}: {} windows of 100 ms; loudest per bin, dB against full scale", if r.on { "on" } else { "off" }, r.windows);
+                    put!(
+                        out,
+                        "  meter {}: {} windows of 100 ms; loudest per bin, dB against full scale",
+                        if r.on { "on" } else { "off" },
+                        r.windows
+                    );
                 } else {
                     let at = (self.line as usize - 1) * PER;
                     // right-aligned: Hz in 6, the level in 6 ("-123.4", " -12.3", "  --.-")
@@ -567,7 +775,19 @@ impl Job {
                             out.push(b" ");
                         }
                     }
-                    let digits = |v: u32| if v >= 10_000 { 5 } else if v >= 1000 { 4 } else if v >= 100 { 3 } else if v >= 10 { 2 } else { 1 };
+                    let digits = |v: u32| {
+                        if v >= 10_000 {
+                            5
+                        } else if v >= 1000 {
+                            4
+                        } else if v >= 100 {
+                            3
+                        } else if v >= 10 {
+                            2
+                        } else {
+                            1
+                        }
+                    };
                     out.push(b" ");
                     for k in at..(at + PER).min(N) {
                         let f = FREQS[k] as u32;
@@ -606,7 +826,12 @@ impl Job {
             }
             #[cfg(feature = "bench")]
             (Kind::Settle(_), DebugAns::Settle(s)) => {
-                put!(out, "  bk settle: wake {} ms, sleep {} ms", s.wake_ms, s.sleep_ms);
+                put!(
+                    out,
+                    "  bk settle: wake {} ms, sleep {} ms",
+                    s.wake_ms,
+                    s.sleep_ms
+                );
                 if s == ferrite_core::settle::Settle::STOCK {
                     out.push(b" (stock's: no wait)");
                 }
@@ -632,8 +857,18 @@ impl Job {
             #[cfg(feature = "bench")]
             (Kind::TxTest(_), DebugAns::TxSuite { section, left_ms }) => {
                 match section {
-                    0 => put!(out, "  txtest suite running: the lead-in, {} s to the end tone", left_ms.div_ceil(1000)),
-                    1..=7 => put!(out, "  txtest suite running: section {} of 7 ({}), {} s to the end tone", section, ferrite_core::txsuite::SECTION_NAMES[section as usize - 1], left_ms.div_ceil(1000)),
+                    0 => put!(
+                        out,
+                        "  txtest suite running: the lead-in, {} s to the end tone",
+                        left_ms.div_ceil(1000)
+                    ),
+                    1..=7 => put!(
+                        out,
+                        "  txtest suite running: section {} of 7 ({}), {} s to the end tone",
+                        section,
+                        ferrite_core::txsuite::SECTION_NAMES[section as usize - 1],
+                        left_ms.div_ceil(1000)
+                    ),
                     _ => out.push(b"  txtest suite done: holding 1 kHz until you release PTT"),
                 }
                 self.st = St::Over;
@@ -649,7 +884,11 @@ impl Job {
             (Kind::TxTest(_), DebugAns::TxTest(Some(a))) => {
                 use ferrite_core::txtest::{Eq, Signal};
                 if self.line == 0 {
-                    let rc = if a.shaped && a.signal == Signal::Fsk { " rc" } else { "" };
+                    let rc = if a.shaped && a.signal == Signal::Fsk {
+                        " rc"
+                    } else {
+                        ""
+                    };
                     if a.signal.takes_baud() {
                         put!(out, "  txtest: {} {}{} at {} % armed for the next PTT key-up, from the key-up to the release; once", a.signal.name(), a.baud, rc, a.level);
                     } else {
@@ -786,7 +1025,11 @@ fn fsk_line(r: &ferrite_core::fskbench::Report, k: u8, out: &mut Line) {
     };
     let s = &r.stats;
     let crc = if c.crc { "on" } else { "off" };
-    let odd = if c.speed.documented() { "" } else { " (not a documented speed)" };
+    let odd = if c.speed.documented() {
+        ""
+    } else {
+        " (not a documented speed)"
+    };
     match (k, r.tx) {
         (0, Some(n)) => {
             out.push(b"  fsk tx ");
@@ -909,7 +1152,13 @@ fn dm(f: &[u8]) -> Option<i32> {
 fn metres(dm: Option<i32>, out: &mut Line) {
     match dm {
         None => out.push(b"empty"),
-        Some(v) => put!(out, "{}{}.{} m", if v < 0 { "-" } else { "" }, v.unsigned_abs() / 10, v.unsigned_abs() % 10),
+        Some(v) => put!(
+            out,
+            "{}{}.{} m",
+            if v < 0 { "-" } else { "" },
+            v.unsigned_abs() / 10,
+            v.unsigned_abs() % 10
+        ),
     }
 }
 
@@ -963,7 +1212,11 @@ fn mem_line(addr: u32, d: &[u8], words: bool, out: &mut Line) {
 
 #[cfg(feature = "bench")]
 fn onoff(on: bool) -> &'static str {
-    if on { "on" } else { "off" }
+    if on {
+        "on"
+    } else {
+        "off"
+    }
 }
 
 /// TERM-40: a number, or "normal" for the setting's own.

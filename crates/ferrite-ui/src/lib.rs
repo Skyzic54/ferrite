@@ -34,8 +34,8 @@ pub mod panel;
 pub mod prof;
 pub mod qr;
 pub mod reader;
-pub mod theme;
 pub mod text;
+pub mod theme;
 pub mod widgets;
 
 #[cfg(any(test, feature = "std"))]

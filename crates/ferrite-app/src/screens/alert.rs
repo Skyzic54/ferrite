@@ -65,7 +65,12 @@ pub struct Alert {
 }
 
 fn hhmm(b: &mut Buf<28>, m: u16) {
-    let _ = uwrite!(b, "{}:{}", Zero((m / 60) as u32, 2), Zero((m % 60) as u32, 2));
+    let _ = uwrite!(
+        b,
+        "{}:{}",
+        Zero((m / 60) as u32, 2),
+        Zero((m % 60) as u32, 2)
+    );
 }
 
 impl View for Alert {
@@ -84,7 +89,9 @@ impl View for Alert {
     fn key(self, app: &mut App, e: KeyEvent, _: &impl ChannelStore) {
         match (e.key, e.press) {
             // WX-7: OK silences; MENU (one key with OK: held) opens the event log, as OK does once silenced.
-            (Key::Menu, Press::Short) if !self.silenced => app.screen = Screen::Alert(Alert { silenced: true }),
+            (Key::Menu, Press::Short) if !self.silenced => {
+                app.screen = Screen::Alert(Alert { silenced: true })
+            }
             (Key::Menu, Press::Short | Press::Long) => {
                 app.go_home();
                 app.open(Dest::EventLog);
@@ -105,10 +112,30 @@ impl View for Alert {
         if app.dirty(R_TOP, Mix::new().h(&a.kind).h(&a.event).h(&a.areas).get()) {
             lcd.fill_r(6, 26, 228, 268, 2, ALERT_BG);
             w::warn_icon(lcd, 16, 34, RED, ALERT_BG);
-            lcd.text4(34, 45, KINDS[a.kind as usize % 3].as_bytes(), &UI_12B, RED, ALERT_BG);
-            let ev: &[u8] = if a.event.is_empty() { b"Alert" } else { a.event.as_bytes() };
+            lcd.text4(
+                34,
+                45,
+                KINDS[a.kind as usize % 3].as_bytes(),
+                &UI_12B,
+                RED,
+                ALERT_BG,
+            );
+            let ev: &[u8] = if a.event.is_empty() {
+                b"Alert"
+            } else {
+                a.event.as_bytes()
+            };
             w::wrap(lcd, 15, 210, 52, 96, 70, 21, ev, &UI_15B, TEXT, ALERT_BG);
-            w::field(lcd, 15, 210, 98, 116, 112, a.areas.as_bytes(), const { &w::st(&UI_12B, TEXT, ALERT_BG, Align::Left) });
+            w::field(
+                lcd,
+                15,
+                210,
+                98,
+                116,
+                112,
+                a.areas.as_bytes(),
+                const { &w::st(&UI_12B, TEXT, ALERT_BG, Align::Left) },
+            );
         }
         // Issued, until (minutes left), from, heard (WX-5).
         let now = cx.dev.clock_min;
@@ -125,20 +152,59 @@ impl View for Alert {
         }
         rows[2].set(a.from.as_bytes());
         if a.freq != 0 {
-            let _ = uwrite!(rows[3], "Slot {} \u{b7} ", w::LETTERS[a.slot as usize % 3] as char);
+            let _ = uwrite!(
+                rows[3],
+                "Slot {} \u{b7} ",
+                w::LETTERS[a.slot as usize % 3] as char
+            );
             rows[3].push(w::freq3(a.freq).as_bytes());
         }
-        for (i, (label, v)) in ["Issued", "Until", "From", "Heard"].iter().zip(&rows).enumerate() {
+        for (i, (label, v)) in ["Issued", "Until", "From", "Heard"]
+            .iter()
+            .zip(&rows)
+            .enumerate()
+        {
             let y = 122 + 16 * i as i32;
             if app.dirty(R_ROW + i, Mix::new().h(&v).get()) {
-                w::field(lcd, 15, 52, y, y + 16, y + 12, label.as_bytes(), const { &w::st(&UI_12, SUB, ALERT_BG, Align::Left) });
-                w::field(lcd, 70, 160, y, y + 16, y + 12, v.as_bytes(), const { &w::st(&UI_12, TEXT, ALERT_BG, Align::Left) });
+                w::field(
+                    lcd,
+                    15,
+                    52,
+                    y,
+                    y + 16,
+                    y + 12,
+                    label.as_bytes(),
+                    const { &w::st(&UI_12, SUB, ALERT_BG, Align::Left) },
+                );
+                w::field(
+                    lcd,
+                    70,
+                    160,
+                    y,
+                    y + 16,
+                    y + 12,
+                    v.as_bytes(),
+                    const { &w::st(&UI_12, TEXT, ALERT_BG, Align::Left) },
+                );
             }
         }
         if app.dirty(R_HELP, Mix::new().h(&self.silenced).get()) {
-            let (c, t): (u16, &[u8]) = if self.silenced { (SUB, "Tone off \u{b7} in the event log".as_bytes()) } else { (rgb565(0xF2, 0x8B, 0x8E), b"Tone sounding") };
+            let (c, t): (u16, &[u8]) = if self.silenced {
+                (SUB, "Tone off \u{b7} in the event log".as_bytes())
+            } else {
+                (rgb565(0xF2, 0x8B, 0x8E), b"Tone sounding")
+            };
             w::bell(lcd, 16, 272, c, ALERT_BG, self.silenced);
-            w::field(lcd, 32, 196, 268, 286, 282, t, &w::st(&UI_12, c, ALERT_BG, Align::Left));
+            w::field(
+                lcd,
+                32,
+                196,
+                268,
+                286,
+                282,
+                t,
+                &w::st(&UI_12, c, ALERT_BG, Align::Left),
+            );
         }
     }
 

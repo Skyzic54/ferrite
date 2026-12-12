@@ -22,7 +22,16 @@ fn fm_live(t: &mut T, s: u8) {
     t.app.set_vfo(s, mhz(100) + 50_000);
     let mut rt = [0u8; 64];
     rt[..9].copy_from_slice(b"Some text");
-    t.live.mode = ModeLive::Fm { freq: 10_050, ps: *b"STATION ", rt, rssi: 40, snr: 20, stereo: true, pty: 0, heard: true };
+    t.live.mode = ModeLive::Fm {
+        freq: 10_050,
+        ps: *b"STATION ",
+        rt,
+        rssi: 40,
+        snr: 20,
+        stereo: true,
+        pty: 0,
+        heard: true,
+    };
     t.live.bcast_heard = true;
     t.wait(200);
     assert_eq!(t.app.bcast_slot(), Some(s));
@@ -56,7 +65,13 @@ fn single_dbm_meter() {
     t.app.set.smeter_dbm = true;
     let a = t.app.active as usize;
     let f = t.app.slot(a as u8).freq();
-    t.live.slots[a] = SlotLive { freq: f, squelch_open: true, carrier: true, rssi: -93, ..Default::default() };
+    t.live.slots[a] = SlotLive {
+        freq: f,
+        squelch_open: true,
+        carrier: true,
+        rssi: -93,
+        ..Default::default()
+    };
     t.wait(200);
     t.shows("-93 dBm");
     t.app.set.smeter_dbm = false;
@@ -71,7 +86,13 @@ fn activity_dbm_state() {
     let mut t = layout(2);
     let a = t.app.active as usize;
     let f = t.app.slot(a as u8).freq();
-    t.live.slots[a] = SlotLive { freq: f, squelch_open: true, carrier: true, rssi: -93, ..Default::default() };
+    t.live.slots[a] = SlotLive {
+        freq: f,
+        squelch_open: true,
+        carrier: true,
+        rssi: -93,
+        ..Default::default()
+    };
     t.wait(200);
     t.shows("RX S");
     t.hides("dBm");
@@ -94,7 +115,16 @@ fn single_broadcast() {
     t.shows("STEREO");
     t.shows("Some text");
     t.shows("60");
-    t.live.mode = ModeLive::Fm { freq: 10_050, ps: [b' '; 8], rt: [0; 64], rssi: 0, snr: 0, stereo: false, pty: 0, heard: true };
+    t.live.mode = ModeLive::Fm {
+        freq: 10_050,
+        ps: [b' '; 8],
+        rt: [0; 64],
+        rssi: 0,
+        snr: 0,
+        stereo: false,
+        pty: 0,
+        heard: true,
+    };
     t.wait(100);
     t.shows("No RDS");
     t.app.set_vfo(a, mhz(146) + 52_000); // out of the band: the settings come back
@@ -111,9 +141,17 @@ fn activity_cards() {
     let name = on_channel(&mut t, other);
     t.shows(&name);
     let f = t.app.slot(other).freq();
-    t.shows(&String::from_utf8_lossy(ferrite_ui::widgets::freq3(f).as_bytes()));
+    t.shows(&String::from_utf8_lossy(
+        ferrite_ui::widgets::freq3(f).as_bytes(),
+    ));
     let third = (t.app.active + 2) % 3;
-    t.live.slots[third as usize] = SlotLive { freq: mhz(147), scanning: true, hits: 4, last_hit: mhz(146) + 52_000, ..Default::default() };
+    t.live.slots[third as usize] = SlotLive {
+        freq: mhz(147),
+        scanning: true,
+        hits: 4,
+        last_hit: mhz(146) + 52_000,
+        ..Default::default()
+    };
     t.wait(100);
     t.shows("4 hits");
     t.shows("last 146.520");

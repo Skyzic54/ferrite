@@ -7,16 +7,20 @@
 //! BLE (LINK-36).
 
 use crate::board::BT_PWR;
-use ferrite_radio::bt::BtPower;
-use ferrite_radio::cable::Flow;
-use ferrite_core::link::{bt_other_rate, BtPace, BtPacer, BT_BAUD, BT_FAST};
-use crate::chan::{BT_HELLOS, BT_IN, BT_LINK_BAUD, BT_LINK_ON, BT_ON, BT_OUT, BT_PACE, BT_PACE_FAST, BT_RATE, CABLE_BAUD, DRY_TX, LINK_BAUD, LINK_HELLOS, LINK_ON, RF_BUSY_KEYED, RF_STATE, TERM_IN, TERM_OUT, TERM_WAKE};
+use crate::chan::{
+    BT_HELLOS, BT_IN, BT_LINK_BAUD, BT_LINK_ON, BT_ON, BT_OUT, BT_PACE, BT_PACE_FAST, BT_RATE,
+    CABLE_BAUD, DRY_TX, LINK_BAUD, LINK_HELLOS, LINK_ON, RF_BUSY_KEYED, RF_STATE, TERM_IN,
+    TERM_OUT, TERM_WAKE,
+};
 use crate::hal::uart;
+use crate::report::UartStats;
 use crate::report::{UART_BT, UART_CPS};
 use crate::ring::Ring;
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use crate::report::UartStats;
 use embassy_time::{Duration, Instant, Timer};
+use ferrite_core::link::{bt_other_rate, BtPace, BtPacer, BT_BAUD, BT_FAST};
+use ferrite_radio::bt::BtPower;
+use ferrite_radio::cable::Flow;
 
 const BAUD: u32 = 115_200;
 /// Bytes sent per turn: transmit is polled (87 us a byte), so a turn stays under 3 ms and the other tasks on
@@ -58,7 +62,11 @@ impl Port {
     /// Whether a byte may go now (TX-43: never on the cable while keyed, but with Dry TX on; a speaker mic doesn't
     /// hold it, SND-14).
     fn may_send(&self) -> bool {
-        !self.cable || ferrite_radio::cable::may_send(RF_STATE.load(Relaxed) & RF_BUSY_KEYED != 0, DRY_TX.load(Relaxed))
+        !self.cable
+            || ferrite_radio::cable::may_send(
+                RF_STATE.load(Relaxed) & RF_BUSY_KEYED != 0,
+                DRY_TX.load(Relaxed),
+            )
     }
 
     /// Received bytes into the UI's ring (only what it has room for: the rest waits in the UART's ring, never
@@ -66,7 +74,9 @@ impl Port {
     fn receive(&mut self) -> bool {
         let mut got = false;
         while self.rx.room() > 0 {
-            let Some(c) = uart::getc(self.uart) else { break };
+            let Some(c) = uart::getc(self.uart) else {
+                break;
+            };
             self.flow.got(c);
             self.rx.put(c);
             got = true;
@@ -114,8 +124,16 @@ impl Port {
         }
         let now = Instant::now().as_millis();
         let fast = !self.cable && uart::rate(self.uart) >= BT_FAST;
-        let pace = BtPace::unpack(if fast { BT_PACE_FAST.load(Relaxed) } else { BT_PACE.load(Relaxed) });
-        let most = if self.cable { CHUNK } else { self.pacer.allow(pace, now).min(CHUNK) };
+        let pace = BtPace::unpack(if fast {
+            BT_PACE_FAST.load(Relaxed)
+        } else {
+            BT_PACE.load(Relaxed)
+        });
+        let most = if self.cable {
+            CHUNK
+        } else {
+            self.pacer.allow(pace, now).min(CHUNK)
+        };
         let mut n = 0;
         while n < most {
             if !self.may_send() || !self.cable && !uart::tx_free(self.uart) {
@@ -174,8 +192,26 @@ fn bt_log_line(was: &UartStats, now: &UartStats) {
 #[embassy_executor::task]
 pub async fn task() {
     uart::init(UART_CPS, BAUD); // every boot starts at 115200 (LINK-10)
-    let mut cable = Port { uart: UART_CPS, rx: &TERM_IN, tx: &TERM_OUT, link: &LINK_ON, flow: Flow::default(), cable: true, pacer: BtPacer::default(), waiting: false };
-    let mut bt = Port { uart: UART_BT, rx: &BT_IN, tx: &BT_OUT, link: &BT_LINK_ON, flow: Flow::default(), cable: false, pacer: BtPacer::default(), waiting: false };
+    let mut cable = Port {
+        uart: UART_CPS,
+        rx: &TERM_IN,
+        tx: &TERM_OUT,
+        link: &LINK_ON,
+        flow: Flow::default(),
+        cable: true,
+        pacer: BtPacer::default(),
+        waiting: false,
+    };
+    let mut bt = Port {
+        uart: UART_BT,
+        rx: &BT_IN,
+        tx: &BT_OUT,
+        link: &BT_LINK_ON,
+        flow: Flow::default(),
+        cable: false,
+        pacer: BtPacer::default(),
+        waiting: false,
+    };
     // LINK-15.1: Bluetooth's new rate on probation (deadline, `HELLO`s then); LINK-25.2: its framing errors, and
     // when USART1 last swapped rates for them.
     let mut bt_probation: Option<(Instant, u16)> = None;
@@ -194,13 +230,19 @@ pub async fn task() {
     // Decision 362: the clock switches when last looked at.
     let mut switches = crate::hal::clock::SWITCHES.load(Relaxed);
     loop {
-        crate::restart::mark_task(ferrite_core::hangmark::task::LINK, ferrite_core::hangmark::WORK); // SAFE-8.4
-        // A framing error that came with a speed switch is the switch's byte, not the other end's rate: neither port
-        // moves for it (LINK-11.1, LINK-25.2).
+        crate::restart::mark_task(
+            ferrite_core::hangmark::task::LINK,
+            ferrite_core::hangmark::WORK,
+        ); // SAFE-8.4
+           // A framing error that came with a speed switch is the switch's byte, not the other end's rate: neither port
+           // moves for it (LINK-11.1, LINK-25.2).
         let switched = crate::hal::clock::SWITCHES.load(Relaxed) != switches;
         switches = crate::hal::clock::SWITCHES.load(Relaxed);
         // 0 9 2 1 as the UI last set it.
-        let out = bt_pw.step(BT_ON.load(Relaxed), RF_STATE.load(Relaxed) & RF_BUSY_KEYED != 0);
+        let out = bt_pw.step(
+            BT_ON.load(Relaxed),
+            RF_STATE.load(Relaxed) & RF_BUSY_KEYED != 0,
+        );
         if let Some(want) = out.power {
             if want {
                 BT_PWR.write(true);
@@ -208,7 +250,8 @@ pub async fn task() {
             }
             bt_power(want);
             // LINK-25.2: a module powering up may garble a byte; no swap for it
-            (bt_swapped, bt_framing, bt_probation) = (Instant::now(), uart::errors(UART_BT).0, None);
+            (bt_swapped, bt_framing, bt_probation) =
+                (Instant::now(), uart::errors(UART_BT).0, None);
         }
         // Decision 76: stock sets PB9 again after each transmission while Bluetooth is on.
         if out.reassert {
@@ -223,7 +266,10 @@ pub async fn task() {
         // TERM-28: Bluetooth's byte counts on the cable log every 5 s while they move.
         if bt_log.0.elapsed() >= Duration::from_millis(BT_LOG_MS) {
             let now = uart::stats(UART_BT);
-            if now.rx_bytes != bt_log.1.rx_bytes || now.tx_bytes != bt_log.1.tx_bytes || now.line_errors != bt_log.1.line_errors {
+            if now.rx_bytes != bt_log.1.rx_bytes
+                || now.tx_bytes != bt_log.1.tx_bytes
+                || now.line_errors != bt_log.1.line_errors
+            {
                 bt_log_line(&bt_log.1, &now);
             }
             bt_log = (Instant::now(), now);
@@ -279,7 +325,8 @@ pub async fn task() {
                 if let Some(rate) = BT_LINK_BAUD.try_take() {
                     uart::flush(UART_BT);
                     BT_RATE.store(rate, Relaxed);
-                    bt_probation = (rate != BT_BAUD).then(|| (Instant::now() + BT_BAUD_PROOF, BT_HELLOS.load(Relaxed)));
+                    bt_probation = (rate != BT_BAUD)
+                        .then(|| (Instant::now() + BT_BAUD_PROOF, BT_HELLOS.load(Relaxed)));
                     bt_swapped = Instant::now();
                 }
             }
@@ -304,7 +351,10 @@ pub async fn task() {
             }
         }
         let busy = TERM_OUT.count() > 0 && cable.may_send() || bt_on && BT_OUT.count() > 0;
-        crate::restart::mark_task(ferrite_core::hangmark::task::LINK, ferrite_core::hangmark::WAIT);
+        crate::restart::mark_task(
+            ferrite_core::hangmark::task::LINK,
+            ferrite_core::hangmark::WAIT,
+        );
         Timer::after_millis(if busy { 1 } else { 10 }).await;
     }
 }

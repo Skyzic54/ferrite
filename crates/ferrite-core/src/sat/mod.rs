@@ -142,7 +142,11 @@ impl Transponder {
     /// SAT-28: a receive-only one (no uplink, or a beacon) has its downlink anywhere the two chips receive above HF
     /// ([`rx_band`]: the relay never moves in satellite mode), an uplink it names still on 2 m or 70 cm.
     pub fn in_band(&self) -> bool {
-        let down = if self.tx() { sat_band(self.down) } else { rx_band(self.down) };
+        let down = if self.tx() {
+            sat_band(self.down)
+        } else {
+            rx_band(self.down)
+        };
         down && (self.up == 0 || sat_band(self.up))
     }
     /// Can transmit: an uplink, not a beacon.
@@ -163,7 +167,13 @@ pub const KNOWN_DOWNLINKS: [(u32, crate::freq::Freq10, Kind); 1] = [
 
 /// SAT-ADD: a receive-only transponder on `down` of a kind (FM, no uplink: it never transmits, SAT-13).
 pub const fn rx_only(down: crate::freq::Freq10, kind: Kind) -> Transponder {
-    Transponder { up: 0, down, tone: 0, arm: 0, kind }
+    Transponder {
+        up: 0,
+        down,
+        tone: 0,
+        arm: 0,
+        kind,
+    }
 }
 
 /// The status the web app sends (SAT-2): active, inactive, unknown.

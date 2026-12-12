@@ -54,7 +54,15 @@ pub struct Channel {
 }
 
 /// A channel's end tone choices (TONE-10): Global follows 0 8 4, the rest are its own.
-pub const END_TONES: [&str; 7] = ["Global", "Off", "Beep", "Two-tone up", "Two-tone down", "Chirp", "Quindar"];
+pub const END_TONES: [&str; 7] = [
+    "Global",
+    "Off",
+    "Beep",
+    "Two-tone up",
+    "Two-tone down",
+    "Chirp",
+    "Quindar",
+];
 /// A channel's tail elimination (TONE-17): Global follows 0 8 8 2, Off never, On as 0 8 8 2's phase.
 pub const TAILS: [&str; 3] = ["Global", "Off", "On"];
 
@@ -71,7 +79,10 @@ pub const FLAG_PRIORITY: u8 = 0x80;
 
 /// Channel numbers 0-999 (shown 1-1000).
 pub const MAX_CHANNELS: u16 = ferrite_core::scan::MAX_CHANNELS;
-const _: () = assert!(MAX_CHANNELS == 4000, "the screens' and the terminal's texts say 4000 (decision 333)");
+const _: () = assert!(
+    MAX_CHANNELS == 4000,
+    "the screens' and the terminal's texts say 4000 (decision 333)"
+);
 
 /// A change to the stored channels, for whoever owns them (the Storage task; the simulator's RAM store),
 /// from [`crate::App::pop_write`].
@@ -137,21 +148,30 @@ impl Channel {
     /// In scans (0), skipped (1) or priority (2): Skip and Priority exclude each other (decision 63), and a record
     /// with both reads as Priority.
     pub fn scan(&self) -> u8 {
-        if self.flags & FLAG_PRIORITY != 0 { 2 } else { (self.flags & FLAG_SKIP != 0) as u8 }
+        if self.flags & FLAG_PRIORITY != 0 {
+            2
+        } else {
+            (self.flags & FLAG_SKIP != 0) as u8
+        }
     }
 
     pub fn set_scan(&mut self, v: u8) {
-        self.flags = self.flags & !(FLAG_SKIP | FLAG_PRIORITY) | [0, FLAG_SKIP, FLAG_PRIORITY][v as usize % 3];
+        self.flags = self.flags & !(FLAG_SKIP | FLAG_PRIORITY)
+            | [0, FLAG_SKIP, FLAG_PRIORITY][v as usize % 3];
     }
 
     /// The end tone ([`END_TONES`] index; 0 Global): out of range reads as Global.
     pub fn end_tone(&self) -> u8 {
-        Some(self.tones & 7).filter(|&v| (v as usize) < END_TONES.len()).unwrap_or(0)
+        Some(self.tones & 7)
+            .filter(|&v| (v as usize) < END_TONES.len())
+            .unwrap_or(0)
     }
 
     /// Tail elimination ([`TAILS`] index; 0 Global): out of range reads as Global.
     pub fn tail(&self) -> u8 {
-        Some(self.tones >> 3 & 3).filter(|&v| (v as usize) < TAILS.len()).unwrap_or(0)
+        Some(self.tones >> 3 & 3)
+            .filter(|&v| (v as usize) < TAILS.len())
+            .unwrap_or(0)
     }
 
     pub fn set_end_tone(&mut self, v: u8) {
@@ -237,7 +257,9 @@ pub trait ChannelStore {
 
     /// The first unused number from `from` on, wrapping (save as channel), if any is free.
     fn free_num(&self, from: u16) -> Option<u16> {
-        (0..MAX_CHANNELS).map(|k| (from + k) % MAX_CHANNELS).find(|&n| self.by_num(n).is_none())
+        (0..MAX_CHANNELS)
+            .map(|k| (from + k) % MAX_CHANNELS)
+            .find(|&n| self.by_num(n).is_none())
     }
 
     /// The i-th stored channel in number order, zoned or not: the browser's "All" view (CHAN-14). The default
@@ -318,11 +340,17 @@ pub const RECENT_MAX: usize = 10;
 
 impl RecentList {
     pub const fn new() -> Self {
-        RecentList([const { core::cell::Cell::new(u16::MAX) }; RECENT_MAX], core::cell::Cell::new(u16::MAX))
+        RecentList(
+            [const { core::cell::Cell::new(u16::MAX) }; RECENT_MAX],
+            core::cell::Cell::new(u16::MAX),
+        )
     }
 
     pub fn get(&self, r: u16) -> Option<u16> {
-        self.0.get(r as usize).map(|c| c.get()).filter(|&n| n != u16::MAX)
+        self.0
+            .get(r as usize)
+            .map(|c| c.get())
+            .filter(|&n| n != u16::MAX)
     }
 
     /// `num` to the front; the others move down, its older place (or the oldest) drops out.
@@ -330,7 +358,11 @@ impl RecentList {
         if self.0[0].get() == num {
             return;
         }
-        let at = self.0.iter().position(|c| c.get() == num).unwrap_or(RECENT_MAX - 1);
+        let at = self
+            .0
+            .iter()
+            .position(|c| c.get() == num)
+            .unwrap_or(RECENT_MAX - 1);
         for i in (1..=at).rev() {
             self.0[i].set(self.0[i - 1].get());
         }
@@ -389,7 +421,11 @@ impl ChannelStore for Table<'_> {
         self.channels.iter().filter(|c| c.zone == zone).count() as u16
     }
     fn zone_at(&self, zone: ZoneId, i: u16) -> Option<Channel> {
-        self.channels.iter().filter(|c| c.zone == zone).nth(i as usize).copied()
+        self.channels
+            .iter()
+            .filter(|c| c.zone == zone)
+            .nth(i as usize)
+            .copied()
     }
     fn count(&self) -> u16 {
         self.channels.len() as u16
@@ -409,5 +445,13 @@ pub const fn channel(num: u16, zone: ZoneId, rx: Freq10, name: &str, cfg: SlotCf
         n[i] = b[i];
         i += 1;
     }
-    Channel { num, zone, rx, name: n, cfg, flags: 0, tones: 0 }
+    Channel {
+        num,
+        zone,
+        rx,
+        name: n,
+        cfg,
+        flags: 0,
+        tones: 0,
+    }
 }

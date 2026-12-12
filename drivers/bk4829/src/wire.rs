@@ -53,7 +53,14 @@ impl<K: OutPin, S: IoPin, D: Delay> ThreeWire<K, S, D> {
     pub fn new(mut sck: K, mut sda: S, delay: D) -> Self {
         sck.set(false);
         sda.drive(false);
-        ThreeWire { sck, sda, delay, align: Align::BeforeFall, rd: HALF_US * 1000, wr: HALF_US * 1000 }
+        ThreeWire {
+            sck,
+            sda,
+            delay,
+            align: Align::BeforeFall,
+            rd: HALF_US * 1000,
+            wr: HALF_US * 1000,
+        }
     }
 
     pub fn align(&self) -> Align {
@@ -93,7 +100,8 @@ impl<K: OutPin, S: IoPin, D: Delay> ThreeWire<K, S, D> {
         let mut bits = self.sda.is_high() as u32;
         for k in 1..=16 {
             self.sck.set(false);
-            self.delay.delay_ns(if k == 1 { 2 * self.rd } else { self.rd });
+            self.delay
+                .delay_ns(if k == 1 { 2 * self.rd } else { self.rd });
             bits = bits << 1 | self.sda.is_high() as u32;
             if k < 16 {
                 self.sck.set(true);

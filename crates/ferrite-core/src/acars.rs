@@ -41,7 +41,11 @@ pub fn crc16(data: &[u8]) -> u16 {
     for &b in data {
         c ^= b as u16;
         for _ in 0..8 {
-            c = if c & 1 != 0 { (c >> 1) ^ 0x8408 } else { c >> 1 };
+            c = if c & 1 != 0 {
+                (c >> 1) ^ 0x8408
+            } else {
+                c >> 1
+            };
         }
     }
     c
@@ -50,7 +54,11 @@ pub fn crc16(data: &[u8]) -> u16 {
 /// The byte with bit 7 set so it has an odd number of ones (as sent).
 pub const fn with_parity(c: u8) -> u8 {
     let c = c & 0x7F;
-    if c.count_ones().is_multiple_of(2) { c | 0x80 } else { c }
+    if c.count_ones().is_multiple_of(2) {
+        c | 0x80
+    } else {
+        c
+    }
 }
 
 /// Why bytes aren't a frame.
@@ -126,7 +134,10 @@ impl Frame {
 /// A registration without its leading dots (and any NUL padding).
 pub fn trim_reg(r: &[u8]) -> &[u8] {
     let s = r.iter().position(|&c| c != b'.').unwrap_or(r.len());
-    let e = r.iter().rposition(|&c| c != 0 && c != b'.').map_or(s, |e| e + 1);
+    let e = r
+        .iter()
+        .rposition(|&c| c != 0 && c != b'.')
+        .map_or(s, |e| e + 1);
     &r[s..e.max(s)]
 }
 
@@ -155,7 +166,12 @@ pub fn parse(b: &[u8]) -> Result<Frame, Error> {
     f.label = [c(b[9]), c(b[10])];
     f.block = c(b[11]);
     let (start, end) = match c(b[HEAD]) {
-        STX => (HEAD + 1, (HEAD + 1..b.len()).find(|&i| matches!(c(b[i]), ETX | ETB)).ok_or(Error::NoEnd)?),
+        STX => (
+            HEAD + 1,
+            (HEAD + 1..b.len())
+                .find(|&i| matches!(c(b[i]), ETX | ETB))
+                .ok_or(Error::NoEnd)?,
+        ),
         ETX | ETB => (HEAD, HEAD),
         _ => return Err(Error::NoStart),
     };
@@ -163,7 +179,11 @@ pub fn parse(b: &[u8]) -> Result<Frame, Error> {
         return Err(Error::NoCrc);
     }
     f.more = c(b[end]) == ETB;
-    f.parity = b[..=end].iter().filter(|x| x.count_ones().is_multiple_of(2)).count().min(255) as u8;
+    f.parity = b[..=end]
+        .iter()
+        .filter(|x| x.count_ones().is_multiple_of(2))
+        .count()
+        .min(255) as u8;
     f.crc = u16::from_le_bytes([b[end + 1], b[end + 2]]);
     f.crc_ok = crc16(&b[..=end]) == f.crc;
     let mut t = &b[start..end];
@@ -230,7 +250,11 @@ pub fn encode(f: &Fields, out: &mut [u8]) -> usize {
     put(f.block);
     if has_text {
         put(STX);
-        f.msgno[..f.msgno.len().min(4)].iter().chain(&f.flight[..f.flight.len().min(6)]).chain(f.text).for_each(|&c| put(c));
+        f.msgno[..f.msgno.len().min(4)]
+            .iter()
+            .chain(&f.flight[..f.flight.len().min(6)])
+            .chain(f.text)
+            .for_each(|&c| put(c));
     }
     put(if f.more { ETB } else { ETX });
     let crc = crc16(&out[..n]);
@@ -251,7 +275,11 @@ pub struct Label {
 }
 
 const fn l(code: &[u8; 2], tag: &'static str, meaning: &'static str) -> Label {
-    Label { code: *code, tag, meaning }
+    Label {
+        code: *code,
+        tag,
+        meaning,
+    }
 }
 
 /// The labels Ferrite names, in code order for the binary search. A `const`: read only when a screen draws, so in
@@ -344,7 +372,9 @@ pub struct Squitter<'a> {
 
 /// `n` ASCII digits as a number (None: not all digits).
 fn digits(t: &[u8]) -> Option<u16> {
-    t.iter().try_fold(0u16, |n, &c| c.is_ascii_digit().then(|| n * 10 + (c - b'0') as u16))
+    t.iter().try_fold(0u16, |n, &c| {
+        c.is_ascii_digit().then(|| n * 10 + (c - b'0') as u16)
+    })
 }
 
 /// An angle `deg` digits of degrees then two of minutes, then its hemisphere letter (`pos`, `neg`), in minutes of
@@ -372,15 +402,23 @@ pub fn squitter(text: &[u8]) -> Option<Squitter<'_>> {
     let up = |t: &[u8]| t.iter().all(u8::is_ascii_uppercase);
     let ok = head[0] == b'0'
         && head[1].is_ascii_digit()
-        && head[2..4].iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+        && head[2..4]
+            .iter()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
         && up(&head[4..7])
-        && head[7..11].iter().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
+        && head[7..11]
+            .iter()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
     if !ok {
         return None;
     }
     let mut t = &text[11..];
     let mut pos = None;
-    if let (Some(&c), Some(lat), Some(lon)) = (t.first(), t.get(1..).and_then(|t| angle(t, 2, 90, b'N', b'S')), t.get(6..).and_then(|t| angle(t, 3, 180, b'E', b'W'))) {
+    if let (Some(&c), Some(lat), Some(lon)) = (
+        t.first(),
+        t.get(1..).and_then(|t| angle(t, 2, 90, b'N', b'S')),
+        t.get(6..).and_then(|t| angle(t, 3, 180, b'E', b'W')),
+    ) {
         if c.is_ascii_digit() {
             pos = Some((lat, lon));
             t = &t[12..];
@@ -388,7 +426,10 @@ pub fn squitter(text: &[u8]) -> Option<Squitter<'_>> {
     }
     let mut vhf = None;
     if let [b'V', f @ ..] = t {
-        if let Some(k) = f.get(..6).and_then(|d| d.iter().all(u8::is_ascii_digit).then_some(d)) {
+        if let Some(k) = f
+            .get(..6)
+            .and_then(|d| d.iter().all(u8::is_ascii_digit).then_some(d))
+        {
             let khz = k.iter().fold(0u32, |n, &c| n * 10 + (c - b'0') as u32);
             if (118_000..=137_000).contains(&khz) {
                 vhf = Some(khz);
@@ -397,7 +438,14 @@ pub fn squitter(text: &[u8]) -> Option<Squitter<'_>> {
         }
     }
     let rest = t.strip_suffix(b"/").unwrap_or(t).trim_ascii();
-    Some(Squitter { provider: [head[2], head[3]], iata: [head[4], head[5], head[6]], icao: [head[7], head[8], head[9], head[10]], pos, vhf, rest })
+    Some(Squitter {
+        provider: [head[2], head[3]],
+        iata: [head[4], head[5], head[6]],
+        icao: [head[7], head[8], head[9], head[10]],
+        pos,
+        vhf,
+        rest,
+    })
 }
 
 /// A numbered label not in [`LABELS`] (airlines define their own).
@@ -456,7 +504,13 @@ pub const DATA: u8 = 16;
 
 impl Msg {
     fn of(f: &Frame, freq: crate::freq::Freq10, now_s: u32) -> Msg {
-        let flags = if f.crc_ok { 0 } else { CRC_BAD } | if f.up() { UP } else { 0 } | if data_kind(f.label, f.text()).is_some() { DATA } else { 0 };
+        let flags = if f.crc_ok { 0 } else { CRC_BAD }
+            | if f.up() { UP } else { 0 }
+            | if data_kind(f.label, f.text()).is_some() {
+                DATA
+            } else {
+                0
+            };
         Msg {
             reg: f.reg_raw,
             flight: f.flight,
@@ -511,7 +565,9 @@ impl Msg {
     /// The airline's two-letter code from the flight (IATA: letters or a digit with a letter), if it has one.
     pub fn airline(&self) -> Option<[u8; 2]> {
         let f = self.flight();
-        let ok = f.len() >= 3 && f[..2].iter().all(|c| c.is_ascii_alphanumeric()) && !f[..2].iter().all(u8::is_ascii_digit);
+        let ok = f.len() >= 3
+            && f[..2].iter().all(|c| c.is_ascii_alphanumeric())
+            && !f[..2].iter().all(u8::is_ascii_digit);
         ok.then(|| [f[0], f[1]])
     }
 
@@ -520,7 +576,11 @@ impl Msg {
     fn joins(&self, n: &Msg) -> bool {
         self.reg == n.reg
             && self.up() == n.up()
-            && if self.up() { (self.label, self.mode) == (n.label, n.mode) } else { self.msgno[..3] == n.msgno[..3] && self.flight == n.flight }
+            && if self.up() {
+                (self.label, self.mode) == (n.label, n.mode)
+            } else {
+                self.msgno[..3] == n.msgno[..3] && self.flight == n.flight
+            }
     }
 }
 
@@ -573,7 +633,28 @@ impl<const N: usize, const POOL: usize> Default for Log<N, POOL> {
 }
 
 impl<const N: usize, const POOL: usize> Log<N, POOL> {
-    const PART0: Part = Part { m: Msg { reg: [0; 7], flight: [0; 6], msgno: [0; 4], label: [0; 2], mode: 0, ack: 0, block: 0, flags: 0, blocks: 0, parity: 0, freq: 0, at_s: 0, repeats: 0, at: 0, len: 0 }, last_s: 0, next: 0, used: false };
+    const PART0: Part = Part {
+        m: Msg {
+            reg: [0; 7],
+            flight: [0; 6],
+            msgno: [0; 4],
+            label: [0; 2],
+            mode: 0,
+            ack: 0,
+            block: 0,
+            flags: 0,
+            blocks: 0,
+            parity: 0,
+            freq: 0,
+            at_s: 0,
+            repeats: 0,
+            at: 0,
+            len: 0,
+        },
+        last_s: 0,
+        next: 0,
+        used: false,
+    };
 
     pub const fn new() -> Self {
         assert!(N <= 255 && POOL <= u16::MAX as usize && POOL >= JOIN_MAX);
@@ -638,7 +719,11 @@ impl<const N: usize, const POOL: usize> Log<N, POOL> {
         self.frames = self.frames.saturating_add(1);
         if !f.crc_ok {
             self.bad = self.bad.saturating_add(1);
-        } else if self.recent.iter().any(|&(c, t)| c == f.crc && t != 0 && now_s.wrapping_sub(t).wrapping_add(1) <= DUP_S) {
+        } else if self
+            .recent
+            .iter()
+            .any(|&(c, t)| c == f.crc && t != 0 && now_s.wrapping_sub(t).wrapping_add(1) <= DUP_S)
+        {
             // (`t` is the second it came with its low bit set, so up to 1 s late: a copy in the same even second
             // read as 2^32 - 1 seconds old, and was kept twice)
             self.dups = self.dups.saturating_add(1);
@@ -672,7 +757,13 @@ impl<const N: usize, const POOL: usize> Log<N, POOL> {
                 let k = match self.parts.iter().position(|p| !p.used) {
                     Some(k) => k,
                     None => {
-                        let k = if self.parts[0].last_s.wrapping_sub(self.parts[1].last_s) as i32 <= 0 { 0 } else { 1 };
+                        let k = if self.parts[0].last_s.wrapping_sub(self.parts[1].last_s) as i32
+                            <= 0
+                        {
+                            0
+                        } else {
+                            1
+                        };
                         self.parts[k].m.flags |= GAP;
                         self.finish(k);
                         k
@@ -680,8 +771,17 @@ impl<const N: usize, const POOL: usize> Log<N, POOL> {
                 };
                 let at = self.room(f.text().len(), PARTS);
                 self.store(at, f.text());
-                let m = Msg { at: at as u16, len: f.text().len() as u16, ..m };
-                self.parts[k] = Part { m, last_s: now_s, next: m.msgno[3].wrapping_add(1), used: true };
+                let m = Msg {
+                    at: at as u16,
+                    len: f.text().len() as u16,
+                    ..m
+                };
+                self.parts[k] = Part {
+                    m,
+                    last_s: now_s,
+                    next: m.msgno[3].wrapping_add(1),
+                    used: true,
+                };
                 return;
             }
         }
@@ -745,7 +845,11 @@ impl<const N: usize, const POOL: usize> Log<N, POOL> {
     /// screen shows it as it is.
     fn store(&mut self, at: usize, t: &[u8]) {
         for (d, &c) in self.pool[at..at + t.len()].iter_mut().zip(t) {
-            *d = if c == b'\n' || (0x20..0x7F).contains(&c) { c } else { b' ' };
+            *d = if c == b'\n' || (0x20..0x7F).contains(&c) {
+                c
+            } else {
+                b' '
+            };
         }
     }
 
@@ -755,7 +859,11 @@ impl<const N: usize, const POOL: usize> Log<N, POOL> {
         }
         let at = self.room(text.len(), PARTS);
         self.store(at, text);
-        self.put(Msg { at: at as u16, len: text.len() as u16, ..m });
+        self.put(Msg {
+            at: at as u16,
+            len: text.len() as u16,
+            ..m
+        });
     }
 
     /// A message without text, its CRC good, that repeats its aircraft's newest row (the same direction, label and
@@ -766,7 +874,9 @@ impl<const N: usize, const POOL: usize> Log<N, POOL> {
             return false;
         }
         let at = |i: usize| (self.head as usize + N - 1 - i) % N;
-        let Some(i) = (0..self.count as usize).find(|&i| self.msgs[at(i)].reg == m.reg) else { return false };
+        let Some(i) = (0..self.count as usize).find(|&i| self.msgs[at(i)].reg == m.reg) else {
+            return false;
+        };
         let o = self.msgs[at(i)];
         if o.len > 0 || !o.crc_ok() || (o.up(), o.label, o.flight) != (m.up(), m.label, m.flight) {
             return false;
@@ -775,7 +885,12 @@ impl<const N: usize, const POOL: usize> Log<N, POOL> {
             self.msgs[at(k)] = self.msgs[at(k - 1)];
         }
         let repeats = o.repeats.saturating_add(1);
-        self.msgs[at(0)] = Msg { repeats, at: o.at, len: 0, ..*m };
+        self.msgs[at(0)] = Msg {
+            repeats,
+            at: o.at,
+            len: 0,
+            ..*m
+        };
         self.version = self.version.wrapping_add(1);
         true
     }
@@ -846,7 +961,10 @@ mod tests {
         assert_eq!(crc16(b"123456789"), 0x2189);
         let b = frame(&DOWN);
         let end = b.iter().position(|&c| c & 0x7F == ETX).unwrap();
-        assert_eq!(u16::from_le_bytes([b[end + 1], b[end + 2]]), crc16(&b[..=end]));
+        assert_eq!(
+            u16::from_le_bytes([b[end + 1], b[end + 2]]),
+            crc16(&b[..=end])
+        );
         // KERMIT is reflected with no final XOR: the CRC over the frame and its CRC is 0
         assert_eq!(crc16(&b[..end + 3]), 0);
         assert_eq!(b[end + 3], DEL);
@@ -869,8 +987,14 @@ mod tests {
     fn parses_a_downlink() {
         let f = parse(&frame(&DOWN)).unwrap();
         assert!(f.crc_ok && !f.up() && !f.more);
-        assert_eq!((f.mode, f.reg(), &f.reg_raw, f.ack), (b'2', &b"C-FIUA"[..], b".C-FIUA", NAK));
-        assert_eq!((&f.label, f.block, &f.msgno, &f.flight), (b"H1", b'3', b"M01A", b"AC0115"));
+        assert_eq!(
+            (f.mode, f.reg(), &f.reg_raw, f.ack),
+            (b'2', &b"C-FIUA"[..], b".C-FIUA", NAK)
+        );
+        assert_eq!(
+            (&f.label, f.block, &f.msgno, &f.flight),
+            (b"H1", b'3', b"M01A", b"AC0115")
+        );
         assert_eq!(f.text(), b"POSN49123W123158,0712,350,CYVR,KSFO");
         assert_eq!(f.parity, 0);
     }
@@ -878,7 +1002,15 @@ mod tests {
     /// ACARS-2.5: an uplink (a letter block ID) has no message number or flight.
     #[test]
     fn parses_an_uplink() {
-        let up = Fields { block: b'A', msgno: b"", flight: b"", label: *b"RA", text: b"METAR CYVR 240700Z", ack: b'2', ..DOWN };
+        let up = Fields {
+            block: b'A',
+            msgno: b"",
+            flight: b"",
+            label: *b"RA",
+            text: b"METAR CYVR 240700Z",
+            ack: b'2',
+            ..DOWN
+        };
         let f = parse(&frame(&up)).unwrap();
         assert!(f.crc_ok && f.up());
         assert_eq!((f.msgno, f.flight, f.ack), ([0; 4], [0; 6], b'2'));
@@ -888,7 +1020,13 @@ mod tests {
     /// ACARS-2.1: no text, ETX straight after the block ID.
     #[test]
     fn no_text_has_etx_after_the_block_id() {
-        let q0 = Fields { label: *b"Q0", msgno: b"", flight: b"", text: b"", ..DOWN };
+        let q0 = Fields {
+            label: *b"Q0",
+            msgno: b"",
+            flight: b"",
+            text: b"",
+            ..DOWN
+        };
         let b = frame(&q0);
         assert_eq!(b[HEAD] & 0x7F, ETX);
         let f = parse(&b).unwrap();
@@ -899,7 +1037,12 @@ mod tests {
     /// ACARS-10: `_` and DEL is the general response, shown `_d`.
     #[test]
     fn general_response_label_is_shown_as_underscore_d() {
-        let f = parse(&frame(&Fields { label: [b'_', DEL], text: b"", ..DOWN })).unwrap();
+        let f = parse(&frame(&Fields {
+            label: [b'_', DEL],
+            text: b"",
+            ..DOWN
+        }))
+        .unwrap();
         assert_eq!(label_text(f.label), *b"_d");
         assert_eq!(label(f.label).meaning, "General response");
     }
@@ -907,7 +1050,13 @@ mod tests {
     /// ACARS-2.5: a downlink too short for its number and flight keeps what came.
     #[test]
     fn short_downlink_text_fills_what_it_has() {
-        let f = parse(&frame(&Fields { msgno: b"M02", flight: b"", text: b"", ..DOWN })).unwrap();
+        let f = parse(&frame(&Fields {
+            msgno: b"M02",
+            flight: b"",
+            text: b"",
+            ..DOWN
+        }))
+        .unwrap();
         assert_eq!((&f.msgno, f.flight, f.text()), (b"M02\0", [0; 6], &b""[..]));
     }
 
@@ -944,7 +1093,14 @@ mod tests {
     #[test]
     fn text_past_220_is_cut() {
         let long = [b'X'; 300];
-        let f = parse(&frame(&Fields { msgno: b"", flight: b"", block: b'B', text: &long, ..DOWN })).unwrap();
+        let f = parse(&frame(&Fields {
+            msgno: b"",
+            flight: b"",
+            block: b'B',
+            text: &long,
+            ..DOWN
+        }))
+        .unwrap();
         assert!(f.crc_ok);
         assert_eq!(f.text().len(), TEXT_MAX);
     }
@@ -953,7 +1109,9 @@ mod tests {
     #[test]
     fn labels_are_sorted_and_found() {
         assert!(LABELS.windows(2).all(|w| w[0].code < w[1].code));
-        assert!(LABELS.iter().all(|l| !l.tag.is_empty() && l.tag.len() <= 4 && l.meaning.len() <= 28));
+        assert!(LABELS
+            .iter()
+            .all(|l| !l.tag.is_empty() && l.tag.len() <= 4 && l.meaning.len() <= 28));
         assert_eq!(label(*b"H1").meaning, "Message to/from crew");
         assert_eq!(label(*b"5Z").tag, "AIRL");
         assert_eq!(label(*b"47").meaning, "Airline defined");
@@ -965,11 +1123,35 @@ mod tests {
     fn registrations_and_airlines() {
         assert_eq!(trim_reg(b"..N1234"), b"N1234");
         assert_eq!(trim_reg(b"......."), b"");
-        let m = Msg { flight: *b"AC0115", ..Msg::default() };
+        let m = Msg {
+            flight: *b"AC0115",
+            ..Msg::default()
+        };
         assert_eq!(m.airline(), Some(*b"AC"));
-        assert_eq!(Msg { flight: *b"2L0412", ..m }.airline(), Some(*b"2L"));
-        assert_eq!(Msg { flight: *b"123456", ..m }.airline(), None);
-        assert_eq!(Msg { flight: [0; 6], ..m }.airline(), None);
+        assert_eq!(
+            Msg {
+                flight: *b"2L0412",
+                ..m
+            }
+            .airline(),
+            Some(*b"2L")
+        );
+        assert_eq!(
+            Msg {
+                flight: *b"123456",
+                ..m
+            }
+            .airline(),
+            None
+        );
+        assert_eq!(
+            Msg {
+                flight: [0; 6],
+                ..m
+            }
+            .airline(),
+            None
+        );
     }
 
     type L = Log<8, 2400>;
@@ -983,7 +1165,15 @@ mod tests {
     fn log_keeps_newest_first() {
         let mut l = L::new();
         push(&mut l, &DOWN, 10);
-        push(&mut l, &Fields { reg: b"C-GWSZ", text: b"SECOND", ..DOWN }, 11);
+        push(
+            &mut l,
+            &Fields {
+                reg: b"C-GWSZ",
+                text: b"SECOND",
+                ..DOWN
+            },
+            11,
+        );
         assert_eq!(l.len(), 2);
         let (m, t) = l.get(0).unwrap();
         assert_eq!((m.reg(), t, m.at_s), (&b"C-GWSZ"[..], &b"SECOND"[..], 11));
@@ -1001,26 +1191,50 @@ mod tests {
         assert_eq!((s.vhf, s.rest), (Some(136_975), &b""[..]));
         // south and west, no frequency: the rest kept
         let s = squitter(b"02XAEZESAEZ13449S05832WABC/").unwrap();
-        assert_eq!((s.pos, s.vhf, s.rest), (Some((-(34 * 60 + 49), -(58 * 60 + 32))), None, &b"ABC"[..]));
+        assert_eq!(
+            (s.pos, s.vhf, s.rest),
+            (Some((-(34 * 60 + 49), -(58 * 60 + 32))), None, &b"ABC"[..])
+        );
         // the codes alone
         let s = squitter(b"01XAYVRCYVR").unwrap();
-        assert_eq!((s.icao, s.pos, s.vhf, s.rest), (*b"CYVR", None, None, &b""[..]));
+        assert_eq!(
+            (s.icao, s.pos, s.vhf, s.rest),
+            (*b"CYVR", None, None, &b""[..])
+        );
     }
 
     /// ACARS-7.1: a short or broken squitter gives no codes or no position rather than wrong ones, and no text
     /// panics.
     #[test]
     fn acars_7_1_a_broken_squitter_falls_back() {
-        for t in [&b""[..], b"02XS", b"02XSDTMEDL", b"02XSDTM EDLW05131N", b"2XSDTMEDLW0", b"0AXSDTMEDLW", b"02XSdtmEDLW", b"\x00\xff"] {
+        for t in [
+            &b""[..],
+            b"02XS",
+            b"02XSDTMEDL",
+            b"02XSDTM EDLW05131N",
+            b"2XSDTMEDLW0",
+            b"0AXSDTMEDLW",
+            b"02XSdtmEDLW",
+            b"\x00\xff",
+        ] {
             assert_eq!(squitter(t), None, "{t:?}");
         }
         // a position out of range or cut short is left in the rest
-        for t in [&b"02XSDTMEDLW09131N00737E"[..], b"02XSDTMEDLW05161N00737E", b"02XSDTMEDLW05131N18137E", b"02XSDTMEDLW05131X00737E", b"02XSDTMEDLW05131N0073"] {
+        for t in [
+            &b"02XSDTMEDLW09131N00737E"[..],
+            b"02XSDTMEDLW05161N00737E",
+            b"02XSDTMEDLW05131N18137E",
+            b"02XSDTMEDLW05131X00737E",
+            b"02XSDTMEDLW05131N0073",
+        ] {
             let s = squitter(t).unwrap();
             assert_eq!((s.pos, s.vhf, s.rest), (None, None, &t[11..]), "{t:?}");
         }
         // a frequency outside the airband or short of digits is left in the rest
-        assert_eq!(squitter(b"02XSDTMEDLW05131N00737EV999999/").unwrap().rest, b"V999999");
+        assert_eq!(
+            squitter(b"02XSDTMEDLW05131N00737EV999999/").unwrap().rest,
+            b"V999999"
+        );
         assert_eq!(squitter(b"02XSDTMEDLW05131N00737EV1369").unwrap().vhf, None);
         // any bytes after the fixed start: no panic
         let mut r = 0x401u32;
@@ -1032,7 +1246,9 @@ mod tests {
             }
             let n = (r >> 24) as usize % (t.len() + 1);
             if let Some(s) = squitter(&t[..n]) {
-                assert!(s.pos.is_none_or(|(a, b)| a.abs() <= 90 * 60 && b.abs() <= 180 * 60));
+                assert!(s
+                    .pos
+                    .is_none_or(|(a, b)| a.abs() <= 90 * 60 && b.abs() <= 180 * 60));
                 assert!(s.vhf.is_none_or(|f| (118_000..=137_000).contains(&f)));
             }
         }
@@ -1044,20 +1260,58 @@ mod tests {
     #[test]
     fn data_reports_are_known_by_label_and_sub_label() {
         use DataKind::*;
-        assert_eq!(data_kind(*b"H1", b"#DFB50101C-FKWJB737-800261125WS1057KLASCYVR0710WJX79B"), Some(Named("Aircraft data report")));
-        assert_eq!(data_kind(*b"H1", b"#DFBTRP 222416  48.6463 -122.2918 150 141.9 337   3352 0.03003"), Some(Named("Aircraft data report")));
-        assert_eq!(data_kind(*b"H1", b"- #CFBFLR/FR2611251922"), Some(Named("Fault report")));
-        assert_eq!(data_kind(*b"H1", b"#M2BPOSN49123W123158"), Some(Named("Flight computer message")));
-        assert_eq!(data_kind(*b"H1", b"#T1B018CE0000006002349C5"), Some(Sub(*b"T1B")));
+        assert_eq!(
+            data_kind(
+                *b"H1",
+                b"#DFB50101C-FKWJB737-800261125WS1057KLASCYVR0710WJX79B"
+            ),
+            Some(Named("Aircraft data report"))
+        );
+        assert_eq!(
+            data_kind(
+                *b"H1",
+                b"#DFBTRP 222416  48.6463 -122.2918 150 141.9 337   3352 0.03003"
+            ),
+            Some(Named("Aircraft data report"))
+        );
+        assert_eq!(
+            data_kind(*b"H1", b"- #CFBFLR/FR2611251922"),
+            Some(Named("Fault report"))
+        );
+        assert_eq!(
+            data_kind(*b"H1", b"#M2BPOSN49123W123158"),
+            Some(Named("Flight computer message"))
+        );
+        assert_eq!(
+            data_kind(*b"H1", b"#T1B018CE0000006002349C5"),
+            Some(Sub(*b"T1B"))
+        );
         assert_eq!(data_kind(*b"H1", b"REQ WX UPDATE CYYZ"), None);
         assert_eq!(data_kind(*b"H1", b"# 12"), None);
-        assert_eq!(data_kind(*b"B6", b"/YVRDLYA.ADS.C-FIUA07EE"), Some(Named("ADS-C report")));
+        assert_eq!(
+            data_kind(*b"B6", b"/YVRDLYA.ADS.C-FIUA07EE"),
+            Some(Named("ADS-C report"))
+        );
         for c in [*b"AA", *b"BA", *b"MA"] {
             assert!(data_kind(c, b"").is_some());
         }
         let mut l = L::new();
-        push(&mut l, &Fields { text: b"#DFB018CE0000006002349C500000100007F", ..DOWN }, 10);
-        push(&mut l, &Fields { msgno: b"M02A", ..DOWN }, 11);
+        push(
+            &mut l,
+            &Fields {
+                text: b"#DFB018CE0000006002349C500000100007F",
+                ..DOWN
+            },
+            10,
+        );
+        push(
+            &mut l,
+            &Fields {
+                msgno: b"M02A",
+                ..DOWN
+            },
+            11,
+        );
         assert!(!l.get(0).unwrap().0.is_data() && l.get(1).unwrap().0.is_data());
         assert_eq!(l.get(1).unwrap().0.text_len(), 36);
     }
@@ -1067,21 +1321,54 @@ mod tests {
     #[test]
     fn repeats_without_text_merge_into_the_aircrafts_newest_row() {
         let mut l = L::new();
-        let q0 = |block: u8| Fields { label: *b"Q0", block, msgno: b"", flight: b"", text: b"", ..DOWN };
+        let q0 = |block: u8| Fields {
+            label: *b"Q0",
+            block,
+            msgno: b"",
+            flight: b"",
+            text: b"",
+            ..DOWN
+        };
         push(&mut l, &q0(b'1'), 10);
-        push(&mut l, &Fields { reg: b"C-GWSZ", text: b"OTHER", ..DOWN }, 11);
+        push(
+            &mut l,
+            &Fields {
+                reg: b"C-GWSZ",
+                text: b"OTHER",
+                ..DOWN
+            },
+            11,
+        );
         push(&mut l, &q0(b'2'), 12);
         push(&mut l, &q0(b'3'), 13);
         assert_eq!(l.len(), 2);
         let (m, t) = l.get(0).unwrap();
-        assert_eq!((m.reg(), &m.label, m.repeats, m.at_s, t.len(), m.block), (&b"C-FIUA"[..], b"Q0", 2, 13, 0, b'3'));
+        assert_eq!(
+            (m.reg(), &m.label, m.repeats, m.at_s, t.len(), m.block),
+            (&b"C-FIUA"[..], b"Q0", 2, 13, 0, b'3')
+        );
         assert_eq!(l.get(1).unwrap().0.reg(), b"C-GWSZ");
         // the aircraft's newest row has text: a row of its own (and the next Q0 a new row too)
-        push(&mut l, &Fields { text: b"POS", msgno: b"M05A", ..DOWN }, 14);
+        push(
+            &mut l,
+            &Fields {
+                text: b"POS",
+                msgno: b"M05A",
+                ..DOWN
+            },
+            14,
+        );
         push(&mut l, &q0(b'4'), 15);
         assert_eq!((l.len(), l.get(0).unwrap().0.repeats), (4, 0));
         // another label, or a bad CRC: not a repeat
-        push(&mut l, &Fields { label: *b"_d", ..q0(b'5') }, 16);
+        push(
+            &mut l,
+            &Fields {
+                label: *b"_d",
+                ..q0(b'5')
+            },
+            16,
+        );
         assert_eq!(l.len(), 5);
         let mut b = frame(&q0(b'6'));
         let n = b.len();
@@ -1112,28 +1399,76 @@ mod tests {
     #[test]
     fn blocks_join_by_message_number() {
         let mut l = L::new();
-        let a = Fields { msgno: b"M05A", text: b"FIRST BLOCK ", more: true, ..DOWN };
-        let b = Fields { msgno: b"M05B", block: b'4', text: b"SECOND", more: false, ..DOWN };
+        let a = Fields {
+            msgno: b"M05A",
+            text: b"FIRST BLOCK ",
+            more: true,
+            ..DOWN
+        };
+        let b = Fields {
+            msgno: b"M05B",
+            block: b'4',
+            text: b"SECOND",
+            more: false,
+            ..DOWN
+        };
         push(&mut l, &a, 10);
         assert_eq!(l.len(), 0, "waiting for the rest");
         // another aircraft's message in between
-        push(&mut l, &Fields { reg: b"N37502", flight: b"UA0947", ..DOWN }, 11);
+        push(
+            &mut l,
+            &Fields {
+                reg: b"N37502",
+                flight: b"UA0947",
+                ..DOWN
+            },
+            11,
+        );
         push(&mut l, &b, 12);
         assert_eq!(l.len(), 2);
         let (m, t) = l.get(0).unwrap();
-        assert_eq!((t, m.blocks, m.flags, m.block, &m.msgno), (&b"FIRST BLOCK SECOND"[..], 2, 0, b'3', b"M05A"));
+        assert_eq!(
+            (t, m.blocks, m.flags, m.block, &m.msgno),
+            (&b"FIRST BLOCK SECOND"[..], 2, 0, b'3', b"M05A")
+        );
     }
 
     /// ACARS-2.4: a skipped block letter, or a last block that never came, marks it.
     #[test]
     fn a_missing_block_is_marked() {
         let mut l = L::new();
-        push(&mut l, &Fields { msgno: b"M05A", text: b"ONE", more: true, ..DOWN }, 10);
-        push(&mut l, &Fields { msgno: b"M05C", text: b"THREE", ..DOWN }, 11);
+        push(
+            &mut l,
+            &Fields {
+                msgno: b"M05A",
+                text: b"ONE",
+                more: true,
+                ..DOWN
+            },
+            10,
+        );
+        push(
+            &mut l,
+            &Fields {
+                msgno: b"M05C",
+                text: b"THREE",
+                ..DOWN
+            },
+            11,
+        );
         let (m, t) = l.get(0).unwrap();
         assert_eq!((t, m.flags & GAP), (&b"ONETHREE"[..], GAP));
         // and one whose last block never comes is kept after JOIN_S
-        push(&mut l, &Fields { msgno: b"M06A", text: b"ALONE", more: true, ..DOWN }, 20);
+        push(
+            &mut l,
+            &Fields {
+                msgno: b"M06A",
+                text: b"ALONE",
+                more: true,
+                ..DOWN
+            },
+            20,
+        );
         l.tick(20 + JOIN_S - 1);
         assert_eq!(l.len(), 1);
         l.tick(20 + JOIN_S);
@@ -1151,11 +1486,27 @@ mod tests {
 
     /// Message `id`'s blocks `texts` from aircraft `reg`, one a second from `at`; `between(l, j, now)` after each
     /// block but the last (other traffic).
-    fn blocks(l: &mut L, reg: &[u8], texts: &[Vec<u8>], at: u32, between: &mut dyn FnMut(&mut L, usize, u32)) {
+    fn blocks(
+        l: &mut L,
+        reg: &[u8],
+        texts: &[Vec<u8>],
+        at: u32,
+        between: &mut dyn FnMut(&mut L, usize, u32),
+    ) {
         for (j, t) in texts.iter().enumerate() {
             let no = [b'M', b'0', b'9', b'A' + j as u8];
             let more = j + 1 < texts.len();
-            push(l, &Fields { reg, msgno: &no, text: t, more, ..DOWN }, at + 2 * j as u32);
+            push(
+                l,
+                &Fields {
+                    reg,
+                    msgno: &no,
+                    text: t,
+                    more,
+                    ..DOWN
+                },
+                at + 2 * j as u32,
+            );
             if more {
                 between(l, j, at + 2 * j as u32 + 1);
             }
@@ -1171,16 +1522,36 @@ mod tests {
             let texts: Vec<Vec<u8>> = (0..n).map(|j| block_text(n as u32, j, TEXT_MAX)).collect();
             let mut other = |l: &mut L, j: usize, now: u32| {
                 let r = [b'N', b'1', b'0', b'0' + j as u8];
-                push(l, &Fields { reg: &r, text: &block_text(100 + j as u32, 0, 40 + j), ..DOWN }, now);
+                push(
+                    l,
+                    &Fields {
+                        reg: &r,
+                        text: &block_text(100 + j as u32, 0, 40 + j),
+                        ..DOWN
+                    },
+                    now,
+                );
             };
             blocks(&mut l, b"C-FIUA", &texts, 10, &mut other);
-            assert_eq!(l.len(), n as u16, "the {} others and the joined message", n - 1);
+            assert_eq!(
+                l.len(),
+                n as u16,
+                "the {} others and the joined message",
+                n - 1
+            );
             let (m, t) = l.get(0).unwrap();
-            assert_eq!((t, m.blocks, m.flags, m.block), (&texts.concat()[..], n as u8, 0, DOWN.block));
+            assert_eq!(
+                (t, m.blocks, m.flags, m.block),
+                (&texts.concat()[..], n as u8, 0, DOWN.block)
+            );
             assert_eq!(t.len(), n * TEXT_MAX);
             for i in 1..n as u16 {
                 let j = n - 1 - i as usize;
-                assert_eq!(l.get(i).unwrap().1, block_text(100 + j as u32, 0, 40 + j), "other {j}");
+                assert_eq!(
+                    l.get(i).unwrap().1,
+                    block_text(100 + j as u32, 0, 40 + j),
+                    "other {j}"
+                );
             }
         }
     }
@@ -1193,7 +1564,10 @@ mod tests {
         let texts: Vec<Vec<u8>> = (0..9).map(|j| block_text(9, j, 210)).collect();
         blocks(&mut l, b"C-FIUA", &texts, 10, &mut |_, _, _| {});
         let (m, t) = l.get(0).unwrap();
-        assert_eq!((t, m.blocks, m.flags & (CUT | GAP)), (&texts.concat()[..JOIN_MAX], 9, CUT));
+        assert_eq!(
+            (t, m.blocks, m.flags & (CUT | GAP)),
+            (&texts.concat()[..JOIN_MAX], 9, CUT)
+        );
     }
 
     /// ACARS-2.4: a block missed in the middle of a long message: the rest joined, marked.
@@ -1203,10 +1577,24 @@ mod tests {
         let texts: Vec<Vec<u8>> = (0..7).map(|j| block_text(7, j, 150)).collect();
         for (j, t) in texts.iter().enumerate().filter(|&(j, _)| j != 3) {
             let no = [b'M', b'0', b'9', b'A' + j as u8];
-            push(&mut l, &Fields { msgno: &no, text: t, more: j < 6, ..DOWN }, 10 + j as u32);
+            push(
+                &mut l,
+                &Fields {
+                    msgno: &no,
+                    text: t,
+                    more: j < 6,
+                    ..DOWN
+                },
+                10 + j as u32,
+            );
         }
         let (m, t) = l.get(0).unwrap();
-        let want: Vec<u8> = texts.iter().enumerate().filter(|&(j, _)| j != 3).flat_map(|(_, t)| t.clone()).collect();
+        let want: Vec<u8> = texts
+            .iter()
+            .enumerate()
+            .filter(|&(j, _)| j != 3)
+            .flat_map(|(_, t)| t.clone())
+            .collect();
         assert_eq!((t, m.blocks, m.flags & (GAP | CUT)), (&want[..], 6, GAP));
     }
 
@@ -1218,16 +1606,52 @@ mod tests {
         // fill most of the pool first, so the joins reach its end
         for k in 0..7u32 {
             let r = [b'N', b'2', b'0', b'0' + k as u8];
-            push(&mut l, &Fields { reg: &r, text: &block_text(200 + k, 0, 200), ..DOWN }, 1 + k);
+            push(
+                &mut l,
+                &Fields {
+                    reg: &r,
+                    text: &block_text(200 + k, 0, 200),
+                    ..DOWN
+                },
+                1 + k,
+            );
         }
         let a: Vec<Vec<u8>> = (0..5).map(|j| block_text(1, j, 180)).collect();
         let b: Vec<Vec<u8>> = (0..5).map(|j| block_text(2, j, 120)).collect();
         for j in 0..5 {
             let no = [b'M', b'0', b'9', b'A' + j as u8];
-            push(&mut l, &Fields { reg: b"C-AAAA", msgno: &no, text: &a[j], more: j < 4, ..DOWN }, 20 + 3 * j as u32);
-            push(&mut l, &Fields { reg: b"C-BBBB", msgno: &no, text: &b[j], more: j < 4, ..DOWN }, 21 + 3 * j as u32);
+            push(
+                &mut l,
+                &Fields {
+                    reg: b"C-AAAA",
+                    msgno: &no,
+                    text: &a[j],
+                    more: j < 4,
+                    ..DOWN
+                },
+                20 + 3 * j as u32,
+            );
+            push(
+                &mut l,
+                &Fields {
+                    reg: b"C-BBBB",
+                    msgno: &no,
+                    text: &b[j],
+                    more: j < 4,
+                    ..DOWN
+                },
+                21 + 3 * j as u32,
+            );
             if j == 2 {
-                push(&mut l, &Fields { reg: b"N300", text: b"BETWEEN", ..DOWN }, 22 + 3 * j as u32);
+                push(
+                    &mut l,
+                    &Fields {
+                        reg: b"N300",
+                        text: b"BETWEEN",
+                        ..DOWN
+                    },
+                    22 + 3 * j as u32,
+                );
             }
         }
         let (m, t) = l.get(0).unwrap();
@@ -1241,7 +1665,14 @@ mod tests {
     #[test]
     fn control_characters_are_kept_as_spaces() {
         let mut l = L::new();
-        push(&mut l, &Fields { text: b"ONE\r\nTWO\tX", ..DOWN }, 10);
+        push(
+            &mut l,
+            &Fields {
+                text: b"ONE\r\nTWO\tX",
+                ..DOWN
+            },
+            10,
+        );
         assert_eq!(l.get(0).unwrap().1, b"ONE \nTWO X");
     }
 
@@ -1273,14 +1704,34 @@ mod tests {
                 id += 1;
                 let len = next() as usize % (TEXT_MAX + 1);
                 lens.insert((id, 0), len);
-                l.push(&parse(&frame(&Fields { reg: &reg(id), msgno: b"M01A", text: &block_text(id, 0, len), ..DOWN })).unwrap(), 0, now);
+                l.push(
+                    &parse(&frame(&Fields {
+                        reg: &reg(id),
+                        msgno: b"M01A",
+                        text: &block_text(id, 0, len),
+                        ..DOWN
+                    }))
+                    .unwrap(),
+                    0,
+                    now,
+                );
             } else if r == 1 || open.len() == 2 {
                 let k = next() as usize % open.len();
                 let (id, all, j) = open[k];
-                let len = if next() % 3 == 0 { 1 + next() as usize % TEXT_MAX } else { TEXT_MAX - next() as usize % 30 };
+                let len = if next() % 3 == 0 {
+                    1 + next() as usize % TEXT_MAX
+                } else {
+                    TEXT_MAX - next() as usize % 30
+                };
                 lens.insert((id, j), len);
                 let no = [b'M', b'0', b'9', b'A' + j as u8];
-                let f = Fields { reg: &reg(id), msgno: &no, text: &block_text(id, j, len), more: j + 1 < all, ..DOWN };
+                let f = Fields {
+                    reg: &reg(id),
+                    msgno: &no,
+                    text: &block_text(id, j, len),
+                    more: j + 1 < all,
+                    ..DOWN
+                };
                 let dups = l.dups;
                 l.push(&parse(&frame(&f)).unwrap(), 0, now);
                 if l.dups != dups {
@@ -1294,9 +1745,19 @@ mod tests {
             } else {
                 id += 1;
                 let all = 2 + next() as usize % 8;
-                let len = if next() % 3 == 0 { 1 + next() as usize % TEXT_MAX } else { TEXT_MAX - next() as usize % 30 };
+                let len = if next() % 3 == 0 {
+                    1 + next() as usize % TEXT_MAX
+                } else {
+                    TEXT_MAX - next() as usize % 30
+                };
                 lens.insert((id, 0), len);
-                let f = Fields { reg: &reg(id), msgno: b"M09A", text: &block_text(id, 0, len), more: true, ..DOWN };
+                let f = Fields {
+                    reg: &reg(id),
+                    msgno: b"M09A",
+                    text: &block_text(id, 0, len),
+                    more: true,
+                    ..DOWN
+                };
                 let dups = l.dups;
                 l.push(&parse(&frame(&f)).unwrap(), 0, now);
                 if l.dups != dups {
@@ -1311,9 +1772,16 @@ mod tests {
                     continue;
                 }
                 let first = m.msgno[3].saturating_sub(b'A') as usize;
-                let want: Vec<u8> = (first..first + m.blocks as usize).flat_map(|j| block_text(id, j, lens[&(id, j)])).collect();
+                let want: Vec<u8> = (first..first + m.blocks as usize)
+                    .flat_map(|j| block_text(id, j, lens[&(id, j)]))
+                    .collect();
                 let cut = want.len() > JOIN_MAX;
-                assert_eq!(t, &want[..want.len().min(JOIN_MAX)], "message {id}, {} blocks from {first}", m.blocks);
+                assert_eq!(
+                    t,
+                    &want[..want.len().min(JOIN_MAX)],
+                    "message {id}, {} blocks from {first}",
+                    m.blocks
+                );
                 assert_eq!(m.flags & CUT != 0, cut);
             }
             if let Some((m, _)) = l.get(0) {
@@ -1321,7 +1789,10 @@ mod tests {
                 seen[1] += (m.flags & CUT != 0) as u32;
             }
         }
-        assert!(seen[0] > 100 && seen[1] > 10, "long joins and cuts seen: {seen:?}");
+        assert!(
+            seen[0] > 100 && seen[1] > 10,
+            "long joins and cuts seen: {seen:?}"
+        );
     }
 
     /// ACARS-2.2: a block with a bad CRC is kept alone, never joined.
@@ -1340,9 +1811,26 @@ mod tests {
     #[test]
     fn uplinks_join_by_label() {
         let mut l = L::new();
-        let up = Fields { block: b'A', msgno: b"", flight: b"", label: *b"C1", text: b"PART ONE ", more: true, ..DOWN };
+        let up = Fields {
+            block: b'A',
+            msgno: b"",
+            flight: b"",
+            label: *b"C1",
+            text: b"PART ONE ",
+            more: true,
+            ..DOWN
+        };
         push(&mut l, &up, 10);
-        push(&mut l, &Fields { block: b'B', text: b"PART TWO", more: false, ..up }, 11);
+        push(
+            &mut l,
+            &Fields {
+                block: b'B',
+                text: b"PART TWO",
+                more: false,
+                ..up
+            },
+            11,
+        );
         let (m, t) = l.get(0).unwrap();
         assert!(m.up());
         assert_eq!((t, m.blocks), (&b"PART ONE PART TWO"[..], 2));
@@ -1352,8 +1840,21 @@ mod tests {
     #[test]
     fn three_joins_at_once_finish_the_oldest() {
         let mut l = L::new();
-        for (k, r) in [&b"C-AAAA"[..], b"C-BBBB", b"C-CCCC"].into_iter().enumerate() {
-            push(&mut l, &Fields { reg: r, msgno: b"M01A", text: b"X", more: true, ..DOWN }, 10 + k as u32);
+        for (k, r) in [&b"C-AAAA"[..], b"C-BBBB", b"C-CCCC"]
+            .into_iter()
+            .enumerate()
+        {
+            push(
+                &mut l,
+                &Fields {
+                    reg: r,
+                    msgno: b"M01A",
+                    text: b"X",
+                    more: true,
+                    ..DOWN
+                },
+                10 + k as u32,
+            );
         }
         let (m, _) = l.get(0).unwrap();
         assert_eq!((m.reg(), m.flags & GAP), (&b"C-AAAA"[..], GAP));
@@ -1366,7 +1867,15 @@ mod tests {
         let t = [b'Z'; 200];
         for k in 0..12u32 {
             let r = [b'C', b'-', b'F', b'A', b'A', b'A' + k as u8];
-            push(&mut l, &Fields { reg: &r, text: &t, ..DOWN }, 100 + k * 100);
+            push(
+                &mut l,
+                &Fields {
+                    reg: &r,
+                    text: &t,
+                    ..DOWN
+                },
+                100 + k * 100,
+            );
         }
         // 2048 bytes hold ten 200-byte texts; every one kept reads back whole
         assert_eq!(l.len(), 10);
@@ -1377,7 +1886,16 @@ mod tests {
         }
         // and N caps it with short texts
         for k in 0..20u32 {
-            l.push(&parse(&frame(&Fields { text: b"", reg: &[b'N', b'0' + (k % 10) as u8, b'0' + (k / 10) as u8], ..DOWN })).unwrap(), 0, 5000 + k * 100);
+            l.push(
+                &parse(&frame(&Fields {
+                    text: b"",
+                    reg: &[b'N', b'0' + (k % 10) as u8, b'0' + (k / 10) as u8],
+                    ..DOWN
+                }))
+                .unwrap(),
+                0,
+                5000 + k * 100,
+            );
         }
         assert_eq!(l.len(), 16);
     }
@@ -1405,7 +1923,11 @@ mod tests {
         let base = frame(&Fields { more: true, ..DOWN });
         let mut l = L::new();
         for i in 0..20_000u32 {
-            let mut b: Vec<u8> = if i % 2 == 0 { base.clone() } else { (0..next() % 300).map(|_| next() as u8).collect() };
+            let mut b: Vec<u8> = if i % 2 == 0 {
+                base.clone()
+            } else {
+                (0..next() % 300).map(|_| next() as u8).collect()
+            };
             for _ in 0..next() % 4 {
                 if !b.is_empty() {
                     let k = next() as usize % b.len();

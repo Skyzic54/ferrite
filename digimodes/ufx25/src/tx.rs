@@ -24,7 +24,10 @@ impl Encoder {
     /// Wrap `frame` (AX.25, without FCS: the FCS is added here, low byte first, as `uafsk::hdlc::Framer` does) in
     /// the smallest block with `check` check bytes (16, 32 or 64; any other value panics) that holds it.
     pub fn new(frame: &[u8], check: usize) -> Result<Self, TooLong> {
-        assert!(matches!(check, 16 | 32 | 64), "FX.25 uses 16, 32 or 64 check bytes");
+        assert!(
+            matches!(check, 16 | 32 | 64),
+            "FX.25 uses 16, 32 or 64 check bytes"
+        );
         let fcs = crc16_x25(frame).to_le_bytes();
         let bytes = || frame.iter().chain(fcs.iter()).copied();
         let bits = 16 + stuffed_bits(bytes());
@@ -34,9 +37,15 @@ impl Encoder {
             .min_by_key(|m| m.k)
             .copied()
             .ok_or(TooLong)?;
-        let mut enc = Encoder { block: [0; MAX_BLOCK], mode };
+        let mut enc = Encoder {
+            block: [0; MAX_BLOCK],
+            mode,
+        };
         let k = mode.k as usize;
-        let mut w = BitWriter { buf: &mut enc.block[..k], pos: 0 };
+        let mut w = BitWriter {
+            buf: &mut enc.block[..k],
+            pos: 0,
+        };
         w.byte(FLAG);
         let mut ones = 0;
         for b in bytes() {
@@ -82,7 +91,13 @@ impl Encoder {
     /// The bits to send, one per item (0 or 1), before NRZI: `pre` flags (the specification asks for at least
     /// 4; this is TXDELAY), the 64-bit tag, the block, `post` flags (at least 2).
     pub fn bits(&self, pre: u16, post: u16) -> Bits<'_> {
-        Bits { enc: self, tag: self.mode.tag, pre: pre as usize * 8, post: post as usize * 8, pos: 0 }
+        Bits {
+            enc: self,
+            tag: self.mode.tag,
+            pre: pre as usize * 8,
+            post: post as usize * 8,
+            pos: 0,
+        }
     }
 }
 

@@ -67,7 +67,10 @@ pub struct ZWork {
 
 impl ZWork {
     pub const fn new() -> Self {
-        Self { frames: [[0; ZFRAME]; 2], head: [0; 1 << DEFLATE_HASH_BITS] }
+        Self {
+            frames: [[0; ZFRAME]; 2],
+            head: [0; 1 << DEFLATE_HASH_BITS],
+        }
     }
     /// The first frame's coded chunk (mode byte first): what [`zcode`] wrote.
     pub fn coded(&self) -> &[u8] {
@@ -113,7 +116,11 @@ const fn table() -> [u32; 256] {
         let mut c = i as u32;
         let mut k = 0;
         while k < 8 {
-            c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+            c = if c & 1 != 0 {
+                0xEDB8_8320 ^ (c >> 1)
+            } else {
+                c >> 1
+            };
             k += 1;
         }
         t[i] = c;
@@ -167,7 +174,13 @@ pub struct Sync {
 impl Sync {
     /// True once the whole `FDS1` has come.
     pub fn feed(&mut self, b: u8) -> bool {
-        self.got = if b == SYNC[self.got] { self.got + 1 } else if b == SYNC[0] { 1 } else { 0 };
+        self.got = if b == SYNC[self.got] {
+            self.got + 1
+        } else if b == SYNC[0] {
+            1
+        } else {
+            0
+        };
         if self.got == SYNC.len() {
             self.got = 0;
             return true;
@@ -248,14 +261,21 @@ impl Bits<'_> {
     }
 }
 
-const LEN_BASE: [u16; 29] =
-    [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
-const LEN_EXTRA: [u8; 29] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
-const DIST_BASE: [u16; 30] = [
-    1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145,
-    8193, 12289, 16385, 24577,
+const LEN_BASE: [u16; 29] = [
+    3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131,
+    163, 195, 227, 258,
 ];
-const DIST_EXTRA: [u8; 30] = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+const LEN_EXTRA: [u8; 29] = [
+    0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
+];
+const DIST_BASE: [u16; 30] = [
+    1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537,
+    2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
+];
+const DIST_EXTRA: [u8; 30] = [
+    0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13,
+    13,
+];
 
 /// The longest earlier match for `src[i..]` from the hash table (`i` entered into it): (length, distance), or
 /// (0, 0) under 3 bytes.
@@ -275,7 +295,11 @@ fn find(src: &[u8], head: &mut [u16; 1 << DEFLATE_HASH_BITS], i: usize) -> (usiz
     while l < max && src[c + l] == src[i + l] {
         l += 1;
     }
-    if l >= 3 { (l, i - c) } else { (0, 0) }
+    if l >= 3 {
+        (l, i - c)
+    } else {
+        (0, 0)
+    }
 }
 
 fn hash3(src: &[u8], p: usize) -> usize {
@@ -286,9 +310,19 @@ fn hash3(src: &[u8], p: usize) -> usize {
 /// BACKUP-9.6: `src` (at most 64 KB) as raw DEFLATE, one final fixed-Huffman block, into `out`; None when it
 /// doesn't fit. Greedy matches from one hash table with one step of lazy matching (zlib's idea: a longer match one
 /// byte on wins).
-pub fn deflate_fixed(src: &[u8], out: &mut [u8], head: &mut [u16; 1 << DEFLATE_HASH_BITS]) -> Option<usize> {
+pub fn deflate_fixed(
+    src: &[u8],
+    out: &mut [u8],
+    head: &mut [u16; 1 << DEFLATE_HASH_BITS],
+) -> Option<usize> {
     head.fill(u16::MAX);
-    let mut b = Bits { out, o: 0, acc: 0, n: 0, full: false };
+    let mut b = Bits {
+        out,
+        o: 0,
+        acc: 0,
+        n: 0,
+        full: false,
+    };
     b.put(1, 1); // BFINAL
     b.put(1, 2); // BTYPE 01: fixed Huffman codes
     let n = src.len();
@@ -306,10 +340,16 @@ pub fn deflate_fixed(src: &[u8], out: &mut [u8], head: &mut [u16; 1 << DEFLATE_H
                     continue;
                 }
             }
-            let li = (0..29).rev().find(|&k| LEN_BASE[k] as usize <= l).unwrap_or(0);
+            let li = (0..29)
+                .rev()
+                .find(|&k| LEN_BASE[k] as usize <= l)
+                .unwrap_or(0);
             b.lit(257 + li as u32);
             b.put((l - LEN_BASE[li] as usize) as u32, LEN_EXTRA[li] as u32);
-            let di = (0..30).rev().find(|&k| DIST_BASE[k] as usize <= d).unwrap_or(0);
+            let di = (0..30)
+                .rev()
+                .find(|&k| DIST_BASE[k] as usize <= d)
+                .unwrap_or(0);
             b.code(di as u32, 5);
             b.put((d - DIST_BASE[di] as usize) as u32, DIST_EXTRA[di] as u32);
             for p in i + 1..i + l {
@@ -330,7 +370,11 @@ pub fn deflate_fixed(src: &[u8], out: &mut [u8], head: &mut [u16; 1 << DEFLATE_H
     if b.n > 0 {
         b.put(0, 8 - b.n);
     }
-    if b.full { None } else { Some(b.o) }
+    if b.full {
+        None
+    } else {
+        Some(b.o)
+    }
 }
 
 /// BACKUP-9.6: a chunk coded into the first frame of `z`, the smallest of: [`Z_ERASED`] (every byte 0xFF, the mode byte alone),
@@ -370,7 +414,12 @@ fn acked(link: &mut impl Link, t: u32) -> bool {
 }
 
 /// Sends one frame until the host ACKs it: Some(true) ACK, Some(false) cancelled, None out of tries.
-fn send_frame(link: &mut impl Link, hdr: &[u8; HDR], data: &[u8], resends: &mut u32) -> Option<bool> {
+fn send_frame(
+    link: &mut impl Link,
+    hdr: &[u8; HDR],
+    data: &[u8],
+    resends: &mut u32,
+) -> Option<bool> {
     let crc = frame_crc(hdr, data);
     for t in 0..TRIES {
         if t > 0 {
@@ -443,13 +492,26 @@ pub fn fdumpz_run(
             link.sent();
             match ack_or_resend(link, &f[cur][..c], &mut resends) {
                 Some(true) => {}
-                Some(false) => return Err(Stopped { at: addr + done, why: "cancelled by the host" }),
-                None => return Err(Stopped { at: addr + done, why: "no acknowledgement" }),
+                Some(false) => {
+                    return Err(Stopped {
+                        at: addr + done,
+                        why: "cancelled by the host",
+                    })
+                }
+                None => {
+                    return Err(Stopped {
+                        at: addr + done,
+                        why: "no acknowledgement",
+                    })
+                }
             }
             done = next;
             blocks += 1;
             if !progress(done, blocks) {
-                return Err(Stopped { at: addr + done, why: "the power switch is off" });
+                return Err(Stopped {
+                    at: addr + done,
+                    why: "the power switch is off",
+                });
             }
             if done >= len {
                 break;
@@ -461,13 +523,26 @@ pub fn fdumpz_run(
     }
     let end = end_payload(addr, len, crc, resends);
     if send_frame(link, &header(TYPE_END, addr, 16), &end, &mut resends) != Some(true) {
-        return Err(Stopped { at: addr + done, why: "end frame not acknowledged" });
+        return Err(Stopped {
+            at: addr + done,
+            why: "end frame not acknowledged",
+        });
     }
-    Ok(Dumped { crc, blocks, resends, ms: link.ms().wrapping_sub(t0) })
+    Ok(Dumped {
+        crc,
+        blocks,
+        resends,
+        ms: link.ms().wrapping_sub(t0),
+    })
 }
 
 /// A chunk coded into a whole frame (header, coded chunk, CRC); its length.
-fn zframe(frame: &mut [u8; ZFRAME], at: u32, data: &[u8], head: &mut [u16; 1 << DEFLATE_HASH_BITS]) -> usize {
+fn zframe(
+    frame: &mut [u8; ZFRAME],
+    at: u32,
+    data: &[u8],
+    head: &mut [u16; 1 << DEFLATE_HASH_BITS],
+) -> usize {
     let c = zcode_into(data, &mut frame[HDR..HDR + ZBUF], head);
     frame[..HDR].copy_from_slice(&header(TYPE_ZBLOCK, at, c as u16));
     let crc = frame_crc(&frame[..HDR], &frame[HDR..HDR + c]);
@@ -503,7 +578,10 @@ fn handshake(link: &mut impl Link, addr: u32, t0: u32) -> Result<(), Stopped> {
         }
     }
     if !synced {
-        return Err(Stopped { at: addr, why: "no sync from the host" });
+        return Err(Stopped {
+            at: addr,
+            why: "no sync from the host",
+        });
     }
     // Any of the host's repeated FDS1 still on the way is dropped before the first frame.
     link.pause(20);
@@ -529,28 +607,58 @@ fn dump(
         let n = (len - done).min(buf.len() as u32);
         let data = &mut buf[..n as usize];
         read(addr + done, data);
-        match send_frame(link, &header(TYPE_BLOCK, addr + done, n as u16), data, &mut resends) {
+        match send_frame(
+            link,
+            &header(TYPE_BLOCK, addr + done, n as u16),
+            data,
+            &mut resends,
+        ) {
             Some(true) => {}
-            Some(false) => return Err(Stopped { at: addr + done, why: "cancelled by the host" }),
-            None => return Err(Stopped { at: addr + done, why: "no acknowledgement" }),
+            Some(false) => {
+                return Err(Stopped {
+                    at: addr + done,
+                    why: "cancelled by the host",
+                })
+            }
+            None => {
+                return Err(Stopped {
+                    at: addr + done,
+                    why: "no acknowledgement",
+                })
+            }
         }
         crc = crc32(crc, data);
         done += n;
         blocks += 1;
         if !progress(done, blocks) {
-            return Err(Stopped { at: addr + done, why: "the power switch is off" });
+            return Err(Stopped {
+                at: addr + done,
+                why: "the power switch is off",
+            });
         }
     }
     let end = end_payload(addr, len, crc, resends);
     if send_frame(link, &header(TYPE_END, addr, 16), &end, &mut resends) != Some(true) {
-        return Err(Stopped { at: addr + done, why: "end frame not acknowledged" });
+        return Err(Stopped {
+            at: addr + done,
+            why: "end frame not acknowledged",
+        });
     }
-    Ok(Dumped { crc, blocks, resends, ms: link.ms().wrapping_sub(t0) })
+    Ok(Dumped {
+        crc,
+        blocks,
+        resends,
+        ms: link.ms().wrapping_sub(t0),
+    })
 }
 
 /// Whole percent, 100 only at the end.
 pub fn percent(done: u32, total: u32) -> u32 {
-    if total == 0 || done >= total { 100 } else { (done as u64 * 100 / total as u64) as u32 }
+    if total == 0 || done >= total {
+        100
+    } else {
+        (done as u64 * 100 / total as u64) as u32
+    }
 }
 
 // ---- the console ----
@@ -575,7 +683,10 @@ pub enum Fed {
 
 impl Default for LineEdit {
     fn default() -> Self {
-        LineEdit { buf: [0; 64], len: 0 }
+        LineEdit {
+            buf: [0; 64],
+            len: 0,
+        }
     }
 }
 
@@ -631,14 +742,29 @@ pub enum Command {
     Sys,
     Flash,
     FlashCrc,
-    Fdump { addr: u32, len: u32, baud: u32 },
+    Fdump {
+        addr: u32,
+        len: u32,
+        baud: u32,
+    },
     /// `fdumpz`: as `fdump`, coded (BACKUP-9.6).
-    FdumpZ { addr: u32, len: u32, baud: u32 },
+    FdumpZ {
+        addr: u32,
+        len: u32,
+        baud: u32,
+    },
     /// `mdump <addr> <len>`: the MCU's flash, read only (hwtest's command).
-    Mdump { addr: u32, len: u32 },
+    Mdump {
+        addr: u32,
+        len: u32,
+    },
     Reader,
     /// `tune <pace bytes> <pace us> <stop bits>`: the dump's pacing and stop bits, for link tests.
-    Tune { bytes: u32, us: u32, stop2: bool },
+    Tune {
+        bytes: u32,
+        us: u32,
+        stop2: bool,
+    },
     Reboot,
     Off,
     Unknown,
@@ -646,8 +772,12 @@ pub enum Command {
 
 /// A console line as a command; what hwtest wouldn't run is [`Command::Unknown`].
 pub fn parse(line: &[u8]) -> Command {
-    let mut words = line.split(|&c| c == b' ' || c == b'\t').filter(|w| !w.is_empty());
-    let Some(cmd) = words.next() else { return Command::Empty };
+    let mut words = line
+        .split(|&c| c == b' ' || c == b'\t')
+        .filter(|w| !w.is_empty());
+    let Some(cmd) = words.next() else {
+        return Command::Empty;
+    };
     let a: [Option<&[u8]>; 3] = [words.next(), words.next(), words.next()];
     match cmd {
         b"help" | b"?" => Command::Help,
@@ -655,8 +785,16 @@ pub fn parse(line: &[u8]) -> Command {
         b"flash" => Command::Flash,
         b"flashcrc" => Command::FlashCrc,
         b"reader" => Command::Reader,
-        b"tune" => match (a[0].and_then(uint), a[1].and_then(uint), a[2].and_then(uint)) {
-            (Some(bytes), Some(us), Some(stop)) => Command::Tune { bytes, us, stop2: stop == 2 },
+        b"tune" => match (
+            a[0].and_then(uint),
+            a[1].and_then(uint),
+            a[2].and_then(uint),
+        ) {
+            (Some(bytes), Some(us), Some(stop)) => Command::Tune {
+                bytes,
+                us,
+                stop2: stop == 2,
+            },
             _ => Command::Unknown,
         },
         b"reboot" => Command::Reboot,
@@ -666,7 +804,9 @@ pub fn parse(line: &[u8]) -> Command {
             _ => Command::Unknown,
         },
         b"fdump" | b"fdumpz" => {
-            let (Some(addr), Some(len)) = (a[0].and_then(uint), a[1].and_then(uint)) else { return Command::Unknown };
+            let (Some(addr), Some(len)) = (a[0].and_then(uint), a[1].and_then(uint)) else {
+                return Command::Unknown;
+            };
             let baud = match a[2] {
                 None if cmd == b"fdumpz" => FDUMPZ_BAUD,
                 None => FDUMP_BAUD,
@@ -675,7 +815,11 @@ pub fn parse(line: &[u8]) -> Command {
                     None => return Command::Empty, // hwtest: a bad rate is ignored silently
                 },
             };
-            if cmd == b"fdumpz" { Command::FdumpZ { addr, len, baud } } else { Command::Fdump { addr, len, baud } }
+            if cmd == b"fdumpz" {
+                Command::FdumpZ { addr, len, baud }
+            } else {
+                Command::Fdump { addr, len, baud }
+            }
         }
         _ => Command::Unknown,
     }
@@ -719,7 +863,14 @@ pub fn dec(o: &mut impl Out, v: u32) {
 pub const NL: &[u8] = b"\r\n";
 
 /// `sys`: the image, the clock and the MCU, then ` uid ` and the 96-bit unique ID (three words, lowest first).
-pub fn sys_line(o: &mut impl Out, version: &str, mhz: u32, idcode: u32, flash_kb: u32, uid: [u32; 3]) {
+pub fn sys_line(
+    o: &mut impl Out,
+    version: &str,
+    mhz: u32,
+    idcode: u32,
+    flash_kb: u32,
+    uid: [u32; 3],
+) {
     o.put(b"Ferrite reader ");
     o.put(version.as_bytes());
     o.put(b"  clock ");
@@ -900,7 +1051,13 @@ mod tests {
     /// the main flash, and the command parsed as hwtest's.
     #[test]
     fn mdump_reads_the_marker_as_hwtest() {
-        assert_eq!(parse(b"mdump 0x080F0000 16"), Command::Mdump { addr: MARKER_ADDR, len: MARKER_LEN });
+        assert_eq!(
+            parse(b"mdump 0x080F0000 16"),
+            Command::Mdump {
+                addr: MARKER_ADDR,
+                len: MARKER_LEN
+            }
+        );
         assert_eq!(parse(b"mdump 0x080F0000"), Command::Unknown);
         let mut m = [0xFFu8; 16];
         m[..4].copy_from_slice(b"UV85");
@@ -908,18 +1065,43 @@ mod tests {
             text(|o| mdump_line(o, MARKER_ADDR, &m)),
             "80F0000:55563835FFFFFFFFFFFFFFFFFFFFFFFF*0C\r\n"
         );
-        assert_eq!(text(|o| mdump_line(o, 0x0800_0000, &[0x12])), "8000000:12*12\r\n");
+        assert_eq!(
+            text(|o| mdump_line(o, 0x0800_0000, &[0x12])),
+            "8000000:12*12\r\n"
+        );
         assert_eq!(text(mdump_end), "dump: end\r\n");
-        assert!(!mdump_refusal(&mut Vec::new(), MARKER_ADDR, MARKER_LEN, 1024));
+        assert!(!mdump_refusal(
+            &mut Vec::new(),
+            MARKER_ADDR,
+            MARKER_LEN,
+            1024
+        ));
         assert!(!mdump_refusal(&mut Vec::new(), 0x080F_FFF0, 16, 1024));
-        for (addr, len, kb) in [(0x080F_FFF0, 17, 1024), (0x0810_0000, 1, 1024), (0x07FF_FFFF, 1, 1024), (0x2000_0000, 4, 1024), (0x1FFF_F800, 48, 1024), (MARKER_ADDR, 16, 512), (MARKER_ADDR, 16, 0), (0x0800_0000, u32::MAX, 1024)] {
+        for (addr, len, kb) in [
+            (0x080F_FFF0, 17, 1024),
+            (0x0810_0000, 1, 1024),
+            (0x07FF_FFFF, 1, 1024),
+            (0x2000_0000, 4, 1024),
+            (0x1FFF_F800, 48, 1024),
+            (MARKER_ADDR, 16, 512),
+            (MARKER_ADDR, 16, 0),
+            (0x0800_0000, u32::MAX, 1024),
+        ] {
             let mut o = Vec::new();
-            assert!(mdump_refusal(&mut o, addr, len, kb), "{addr:#x}+{len} on {kb} KB");
+            assert!(
+                mdump_refusal(&mut o, addr, len, kb),
+                "{addr:#x}+{len} on {kb} KB"
+            );
             if kb == 1024 {
-                assert_eq!(String::from_utf8(o).unwrap(), "mdump: 0x08000000-0x080FFFFF only\r\n");
+                assert_eq!(
+                    String::from_utf8(o).unwrap(),
+                    "mdump: 0x08000000-0x080FFFFF only\r\n"
+                );
             }
         }
-        assert!(String::from_utf8(HELP.to_vec()).unwrap().contains("mdump <addr> <len>"));
+        assert!(String::from_utf8(HELP.to_vec())
+            .unwrap()
+            .contains("mdump <addr> <len>"));
     }
 
     /// BACKUP-9.5: the reader's CRC is zlib's, continued across pieces, as hwtest's `crc32_update` and Console's.
@@ -957,7 +1139,10 @@ mod tests {
         assert_eq!(&e[4..8], &[0, 0, 0x40, 0]);
         assert_eq!(&e[8..12], &[0xEF, 0xBE, 0xAD, 0xDE]);
         assert_eq!(&e[12..], &[3, 0, 0, 0]);
-        assert_eq!(header(TYPE_END, 0, 16), [b'F', b'D', b'E', 0, 0, 0, 0, 0, 16, 0]);
+        assert_eq!(
+            header(TYPE_END, 0, 16),
+            [b'F', b'D', b'E', 0, 0, 0, 0, 0, 16, 0]
+        );
     }
 
     /// BACKUP-9.5: the host's FDS1 is found after noise, repeated, or split oddly.
@@ -977,9 +1162,30 @@ mod tests {
     /// BACKUP-9.5: the commands Console and backup.py send, as hwtest parsed them.
     #[test]
     fn commands_parse_like_hwtest() {
-        assert_eq!(parse(b"fdump 0x0 0x400000 500000"), Command::Fdump { addr: 0, len: 0x40_0000, baud: 500_000 });
-        assert_eq!(parse(b"fdump 0xF000 4096"), Command::Fdump { addr: 0xF000, len: 4096, baud: FDUMP_BAUD });
-        assert_eq!(parse(b"  fdump  0X10 0x20  115200 "), Command::Fdump { addr: 0x10, len: 0x20, baud: 115_200 });
+        assert_eq!(
+            parse(b"fdump 0x0 0x400000 500000"),
+            Command::Fdump {
+                addr: 0,
+                len: 0x40_0000,
+                baud: 500_000
+            }
+        );
+        assert_eq!(
+            parse(b"fdump 0xF000 4096"),
+            Command::Fdump {
+                addr: 0xF000,
+                len: 4096,
+                baud: FDUMP_BAUD
+            }
+        );
+        assert_eq!(
+            parse(b"  fdump  0X10 0x20  115200 "),
+            Command::Fdump {
+                addr: 0x10,
+                len: 0x20,
+                baud: 115_200
+            }
+        );
         assert_eq!(parse(b"fdump 0x10"), Command::Unknown);
         assert_eq!(parse(b"fdump 0xG 1"), Command::Unknown);
         assert_eq!(parse(b"sys"), Command::Sys);
@@ -1022,25 +1228,53 @@ mod tests {
     /// digits; `flash id XXXXXX (vendor, N KB)`; `flash crc32 XXXXXXXX over N KB`; `fdump XXXXXX X N ready`).
     #[test]
     fn answers_are_hwtests_lines() {
-        let s = text(|o| sys_line(o, "v0.1.0", 120, 0x7005_0344, 1024, [0x3F2A_91C0, 0x7D44_0123, 0x89AB_CDEF]));
+        let s = text(|o| {
+            sys_line(
+                o,
+                "v0.1.0",
+                120,
+                0x7005_0344,
+                1024,
+                [0x3F2A_91C0, 0x7D44_0123, 0x89AB_CDEF],
+            )
+        });
         assert_eq!(s, "Ferrite reader v0.1.0  clock 120 MHz  mcu idcode 70050344  flash 1024 KB  uid 3F2A91C07D44012389ABCDEF\r\n");
         assert!(!s.contains("Ferrite terminal"));
         let s = text(|o| sys_line(o, "v0.1.0", 120, 0, 0, [1, 0, 0xA]));
         assert!(s.ends_with(" uid 00000001000000000000000A\r\n"));
-        let f = FlashInfo { jedec: 0xEF4016, status: 0, uid: [0xA0, 1, 2, 3, 4, 5, 6, 0xFF], cal_sum: 0x1234, cal_blank: false };
+        let f = FlashInfo {
+            jedec: 0xEF4016,
+            status: 0,
+            uid: [0xA0, 1, 2, 3, 4, 5, 6, 0xFF],
+            cal_sum: 0x1234,
+            cal_blank: false,
+        };
         assert_eq!(
             text(|o| flash_line(o, &f)),
             "flash id EF4016 (Winbond, 4096 KB) status 00 uid A0010203040506FF  cal sector sum 00001234\r\n"
         );
-        let f = FlashInfo { jedec: 0x5E4016, status: 0x1C, cal_blank: true, ..f };
-        assert!(text(|o| flash_line(o, &f)).starts_with("flash id 5E4016 (Zbit, 4096 KB) status 1C "));
+        let f = FlashInfo {
+            jedec: 0x5E4016,
+            status: 0x1C,
+            cal_blank: true,
+            ..f
+        };
+        assert!(
+            text(|o| flash_line(o, &f)).starts_with("flash id 5E4016 (Zbit, 4096 KB) status 1C ")
+        );
         assert!(text(|o| flash_line(o, &f)).ends_with(" (blank)\r\n"));
         assert_eq!(
             text(|o| flashcrc_line(o, 0x1A2B_3C4D, 4 << 20, 52_300, 4_000)),
             "flash crc32 1A2B3C4D over 4096 KB, 52 s (read + CRC 1024 KB/s)\r\n"
         );
-        assert_eq!(text(|o| fdump_ready(o, 0, 0x40_0000, 500_000, 120)), "fdump 000000 400000 500000 ready, clock 120 MHz\r\n");
-        assert_eq!(text(|o| fdump_ready(o, 0xF000, 0x1000, 250_000, 120)), "fdump 00F000 1000 250000 ready, clock 120 MHz\r\n");
+        assert_eq!(
+            text(|o| fdump_ready(o, 0, 0x40_0000, 500_000, 120)),
+            "fdump 000000 400000 500000 ready, clock 120 MHz\r\n"
+        );
+        assert_eq!(
+            text(|o| fdump_ready(o, 0xF000, 0x1000, 250_000, 120)),
+            "fdump 00F000 1000 250000 ready, clock 120 MHz\r\n"
+        );
         assert_eq!(
             text(|o| fdump_end(o, 0xCBF4_3926, 9, 1, 0, 12)),
             "\r\nfdump end crc32 CBF43926, 9 bytes in 1 blocks, 0 resends, 12 ms\r\n"
@@ -1108,7 +1342,8 @@ mod tests {
             let k = self.frames;
             self.frames += 1;
             assert_eq!(&frame[..2], b"FD");
-            let ok = frame_crc(frame[..HDR].try_into().unwrap(), &frame[HDR..HDR + n]) == frame[HDR + n..];
+            let ok = frame_crc(frame[..HDR].try_into().unwrap(), &frame[HDR..HDR + n])
+                == frame[HDR + n..];
             assert!(ok, "frame {k}: bad CRC");
             if self.cancel_at == Some(k) {
                 return self.to_radio.push_back(CAN);
@@ -1193,7 +1428,11 @@ mod tests {
             &mut buf,
             addr,
             len,
-            |a, d| d.iter_mut().enumerate().for_each(|(i, x)| *x = chip(a + i as u32)),
+            |a, d| {
+                d.iter_mut()
+                    .enumerate()
+                    .for_each(|(i, x)| *x = chip(a + i as u32))
+            },
             |done, _| {
                 assert!(done > last);
                 last = done;
@@ -1209,7 +1448,14 @@ mod tests {
         for (i, b) in text.iter_mut().enumerate() {
             *b = b"CQ CQ de VA7XYZ 146.520 FM "[i % 27] ^ ((i / 997) as u8 & 1);
         }
-        let mut cases: [[u8; ZCHUNK]; 6] = [[0xFF; ZCHUNK], [0; ZCHUNK], [0; ZCHUNK], [0; ZCHUNK], [0xFF; ZCHUNK], text];
+        let mut cases: [[u8; ZCHUNK]; 6] = [
+            [0xFF; ZCHUNK],
+            [0; ZCHUNK],
+            [0; ZCHUNK],
+            [0; ZCHUNK],
+            [0xFF; ZCHUNK],
+            text,
+        ];
         let mut x = 0x2545_F491u32;
         for b in cases[2].iter_mut() {
             x ^= x << 13;
@@ -1245,14 +1491,30 @@ mod tests {
             };
             assert_eq!(&back[..], &cases[3][..len]);
         }
-        assert_eq!(parse(b"fdumpz 0 0x400000 460800"), Command::FdumpZ { addr: 0, len: 0x40_0000, baud: 460_800 });
-        assert_eq!(parse(b"fdumpz 0 0x1000"), Command::FdumpZ { addr: 0, len: 0x1000, baud: FDUMPZ_BAUD });
+        assert_eq!(
+            parse(b"fdumpz 0 0x400000 460800"),
+            Command::FdumpZ {
+                addr: 0,
+                len: 0x40_0000,
+                baud: 460_800
+            }
+        );
+        assert_eq!(
+            parse(b"fdumpz 0 0x1000"),
+            Command::FdumpZ {
+                addr: 0,
+                len: 0x1000,
+                baud: FDUMPZ_BAUD
+            }
+        );
     }
 
     /// BACKUP-9.6: the coding on a real image (FERRITE_DUMP=path; does nothing without it). Every chunk inflates back.
     #[test]
     fn zcode_on_a_real_image() {
-        let Ok(path) = std::env::var("FERRITE_DUMP") else { return };
+        let Ok(path) = std::env::var("FERRITE_DUMP") else {
+            return;
+        };
         let img = std::fs::read(path).unwrap();
         let mut z = std::boxed::Box::new(ZWork::new());
         let (mut total, mut modes) = (0usize, [0usize; 5]);
@@ -1260,11 +1522,21 @@ mod tests {
             let n = zcode(c, &mut z);
             modes[z.coded()[0] as usize] += 1;
             if z.coded()[0] == Z_DEFLATE {
-                assert_eq!(miniz_oxide::inflate::decompress_to_vec(&z.coded()[1..n]).unwrap(), c);
+                assert_eq!(
+                    miniz_oxide::inflate::decompress_to_vec(&z.coded()[1..n]).unwrap(),
+                    c
+                );
             }
             total += n + HDR + 4;
         }
-        std::println!("image {} KB -> {} KB on the cable; chunks raw {} erased {} deflate {}", img.len() / 1024, total / 1024, modes[0], modes[1], modes[4]);
+        std::println!(
+            "image {} KB -> {} KB on the cable; chunks raw {} erased {} deflate {}",
+            img.len() / 1024,
+            total / 1024,
+            modes[0],
+            modes[1],
+            modes[4]
+        );
     }
 
     /// BACKUP-9.6: every chunk of `fdumpz`, double buffered, reaches the host whole and in order.
@@ -1292,7 +1564,11 @@ mod tests {
             &mut z,
             0,
             len,
-            |a, d| d.iter_mut().enumerate().for_each(|(i, x)| *x = byte(a + i as u32)),
+            |a, d| {
+                d.iter_mut()
+                    .enumerate()
+                    .for_each(|(i, x)| *x = byte(a + i as u32))
+            },
             |_, _| true,
         )
         .unwrap();
@@ -1314,8 +1590,20 @@ mod tests {
         h.dup_ack = std::vec![2]; // chunk 1's resend ACKed twice
         let mut buf = std::boxed::Box::new([0u8; ZCHUNK]);
         let mut z = std::boxed::Box::new(ZWork::new());
-        let d = fdumpz_run(&mut h, &mut buf, &mut z, 0, len, |a, d| d.iter_mut().enumerate().for_each(|(i, x)| *x = chip(a + i as u32)), |_, _| true)
-            .unwrap();
+        let d = fdumpz_run(
+            &mut h,
+            &mut buf,
+            &mut z,
+            0,
+            len,
+            |a, d| {
+                d.iter_mut()
+                    .enumerate()
+                    .for_each(|(i, x)| *x = chip(a + i as u32))
+            },
+            |_, _| true,
+        )
+        .unwrap();
         assert_eq!(h.data, (0..len).map(chip).collect::<Vec<_>>());
         assert_eq!((d.blocks, d.resends), (4, 2));
     }
@@ -1355,7 +1643,10 @@ mod tests {
         let r = run(&mut h, 0, len).unwrap();
         assert_eq!(h.data, (0..len).map(chip).collect::<Vec<_>>());
         assert_eq!(r.resends, 2);
-        assert_eq!(u32::from_le_bytes(h.end.unwrap()[12..].try_into().unwrap()), 2);
+        assert_eq!(
+            u32::from_le_bytes(h.end.unwrap()[12..].try_into().unwrap()),
+            2
+        );
     }
 
     /// BACKUP-9.5: CAN stops at once; no sync, or a host that never answers, stops with the reason.
@@ -1363,14 +1654,32 @@ mod tests {
     fn fdump_stops() {
         let mut h = Host::new();
         h.cancel_at = Some(1);
-        assert_eq!(run(&mut h, 0, 4 * BLOCK as u32), Err(Stopped { at: BLOCK as u32, why: "cancelled by the host" }));
+        assert_eq!(
+            run(&mut h, 0, 4 * BLOCK as u32),
+            Err(Stopped {
+                at: BLOCK as u32,
+                why: "cancelled by the host"
+            })
+        );
         let mut h = Host::new();
         h.to_radio = b"FDS2FD".iter().copied().collect();
-        assert_eq!(run(&mut h, 0, 10), Err(Stopped { at: 0, why: "no sync from the host" }));
+        assert_eq!(
+            run(&mut h, 0, 10),
+            Err(Stopped {
+                at: 0,
+                why: "no sync from the host"
+            })
+        );
         assert!(h.now >= SYNC_MS);
         let mut h = Host::new();
         h.silent = (0..TRIES).collect();
-        assert_eq!(run(&mut h, 0, 10), Err(Stopped { at: 0, why: "no acknowledgement" }));
+        assert_eq!(
+            run(&mut h, 0, 10),
+            Err(Stopped {
+                at: 0,
+                why: "no acknowledgement"
+            })
+        );
         assert_eq!(h.frames, TRIES);
     }
 
@@ -1380,12 +1689,24 @@ mod tests {
         let chip = 4 << 20;
         assert!(!fdump_refusal(&mut Vec::new(), 0, chip, chip));
         assert!(!fdump_refusal(&mut Vec::new(), chip - 1, 1, chip));
-        for (a, l) in [(chip, 1), (0, 0), (0, chip + 1), (chip - 1, 2), (1, u32::MAX)] {
+        for (a, l) in [
+            (chip, 1),
+            (0, 0),
+            (0, chip + 1),
+            (chip - 1, 2),
+            (1, u32::MAX),
+        ] {
             let s = text(|o| assert!(fdump_refusal(o, a, l, chip)));
-            assert!(s.starts_with("fdump: range ") && s.contains("outside the 4096 KB chip"), "{s}");
+            assert!(
+                s.starts_with("fdump: range ") && s.contains("outside the 4096 KB chip"),
+                "{s}"
+            );
         }
         assert!(fdump_refusal(&mut Vec::new(), 0, 1, 0), "no chip, no dump");
-        assert_eq!(text(|o| fdump_bad_rate(o, 7, 60_000_000)), "fdump: 7 baud not within 2% from 60000000 Hz (500000, 250000, 115200 are exact)\r\n");
+        assert_eq!(
+            text(|o| fdump_bad_rate(o, 7, 60_000_000)),
+            "fdump: 7 baud not within 2% from 60000000 Hz (500000, 250000, 115200 are exact)\r\n"
+        );
     }
 
     #[test]
@@ -1406,7 +1727,10 @@ mod tests {
     #[test]
     fn crc_table_is_zlibs() {
         let t = table();
-        assert_eq!((t[0], t[1], t[128], t[255]), (0, 0x7707_3096, 0xEDB8_8320, 0x2D02_EF8D));
+        assert_eq!(
+            (t[0], t[1], t[128], t[255]),
+            (0, 0x7707_3096, 0xEDB8_8320, 0x2D02_EF8D)
+        );
         assert_eq!(t, CRC_TABLE);
     }
 
@@ -1417,11 +1741,29 @@ mod tests {
         assert_eq!(parse(b"?"), Command::Help);
         assert_eq!(parse(b"off"), Command::Off);
         assert_eq!(parse(b"\t "), Command::Empty);
-        assert_eq!(parse(b"tune 64 500 2"), Command::Tune { bytes: 64, us: 500, stop2: true });
-        assert_eq!(parse(b"tune 0x40 0 1"), Command::Tune { bytes: 64, us: 0, stop2: false });
+        assert_eq!(
+            parse(b"tune 64 500 2"),
+            Command::Tune {
+                bytes: 64,
+                us: 500,
+                stop2: true
+            }
+        );
+        assert_eq!(
+            parse(b"tune 0x40 0 1"),
+            Command::Tune {
+                bytes: 64,
+                us: 0,
+                stop2: false
+            }
+        );
         assert_eq!(parse(b"tune 64 500"), Command::Unknown);
         assert_eq!(parse(b"tune 64 x 2"), Command::Unknown);
-        assert_eq!(parse(b"fdump 0 16 fast"), Command::Empty, "hwtest ignores a bad rate silently");
+        assert_eq!(
+            parse(b"fdump 0 16 fast"),
+            Command::Empty,
+            "hwtest ignores a bad rate silently"
+        );
         assert_eq!(parse(b"fdumpz 0 16 0x"), Command::Empty);
         assert_eq!(uint(b"99999999999"), None, "overflow on the multiply");
         assert_eq!(uint(b"0x1G"), None);
@@ -1438,7 +1780,10 @@ mod tests {
         // A long run fits in a few bytes, and no room at all is still None.
         let mut out = [0u8; 16];
         let k = deflate_fixed(&[0x41; 1000], &mut out, &mut head).unwrap();
-        assert_eq!(miniz_oxide::inflate::decompress_to_vec(&out[..k]).unwrap(), [0x41; 1000]);
+        assert_eq!(
+            miniz_oxide::inflate::decompress_to_vec(&out[..k]).unwrap(),
+            [0x41; 1000]
+        );
         assert_eq!(deflate_fixed(&[0x41; 1000], &mut [], &mut head), None);
         let z = ZWork::default();
         assert_eq!(z.coded().len(), ZBUF + 4);
@@ -1450,7 +1795,19 @@ mod tests {
         h.zlen = len as usize;
         let mut buf = std::boxed::Box::new([0u8; ZCHUNK]);
         let mut z = std::boxed::Box::new(ZWork::new());
-        fdumpz_run(h, &mut buf, &mut z, 0, len, |a, d| d.iter_mut().enumerate().for_each(|(i, x)| *x = chip(a + i as u32)), |done, _| go(done))
+        fdumpz_run(
+            h,
+            &mut buf,
+            &mut z,
+            0,
+            len,
+            |a, d| {
+                d.iter_mut()
+                    .enumerate()
+                    .for_each(|(i, x)| *x = chip(a + i as u32))
+            },
+            |done, _| go(done),
+        )
     }
 
     /// BACKUP-9.6: `fdumpz` stops as `fdump` does: CAN, no sync, no ACK, the power switch, an end frame never
@@ -1460,20 +1817,50 @@ mod tests {
         let len = 2 * ZCHUNK as u32;
         let mut h = Host::new();
         h.cancel_at = Some(1);
-        assert_eq!(runz(&mut h, len, |_| true), Err(Stopped { at: ZCHUNK as u32, why: "cancelled by the host" }));
+        assert_eq!(
+            runz(&mut h, len, |_| true),
+            Err(Stopped {
+                at: ZCHUNK as u32,
+                why: "cancelled by the host"
+            })
+        );
         let mut h = Host::new();
         h.to_radio = b"FDS2".iter().copied().collect();
-        assert_eq!(runz(&mut h, len, |_| true), Err(Stopped { at: 0, why: "no sync from the host" }));
+        assert_eq!(
+            runz(&mut h, len, |_| true),
+            Err(Stopped {
+                at: 0,
+                why: "no sync from the host"
+            })
+        );
         let mut h = Host::new();
         h.silent = (0..TRIES).collect();
-        assert_eq!(runz(&mut h, len, |_| true), Err(Stopped { at: 0, why: "no acknowledgement" }));
+        assert_eq!(
+            runz(&mut h, len, |_| true),
+            Err(Stopped {
+                at: 0,
+                why: "no acknowledgement"
+            })
+        );
         assert_eq!(h.frames, TRIES, "sent once and resent TRIES - 1 times");
         let mut h = Host::new();
-        assert_eq!(runz(&mut h, len, |_| false), Err(Stopped { at: ZCHUNK as u32, why: "the power switch is off" }));
+        assert_eq!(
+            runz(&mut h, len, |_| false),
+            Err(Stopped {
+                at: ZCHUNK as u32,
+                why: "the power switch is off"
+            })
+        );
         assert!(h.end.is_none());
         let mut h = Host::new();
         h.silent = (1..=TRIES).collect();
-        assert_eq!(runz(&mut h, 100, |_| true), Err(Stopped { at: 100, why: "end frame not acknowledged" }));
+        assert_eq!(
+            runz(&mut h, 100, |_| true),
+            Err(Stopped {
+                at: 100,
+                why: "end frame not acknowledged"
+            })
+        );
         assert_eq!(h.data, (0..100).map(chip).collect::<Vec<_>>());
         let mut h = Host::new();
         let d = runz(&mut h, 0, |_| true).unwrap();
@@ -1486,11 +1873,30 @@ mod tests {
     fn fdump_stops_at_the_end() {
         let mut h = Host::new();
         let mut buf = [0u8; BLOCK];
-        let r = fdump_run(&mut h, &mut buf, 0, 2 * BLOCK as u32, |_, d| d.fill(0), |_, _| false);
-        assert_eq!(r, Err(Stopped { at: BLOCK as u32, why: "the power switch is off" }));
+        let r = fdump_run(
+            &mut h,
+            &mut buf,
+            0,
+            2 * BLOCK as u32,
+            |_, d| d.fill(0),
+            |_, _| false,
+        );
+        assert_eq!(
+            r,
+            Err(Stopped {
+                at: BLOCK as u32,
+                why: "the power switch is off"
+            })
+        );
         let mut h = Host::new();
         h.silent = (1..=TRIES).collect();
-        assert_eq!(run(&mut h, 0, 10), Err(Stopped { at: 10, why: "end frame not acknowledged" }));
+        assert_eq!(
+            run(&mut h, 0, 10),
+            Err(Stopped {
+                at: 10,
+                why: "end frame not acknowledged"
+            })
+        );
         assert_eq!(h.data, (0..10).map(chip).collect::<Vec<_>>());
     }
 }

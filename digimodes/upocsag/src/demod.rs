@@ -77,7 +77,10 @@ pub struct Receiver<const N: usize = 256> {
 impl<const N: usize> Receiver<N> {
     /// `rate_hz`: 9600 to 32768 samples/s.
     pub fn new(rate_hz: u32) -> Self {
-        assert!((9600..=32768).contains(&rate_hz), "rate must be 9600 to 32768 samples/s");
+        assert!(
+            (9600..=32768).contains(&rate_hz),
+            "rate must be 9600 to 32768 samples/s"
+        );
         Receiver {
             ring: [0; RING],
             pos: 0,
@@ -138,7 +141,10 @@ impl<const N: usize> Receiver<N> {
                 c.hist = c.hist << 1 | (c.sr >> 31) as u64;
                 c.sr = c.sr << 1 | bit;
                 let sr = c.sr;
-                let preamble = (c.hist ^ 0xAAAA_AAAA_AAAA_AAAA).count_ones().min((c.hist ^ 0x5555_5555_5555_5555).count_ones()) <= 14;
+                let preamble = (c.hist ^ 0xAAAA_AAAA_AAAA_AAAA)
+                    .count_ones()
+                    .min((c.hist ^ 0x5555_5555_5555_5555).count_ones())
+                    <= 14;
                 let soft = d.unsigned_abs().min(u16::MAX as u32) as u16;
                 self.bit(i, bit, soft, sr, preamble, &mut found);
             }
@@ -153,7 +159,15 @@ impl<const N: usize> Receiver<N> {
         self.dec.end(found);
     }
 
-    fn bit(&mut self, i: usize, bit: u32, soft: u16, sr: u32, preamble: bool, found: &mut impl FnMut(&Message)) {
+    fn bit(
+        &mut self,
+        i: usize,
+        bit: u32,
+        soft: u16,
+        sr: u32,
+        preamble: bool,
+        found: &mut impl FnMut(&Message),
+    ) {
         let Some(l) = &mut self.locks[i] else {
             // up to two bit errors; five right after a preamble (64 bits of it, up to 14 wrong: noise alone
             // passes both about once in 10^10 bits)
@@ -165,7 +179,15 @@ impl<const N: usize> Receiver<N> {
             } else {
                 return;
             };
-            self.locks[i] = Some(Lock { invert, bad: 0, word: 0, nbits: 0, words: 0, soft: [0; 32], good: 8 });
+            self.locks[i] = Some(Lock {
+                invert,
+                bad: 0,
+                word: 0,
+                nbits: 0,
+                words: 0,
+                soft: [0; 32],
+                good: 8,
+            });
             self.batch(i);
             return;
         };

@@ -2,9 +2,9 @@
 //! settings, the edit-in-place grid, their names, help lines, value texts and defaults, matching the manual's
 //! Appendix A.
 
-use ferrite_ui::text::{Buf, Zero};
 use ferrite_core::freq::{mhz, Freq10};
 use ferrite_core::msg::Param;
+use ferrite_ui::text::{Buf, Zero};
 use ufmt::uwrite;
 
 /// One slot's settings: a VFO's, or a copy of the channel it is on.
@@ -46,7 +46,11 @@ impl SlotCfg {
     /// The frequency this config transmits on with RX at `rx`: the split TX, or RX plus the shift; reverse
     /// swaps the two (TX-6 checks this one).
     pub fn tx_of(&self, rx: Freq10) -> Freq10 {
-        let tx = if self.split { self.offset.max(0) as i64 } else { rx as i64 + self.offset as i64 };
+        let tx = if self.split {
+            self.offset.max(0) as i64
+        } else {
+            rx as i64 + self.offset as i64
+        };
         (if self.reverse { rx as i64 } else { tx }).max(0) as Freq10
     }
 
@@ -54,18 +58,30 @@ impl SlotCfg {
     /// the users' tone, and transmitting on the output you send the repeater's). The Radio task does the same
     /// swap with the raw tones and the Reverse parameter.
     pub fn sent_tone(&self) -> u16 {
-        if self.reverse { self.rx_tone } else { self.tx_tone }
+        if self.reverse {
+            self.rx_tone
+        } else {
+            self.tx_tone
+        }
     }
 
     /// The tone it listens for (CTCSS/DCS decode), reverse swapping as above.
     pub fn heard_tone(&self) -> u16 {
-        if self.reverse { self.tx_tone } else { self.rx_tone }
+        if self.reverse {
+            self.tx_tone
+        } else {
+            self.rx_tone
+        }
     }
 
     /// The frequency it listens on with RX tuned to `rx`: reverse listens on the TX side.
     pub fn rx_of(&self, rx: Freq10) -> Freq10 {
         if self.reverse {
-            let tx = if self.split { self.offset.max(0) as i64 } else { rx as i64 + self.offset as i64 };
+            let tx = if self.split {
+                self.offset.max(0) as i64
+            } else {
+                rx as i64 + self.offset as i64
+            };
             tx.max(0) as Freq10
         } else {
             rx
@@ -160,7 +176,9 @@ pub fn on_833(f: Freq10) -> Freq10 {
 /// f moved d 8.33 kHz channels from the channel nearest it, so steps land on the grid however f was reached.
 pub fn step_833(f: Freq10, d: i32) -> Freq10 {
     let g = on_833(f);
-    let n = (g / 2500) as i64 * 3 + GRID_833.iter().position(|&o| o == g % 2500).unwrap_or(0) as i64 + d as i64;
+    let n = (g / 2500) as i64 * 3
+        + GRID_833.iter().position(|&o| o == g % 2500).unwrap_or(0) as i64
+        + d as i64;
     let n = n.max(0);
     ((n / 3) as Freq10) * 2500 + GRID_833[(n % 3) as usize]
 }
@@ -171,20 +189,21 @@ const STEP_25K: u8 = 11;
 
 /// The 50 standard CTCSS tones, 0.1 Hz.
 pub const CTCSS: [u16; 50] = [
-    670, 693, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974, 1000, 1035, 1072, 1109, 1148, 1188, 1230, 1273, 1318,
-    1365, 1413, 1462, 1514, 1567, 1598, 1622, 1655, 1679, 1713, 1738, 1773, 1799, 1835, 1862, 1899, 1928, 1966, 1995,
-    2035, 2065, 2107, 2181, 2257, 2291, 2336, 2418, 2503, 2541,
+    670, 693, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974, 1000, 1035, 1072, 1109, 1148, 1188,
+    1230, 1273, 1318, 1365, 1413, 1462, 1514, 1567, 1598, 1622, 1655, 1679, 1713, 1738, 1773, 1799,
+    1835, 1862, 1899, 1928, 1966, 1995, 2035, 2065, 2107, 2181, 2257, 2291, 2336, 2418, 2503, 2541,
 ];
 
 /// The 104 DCS codes (octal).
 pub const DCS: [u16; 104] = [
-    0o023, 0o025, 0o026, 0o031, 0o032, 0o036, 0o043, 0o047, 0o051, 0o053, 0o054, 0o065, 0o071, 0o072, 0o073, 0o074,
-    0o114, 0o115, 0o116, 0o122, 0o125, 0o131, 0o132, 0o134, 0o143, 0o145, 0o152, 0o155, 0o156, 0o162, 0o165, 0o172,
-    0o174, 0o205, 0o212, 0o223, 0o225, 0o226, 0o243, 0o244, 0o245, 0o246, 0o251, 0o252, 0o255, 0o261, 0o263, 0o265,
-    0o266, 0o271, 0o274, 0o306, 0o311, 0o315, 0o325, 0o331, 0o332, 0o343, 0o346, 0o351, 0o356, 0o364, 0o365, 0o371,
-    0o411, 0o412, 0o413, 0o423, 0o431, 0o432, 0o445, 0o446, 0o452, 0o454, 0o455, 0o462, 0o464, 0o465, 0o466, 0o503,
-    0o506, 0o516, 0o523, 0o526, 0o532, 0o546, 0o565, 0o606, 0o612, 0o624, 0o627, 0o631, 0o632, 0o654, 0o662, 0o664,
-    0o703, 0o712, 0o723, 0o731, 0o732, 0o734, 0o743, 0o754,
+    0o023, 0o025, 0o026, 0o031, 0o032, 0o036, 0o043, 0o047, 0o051, 0o053, 0o054, 0o065, 0o071,
+    0o072, 0o073, 0o074, 0o114, 0o115, 0o116, 0o122, 0o125, 0o131, 0o132, 0o134, 0o143, 0o145,
+    0o152, 0o155, 0o156, 0o162, 0o165, 0o172, 0o174, 0o205, 0o212, 0o223, 0o225, 0o226, 0o243,
+    0o244, 0o245, 0o246, 0o251, 0o252, 0o255, 0o261, 0o263, 0o265, 0o266, 0o271, 0o274, 0o306,
+    0o311, 0o315, 0o325, 0o331, 0o332, 0o343, 0o346, 0o351, 0o356, 0o364, 0o365, 0o371, 0o411,
+    0o412, 0o413, 0o423, 0o431, 0o432, 0o445, 0o446, 0o452, 0o454, 0o455, 0o462, 0o464, 0o465,
+    0o466, 0o503, 0o506, 0o516, 0o523, 0o526, 0o532, 0o546, 0o565, 0o606, 0o612, 0o624, 0o627,
+    0o631, 0o632, 0o654, 0o662, 0o664, 0o703, 0o712, 0o723, 0o731, 0o732, 0o734, 0o743, 0o754,
 ];
 pub const DCS_FLAG: u16 = 1 << 15;
 pub const DCS_INV: u16 = 1 << 14;
@@ -197,10 +216,16 @@ pub fn tone_index(t: u16) -> i32 {
     if t == 0 {
         0
     } else if t & DCS_FLAG == 0 {
-        CTCSS.iter().position(|&c| c == t).map_or_else(|| CTCSS.iter().filter(|&&c| c < t).count().max(1) as i32, |i| 1 + i as i32)
+        CTCSS.iter().position(|&c| c == t).map_or_else(
+            || CTCSS.iter().filter(|&&c| c < t).count().max(1) as i32,
+            |i| 1 + i as i32,
+        )
     } else {
         let c = t & 0x1FF;
-        let i = DCS.iter().position(|&d| d == c).map_or_else(|| DCS.iter().filter(|&&d| d < c).count().saturating_sub(1) as i32, |i| i as i32);
+        let i = DCS.iter().position(|&d| d == c).map_or_else(
+            || DCS.iter().filter(|&&d| d < c).count().saturating_sub(1) as i32,
+            |i| i as i32,
+        );
         51 + i + if t & DCS_INV != 0 { 104 } else { 0 }
     }
 }
@@ -228,7 +253,14 @@ pub fn tone_text(t: u16, b: &mut Buf<16>) {
         let _ = uwrite!(b, "T {}.{}", t / 10, t % 10);
     } else {
         let c = t & 0x1FF;
-        let _ = uwrite!(b, "D{}{}{}{}", c >> 6, (c >> 3) & 7, c & 7, if t & DCS_INV != 0 { "I" } else { "N" });
+        let _ = uwrite!(
+            b,
+            "D{}{}{}{}",
+            c >> 6,
+            (c >> 3) & 7,
+            c & 7,
+            if t & DCS_INV != 0 { "I" } else { "N" }
+        );
     }
 }
 
@@ -248,7 +280,11 @@ pub fn card_tone(c: &SlotCfg, b: &mut Buf<16>) {
         t.set(b"R ");
         t.push(v);
     } else {
-        t.set(if sent & DCS_FLAG == 0 { b"T".as_slice() } else { b"" });
+        t.set(if sent & DCS_FLAG == 0 {
+            b"T".as_slice()
+        } else {
+            b""
+        });
         t.push(v);
         t.push(b"*");
     }
@@ -327,13 +363,69 @@ pub struct BandDef {
 }
 
 pub const BANDS: [BandDef; 7] = [
-    BandDef { name: "HF", lo: mhz(1) + 80_000, hi: mhz(30), start: mhz(7) + 10_000, mode: 2, step: 6, shift: 0 },
-    BandDef { name: "6 m", lo: mhz(50), hi: mhz(54), start: mhz(52) + 52_500, mode: 0, step: STEP_12K5, shift: 100_000 },
-    BandDef { name: "Airband", lo: mhz(108), hi: mhz(137), start: mhz(118) + 95_000, mode: 2, step: STEP_25K, shift: 0 },
-    BandDef { name: "VHF", lo: mhz(137), hi: mhz(156), start: mhz(146) + 52_000, mode: 0, step: STEP_12K5, shift: 60_000 },
-    BandDef { name: "Marine", lo: mhz(156), hi: mhz(163), start: mhz(156) + 80_000, mode: 0, step: STEP_25K, shift: 0 },
-    BandDef { name: "1.25 m", lo: mhz(220), hi: mhz(225), start: mhz(223) + 50_000, mode: 0, step: STEP_12K5, shift: 160_000 },
-    BandDef { name: "UHF", lo: mhz(400), hi: mhz(520), start: mhz(446), mode: 0, step: STEP_12K5, shift: 500_000 },
+    BandDef {
+        name: "HF",
+        lo: mhz(1) + 80_000,
+        hi: mhz(30),
+        start: mhz(7) + 10_000,
+        mode: 2,
+        step: 6,
+        shift: 0,
+    },
+    BandDef {
+        name: "6 m",
+        lo: mhz(50),
+        hi: mhz(54),
+        start: mhz(52) + 52_500,
+        mode: 0,
+        step: STEP_12K5,
+        shift: 100_000,
+    },
+    BandDef {
+        name: "Airband",
+        lo: mhz(108),
+        hi: mhz(137),
+        start: mhz(118) + 95_000,
+        mode: 2,
+        step: STEP_25K,
+        shift: 0,
+    },
+    BandDef {
+        name: "VHF",
+        lo: mhz(137),
+        hi: mhz(156),
+        start: mhz(146) + 52_000,
+        mode: 0,
+        step: STEP_12K5,
+        shift: 60_000,
+    },
+    BandDef {
+        name: "Marine",
+        lo: mhz(156),
+        hi: mhz(163),
+        start: mhz(156) + 80_000,
+        mode: 0,
+        step: STEP_25K,
+        shift: 0,
+    },
+    BandDef {
+        name: "1.25 m",
+        lo: mhz(220),
+        hi: mhz(225),
+        start: mhz(223) + 50_000,
+        mode: 0,
+        step: STEP_12K5,
+        shift: 160_000,
+    },
+    BandDef {
+        name: "UHF",
+        lo: mhz(400),
+        hi: mhz(520),
+        start: mhz(446),
+        mode: 0,
+        step: STEP_12K5,
+        shift: 500_000,
+    },
 ];
 pub const BAND_6M: usize = 1;
 pub const BAND_125M: usize = 5;
@@ -359,7 +451,11 @@ const TEN_M: core::ops::Range<Freq10> = mhz(28)..mhz(29) + 70_000;
 /// The repeater offset amount at a frequency in a region (VFO-26): 100 kHz on 10 m (28-29.7 MHz), else its band's
 /// ([`band_shift`]; 0 where a band has none).
 pub fn shift_at(f: Freq10, r: Option<ferrite_core::txplan::Region>) -> i32 {
-    if TEN_M.contains(&f) { 10_000 } else { band_shift(band_near(f), r) }
+    if TEN_M.contains(&f) {
+        10_000
+    } else {
+        band_shift(band_near(f), r)
+    }
 }
 
 /// The usual repeater shift for a frequency in a region (VFO-26): its amount, down on 10 m and 6 m (below 64 MHz:
@@ -370,7 +466,11 @@ pub fn usual_shift(f: Freq10, r: Option<ferrite_core::txplan::Region>) -> i32 {
     let down = f < mhz(64)
         || f >= mhz(144) && f < mhz(147)
         || band_near(f) == BAND_UHF && r == Some(ferrite_core::txplan::Region::Europe);
-    if down { -s } else { s }
+    if down {
+        -s
+    } else {
+        s
+    }
 }
 
 /// A band's default mode in a region (SETUP-7): its FM is wide FM in the Americas, Australia and New Zealand,
@@ -514,13 +614,30 @@ impl Item {
     pub fn get(self, c: &SlotCfg) -> (i32, i32) {
         match self {
             // Global, then levels 0-9; a VFO skips Global ([`crate::App`]'s change).
-            Item::Squelch => (if c.squelch >= SQ_GLOBAL { 0 } else { c.squelch as i32 + 1 }, 11),
+            Item::Squelch => (
+                if c.squelch >= SQ_GLOBAL {
+                    0
+                } else {
+                    c.squelch as i32 + 1
+                },
+                11,
+            ),
             Item::Power => (c.power as i32, 3),
             Item::RxTone => (tone_index(c.rx_tone), TONES),
             Item::Tones => (tone_index(c.tx_tone), TONES),
-            Item::Offset => (if c.split { 3 } else { (c.offset.signum() + 3) % 3 }, 4), // simplex, +, -, split
+            Item::Offset => (
+                if c.split {
+                    3
+                } else {
+                    (c.offset.signum() + 3) % 3
+                },
+                4,
+            ), // simplex, +, -, split
             Item::Step => (c.step as i32, STEPS.len() as i32),
-            Item::Mode => (SLOT_MODE_IDS.iter().position(|&m| m == c.mode).unwrap_or(0) as i32, SLOT_MODES as i32),
+            Item::Mode => (
+                SLOT_MODE_IDS.iter().position(|&m| m == c.mode).unwrap_or(0) as i32,
+                SLOT_MODES as i32,
+            ),
             Item::BusyLock => (c.busy.min(1) as i32, 2),
             Item::Reverse => (c.reverse as i32, 2),
             _ => (0, 1),
@@ -553,7 +670,13 @@ impl Item {
             Item::Offset => {
                 // VFO-26: + and - keep the amount the slot has (a custom one from hold 8 too); from simplex or
                 // split, the band's
-                let shift = if !c.split && c.offset != 0 { c.offset.abs() } else if shift == 0 { 60_000 } else { shift };
+                let shift = if !c.split && c.offset != 0 {
+                    c.offset.abs()
+                } else if shift == 0 {
+                    60_000
+                } else {
+                    shift
+                };
                 (c.offset, c.split) = ([0, shift, -shift][v as usize], false);
                 (Param::Offset, c.offset)
             }
@@ -744,7 +867,10 @@ mod tests {
     #[test]
     fn items_set_and_wrap() {
         let mut c = DEFAULT_CFG;
-        assert_eq!(Item::Offset.set(&mut c, 2, 60_000), Some((Param::Offset, -60_000)));
+        assert_eq!(
+            Item::Offset.set(&mut c, 2, 60_000),
+            Some((Param::Offset, -60_000))
+        );
         assert_eq!(Item::Offset.get(&c).0, 2);
         Item::Squelch.set(&mut c, 11, 0);
         assert_eq!(c.squelch, SQ_GLOBAL, "wraps to Global");

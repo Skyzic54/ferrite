@@ -57,7 +57,9 @@ pub fn list_sector(addr: u32) -> Option<usize> {
         Some(((addr - CHANNELS.start) / SECTOR) as usize)
     } else if ZONES.contains(&addr) {
         Some(CH_SECTORS + ((addr - ZONES.start) / SECTOR) as usize)
-    } else if (PRESETS.start..PRESETS.start + MAX_PRESETS as u32 * PRESET_LEN as u32).contains(&addr) {
+    } else if (PRESETS.start..PRESETS.start + MAX_PRESETS as u32 * PRESET_LEN as u32)
+        .contains(&addr)
+    {
         Some(CH_SECTORS + ZONE_SECTORS)
     } else {
         None
@@ -125,10 +127,23 @@ pub fn ch_decode(num: u16, b: &[u8; CH_LEN]) -> Option<Channel> {
         0 => SQ_GLOBAL,
         s => (s - 1).min(9),
     };
-    let ui = (flags & UI_FLAGS) as u8 | if flags & PRIORITY != 0 { ferrite_app::chan::FLAG_PRIORITY } else { 0 };
+    let ui = (flags & UI_FLAGS) as u8
+        | if flags & PRIORITY != 0 {
+            ferrite_app::chan::FLAG_PRIORITY
+        } else {
+            0
+        };
     // Byte 31 (decision 86): end tone bits 0-2, tail bits 3-4; 0 (every record before it) is Global for both,
     // and so is a value out of range.
-    let mut c = Channel { num, zone: ch_zone(b), rx, name: [0; 16], cfg, flags: ui, tones: b[31] & 0x1F };
+    let mut c = Channel {
+        num,
+        zone: ch_zone(b),
+        rx,
+        name: [0; 16],
+        cfg,
+        flags: ui,
+        tones: b[31] & 0x1F,
+    };
     // A name stored before CHAN-31 reads in the name set, as it would be written now.
     let name = &b[32..48];
     c.set_name(&name[..name.iter().position(|&x| x == 0).unwrap_or(16)]);
@@ -169,13 +184,21 @@ pub fn ch_encode(ch: &Channel, old: &[u8; CH_LEN]) -> [u8; CH_LEN] {
     let old_flags = if keep { u16_at(old, 16) } else { 0 };
     let flags = (old_flags & !(UI_FLAGS | 3 << BUSY_SHIFT | REVERSE | SPLIT | PRIORITY))
         | (ch.flags as u16 & UI_FLAGS)
-        | if ch.flags & ferrite_app::chan::FLAG_PRIORITY != 0 { PRIORITY } else { 0 }
+        | if ch.flags & ferrite_app::chan::FLAG_PRIORITY != 0 {
+            PRIORITY
+        } else {
+            0
+        }
         | ((c.busy.min(1) as u16) << BUSY_SHIFT)
         | if c.reverse { REVERSE } else { 0 }
         | if c.split { SPLIT } else { 0 };
     b[16..18].copy_from_slice(&flags.to_le_bytes());
     b[CH_ZONE_LO] = ch.zone as u8;
-    b[19] = if c.squelch >= SQ_GLOBAL { 0 } else { c.squelch + 1 };
+    b[19] = if c.squelch >= SQ_GLOBAL {
+        0
+    } else {
+        c.squelch + 1
+    };
     b[31] = ch.end_tone() | ch.tail() << 3;
     b[32..48].copy_from_slice(&ch.name);
     b[60] = CH_VERSION;
@@ -298,7 +321,14 @@ pub fn zone_encode(name: &[u8], cfg: &ZoneCfg, count: u16) -> [u8; ZONE_LEN] {
 }
 
 /// A new zone's settings: in "scan all", shown in ◀▶, the radio's resume and dwell.
-pub const NEW_ZONE: ZoneCfg = ZoneCfg { scan_all: true, shown: true, by_distance: false, resume: 0, dwell: 255, pri: [None, None] };
+pub const NEW_ZONE: ZoneCfg = ZoneCfg {
+    scan_all: true,
+    shown: true,
+    by_distance: false,
+    resume: 0,
+    dwell: 255,
+    pri: [None, None],
+};
 
 // ---- range presets ----
 
@@ -354,7 +384,9 @@ pub fn preset_encode(p: &RangePreset) -> [u8; 32] {
 pub const DTMF_LEN: usize = 16;
 
 pub fn dtmf_addr(i: u8) -> u32 {
-    PRESETS.start + MAX_PRESETS as u32 * PRESET_LEN as u32 + (i % DTMF_MEMS) as u32 * DTMF_LEN as u32
+    PRESETS.start
+        + MAX_PRESETS as u32 * PRESET_LEN as u32
+        + (i % DTMF_MEMS) as u32 * DTMF_LEN as u32
 }
 
 /// Length (1) · symbols, two to a byte (8) · reserved (5) · CRC-16 of the 14 bytes before (2).
@@ -372,7 +404,9 @@ pub fn dtmf_decode(b: &[u8]) -> Option<Dtmf> {
 pub const DTMF_NAME_LEN: usize = 12;
 
 pub fn dtmf_name_addr(i: u8) -> u32 {
-    dtmf_addr(0) + DTMF_MEMS as u32 * DTMF_LEN as u32 + (i % DTMF_MEMS) as u32 * DTMF_NAME_LEN as u32
+    dtmf_addr(0)
+        + DTMF_MEMS as u32 * DTMF_LEN as u32
+        + (i % DTMF_MEMS) as u32 * DTMF_NAME_LEN as u32
 }
 
 pub fn dtmf_name_decode(b: &[u8]) -> Option<Buf<10>> {
@@ -405,7 +439,11 @@ pub fn acars_own_addr() -> u32 {
 
 /// The list as stored: one outside the airband (or erased, or half written by a power cut) reads as none.
 pub fn acars_own_decode(b: &[u8]) -> [u32; ferrite_app::acars::OWN] {
-    core::array::from_fn(|i| Some(u32_at(b, 4 * i)).filter(|f| ferrite_app::acars::OWN_RANGE.contains(f)).unwrap_or(0))
+    core::array::from_fn(|i| {
+        Some(u32_at(b, 4 * i))
+            .filter(|f| ferrite_app::acars::OWN_RANGE.contains(f))
+            .unwrap_or(0)
+    })
 }
 
 pub fn acars_own_encode(own: &[u32; ferrite_app::acars::OWN]) -> [u8; ACARS_OWN_LEN] {
@@ -482,7 +520,10 @@ mod tests {
     fn a_channel_record_holds_a_two_byte_zone() {
         let mut c = channel(7, 300, 14_600_000, "Club", ferrite_app::slot::DEFAULT_CFG);
         let b = ch_encode(&c, &[0xFF; CH_LEN]);
-        assert_eq!((b[60], b[CH_ZONE_LO], b[CH_ZONE_HI], ch_zone(&b)), (2, 44, 1, 300));
+        assert_eq!(
+            (b[60], b[CH_ZONE_LO], b[CH_ZONE_HI], ch_zone(&b)),
+            (2, 44, 1, 300)
+        );
         assert_eq!(ch_decode(7, &b).map(|c| c.zone), Some(300));
         c.zone = NO_ZONE;
         let b = ch_encode(&c, &[0xFF; CH_LEN]);
@@ -495,7 +536,10 @@ mod tests {
         };
         let mut v1 = b;
         v1[60] = 1;
-        assert!(ch_decode(7, &fix(v1)).is_none(), "version 1: Console translates it");
+        assert!(
+            ch_decode(7, &fix(v1)).is_none(),
+            "version 1: Console translates it"
+        );
         let mut far = b;
         (far[CH_ZONE_LO], far[CH_ZONE_HI]) = (0x00, 0x02); // zone 512
         assert!(!ch_valid(&fix(far)));
@@ -505,13 +549,26 @@ mod tests {
     /// trip through the record as written.
     #[test]
     fn tone_words() {
-        for (rx, tx) in [(885u16, 1000u16), (DCS_FLAG | 0o023, DCS_FLAG | 0x4000 | 0o754), (0, 1318)] {
+        for (rx, tx) in [
+            (885u16, 1000u16),
+            (DCS_FLAG | 0o023, DCS_FLAG | 0x4000 | 0o754),
+            (0, 1318),
+        ] {
             let mut cfg = DEFAULT_CFG;
             (cfg.rx_tone, cfg.tx_tone) = (rx, tx);
             let c = channel(3, 0, 14_652_000, "T", cfg);
             let b = ch_encode(&c, &[0xFF; CH_LEN]);
-            assert_eq!((u16::from_le_bytes([b[12], b[13]]), u16::from_le_bytes([b[14], b[15]])), (rx, tx));
-            assert_eq!(ch_decode(3, &b).map(|d| (d.cfg.rx_tone, d.cfg.tx_tone)), Some((rx, tx)));
+            assert_eq!(
+                (
+                    u16::from_le_bytes([b[12], b[13]]),
+                    u16::from_le_bytes([b[14], b[15]])
+                ),
+                (rx, tx)
+            );
+            assert_eq!(
+                ch_decode(3, &b).map(|d| (d.cfg.rx_tone, d.cfg.tx_tone)),
+                Some((rx, tx))
+            );
         }
         assert_eq!(DCS_FLAG, 0x8000);
     }
@@ -522,7 +579,10 @@ mod tests {
         assert_eq!(ch_addr(0), CHANNELS.start);
         assert_eq!(ch_addr(62), CHANNELS.start + 62 * CH_LEN as u32);
         assert_eq!(ch_addr(63), CHANNELS.start + SECTOR);
-        assert_eq!(ch_addr(999), CHANNELS.start + 999 / 63 * SECTOR + 999 % 63 * CH_LEN as u32);
+        assert_eq!(
+            ch_addr(999),
+            CHANNELS.start + 999 / 63 * SECTOR + 999 % 63 * CH_LEN as u32
+        );
     }
 
     #[test]
@@ -572,18 +632,40 @@ mod tests {
     #[test]
     fn hidden_and_priority_round_trip() {
         use ferrite_app::chan::{FLAG_HIDDEN, FLAG_PRIORITY, FLAG_SKIP};
-        let c = Channel { num: 3, zone: 0, rx: 14_652_000, name: [0; 16], cfg: DEFAULT_CFG, flags: FLAG_HIDDEN | FLAG_PRIORITY, tones: 0 };
+        let c = Channel {
+            num: 3,
+            zone: 0,
+            rx: 14_652_000,
+            name: [0; 16],
+            cfg: DEFAULT_CFG,
+            flags: FLAG_HIDDEN | FLAG_PRIORITY,
+            tones: 0,
+        };
         let r = ch_encode(&c, &[0xFF; CH_LEN]);
         assert_eq!(u16_at(&r, 16) & (1 << 8), 1 << 8);
         assert_eq!(u16_at(&r, 16) & (1 << 7), 0, "a new record has no position");
         assert_eq!(ch_decode(3, &r).unwrap().flags, FLAG_HIDDEN | FLAG_PRIORITY);
-        let c2 = Channel { flags: FLAG_SKIP, ..c };
-        assert_eq!(ch_decode(3, &ch_encode(&c2, &r)).unwrap().flags, FLAG_SKIP, "cleared again");
+        let c2 = Channel {
+            flags: FLAG_SKIP,
+            ..c
+        };
+        assert_eq!(
+            ch_decode(3, &ch_encode(&c2, &r)).unwrap().flags,
+            FLAG_SKIP,
+            "cleared again"
+        );
     }
 
     #[test]
     fn zones_and_presets_round_trip() {
-        let cfg = ZoneCfg { scan_all: true, shown: false, by_distance: true, resume: 11, dwell: 3, pri: [Some(9), None] };
+        let cfg = ZoneCfg {
+            scan_all: true,
+            shown: false,
+            by_distance: true,
+            resume: 11,
+            dwell: 3,
+            pri: [Some(9), None],
+        };
         let mut z = zone_encode(b"Repeaters", &cfg, 17);
         assert!(zone_decode(&z) == Some((Name::from(b"Repeaters"), cfg)));
         assert_eq!(zone_count(&z), Some(17), "CHAN-36: the count");
@@ -593,9 +675,22 @@ mod tests {
         old[ZONE_COUNT..ZONE_COUNT + 2].fill(0xFF);
         let c = crc16(&old[..30]);
         old[30..32].copy_from_slice(&c.to_le_bytes());
-        assert_eq!(zone_count(&old), None, "a record from before counts has none");
+        assert_eq!(
+            zone_count(&old),
+            None,
+            "a record from before counts has none"
+        );
         assert!(zone_decode(&[0xFF; ZONE_LEN]).is_none());
-        let p = RangePreset { name: Buf::from(b"Airband"), start: 11_800_000, end: 13_700_000, step: 10, mode: 2, narrow: false, skips: 3, resume: 11 };
+        let p = RangePreset {
+            name: Buf::from(b"Airband"),
+            start: 11_800_000,
+            end: 13_700_000,
+            step: 10,
+            mode: 2,
+            narrow: false,
+            skips: 3,
+            resume: 11,
+        };
         let mut rec = [0xFFu8; PRESET_LEN];
         rec[..32].copy_from_slice(&preset_encode(&p));
         assert!(preset_decode(&rec) == Some(p));
@@ -606,10 +701,18 @@ mod tests {
         assert!(dtmf_decode(&[0xFF; DTMF_LEN]).is_none());
         assert!(dtmf_addr(DTMF_MEMS - 1) + DTMF_LEN as u32 <= PRESETS.end - 32);
         assert!(dtmf_name_addr(DTMF_MEMS - 1) + DTMF_NAME_LEN as u32 <= PRESETS.end - 32);
-        assert_eq!(dtmf_name_decode(&dtmf_name_encode(b"Link on")).unwrap().as_bytes(), b"Link on");
+        assert_eq!(
+            dtmf_name_decode(&dtmf_name_encode(b"Link on"))
+                .unwrap()
+                .as_bytes(),
+            b"Link on"
+        );
         assert!(dtmf_name_decode(&[0xFF; DTMF_NAME_LEN]).is_none());
         // ACARS-3.2: your own ACARS frequencies after the names, clear of the sector's last 32 bytes too
-        assert_eq!(acars_own_addr(), dtmf_name_addr(DTMF_MEMS - 1) + DTMF_NAME_LEN as u32);
+        assert_eq!(
+            acars_own_addr(),
+            dtmf_name_addr(DTMF_MEMS - 1) + DTMF_NAME_LEN as u32
+        );
         assert!(acars_own_addr() + ACARS_OWN_LEN as u32 <= PRESETS.end - 32);
         let own = [12_935_000, 0, 13_112_500, 0, 0, 0, 0, 13_690_000];
         assert_eq!(acars_own_decode(&acars_own_encode(&own)), own);
@@ -625,13 +728,18 @@ mod tests {
     fn pager_names_round_trip() {
         use ferrite_app::pager::{PagerName, NAMES};
         assert_eq!(pager_name_addr(0), PAGER_NAMES.start);
-        assert!(pager_name_addr(NAMES - 1) + PAGER_NAME_LEN as u32 <= PAGER_NAMES.start + SECTOR - 32);
+        assert!(
+            pager_name_addr(NAMES - 1) + PAGER_NAME_LEN as u32 <= PAGER_NAMES.start + SECTOR - 32
+        );
         let n = PagerName::check(1_234_567, b"Fire hall 3").unwrap();
         assert!(pager_name_decode(&pager_name_encode(&n)) == Some(n));
         let full = PagerName::check(2_097_151, b"ABCDEFGHIJKL").unwrap();
         assert!(pager_name_decode(&pager_name_encode(&full)) == Some(full));
         assert!(pager_name_decode(&[0xFF; PAGER_NAME_LEN]).is_none());
-        assert!(pager_name_decode(&[0; PAGER_NAME_LEN]).is_none(), "zeros: the CRC doesn't hold");
+        assert!(
+            pager_name_decode(&[0; PAGER_NAME_LEN]).is_none(),
+            "zeros: the CRC doesn't hold"
+        );
         let mut b = pager_name_encode(&n);
         b[5] ^= 1;
         assert!(pager_name_decode(&b).is_none(), "torn");
@@ -641,7 +749,15 @@ mod tests {
     /// of range read as Global.
     #[test]
     fn end_tone_and_tail_in_byte_31() {
-        let mut c = Channel { num: 4, zone: 0, rx: 14_652_000, name: [0; 16], cfg: DEFAULT_CFG, flags: 0, tones: 0 };
+        let mut c = Channel {
+            num: 4,
+            zone: 0,
+            rx: 14_652_000,
+            name: [0; 16],
+            cfg: DEFAULT_CFG,
+            flags: 0,
+            tones: 0,
+        };
         c.set_end_tone(6);
         c.set_tail(2);
         let b = ch_encode(&c, &[0xFF; CH_LEN]);
@@ -651,10 +767,18 @@ mod tests {
         old[31] = 0;
         let crc = crc16(&old[..62]);
         old[62..64].copy_from_slice(&crc.to_le_bytes());
-        assert_eq!(ch_decode(4, &old).map(|c| (c.end_tone(), c.tail())), Some((0, 0)), "older record: Global");
+        assert_eq!(
+            ch_decode(4, &old).map(|c| (c.end_tone(), c.tail())),
+            Some((0, 0)),
+            "older record: Global"
+        );
         old[31] = 7 | 3 << 3;
         let crc = crc16(&old[..62]);
         old[62..64].copy_from_slice(&crc.to_le_bytes());
-        assert_eq!(ch_decode(4, &old).map(|c| (c.end_tone(), c.tail())), Some((0, 0)), "out of range: Global");
+        assert_eq!(
+            ch_decode(4, &old).map(|c| (c.end_tone(), c.tail())),
+            Some((0, 0)),
+            "out of range: Global"
+        );
     }
 }

@@ -10,8 +10,13 @@ mod aprs_screen;
 use ferrite_fuzzkit::{mutate, root, Fuzz, Rng};
 
 fn corpus() -> Vec<Vec<u8>> {
-    let spec = std::fs::read_to_string(root().join("digimodes/uaprs/tests/spec_packets.txt")).unwrap();
-    aprs_screen::seeds(spec.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#')).map(|l| l.as_bytes().to_vec()))
+    let spec =
+        std::fs::read_to_string(root().join("digimodes/uaprs/tests/spec_packets.txt")).unwrap();
+    aprs_screen::seeds(
+        spec.lines()
+            .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+            .map(|l| l.as_bytes().to_vec()),
+    )
 }
 
 fn from(r: &mut Rng, corpus: &[Vec<u8>], max: usize) -> Vec<u8> {
@@ -33,5 +38,7 @@ fn ferrite_73_dmr_beacons_through_the_screens() {
 #[test]
 fn fuzz_aprs_screen() {
     let corpus = corpus();
-    Fuzz::new("aprs_screen", 0x0073_A9C5, 1_500).slow_ms(20_000).run(|r| from(r, &corpus, 4096), aprs_screen::aprs_screen);
+    Fuzz::new("aprs_screen", 0x0073_A9C5, 1_500)
+        .slow_ms(20_000)
+        .run(|r| from(r, &corpus, 4096), aprs_screen::aprs_screen);
 }

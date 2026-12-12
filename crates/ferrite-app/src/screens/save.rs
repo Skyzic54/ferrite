@@ -12,9 +12,12 @@ use super::nav::Dest;
 use super::shared::*;
 use super::text::TextFor;
 use super::{Cx, Hints, View};
-use crate::chan::{ChanWrite, Channel, ChannelStore, MAX_CHANNELS, NO_ZONE, ZoneId};
+use crate::chan::{ChanWrite, Channel, ChannelStore, ZoneId, MAX_CHANNELS, NO_ZONE};
 use crate::keys::{KeyEvent, Press};
-use crate::slot::{band_near, chan_label, offset_text, tone_at, tone_index, tone_text, SlotCfg, BANDS, DEFAULT_CFG, SQ_GLOBAL, STEPS};
+use crate::slot::{
+    band_near, chan_label, offset_text, tone_at, tone_index, tone_text, SlotCfg, BANDS,
+    DEFAULT_CFG, SQ_GLOBAL, STEPS,
+};
 use crate::{App, Screen, MENU_TIMEOUT_MS};
 use ferrite_core::freq::{mhz, Freq10};
 use ferrite_core::keys::Key;
@@ -63,7 +66,15 @@ enum F {
 }
 
 const SAVE_ROWS: [F; 4] = [F::Number, F::Zone, F::Name, F::Save];
-const REPEATER_ROWS: [F; 7] = [F::Freq, F::Shift, F::Tone, F::Name, F::Number, F::Zone, F::Save];
+const REPEATER_ROWS: [F; 7] = [
+    F::Freq,
+    F::Shift,
+    F::Tone,
+    F::Name,
+    F::Number,
+    F::Zone,
+    F::Save,
+];
 
 impl F {
     fn label(self) -> &'static str {
@@ -79,15 +90,25 @@ impl F {
     }
 }
 
-
 impl Save {
     pub fn new(repeater: bool) -> Self {
-        Save { kind: if repeater { Kind::Repeater } else { Kind::Vfo }, row: 0, num: UNSET, zone: NO_ZONE, freq: 0, offset: 0, tone: 0 }
+        Save {
+            kind: if repeater { Kind::Repeater } else { Kind::Vfo },
+            row: 0,
+            num: UNSET,
+            zone: NO_ZONE,
+            freq: 0,
+            offset: 0,
+            tone: 0,
+        }
     }
 
     /// Hold 9 in HF mode (CHAN-26).
     pub fn hf() -> Self {
-        Save { kind: Kind::Hf, ..Save::new(false) }
+        Save {
+            kind: Kind::Hf,
+            ..Save::new(false)
+        }
     }
 
     fn repeater(self) -> bool {
@@ -95,7 +116,11 @@ impl Save {
     }
 
     fn rows(self) -> &'static [F] {
-        if self.repeater() { &REPEATER_ROWS } else { &SAVE_ROWS }
+        if self.repeater() {
+            &REPEATER_ROWS
+        } else {
+            &SAVE_ROWS
+        }
     }
 
     fn at(self) -> F {
@@ -125,7 +150,11 @@ impl Save {
         let sl = &app.slots[app.active as usize];
         let from = sl.ch.map_or(0, |c| (c.num + 1) % MAX_CHANNELS);
         s.num = store.free_num(from).unwrap_or(UNSET - 1);
-        s.zone = if sl.zone < store.zones() { sl.zone } else { NO_ZONE }; // the zone being browsed
+        s.zone = if sl.zone < store.zones() {
+            sl.zone
+        } else {
+            NO_ZONE
+        }; // the zone being browsed
         s.set_freq(sl.vfo, app.set.region());
         app.text.clear();
         app.screen = Screen::Save(s);
@@ -146,11 +175,19 @@ impl Save {
 
 impl View for Save {
     fn name(self) -> &'static str {
-        if self.repeater() { "Add repeater" } else { "Save as channel" }
+        if self.repeater() {
+            "Add repeater"
+        } else {
+            "Save as channel"
+        }
     }
 
     fn title(self, _: &App, b: &mut Buf<10>) {
-        b.set(if self.repeater() { b"Repeater" } else { b"Save" });
+        b.set(if self.repeater() {
+            b"Repeater"
+        } else {
+            b"Save"
+        });
     }
 
     fn timeout(self) -> Option<u32> {
@@ -202,7 +239,16 @@ impl View for Save {
                     Kind::Hf => b"Save this HF frequency",
                     Kind::Vfo => b"Save this VFO as a channel",
                 };
-                w::field(lcd, 8, 224, 24, 41, 37, head, const { &w::st(&UI_12B, TEXT, BG, Align::Left) });
+                w::field(
+                    lcd,
+                    8,
+                    224,
+                    24,
+                    41,
+                    37,
+                    head,
+                    const { &w::st(&UI_12B, TEXT, BG, Align::Left) },
+                );
                 w::freq(lcd, 8, 232, 84, f, &DIG_46, &DIG_28, TEXT, SUB, BG);
                 lcd.fill(0, 92, 240, 1, LINE);
             });
@@ -214,20 +260,35 @@ impl View for Save {
                 F::Shift => {
                     let mut b = Buf::<16>::new();
                     offset_text(s.offset, true, &mut b);
-                    v.set(if b.is_empty() { b"Simplex" } else { b.as_bytes() });
+                    v.set(if b.is_empty() {
+                        b"Simplex"
+                    } else {
+                        b.as_bytes()
+                    });
                 }
                 F::Tone => {
                     let mut b = Buf::<16>::new();
                     tone_text(s.tone, &mut b);
                     v.set(if b.is_empty() { b"Off" } else { b.as_bytes() });
                 }
-                F::Name => v.set(if app.text.is_empty() { b"(none)" } else { app.text.as_bytes() }),
+                F::Name => v.set(if app.text.is_empty() {
+                    b"(none)"
+                } else {
+                    app.text.as_bytes()
+                }),
                 F::Number if s.num < MAX_CHANNELS => chan_label(s.num, &mut v),
                 F::Number => v.set(b"none free"),
                 F::Zone => v.set(cx.store.zone_label(s.zone, b"None", b"?").as_bytes()),
                 F::Save => v.set(b">"),
             }
-            let row = Row { num: None, name: r.label().as_bytes(), value: v.as_bytes(), dot: false, selected: i as u8 == s.row, grey: false };
+            let row = Row {
+                num: None,
+                name: r.label().as_bytes(),
+                value: v.as_bytes(),
+                dot: false,
+                selected: i as u8 == s.row,
+                grey: false,
+            };
             app.list_row(lcd, i, 96 + 24 * i as i32, 24, &row);
         }
         let why = s.refuse(app);
@@ -244,15 +305,39 @@ impl View for Save {
             // Add repeater's seven rows leave 28 px: two lines at 14 (at 16 only one, and the notes are two)
             let lh = if s.repeater() { 14 } else { 16 };
             match why {
-                Some(t) => para(lcd, 8, y, 224, (296 - y) / lh, lh, t.as_bytes(), &UI_12, AMBER, BG),
-                None => para(lcd, 8, y, 224, (296 - y) / lh, lh, crate::text::load(tip).as_bytes(), &UI_12, SUB, BG),
+                Some(t) => para(
+                    lcd,
+                    8,
+                    y,
+                    224,
+                    (296 - y) / lh,
+                    lh,
+                    t.as_bytes(),
+                    &UI_12,
+                    AMBER,
+                    BG,
+                ),
+                None => para(
+                    lcd,
+                    8,
+                    y,
+                    224,
+                    (296 - y) / lh,
+                    lh,
+                    crate::text::load(tip).as_bytes(),
+                    &UI_12,
+                    SUB,
+                    BG,
+                ),
             };
         }
     }
 
     fn hints(self, _: &App) -> Hints {
         match self.at() {
-            F::Name | F::Freq => Hints::new(&[(ARROWS_UD, "Move"), ("OK", "Type"), ("BACK", "Cancel")]),
+            F::Name | F::Freq => {
+                Hints::new(&[(ARROWS_UD, "Move"), ("OK", "Type"), ("BACK", "Cancel")])
+            }
             F::Save => Hints::new(&[(ARROWS_UD, "Move"), ("OK", "Save"), ("BACK", "Cancel")]),
             _ => Hints::new(&[("Knob", "Change"), ("OK", "Save"), ("BACK", "Cancel")]),
         }
@@ -263,13 +348,24 @@ impl View for Save {
 fn change(mut s: Save, app: &App, store: &impl ChannelStore, d: i32) -> Save {
     match s.at() {
         F::Freq => {
-            let step = STEPS[crate::slot::band_step(band_near(s.freq), app.set.region()) as usize].0 as i32;
+            let step = STEPS[crate::slot::band_step(band_near(s.freq), app.set.region()) as usize].0
+                as i32;
             // CHAN-26.4: 18-64 MHz (10 m, 6 m) or 64-1300 MHz, the knob staying on its side of 64 MHz
-            let (lo, hi) = if s.freq < crate::chan::HF_TOP { (super::hf::CHIP1_FROM, crate::chan::HF_TOP - 1) } else { (mhz(64), mhz(1300)) };
-            s.set_freq((s.freq as i32 + d * step).clamp(lo as i32, hi as i32) as Freq10, app.set.region());
+            let (lo, hi) = if s.freq < crate::chan::HF_TOP {
+                (super::hf::CHIP1_FROM, crate::chan::HF_TOP - 1)
+            } else {
+                (mhz(64), mhz(1300))
+            };
+            s.set_freq(
+                (s.freq as i32 + d * step).clamp(lo as i32, hi as i32) as Freq10,
+                app.set.region(),
+            );
         }
         F::Shift => {
-            let a = match crate::slot::shift_at(s.freq, app.set.region()) { 0 => 60_000, a => a };
+            let a = match crate::slot::shift_at(s.freq, app.set.region()) {
+                0 => 60_000,
+                a => a,
+            };
             let i = (s.offset.signum() + 3) % 3; // simplex, +, -
             s.offset = [0, a, -a][(i + d).rem_euclid(3) as usize];
         }
@@ -289,7 +385,11 @@ fn change(mut s: Save, app: &App, store: &impl ChannelStore, d: i32) -> Save {
         F::Zone => {
             // CHAN-35: a zone with 256 channels already is stepped over
             let n = store.zones() as i32 + 1;
-            let i = if s.zone == NO_ZONE { n - 1 } else { s.zone as i32 };
+            let i = if s.zone == NO_ZONE {
+                n - 1
+            } else {
+                s.zone as i32
+            };
             for k in 1..=n {
                 let j = (i + d * k).rem_euclid(n);
                 s.zone = if j == n - 1 { NO_ZONE } else { j as ZoneId };
@@ -308,7 +408,11 @@ fn change(mut s: Save, app: &App, store: &impl ChannelStore, d: i32) -> Save {
 /// in the channel editor (MENU-10).
 fn save(s: Save, app: &mut App, store: &impl ChannelStore) {
     if let Some(why) = s.refuse(app) {
-        return app.show_toast(b"Not saved:", why.split(':').next().unwrap_or(why).as_bytes(), false);
+        return app.show_toast(
+            b"Not saved:",
+            why.split(':').next().unwrap_or(why).as_bytes(),
+            false,
+        );
     }
     if !store.zone_room(s.zone, s.num) {
         return app.show_toast(b"Not saved:", b"zone full (256)", false); // CHAN-35
@@ -320,15 +424,33 @@ fn save(s: Save, app: &mut App, store: &impl ChannelStore) {
             let b = &BANDS[band_near(f)];
             let mut c = DEFAULT_CFG;
             let mode = if f < crate::chan::HF_TOP { 0 } else { b.mode }; // CHAN-26.4: a 10 m repeater is FM, not HF's AM
-            (c.mode, c.offset, c.tx_tone, c.busy) = (mode, s.offset, s.tone, app.set.busy_default as u8); // TX-21.1
+            (c.mode, c.offset, c.tx_tone, c.busy) =
+                (mode, s.offset, s.tone, app.set.busy_default as u8); // TX-21.1
             c
         }
         // CHAN-26: the frequency and mode; HF mode keeps its own step, bandwidth and AGC
-        Kind::Hf => SlotCfg { mode: app.set.hf.mode, narrow: false, step: BANDS[band_near(f)].step, busy: app.set.busy_default as u8, ..DEFAULT_CFG },
+        Kind::Hf => SlotCfg {
+            mode: app.set.hf.mode,
+            narrow: false,
+            step: BANDS[band_near(f)].step,
+            busy: app.set.busy_default as u8,
+            ..DEFAULT_CFG
+        },
         Kind::Vfo => app.slots[a].cfg,
     };
-    let cfg = SlotCfg { squelch: SQ_GLOBAL, ..cfg }; // a new channel follows the slot's level (CHAN-14)
-    let mut ch = Channel { num: s.num, zone: s.zone, rx: f, name: [0; 16], cfg, flags: 0, tones: 0 };
+    let cfg = SlotCfg {
+        squelch: SQ_GLOBAL,
+        ..cfg
+    }; // a new channel follows the slot's level (CHAN-14)
+    let mut ch = Channel {
+        num: s.num,
+        zone: s.zone,
+        rx: f,
+        name: [0; 16],
+        cfg,
+        flags: 0,
+        tones: 0,
+    };
     ch.set_name(app.text.as_bytes());
     if let Err(r) = crate::chfield::check(&ch) {
         return app.show_toast(b"Not saved:", r.why().as_bytes(), false); // CHAN-22, CHAN-26.4, TX-37
@@ -341,7 +463,10 @@ fn save(s: Save, app: &mut App, store: &impl ChannelStore) {
         app.show_toast(l.as_bytes(), b"HF channel", false);
         return app.back(); // HF mode, as it was
     }
-    let pos = (0..store.zone_len(s.zone)).filter_map(|i| store.zone_at(s.zone, i)).filter(|o| o.num < s.num).count() as u16;
+    let pos = (0..store.zone_len(s.zone))
+        .filter_map(|i| store.zone_at(s.zone, i))
+        .filter(|o| o.num < s.num)
+        .count() as u16;
     let sl = &mut app.slots[a];
     (sl.ch, sl.zone, sl.pos) = (Some(ch), s.zone, pos);
     let mut l = Buf::<32>::new();

@@ -91,7 +91,14 @@ impl Tones {
         let sl = &app.slots[app.active as usize];
         let c = sl.cfg();
         let old_ch = sl.ch.filter(|_| sl.on_channel()).map_or(0, |c| c.tones);
-        Tones { row: 1, old: (c.rx_tone, c.tx_tone), old_ch, typed: 0, nt: 0, at: 0 }
+        Tones {
+            row: 1,
+            old: (c.rx_tone, c.tx_tone),
+            old_ch,
+            typed: 0,
+            nt: 0,
+            at: 0,
+        }
     }
 }
 
@@ -103,23 +110,41 @@ fn channel(app: &App) -> Option<crate::chan::Channel> {
 
 /// Rows: RX and TX tone, and on a channel its end tone and tail.
 fn rows(app: &App) -> u8 {
-    if channel(app).is_some() { 4 } else { 2 }
+    if channel(app).is_some() {
+        4
+    } else {
+        2
+    }
 }
 
 /// The second page's value (row 2 end tone, row 3 tail) and how many there are.
 fn ch_value(app: &App, row: u8) -> (u8, usize) {
     let c = channel(app).unwrap_or(crate::chan::channel(0, 0, 0, "", crate::slot::DEFAULT_CFG));
-    if row == 2 { (c.end_tone(), END_TONES.len()) } else { (c.tail(), TAILS.len()) }
+    if row == 2 {
+        (c.end_tone(), END_TONES.len())
+    } else {
+        (c.tail(), TAILS.len())
+    }
 }
 
 fn set_ch(app: &mut App, row: u8, v: u8) {
-    super::chedit::edit(app, |c| if row == 2 { c.set_end_tone(v) } else { c.set_tail(v) });
+    super::chedit::edit(app, |c| {
+        if row == 2 {
+            c.set_end_tone(v)
+        } else {
+            c.set_tail(v)
+        }
+    });
     app.send_slot_tones(); // the Radio task sends what this channel now says (TONE-7, TONE-10)
 }
 
 fn get(app: &App, rx: bool) -> u16 {
     let c = app.slots[app.active as usize].cfg();
-    if rx { c.rx_tone } else { c.tx_tone }
+    if rx {
+        c.rx_tone
+    } else {
+        c.tx_tone
+    }
 }
 
 /// Sets one tone on the active slot, live (MENU-19), kept for undo and saved on a channel (EDIT-4).
@@ -136,7 +161,11 @@ pub(crate) fn set(app: &mut App, rx: bool, t: u16) {
         c.tx_tone = t;
     }
     let param = if rx { Param::RxTone } else { Param::TxTone };
-    app.out.push(RadioCmd::SlotParam { slot: a, param, value: t as i32 });
+    app.out.push(RadioCmd::SlotParam {
+        slot: a,
+        param,
+        value: t as i32,
+    });
     app.save_channel(a, None);
 }
 
@@ -181,7 +210,12 @@ pub fn typed_tone(v: u16, dcs: Option<u16>) -> Option<u16> {
         None => {
             let ok = |c: u16| (CTCSS_MIN..=CTCSS_MAX).contains(&c).then_some(c);
             let whole = v.checked_mul(10);
-            CTCSS.iter().copied().find(|&c| c == v || Some(c) == whole).or_else(|| ok(v)).or_else(|| whole.and_then(ok))
+            CTCSS
+                .iter()
+                .copied()
+                .find(|&c| c == v || Some(c) == whole)
+                .or_else(|| ok(v))
+                .or_else(|| whole.and_then(ok))
         }
     }
 }
@@ -215,7 +249,8 @@ impl View for Tones {
             // TONE-2.1: ◀▶ change the mode, the value starts again in it
             (Key::Left | Key::Right, Short | Repeat) => {
                 let t = get(app, rx);
-                let m = (mode_of(t) as i32 + if e.key == Key::Right { 1 } else { -1 }).rem_euclid(4) as u8;
+                let m = (mode_of(t) as i32 + if e.key == Key::Right { 1 } else { -1 }).rem_euclid(4)
+                    as u8;
                 set(app, rx, with_mode(t, m));
                 s.nt = 0;
             }
@@ -279,12 +314,45 @@ impl View for Tones {
                     lcd.fill_r(6, y, 228, 33, 2, bg);
                     let mut b = Buf::<16>::new();
                     text(t, &mut b);
-                    w::field(lcd, 14, 70, y + 2, y + 30, y + 21, label.as_bytes(), &w::st(&UI_12, if f { BLUE } else { SUB }, bg, Align::Left));
+                    w::field(
+                        lcd,
+                        14,
+                        70,
+                        y + 2,
+                        y + 30,
+                        y + 21,
+                        label.as_bytes(),
+                        &w::st(&UI_12, if f { BLUE } else { SUB }, bg, Align::Left),
+                    );
                     // the value is 49 px at most ("T 123.4"); the kind takes the rest: "CTCSS custom" is 84 px
-                    w::field(lcd, 84, 54, y + 2, y + 30, y + 21, b.as_bytes(), &w::st(&UI_12B, TEXT, bg, Align::Left));
-                    w::field(lcd, 138, 88, y + 2, y + 30, y + 21, kind(t).as_bytes(), &w::st(&UI_12, SUB, bg, Align::Right));
+                    w::field(
+                        lcd,
+                        84,
+                        54,
+                        y + 2,
+                        y + 30,
+                        y + 21,
+                        b.as_bytes(),
+                        &w::st(&UI_12B, TEXT, bg, Align::Left),
+                    );
+                    w::field(
+                        lcd,
+                        138,
+                        88,
+                        y + 2,
+                        y + 30,
+                        y + 21,
+                        kind(t).as_bytes(),
+                        &w::st(&UI_12, SUB, bg, Align::Right),
+                    );
                     if f {
-                        w::knob_mark(lcd, 14 + text4_width(label.as_bytes(), &UI_12) + 4, y + 9, BLUE, bg);
+                        w::knob_mark(
+                            lcd,
+                            14 + text4_width(label.as_bytes(), &UI_12) + 4,
+                            y + 9,
+                            BLUE,
+                            bg,
+                        );
                     }
                     lcd.frame_r(6, y, 228, 33, 2, border);
                 });
@@ -296,15 +364,37 @@ impl View for Tones {
         let m = mode_of(t);
         if app.dirty(R_INFO, Mix::new().h(&page).h(&m).get()) {
             let names: [&[u8]; 4] = MODE_NAMES.map(|n| n.as_bytes());
-            ferrite_ui::canvas::banded(lcd, 8, 122, 224, 17, BG, |lcd| w::chips_sel(lcd, 8, 122, 224, &names, Some(m as usize), BG));
+            ferrite_ui::canvas::banded(lcd, 8, 122, 224, 17, BG, |lcd| {
+                w::chips_sel(lcd, 8, 122, 224, &names, Some(m as usize), BG)
+            });
         }
         if app.dirty(R_SUB, Mix::new().h(&page).h(&t).get()) {
             ferrite_ui::canvas::banded(lcd, 40, 140, 160, 72, BG, |lcd| {
                 if m == 0 {
-                    w::field(lcd, 40, 160, 146, 200, 177, b"No tone", const { &w::st(&UI_12, DIM, BG, Align::Center) });
+                    w::field(
+                        lcd,
+                        40,
+                        160,
+                        146,
+                        200,
+                        177,
+                        b"No tone",
+                        const { &w::st(&UI_12, DIM, BG, Align::Center) },
+                    );
                 } else {
                     let (lo, n) = mode_range(m);
-                    picker(lcd, 40, 146, 160, 3, 18, tone_index(t) - lo, n, |i, b| text(tone_at(lo + i), b), BG);
+                    picker(
+                        lcd,
+                        40,
+                        146,
+                        160,
+                        3,
+                        18,
+                        tone_index(t) - lo,
+                        n,
+                        |i, b| text(tone_at(lo + i), b),
+                        BG,
+                    );
                 }
             });
         }
@@ -313,18 +403,52 @@ impl View for Tones {
             let _ = ufmt::uwrite!(typed, "Typed {}", self.typed);
         }
         if app.dirty(R_NOTE, Mix::new().h(&typed).get()) {
-            let s: &[u8] = if typed.is_empty() { b"885 is 88.5 Hz; any 60-260 Hz" } else { typed.as_bytes() };
-            w::field(lcd, 8, 224, 216, 233, 229, s, &w::st(&UI_12, if typed.is_empty() { DIM } else { TEXT }, BG, Align::Center));
+            let s: &[u8] = if typed.is_empty() {
+                b"885 is 88.5 Hz; any 60-260 Hz"
+            } else {
+                typed.as_bytes()
+            };
+            w::field(
+                lcd,
+                8,
+                224,
+                216,
+                233,
+                229,
+                s,
+                &w::st(
+                    &UI_12,
+                    if typed.is_empty() { DIM } else { TEXT },
+                    BG,
+                    Align::Center,
+                ),
+            );
         }
-        let help = if rows(app) == 4 { txt!("RX and TX apart; further down, end tone and tail.") } else { txt!("RX and TX are set apart: any cross mode is a pair.") };
+        let help = if rows(app) == 4 {
+            txt!("RX and TX apart; further down, end tone and tail.")
+        } else {
+            txt!("RX and TX are set apart: any cross mode is a pair.")
+        };
         app.help_txt(lcd, 250, 46, help, b"MENU 4");
     }
 
     fn hints(self, app: &App) -> Hints {
-        let rows = if self.row < 2 && rows(app) == 2 { "RX/TX" } else { "Row" };
+        let rows = if self.row < 2 && rows(app) == 2 {
+            "RX/TX"
+        } else {
+            "Row"
+        };
         if self.row < 2 {
             // TONE-2.1: ◀▶ Mode always shows on the tone rows; Undo takes OK's place once there is one
-            Hints::new(&[(ARROWS_UD, rows), (ARROWS_LR, "Mode"), if app.undo.is_some() { ("*", "Undo") } else { ("OK", "Keep") }])
+            Hints::new(&[
+                (ARROWS_UD, rows),
+                (ARROWS_LR, "Mode"),
+                if app.undo.is_some() {
+                    ("*", "Undo")
+                } else {
+                    ("OK", "Keep")
+                },
+            ])
         } else if app.undo.is_some() {
             Hints::new(&[(ARROWS_UD, rows), ("*", "Undo"), ("OK", "Keep")])
         } else {
@@ -340,16 +464,44 @@ impl Tones {
             let f = self.row == row;
             let (v, _) = ch_value(app, row);
             let label = if row == 2 { "End tone" } else { "Tail" };
-            let name = if row == 2 { END_TONES[v as usize] } else { TAILS[v as usize] };
+            let name = if row == 2 {
+                END_TONES[v as usize]
+            } else {
+                TAILS[v as usize]
+            };
             if app.dirty(R_ROW + i, Mix::new().h(&1u8).h(&v).h(&f).get()) {
                 let y = 46 + i as i32 * 36;
                 let (bg, border) = if f { (FOCUS, BLUE) } else { (BG, LINE) };
                 ferrite_ui::canvas::banded(lcd, 6, y, 228, 33, BG, |lcd| {
                     lcd.fill_r(6, y, 228, 33, 2, bg);
-                    w::field(lcd, 14, 70, y + 2, y + 30, y + 21, label.as_bytes(), &w::st(&UI_12, if f { BLUE } else { SUB }, bg, Align::Left));
-                    w::field(lcd, 84, 150, y + 2, y + 30, y + 21, name.as_bytes(), &w::st(&UI_12B, TEXT, bg, Align::Left));
+                    w::field(
+                        lcd,
+                        14,
+                        70,
+                        y + 2,
+                        y + 30,
+                        y + 21,
+                        label.as_bytes(),
+                        &w::st(&UI_12, if f { BLUE } else { SUB }, bg, Align::Left),
+                    );
+                    w::field(
+                        lcd,
+                        84,
+                        150,
+                        y + 2,
+                        y + 30,
+                        y + 21,
+                        name.as_bytes(),
+                        &w::st(&UI_12B, TEXT, bg, Align::Left),
+                    );
                     if f {
-                        w::knob_mark(lcd, 14 + text4_width(label.as_bytes(), &UI_12) + 4, y + 9, BLUE, bg);
+                        w::knob_mark(
+                            lcd,
+                            14 + text4_width(label.as_bytes(), &UI_12) + 4,
+                            y + 9,
+                            BLUE,
+                            bg,
+                        );
                     }
                     lcd.frame_r(6, y, 228, 33, 2, border);
                 });
@@ -358,13 +510,52 @@ impl Tones {
         let (v, n) = ch_value(app, self.row);
         let end = self.row == 2;
         if app.dirty(R_SUB, Mix::new().h(&1u8).h(&self.row).h(&v).get()) {
-            picker(lcd, 40, 122, 160, 5, 18, v as i32, n as i32, |i, b| b.set(if end { END_TONES[i as usize] } else { TAILS[i as usize] }.as_bytes()), BG);
+            picker(
+                lcd,
+                40,
+                122,
+                160,
+                5,
+                18,
+                v as i32,
+                n as i32,
+                |i, b| {
+                    b.set(
+                        if end {
+                            END_TONES[i as usize]
+                        } else {
+                            TAILS[i as usize]
+                        }
+                        .as_bytes(),
+                    )
+                },
+                BG,
+            );
         }
         if app.dirty(R_NOTE, Mix::new().h(&1u8).h(&end).get()) {
             // the radio's own setting for this row: End tone 0 8 4, Tail removal 0 8 8 2
-            let note: &[u8] = if end { b"Global: the radio's, MENU 0 8 4" } else { b"Global: radio's, MENU 0 8 8 2" };
-            w::field(lcd, 8, 224, 216, 233, 229, note, const { &w::st(&UI_12, DIM, BG, Align::Center) });
+            let note: &[u8] = if end {
+                b"Global: the radio's, MENU 0 8 4"
+            } else {
+                b"Global: radio's, MENU 0 8 8 2"
+            };
+            w::field(
+                lcd,
+                8,
+                224,
+                216,
+                233,
+                229,
+                note,
+                const { &w::st(&UI_12, DIM, BG, Align::Center) },
+            );
         }
-        app.help_txt(lcd, 250, 46, txt!("This channel's end tone and tail removal."), b"MENU 4");
+        app.help_txt(
+            lcd,
+            250,
+            46,
+            txt!("This channel's end tone and tail removal."),
+            b"MENU 4",
+        );
     }
 }

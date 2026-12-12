@@ -16,7 +16,11 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 /// `FERRITE_FUZZ_SCALE` (default 1, at least 1).
 pub fn scale() -> u32 {
-    std::env::var("FERRITE_FUZZ_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1).max(1)
+    std::env::var("FERRITE_FUZZ_SCALE")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(1)
+        .max(1)
 }
 
 /// splitmix64: small, std-only, and the same seed always gives the same run.
@@ -248,10 +252,24 @@ impl Act {
 pub fn all_acts() -> Vec<Act> {
     let mut v: Vec<Act> = KEYS.iter().map(|&k| Act::Tap(k)).collect();
     v.extend(KEYS.iter().map(|&k| Act::Hold(k)));
-    v.extend([Act::Knob(1), Act::Knob(-1), Act::Ptt(0), Act::Ptt(1), Act::PttBoth, Act::PttAgain]);
+    v.extend([
+        Act::Knob(1),
+        Act::Knob(-1),
+        Act::Ptt(0),
+        Act::Ptt(1),
+        Act::PttBoth,
+        Act::PttAgain,
+    ]);
     v.extend(REFUSALS.iter().map(|&w| Act::Refused(w)));
-    v.extend([Act::LateRefused(Refusal::InProgress), Act::LateRefused(Refusal::Hot)]);
-    v.extend([Act::DataRefused(Refusal::Busy), Act::DataRefused(Refusal::Hot), Act::DataRefused(Refusal::InProgress)]);
+    v.extend([
+        Act::LateRefused(Refusal::InProgress),
+        Act::LateRefused(Refusal::Hot),
+    ]);
+    v.extend([
+        Act::DataRefused(Refusal::Busy),
+        Act::DataRefused(Refusal::Hot),
+        Act::DataRefused(Refusal::InProgress),
+    ]);
     v
 }
 
@@ -275,7 +293,8 @@ pub fn apply(r: &mut Radio, script: &str) {
             "carrier" => r.sim.radio_mut().carrier_on |= 1 << arg.parse::<u8>().unwrap(),
             "clock" => {
                 let min: u64 = arg.trim_start_matches('+').parse().unwrap();
-                r.sim.set_clock(1_791_400_000 + r.t as u64 / 1000 + min * 60);
+                r.sim
+                    .set_clock(1_791_400_000 + r.t as u64 / 1000 + min * 60);
                 r.wait(200);
             }
             "hit" => {
@@ -324,17 +343,38 @@ pub struct State {
 }
 
 const fn st(name: &'static str, setup: &'static str, keeps: Option<Keeps>) -> State {
-    State { name, setup, pre: "", post: "", place: false, keeps }
+    State {
+        name,
+        setup,
+        pre: "",
+        post: "",
+        place: false,
+        keeps,
+    }
 }
 
 const fn place(name: &'static str, setup: &'static str) -> State {
-    State { name, setup, pre: "", post: "", place: true, keeps: None }
+    State {
+        name,
+        setup,
+        pre: "",
+        post: "",
+        place: true,
+        keeps: None,
+    }
 }
 
 fn settings(r: &Radio) -> String {
     let a = r.sim.app();
     let s = a.settings();
-    format!("{} {} {} {:?} {}", s.layout, s.theme, s.lpm, a.aprs_holder(), a.low_power())
+    format!(
+        "{} {} {} {:?} {}",
+        s.layout,
+        s.theme,
+        s.lpm,
+        a.aprs_holder(),
+        a.low_power()
+    )
 }
 
 fn radio_bits(r: &Radio) -> String {
@@ -344,7 +384,13 @@ fn radio_bits(r: &Radio) -> String {
 
 fn scanning(r: &Radio) -> String {
     let l = &r.sim.radio().live;
-    format!("{}{}{} {}", l.slots[0].scanning as u8, l.slots[1].scanning as u8, l.slots[2].scanning as u8, settings(r))
+    format!(
+        "{}{}{} {}",
+        l.slots[0].scanning as u8,
+        l.slots[1].scanning as u8,
+        l.slots[2].scanning as u8,
+        settings(r)
+    )
 }
 
 fn fm(r: &Radio) -> String {
@@ -356,40 +402,121 @@ fn fm(r: &Radio) -> String {
 pub fn states() -> Vec<State> {
     vec![
         st("plain", "", None),
-        State { name: "keyed (voice)", setup: "", pre: "down PTT; wait 200ms", post: "up PTT; wait 100ms", place: false, keeps: None },
-        State { name: "keyed (beacon)", setup: "", pre: "event beacon", post: "", place: false, keeps: None },
+        State {
+            name: "keyed (voice)",
+            setup: "",
+            pre: "down PTT; wait 200ms",
+            post: "up PTT; wait 100ms",
+            place: false,
+            keeps: None,
+        },
+        State {
+            name: "keyed (beacon)",
+            setup: "",
+            pre: "event beacon",
+            post: "",
+            place: false,
+            keeps: None,
+        },
         st("slot A off", "press STAR; press STAR", Some(radio_bits)),
-        st("slot B off and active", "term slot B active; press STAR; press STAR", Some(radio_bits)),
-        st("APRS Tracker", "term set 0 5 3 Tracker; wait 1s", Some(settings)),
+        st(
+            "slot B off and active",
+            "term slot B active; press STAR; press STAR",
+            Some(radio_bits),
+        ),
+        st(
+            "APRS Tracker",
+            "term set 0 5 3 Tracker; wait 1s",
+            Some(settings),
+        ),
         st("APRS mode on", "term set 0 5 3 On; wait 1s", Some(settings)),
         st("APRS KISS", "term set 0 5 3 KISS; wait 1s", Some(settings)),
-        st("Low Power Mode", "term set 0 7 7 2 On; wait 1s", Some(settings)),
-        st("band scan stopped on a hit", "press SIDE2; carrier 0; hit 0", Some(scanning)),
-        st("channel scan stopped on a hit", "term slot B active; press SIDE2; carrier 1; hit 1", Some(scanning)),
-        st("range preset scan stopped on a hit", "menu 0 1 4; press SIDE2; carrier 0; hit 0", Some(scanning)),
+        st(
+            "Low Power Mode",
+            "term set 0 7 7 2 On; wait 1s",
+            Some(settings),
+        ),
+        st(
+            "band scan stopped on a hit",
+            "press SIDE2; carrier 0; hit 0",
+            Some(scanning),
+        ),
+        st(
+            "channel scan stopped on a hit",
+            "term slot B active; press SIDE2; carrier 1; hit 1",
+            Some(scanning),
+        ),
+        st(
+            "range preset scan stopped on a hit",
+            "menu 0 1 4; press SIDE2; carrier 0; hit 0",
+            Some(scanning),
+        ),
         st("broadcast FM playing", "event fm; wait 2s", Some(fm)),
-        st("monitor latched", "press SIDE1; wait 300ms", Some(radio_bits)),
-        st("layout: single + scope", "term set 0 7 2 Single + scope; wait 2s", Some(settings)),
-        st("layout: watch + activity", "term set 0 7 2 Watch + activity; wait 1s", Some(settings)),
+        st(
+            "monitor latched",
+            "press SIDE1; wait 300ms",
+            Some(radio_bits),
+        ),
+        st(
+            "layout: single + scope",
+            "term set 0 7 2 Single + scope; wait 2s",
+            Some(settings),
+        ),
+        st(
+            "layout: watch + activity",
+            "term set 0 7 2 Watch + activity; wait 1s",
+            Some(settings),
+        ),
         st("theme: Daylight", "term set 0 7 1 Daylight", Some(settings)),
-        st("theme: Night red", "term set 0 7 1 Night red", Some(settings)),
+        st(
+            "theme: Night red",
+            "term set 0 7 1 Night red",
+            Some(settings),
+        ),
         st("battery cut-off", "event battery; event battery", None),
         st("keys locked", "hold HASH; press 0", None),
-        State { name: "link writing", setup: "", pre: "event linkwrite", post: "", place: false, keeps: None },
+        State {
+            name: "link writing",
+            setup: "",
+            pre: "event linkwrite",
+            post: "",
+            place: false,
+            keeps: None,
+        },
         // The places: their own screen, every input there.
-        place("satellite pass up", "clock +64; menu 0 3 6; wait 1s; press OK; wait 1s"),
-        place("satellite pass before it rises", "menu 0 3 6; wait 1s; press OK; wait 1s"),
-        place("crossband repeater running", "event crossband; wait 1s; press HASH; wait 1s"),
-        place("crossband repeater running, keyed", "event crossband; wait 1s; press HASH; wait 1s; down PTT; wait 300ms"),
-        place("HF mode, receive only (AM on the SI4732)", "menu 0 3 3; wait 4s"),
-        place("HF mode keyed (29.6 MHz FM)", "hf10m; menu 0 3 3; wait 4s; down PTT; wait 300ms"),
+        place(
+            "satellite pass up",
+            "clock +64; menu 0 3 6; wait 1s; press OK; wait 1s",
+        ),
+        place(
+            "satellite pass before it rises",
+            "menu 0 3 6; wait 1s; press OK; wait 1s",
+        ),
+        place(
+            "crossband repeater running",
+            "event crossband; wait 1s; press HASH; wait 1s",
+        ),
+        place(
+            "crossband repeater running, keyed",
+            "event crossband; wait 1s; press HASH; wait 1s; down PTT; wait 300ms",
+        ),
+        place(
+            "HF mode, receive only (AM on the SI4732)",
+            "menu 0 3 3; wait 4s",
+        ),
+        place(
+            "HF mode keyed (29.6 MHz FM)",
+            "hf10m; menu 0 3 3; wait 4s; down PTT; wait 300ms",
+        ),
         place("PIN entry at power-on", "pin"),
     ]
 }
 
 /// The repaint misses already known (`repaint.rs` keeps the list).
 fn repaint_known(m: &RepaintMiss) -> bool {
-    crate::common::REPAINT_KNOWN.iter().any(|&(n, y0, y1, _)| m.screen.ends_with(n) && m.area.1 >= y0 && m.area.3 <= y1)
+    crate::common::REPAINT_KNOWN
+        .iter()
+        .any(|&(n, y0, y1, _)| m.screen.ends_with(n) && m.area.1 >= y0 && m.area.3 <= y1)
 }
 
 /// Text cut off in odd states, found by these hunts (Nov 23, 2026) and not fixed yet: (the cut text, the file
@@ -400,34 +527,60 @@ fn repaint_known(m: &RepaintMiss) -> bool {
 pub const CLIPS_KNOWN: &[(&str, &str, &str)] = &[];
 
 fn clip_known(c: &ferrite_ui::clipcheck::Clip) -> bool {
-    CLIPS_KNOWN.iter().any(|&(t, f, _)| c.text.contains(t) && c.at.map_or(f.is_empty(), |a| !f.is_empty() && a.file().ends_with(f)))
+    CLIPS_KNOWN.iter().any(|&(t, f, _)| {
+        c.text.contains(t)
+            && c.at
+                .map_or(f.is_empty(), |a| !f.is_empty() && a.file().ends_with(f))
+    })
 }
 
 /// The checks after every input: the UI readback builds and each line fits Live View whole (LINK-48), the mode
 /// the App wants is the one running (MODE-2), no text was cut off (clipcheck) and, when `repaint` is on for this
 /// input, each frame matched a fresh repaint (DISP-31). A panic anywhere is caught by [`attempt`].
 pub fn check(r: &mut Radio) -> Result<(), String> {
-    let clips: Vec<_> = ferrite_ui::clipcheck::take().into_iter().filter(|c| !clip_known(c)).collect();
+    let clips: Vec<_> = ferrite_ui::clipcheck::take()
+        .into_iter()
+        .filter(|c| !clip_known(c))
+        .collect();
     if let Some(c) = clips.first() {
-        return Err(format!("text cut off: {} {:?} at {} ({})", c.kind, c.text, c.at.map_or(String::new(), |a| a.file().to_string()), c.context));
+        return Err(format!(
+            "text cut off: {} {:?} at {} ({})",
+            c.kind,
+            c.text,
+            c.at.map_or(String::new(), |a| a.file().to_string()),
+            c.context
+        ));
     }
     if !r.sim.app().mode_settled() {
-        return Err(format!("MODE-2: the mode running isn't the one wanted on {}", r.screen()));
+        return Err(format!(
+            "MODE-2: the mode running isn't the one wanted on {}",
+            r.screen()
+        ));
     }
     let rt = r.sim.readback_texts();
     let n = rt.lines().count();
     if n > ferrite_core::liveview::LINES {
-        return Err(format!("{n} readback lines, Live View carries {}", ferrite_core::liveview::LINES));
+        return Err(format!(
+            "{n} readback lines, Live View carries {}",
+            ferrite_core::liveview::LINES
+        ));
     }
     for l in rt.lines() {
         let mut c = [0u8; 256];
         let k = ferrite_core::liveview::compact(l.as_bytes(), &mut c);
         let e = ferrite_core::liveview::encoded_len(&c[..k]);
         if !(k == l.len() || l.starts_with("state")) || e > ferrite_core::liveview::LINE_ROOM {
-            return Err(format!("a readback line Live View would cut ({e} coded bytes): {l}"));
+            return Err(format!(
+                "a readback line Live View would cut ({e} coded bytes): {l}"
+            ));
         }
     }
-    let misses: Vec<&RepaintMiss> = r.sim.repaint_misses.iter().filter(|m| !repaint_known(m)).collect();
+    let misses: Vec<&RepaintMiss> = r
+        .sim
+        .repaint_misses
+        .iter()
+        .filter(|m| !repaint_known(m))
+        .collect();
     if let Some(m) = misses.first() {
         return Err(format!(
             "DISP-31: a frame differs from a fresh repaint at {} ms on {}: {} pixels in x {}..{}, y {}..{}",
@@ -442,7 +595,11 @@ pub fn check(r: &mut Radio) -> Result<(), String> {
 /// the caller starts a new one).
 pub fn attempt(r: &mut Radio, f: impl FnOnce(&mut Radio)) -> Result<(), String> {
     catch_unwind(AssertUnwindSafe(|| f(r))).map_err(|e| {
-        let msg = e.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| e.downcast_ref::<String>().cloned()).unwrap_or_default();
+        let msg = e
+            .downcast_ref::<&str>()
+            .map(|s| s.to_string())
+            .or_else(|| e.downcast_ref::<String>().cloned())
+            .unwrap_or_default();
         format!("panic: {msg}")
     })
 }

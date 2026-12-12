@@ -50,7 +50,10 @@ impl Default for Agc {
 
 impl Agc {
     pub const fn new() -> Self {
-        Agc { gain: UNITY, fixed: false }
+        Agc {
+            gain: UNITY,
+            fixed: false,
+        }
     }
 
     /// The gain now, Q8.
@@ -126,7 +129,11 @@ mod tests {
         a.fix(None);
         let mut x = tone(20_000);
         a.chunk(&mut x, true);
-        assert!(x.iter().all(|&v| (v as i32).abs() <= PEAK_HI), "{:?}", &x[..4]);
+        assert!(
+            x.iter().all(|&v| (v as i32).abs() <= PEAK_HI),
+            "{:?}",
+            &x[..4]
+        );
     }
 
     /// LINK-13.8: with the squelch shut the gain holds: noise between calls doesn't wind it up.

@@ -42,7 +42,13 @@ pub struct Hit {
 impl Hit {
     pub fn new(what: u32, now: u32, rssi: i16) -> Self {
         let at_s = (now / 1000) as u16;
-        Hit { what, at_s, from_s: at_s, dbm: rssi.clamp(-128, 0) as i8, n: 1 }
+        Hit {
+            what,
+            at_s,
+            from_s: at_s,
+            dbm: rssi.clamp(-128, 0) as i8,
+            n: 1,
+        }
     }
 
     /// How long its last stop lasted (SCAN-23.1), in seconds.
@@ -176,7 +182,13 @@ impl RadioUi {
             mode: Mode::Off,
             t0: 0,
             centre: 0,
-            hits: [Hit { what: 0, at_s: 0, from_s: 0, dbm: 0, n: 0 }; HIT_LIST],
+            hits: [Hit {
+                what: 0,
+                at_s: 0,
+                from_s: 0,
+                dbm: 0,
+                n: 0,
+            }; HIT_LIST],
             hits_seen: 0,
             dtmf_seen: 0,
             xb_on: false,
@@ -291,11 +303,17 @@ impl App {
         for s in core::iter::once(self.screen).chain(under) {
             return Some(match s {
                 // PWR-24.4: no scope, counter, tone search, broadcast, HF mode or crossband in Low Power Mode
-                Screen::Scope(_) | Screen::Counter(_) | Screen::ToneSearch(_) if self.low_power() => continue,
+                Screen::Scope(_) | Screen::Counter(_) | Screen::ToneSearch(_)
+                    if self.low_power() =>
+                {
+                    continue
+                }
                 Screen::Scope(_) => Mode::Scope,
                 Screen::ToneSearch(_) => Mode::Tone,
                 Screen::Counter(_) => Mode::Counter,
-                Screen::Hf(_) | Screen::Crossband(_) | Screen::Sat(_) if self.low_power() => continue, // PWR-24.4 (ferrite#133)
+                Screen::Hf(_) | Screen::Crossband(_) | Screen::Sat(_) if self.low_power() => {
+                    continue
+                } // PWR-24.4 (ferrite#133)
                 Screen::Hf(_) => Mode::Hf,
                 Screen::Sat(_) => Mode::Sat,
                 // ACARS-11: receive only; not in Low Power Mode (PWR-24.4: the capture runs throughout)
@@ -325,7 +343,9 @@ impl App {
             Mode::Sat => Some("satellites"),
             _ => None,
         };
-        name(self.radio.mode).or_else(|| self.screen_mode().and_then(name)).or_else(|| self.sat_open().then_some("satellites"))
+        name(self.radio.mode)
+            .or_else(|| self.screen_mode().and_then(name))
+            .or_else(|| self.sat_open().then_some("satellites"))
     }
 
     /// MODE-1: the exclusive mode the radio should be in now, from the screen, what BACK returns to and the
@@ -339,13 +359,23 @@ impl App {
     pub(crate) fn wanted_mode(&self) -> Mode {
         let keyed = self.radio.keyed.is_some() || self.radio.data_keyed; // TX-24.1: a data key-up too
         if let Some(m) = self.screen_mode() {
-            return if keyed && !matches!(m, Mode::Hf | Mode::Xb | Mode::Sat) { Mode::Off } else { m };
+            return if keyed && !matches!(m, Mode::Hf | Mode::Xb | Mode::Sat) {
+                Mode::Off
+            } else {
+                m
+            };
         }
         if keyed || self.low_power() {
             return Mode::Off; // TX-24: the broadcast stops before the key-up and starts again after; PWR-24.4
         }
-        let rested = self.radio.seen_freq.is_some() && self.now.wrapping_sub(self.radio.freq_at) >= STRIP_REST_MS;
-        if matches!(self.screen, Screen::Home) && self.set.layout == 1 && rested && !self.strip_blocked() && !self.strip_paused {
+        let rested = self.radio.seen_freq.is_some()
+            && self.now.wrapping_sub(self.radio.freq_at) >= STRIP_REST_MS;
+        if matches!(self.screen, Screen::Home)
+            && self.set.layout == 1
+            && rested
+            && !self.strip_blocked()
+            && !self.strip_paused
+        {
             Mode::Strip
         } else if self.radio.bcast.is_some() {
             Mode::Fm
@@ -370,7 +400,11 @@ impl App {
         let f = self.slot(self.active).freq();
         if self.radio.seen_freq != Some(f) {
             // MODE-4: the knob (or a slot change) moved it; the first sight counts as long rested
-            self.radio.freq_at = if self.radio.seen_freq.is_some() { self.now } else { self.now.wrapping_sub(STRIP_REST_MS) };
+            self.radio.freq_at = if self.radio.seen_freq.is_some() {
+                self.now
+            } else {
+                self.now.wrapping_sub(STRIP_REST_MS)
+            };
             self.radio.seen_freq = Some(f);
         }
         if !self.screen_or_under(|s| matches!(s, Screen::Crossband(_))) {
@@ -389,7 +423,9 @@ impl App {
             self.radio.mode = want;
             self.start_cmds(want);
             self.radio.lease_at = self.now;
-        } else if want != Mode::Off && self.now.wrapping_sub(self.radio.lease_at) >= ferrite_core::lease::RENEW_MS {
+        } else if want != Mode::Off
+            && self.now.wrapping_sub(self.radio.lease_at) >= ferrite_core::lease::RENEW_MS
+        {
             if self.out.q.is_empty() {
                 self.out.push(RadioCmd::Lease); // a queued command renews it as well (MODE-3)
             }
@@ -460,17 +496,23 @@ impl App {
             }
             Mode::Xb => {
                 super::xb::send_start(self);
-                self.radio.xb_log = Some(super::xb::XbLog { on: true, by: self.radio.xb_by, why: 0 }); // XB-20.6
+                self.radio.xb_log = Some(super::xb::XbLog {
+                    on: true,
+                    by: self.radio.xb_by,
+                    why: 0,
+                }); // XB-20.6
             }
         }
     }
 
     /// The slot the tone search up (or under the screen up) searches.
     fn screen_or_under_tone(&self) -> Option<u8> {
-        core::iter::once(&self.screen).chain(self.back.iter().flatten()).find_map(|s| match s {
-            Screen::ToneSearch(t) => Some(t.slot),
-            _ => None,
-        })
+        core::iter::once(&self.screen)
+            .chain(self.back.iter().flatten())
+            .find_map(|s| match s {
+                Screen::ToneSearch(t) => Some(t.slot),
+                _ => None,
+            })
     }
 
     /// The running mode's stop (MODE-2; only [`App::reconcile_mode`] calls it).
@@ -478,11 +520,19 @@ impl App {
         let a = self.active;
         match core::mem::replace(&mut self.radio.mode, Mode::Off) {
             Mode::Off => {}
-            Mode::Scope | Mode::Strip => self.out.push(RadioCmd::Sweep { centre: 0, step: 0, on: false }),
+            Mode::Scope | Mode::Strip => self.out.push(RadioCmd::Sweep {
+                centre: 0,
+                step: 0,
+                on: false,
+            }),
             Mode::Tone => self.out.push(RadioCmd::ToneSearch { slot: a, on: false }),
             Mode::Counter => self.out.push(RadioCmd::Counter(false)),
             Mode::Fm => {} // the broadcast's stop is the reconciler's (MODE-5)
-            Mode::Hf => self.out.push(RadioCmd::Hf { freq: self.set.hf.freq, mode: self.set.hf.mode, on: false }),
+            Mode::Hf => self.out.push(RadioCmd::Hf {
+                freq: self.set.hf.freq,
+                mode: self.set.hf.mode,
+                on: false,
+            }),
             Mode::Sat => {
                 self.out.push(RadioCmd::SatRx(0));
                 // SAT-25: no monitor left latched on home by the satellite screen's open downlink
@@ -504,7 +554,11 @@ impl App {
                 }
                 // XB-20.6: who stopped it and why, if said; else its screen closed (hold BACK, a reset, ...)
                 if !self.radio.xb_log.is_some_and(|l| !l.on) {
-                    self.radio.xb_log = Some(super::xb::XbLog { on: false, by: super::xb::BY_KEYS, why: super::xb::XB_SCREEN });
+                    self.radio.xb_log = Some(super::xb::XbLog {
+                        on: false,
+                        by: super::xb::BY_KEYS,
+                        why: super::xb::XB_SCREEN,
+                    });
                 }
             }
         }
@@ -514,10 +568,14 @@ impl App {
     pub(crate) fn ptt_released(&mut self) {
         if let Some(slot) = self.radio.keyed.take() {
             // LINK-20, TX-47: a remote key-up lost (keepalive, session) unkeys as a cut, the carrier dropped at once.
-            self.out.push(if self.tx_cut { RadioCmd::TxCut { slot } } else { RadioCmd::Transmit { slot, on: false } });
+            self.out.push(if self.tx_cut {
+                RadioCmd::TxCut { slot }
+            } else {
+                RadioCmd::Transmit { slot, on: false }
+            });
             self.voice_ended(); // APRS-27
-            // WATCH-16: watch waits 30 s of quiet (or a key) so the reply on this slot isn't missed; a longer #
-            // pause (WATCH-6) is left as it is.
+                                // WATCH-16: watch waits 30 s of quiet (or a key) so the reply on this slot isn't missed; a longer #
+                                // pause (WATCH-6) is left as it is.
             let until = self.now.wrapping_add(crate::TX_PAUSE_S as u32 * 1000);
             if self.tx_pause || self.paused_until.is_none_or(|t| crate::after(until, t)) {
                 (self.paused_until, self.tx_pause) = (Some(until), true);
@@ -532,7 +590,11 @@ impl App {
         if let (Mode::Xb, ferrite_core::msg::ModeLive::Xb(x)) = (self.radio.mode, live.mode) {
             if let Some(why) = ferrite_core::xb::Stop::from_code(x.stopped) {
                 self.radio.xb_on = false;
-                self.radio.xb_log = Some(super::xb::XbLog { on: false, by: super::xb::BY_KEYS, why: super::xb::XB_REFUSED | x.stopped });
+                self.radio.xb_log = Some(super::xb::XbLog {
+                    on: false,
+                    by: super::xb::BY_KEYS,
+                    why: super::xb::XB_REFUSED | x.stopped,
+                });
                 self.reconcile_mode();
                 // the reason alone, as the page's own refusals (`xb::try_start`): after "Can't start:" it was cut
                 self.show_toast(b"", why.text().as_bytes(), false);

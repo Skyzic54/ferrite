@@ -40,7 +40,10 @@ impl RadioData {
             cfg: Cell::new(AprsCfg::DEFAULT),
             callsign: Cell::new(Buf::new()),
             gps: GpsData::new(),
-            draft: Cell::new(Draft { to: Buf::new(), text: Buf::new() }),
+            draft: Cell::new(Draft {
+                to: Buf::new(),
+                text: Buf::new(),
+            }),
             ver: Cell::new(0),
             kiss: Cell::new((0, 0)),
         }
@@ -204,7 +207,9 @@ impl Data for RadioData {
                 self.aprs.unqueue(to.as_bytes(), text.as_bytes());
             }
             Op::ClearMessages => self.aprs.clear_out(), // APRS-46: deleted messages are tried no more
-            Op::BeaconNow if !crate::data::ax25_call_ok(self.callsign.get().as_bytes()) => return false, // SETUP-13
+            Op::BeaconNow if !crate::data::ax25_call_ok(self.callsign.get().as_bytes()) => {
+                return false
+            } // SETUP-13
             Op::BeaconNow => self.aprs.beacon_now(),
             Op::AfterVoice => self.aprs.after_voice(),
             Op::ClearHeard => self.aprs.clear_heard(),
@@ -223,7 +228,10 @@ impl Data for RadioData {
 /// The GPS task's report as the screens' and the APRS task's [`Fix`].
 pub fn fix_of(g: &GpsFix, now_ms: u32) -> Option<Fix> {
     g.has_fix().then(|| Fix {
-        pos: Pos { lat: g.lat, lon: g.lon },
+        pos: Pos {
+            lat: g.lat,
+            lon: g.lon,
+        },
         three_d: g.fix >= 3,
         alt_m: g.alt_dm / 10,
         speed_kmh: (g.speed_kn10 as u32 * 1852 / 10_000) as u16,
@@ -243,19 +251,46 @@ mod tests {
 
     #[test]
     fn gps_to_fix() {
-        let g = GpsFix { on: true, fix: 3, used: 7, view: 11, lat: 454_252_000, lon: -756_901_000, alt_dm: 812, speed_kn10: 270, course10: 905, hdop10: 9, unix: 1_791_400_000, at_ms: 1_000 };
+        let g = GpsFix {
+            on: true,
+            fix: 3,
+            used: 7,
+            view: 11,
+            lat: 454_252_000,
+            lon: -756_901_000,
+            alt_dm: 812,
+            speed_kn10: 270,
+            course10: 905,
+            hdop10: 9,
+            unix: 1_791_400_000,
+            at_ms: 1_000,
+        };
         let f = fix_of(&g, 3_500).unwrap();
-        assert_eq!((f.pos.lat, f.alt_m, f.speed_kmh, f.heading, f.age_s), (454_252_000, 81, 50, 90, 2));
+        assert_eq!(
+            (f.pos.lat, f.alt_m, f.speed_kmh, f.heading, f.age_s),
+            (454_252_000, 81, 50, 90, 2)
+        );
         assert!(fix_of(&GpsFix { fix: 0, ..g }, 0).is_none());
         let d = RadioData::new();
         d.set_gps(&g, 2_000);
         assert!(d.fix().is_some());
         d.set_callsign(b"VE3XYZ");
         assert_eq!(d.callsign().unwrap().as_bytes(), b"VE3XYZ");
-        assert!(d.request(Op::Draft(Draft { to: Buf::from(b"VE3KPW"), text: Buf::from(b"Hi") })));
+        assert!(d.request(Op::Draft(Draft {
+            to: Buf::from(b"VE3KPW"),
+            text: Buf::from(b"Hi")
+        })));
         assert!(d.request(Op::Send));
         let mut out = [0u8; crate::aprs_live::FRAME_MAX];
-        let t = d.aprs.tick(0, crate::aprs_live::Sending::All, true, b"VE3XYZ", d.fix(), &d.cfg(), &mut out);
+        let t = d.aprs.tick(
+            0,
+            crate::aprs_live::Sending::All,
+            true,
+            b"VE3XYZ",
+            d.fix(),
+            &d.cfg(),
+            &mut out,
+        );
         assert_eq!(t.what, "Message");
     }
 
@@ -268,7 +303,11 @@ mod tests {
         assert!(!d.request(Op::BeaconNow));
         d.set_callsign(b"VE7TES-7");
         assert!(d.request(Op::BeaconNow));
-        assert!(!crate::data::ax25_call_ok(b"") && crate::data::ax25_call_ok(b"VE7TES") && !crate::data::ax25_call_ok(b"VE7TEST"));
+        assert!(
+            !crate::data::ax25_call_ok(b"")
+                && crate::data::ax25_call_ok(b"VE7TES")
+                && !crate::data::ax25_call_ok(b"VE7TEST")
+        );
     }
 
     /// APRS-17: the KISS counts, sent and heard; each moves the lists' version, as a callsign change does (and the
@@ -301,8 +340,14 @@ mod tests {
             assert!(d.request(Op::Queue(to, Buf::from(&[b'a' + i][..]))), "{i}");
         }
         assert!(!d.aprs.room());
-        assert!(!d.request(Op::Queue(to, Buf::from(&b"e"[..]))), "APRS-13.3: four being tried already");
-        assert!(d.request(Op::Draft(Draft { to: Buf::from(&b"VE3KPW"[..]), text: Buf::from(&b"x"[..]) })));
+        assert!(
+            !d.request(Op::Queue(to, Buf::from(&b"e"[..]))),
+            "APRS-13.3: four being tried already"
+        );
+        assert!(d.request(Op::Draft(Draft {
+            to: Buf::from(&b"VE3KPW"[..]),
+            text: Buf::from(&b"x"[..])
+        })));
         assert!(!d.request(Op::Send), "APRS-13.3: the draft waits too");
         assert!(d.request(Op::Unqueue(to, Buf::from(&b"a"[..]))));
         assert!(d.send_room());

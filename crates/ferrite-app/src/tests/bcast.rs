@@ -30,7 +30,16 @@ fn tune(t: &mut T, s: u8, f: Freq10) -> Vec<RadioCmd> {
 fn live_fm(t: &mut T, freq: u16, heard: bool) {
     let mut rt = [0u8; 64];
     rt[..9].copy_from_slice(b"Some text");
-    t.live.mode = ModeLive::Fm { freq, ps: *b"STATION ", rt, rssi: 40, snr: 20, stereo: true, pty: 0, heard };
+    t.live.mode = ModeLive::Fm {
+        freq,
+        ps: *b"STATION ",
+        rt,
+        rssi: 40,
+        snr: 20,
+        stereo: true,
+        pty: 0,
+        heard,
+    };
     t.live.bcast_heard = heard;
 }
 
@@ -44,11 +53,18 @@ fn each_slot_enters_and_leaves_the_band() {
         assert_eq!(t.app.bcast_slot(), Some(s));
         assert_eq!(t.app.radio.mode, Mode::Fm);
         assert!(c.contains(&RadioCmd::BcastSlot(Some(s))), "{c:?}");
-        assert!(c.contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_050))), "{c:?}");
+        assert!(
+            c.contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_050))),
+            "{c:?}"
+        );
         let c = tune(&mut t, s, TWO_M);
         assert_eq!(t.app.bcast_slot(), None);
         assert_eq!(t.app.radio.mode, Mode::Off);
-        assert!(c.contains(&RadioCmd::Broadcast(BroadcastCmd::Off)) && c.contains(&RadioCmd::BcastSlot(None)), "{c:?}");
+        assert!(
+            c.contains(&RadioCmd::Broadcast(BroadcastCmd::Off))
+                && c.contains(&RadioCmd::BcastSlot(None)),
+            "{c:?}"
+        );
     }
 }
 
@@ -56,7 +72,12 @@ fn each_slot_enters_and_leaves_the_band() {
 #[test]
 fn band_edges_and_the_aprs_slot() {
     let mut t = ready();
-    for (f, inb) in [(mhz(87) + 40_000, false), (mhz(87) + 50_000, true), (mhz(108), true), (mhz(108) + 2_500, false)] {
+    for (f, inb) in [
+        (mhz(87) + 40_000, false),
+        (mhz(87) + 50_000, true),
+        (mhz(108), true),
+        (mhz(108) + 2_500, false),
+    ] {
         tune(&mut t, 0, f);
         assert_eq!(t.app.bcast_slot().is_some(), inb, "{f}");
     }
@@ -71,7 +92,13 @@ fn band_edges_and_the_aprs_slot() {
 fn japan_band() {
     let mut t = ready();
     t.app.set_region(Some(Region::Japan), false);
-    for (f, inb) in [(mhz(80), true), (mhz(90), true), (mhz(95), true), (FM1005, false), (mhz(75), false)] {
+    for (f, inb) in [
+        (mhz(80), true),
+        (mhz(90), true),
+        (mhz(95), true),
+        (FM1005, false),
+        (mhz(75), false),
+    ] {
         tune(&mut t, 0, f);
         assert_eq!(t.app.bcast_slot().is_some(), inb, "{f}");
     }
@@ -89,12 +116,21 @@ fn region_si_opts() {
     let mut flags = |r| {
         t.cmds();
         t.app.set_region(Some(r), false);
-        let f = t.cmds().iter().find_map(|c| if let RadioCmd::SiOpts(o) = c { Some(o.flags) } else { None });
+        let f = t.cmds().iter().find_map(|c| {
+            if let RadioCmd::SiOpts(o) = c {
+                Some(o.flags)
+            } else {
+                None
+            }
+        });
         f.expect("SiOpts sent") & (SiOpts::DEEMPH_50 | SiOpts::MW_9K)
     };
     assert_eq!(flags(Region::LatinAmerica), 0);
     assert_eq!(flags(Region::Us), 0);
-    assert_eq!(flags(Region::Philippines), SiOpts::DEEMPH_50 | SiOpts::MW_9K);
+    assert_eq!(
+        flags(Region::Philippines),
+        SiOpts::DEEMPH_50 | SiOpts::MW_9K
+    );
 }
 
 /// BCR-22: a second slot tuned in takes the broadcast; the first shows "WFM on B" until it is tuned out; when the
@@ -105,14 +141,24 @@ fn handover_between_slots() {
     tune(&mut t, 0, FM1005);
     let c = tune(&mut t, 1, FM991);
     assert_eq!(t.app.bcast_slot(), Some(1));
-    assert!(c.contains(&RadioCmd::BcastSlot(Some(1))) && c.contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(9_910))), "{c:?}");
-    assert!(!c.contains(&RadioCmd::Broadcast(BroadcastCmd::Off)), "one receiver, retuned: {c:?}");
+    assert!(
+        c.contains(&RadioCmd::BcastSlot(Some(1)))
+            && c.contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(9_910))),
+        "{c:?}"
+    );
+    assert!(
+        !c.contains(&RadioCmd::Broadcast(BroadcastCmd::Off)),
+        "one receiver, retuned: {c:?}"
+    );
     assert_eq!(t.app.state(0, &t.live).0, "WFM on B");
     tune(&mut t, 0, mhz(101)); // A moves within the band: B keeps it
     assert_eq!(t.app.bcast_slot(), Some(1));
     let c = tune(&mut t, 1, TWO_M);
     assert_eq!(t.app.bcast_slot(), Some(0), "A takes it back");
-    assert!(c.contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_100))), "{c:?}");
+    assert!(
+        c.contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_100))),
+        "{c:?}"
+    );
 }
 
 /// BCR-24, BCR-26.4, BCR-26.5: the card says FM while the broadcast plays, muted while a slot heard has the speaker
@@ -176,11 +222,17 @@ fn knob_steps_and_seek() {
     assert_eq!(t.freq(), mhz(107) + 90_000, "100 kHz");
     t.cmds();
     t.tap(Key::Right);
-    assert!(t.cmds().contains(&RadioCmd::Broadcast(BroadcastCmd::Seek { up: true })));
+    assert!(t
+        .cmds()
+        .contains(&RadioCmd::Broadcast(BroadcastCmd::Seek { up: true })));
     live_fm(&mut t, 10_650, true);
     t.wait(200);
     assert_eq!(t.freq(), mhz(106) + 50_000, "the sought station");
-    assert!(!t.cmds().contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_650))), "not tuned again");
+    assert!(
+        !t.cmds()
+            .contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_650))),
+        "not tuned again"
+    );
 }
 
 /// BCR-1, BCR-25 (decision 352): MENU 0 2 6 is the broadcast's settings, not a screen; 0 2 6 1 the step, which
@@ -190,7 +242,11 @@ fn fm_settings_group_not_a_screen() {
     let mut t = ready();
     tune(&mut t, 0, FM1005);
     menu0(&mut t, &[2, 6]);
-    assert!(matches!(t.app.screen(), Screen::Group(_)), "{:?}", t.app.screen());
+    assert!(
+        matches!(t.app.screen(), Screen::Group(_)),
+        "{:?}",
+        t.app.screen()
+    );
     assert_eq!(t.app.radio.mode, Mode::Fm, "the slot still plays");
     menu0(&mut t, &[2, 6, 1]);
     t.knob(1);
@@ -199,7 +255,11 @@ fn fm_settings_group_not_a_screen() {
     t.cmds();
     t.knob(1);
     t.wait(100);
-    assert_eq!(t.app.slot(0).freq(), mhz(100) + 70_000, "the slot moved by the 200 kHz step");
+    assert_eq!(
+        t.app.slot(0).freq(),
+        mhz(100) + 70_000,
+        "the slot moved by the 200 kHz step"
+    );
 }
 
 fn menu0(t: &mut T, path: &[u8]) {
@@ -231,17 +291,31 @@ fn out_of_range_agc_and_clock_do_not_overflow() {
     t.app.set.clock = 200;
     menu0(&mut t, &[2, 6, 2]);
     t.knob(1);
-    assert!(t.app.set.fm_agc <= crate::settings::AGC_MAX, "{}", t.app.set.fm_agc);
+    assert!(
+        t.app.set.fm_agc <= crate::settings::AGC_MAX,
+        "{}",
+        t.app.set.fm_agc
+    );
     menu0(&mut t, &[6, 6]);
     t.knob(1);
     assert!(t.app.set.clock <= 1, "{}", t.app.set.clock);
     let mut s = crate::settings::Settings::DEFAULT;
     (s.fm_agc, s.clock) = (255, 255);
     s.sanitize();
-    assert_eq!((s.fm_agc, s.clock), (crate::settings::Settings::DEFAULT.fm_agc, crate::settings::Settings::DEFAULT.clock));
+    assert_eq!(
+        (s.fm_agc, s.clock),
+        (
+            crate::settings::Settings::DEFAULT.fm_agc,
+            crate::settings::Settings::DEFAULT.clock
+        )
+    );
     (s.fm_agc, s.clock) = (crate::settings::AGC_MAX, 1);
     s.sanitize();
-    assert_eq!((s.fm_agc, s.clock), (crate::settings::AGC_MAX, 1), "in range: kept");
+    assert_eq!(
+        (s.fm_agc, s.clock),
+        (crate::settings::AGC_MAX, 1),
+        "in range: kept"
+    );
 }
 
 /// TX-24, BCR-29.3: PTT on another slot stops the broadcast before the key-up and starts it again after.
@@ -254,12 +328,20 @@ fn transmit_switches_the_receiver_away_and_back() {
     t.t += 50;
     t.app.tick(t.t, &t.live, &s);
     let c = t.cmds();
-    let off = c.iter().position(|c| *c == RadioCmd::Broadcast(BroadcastCmd::Off)).expect("broadcast off");
-    let key = c.iter().position(|c| matches!(c, RadioCmd::Transmit { on: true, .. })).expect("keyed");
+    let off = c
+        .iter()
+        .position(|c| *c == RadioCmd::Broadcast(BroadcastCmd::Off))
+        .expect("broadcast off");
+    let key = c
+        .iter()
+        .position(|c| matches!(c, RadioCmd::Transmit { on: true, .. }))
+        .expect("keyed");
     assert!(off < key, "{c:?}");
     t.app.key_up(Key::PTT, t.t, &s);
     t.wait(200);
-    assert!(t.cmds().contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_050))));
+    assert!(t
+        .cmds()
+        .contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_050))));
     assert_eq!(t.app.radio.mode, Mode::Fm);
 }
 
@@ -274,7 +356,9 @@ fn a_data_key_up_makes_the_transmitter_busy() {
         t.app.set.callsign.push(b);
     }
     assert!(!t.app.tx_busy());
-    assert!(crate::screens::transmit::data_key(&mut t.app, 0, 0, b"Beacon"));
+    assert!(crate::screens::transmit::data_key(
+        &mut t.app, 0, 0, b"Beacon"
+    ));
     assert!(t.app.tx_busy(), "keyed for data");
     crate::screens::transmit::data_unkey(&mut t.app, 0);
     assert!(!t.app.tx_busy(), "free again at the unkey");
@@ -292,14 +376,24 @@ fn a_data_key_up_stops_the_broadcast_too() {
     for &b in b"VE7GPL" {
         t.app.set.callsign.push(b);
     }
-    assert!(crate::screens::transmit::data_key(&mut t.app, 0, 0, b"Beacon"));
+    assert!(crate::screens::transmit::data_key(
+        &mut t.app, 0, 0, b"Beacon"
+    ));
     let c = t.cmds();
-    let off = c.iter().position(|c| *c == RadioCmd::Broadcast(BroadcastCmd::Off)).expect("broadcast off");
-    let key = c.iter().position(|c| matches!(c, RadioCmd::TransmitData { on: true, .. })).expect("keyed");
+    let off = c
+        .iter()
+        .position(|c| *c == RadioCmd::Broadcast(BroadcastCmd::Off))
+        .expect("broadcast off");
+    let key = c
+        .iter()
+        .position(|c| matches!(c, RadioCmd::TransmitData { on: true, .. }))
+        .expect("keyed");
     assert!(off < key, "{c:?}");
     crate::screens::transmit::data_unkey(&mut t.app, 0);
     t.wait(200);
-    assert!(t.cmds().contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_050))));
+    assert!(t
+        .cmds()
+        .contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_050))));
     assert_eq!(t.app.radio.mode, Mode::Fm);
 }
 
@@ -317,23 +411,61 @@ fn strip_sweeps_beside_the_broadcast() {
     c.extend(tune(&mut t, 1, FM1005));
     t.wait(600);
     c.extend(t.cmds());
-    assert_eq!((t.app.radio.mode, t.app.radio.fm_on), (Mode::Strip, true), "{c:?}");
-    assert!(c.contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_050))), "{c:?}");
-    assert!(c.contains(&RadioCmd::ScopeCfg { bars: crate::screens::scope::STRIP_BARS as u8, dwell: 100, strip: true }), "{c:?}");
-    assert!(c.iter().any(|c| matches!(c, RadioCmd::Sweep { centre: TWO_M, on: true, .. })), "{c:?}");
+    assert_eq!(
+        (t.app.radio.mode, t.app.radio.fm_on),
+        (Mode::Strip, true),
+        "{c:?}"
+    );
+    assert!(
+        c.contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_050))),
+        "{c:?}"
+    );
+    assert!(
+        c.contains(&RadioCmd::ScopeCfg {
+            bars: crate::screens::scope::STRIP_BARS as u8,
+            dwell: 100,
+            strip: true
+        }),
+        "{c:?}"
+    );
+    assert!(
+        c.iter().any(|c| matches!(
+            c,
+            RadioCmd::Sweep {
+                centre: TWO_M,
+                on: true,
+                ..
+            }
+        )),
+        "{c:?}"
+    );
     assert!(!t.app.strip_blocked());
     // the knob: the strip waits for it to rest; the broadcast plays on, untouched
     t.knob(1);
     t.wait(100);
     let c = t.cmds();
-    assert!(c.iter().any(|c| matches!(c, RadioCmd::Sweep { on: false, .. })), "{c:?}");
+    assert!(
+        c.iter()
+            .any(|c| matches!(c, RadioCmd::Sweep { on: false, .. })),
+        "{c:?}"
+    );
     assert_eq!((t.app.radio.mode, t.app.radio.fm_on), (Mode::Fm, true));
     t.wait(600);
     let c = t.cmds();
     assert_eq!(t.app.radio.mode, Mode::Strip);
-    assert!(!c.iter().any(|c| matches!(c, RadioCmd::Broadcast(_))), "the broadcast never restarts: {c:?}");
+    assert!(
+        !c.iter().any(|c| matches!(c, RadioCmd::Broadcast(_))),
+        "the broadcast never restarts: {c:?}"
+    );
     // the slot heard while the strip sweeps (the strip's report has the mode): B says FM, then muted
-    t.live.mode = ModeLive::Scope { centre: TWO_M, bars: [0; ferrite_core::msg::SCOPE_BARS], n: 56, sweeps: 1, listen: 0, open: false };
+    t.live.mode = ModeLive::Scope {
+        centre: TWO_M,
+        bars: [0; ferrite_core::msg::SCOPE_BARS],
+        n: 56,
+        sweeps: 1,
+        listen: 0,
+        open: false,
+    };
     t.live.bcast_heard = true;
     assert_eq!(t.app.state(1, &t.live).0, "WFM");
     t.live.bcast_heard = false;
@@ -343,8 +475,17 @@ fn strip_sweeps_beside_the_broadcast() {
     t.wait(600);
     let c = t.cmds();
     assert_eq!(t.app.active, 1);
-    assert_eq!((t.app.radio.mode, t.app.radio.fm_on), (Mode::Fm, true), "{c:?}");
-    assert!(c.iter().any(|c| matches!(c, RadioCmd::Sweep { on: false, .. })) && !c.iter().any(|c| matches!(c, RadioCmd::Broadcast(_))), "{c:?}");
+    assert_eq!(
+        (t.app.radio.mode, t.app.radio.fm_on),
+        (Mode::Fm, true),
+        "{c:?}"
+    );
+    assert!(
+        c.iter()
+            .any(|c| matches!(c, RadioCmd::Sweep { on: false, .. }))
+            && !c.iter().any(|c| matches!(c, RadioCmd::Broadcast(_))),
+        "{c:?}"
+    );
     // an active slot on 6 m needs the relay the broadcast leaves released: no strip
     t.tap(Key::Slot);
     tune(&mut t, 2, mhz(50) + 12_500);
@@ -368,14 +509,26 @@ fn transmit_stops_the_strip_and_the_broadcast() {
     t.t += 50;
     t.app.tick(t.t, &t.live, &s);
     let c = t.cmds();
-    let off = c.iter().position(|c| *c == RadioCmd::Broadcast(BroadcastCmd::Off)).expect("broadcast off");
-    let sweep = c.iter().position(|c| matches!(c, RadioCmd::Sweep { on: false, .. })).expect("sweep off");
-    let key = c.iter().position(|c| matches!(c, RadioCmd::Transmit { on: true, .. })).expect("keyed");
+    let off = c
+        .iter()
+        .position(|c| *c == RadioCmd::Broadcast(BroadcastCmd::Off))
+        .expect("broadcast off");
+    let sweep = c
+        .iter()
+        .position(|c| matches!(c, RadioCmd::Sweep { on: false, .. }))
+        .expect("sweep off");
+    let key = c
+        .iter()
+        .position(|c| matches!(c, RadioCmd::Transmit { on: true, .. }))
+        .expect("keyed");
     assert!(off < key && sweep < key, "{c:?}");
     t.app.key_up(Key::PTT, t.t, &s);
     t.wait(800);
     let c = t.cmds();
-    assert!(c.contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_050))), "{c:?}");
+    assert!(
+        c.contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_050))),
+        "{c:?}"
+    );
     assert_eq!((t.app.radio.mode, t.app.radio.fm_on), (Mode::Strip, true));
 }
 
@@ -391,8 +544,16 @@ fn lease_drop_restarts_both() {
     t.live.lease_drops = t.live.lease_drops.wrapping_add(2);
     t.wait(100);
     let c = t.cmds();
-    assert!(c.contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_050))) && c.iter().any(|c| matches!(c, RadioCmd::Sweep { on: true, .. })), "{c:?}");
-    assert!(!c.contains(&RadioCmd::Broadcast(BroadcastCmd::Off)), "{c:?}");
+    assert!(
+        c.contains(&RadioCmd::Broadcast(BroadcastCmd::Fm(10_050)))
+            && c.iter()
+                .any(|c| matches!(c, RadioCmd::Sweep { on: true, .. })),
+        "{c:?}"
+    );
+    assert!(
+        !c.contains(&RadioCmd::Broadcast(BroadcastCmd::Off)),
+        "{c:?}"
+    );
 }
 
 /// BCR-5 (decision 352): the sleep timer quick-mutes the broadcast slot once its time is up; the slot stays, and
@@ -408,7 +569,11 @@ fn sleep_timer_mutes_the_broadcast_slot() {
     t.wait(61_000);
     assert_eq!(t.app.mute & 1, 1, "muted at 15 min");
     assert!(t.cmds().contains(&RadioCmd::Mute(1)));
-    assert_eq!(t.app.bcast_slot(), Some(0), "the slot is still the broadcast slot")
+    assert_eq!(
+        t.app.bcast_slot(),
+        Some(0),
+        "the slot is still the broadcast slot"
+    )
 }
 
 /// BCR-4: radio monitor off (0 2 6 3) mutes every slot but the broadcast one while it plays, so none takes the
@@ -420,18 +585,27 @@ fn radio_monitor_off_keeps_the_slots_quiet() {
     let mut c = tune(&mut t, 0, FM1005);
     t.wait(200);
     c.extend(t.cmds());
-    assert!(c.contains(&RadioCmd::Mute(0b110)), "B and C quiet while A plays: {c:?}");
+    assert!(
+        c.contains(&RadioCmd::Mute(0b110)),
+        "B and C quiet while A plays: {c:?}"
+    );
     assert_eq!(t.app.mute, 0, "not quick mutes: the cards don't say Muted");
     t.app.set.fm_monitor = true;
     t.wait(100);
-    assert!(t.cmds().contains(&RadioCmd::Mute(0)), "monitor on: heard again");
+    assert!(
+        t.cmds().contains(&RadioCmd::Mute(0)),
+        "monitor on: heard again"
+    );
     t.app.set.fm_monitor = false;
     t.wait(100);
     t.cmds();
     let mut c = tune(&mut t, 0, TWO_M);
     t.wait(200);
     c.extend(t.cmds());
-    assert!(c.contains(&RadioCmd::Mute(0)), "the broadcast over: heard again: {c:?}");
+    assert!(
+        c.contains(&RadioCmd::Mute(0)),
+        "the broadcast over: heard again: {c:?}"
+    );
 }
 
 /// BCR-33 (decision 353, as nicFW's tuner channels): a slot in WFM is a broadcast slot anywhere 64-108 MHz, and
@@ -447,9 +621,20 @@ fn wfm_is_a_broadcast_slot_on_64_to_108() {
     }
     t.wait(100);
     assert_eq!(t.app.bcast_slot(), Some(0), "WFM on 70.05: broadcast");
-    assert_eq!(t.app.fm_range(), (6_400, 10_800), "its range is the SI4732's");
-    assert_eq!(crate::screens::transmit::refusal(&t.app, 0), Some(ferrite_core::txplan::Refusal::WfmRxOnly), "TX-20.6: WFM says it is broadcast");
-    assert_eq!(crate::screens::transmit::short(ferrite_core::txplan::Refusal::WfmRxOnly), "WFM is broadcast: RX only");
+    assert_eq!(
+        t.app.fm_range(),
+        (6_400, 10_800),
+        "its range is the SI4732's"
+    );
+    assert_eq!(
+        crate::screens::transmit::refusal(&t.app, 0),
+        Some(ferrite_core::txplan::Refusal::WfmRxOnly),
+        "TX-20.6: WFM says it is broadcast"
+    );
+    assert_eq!(
+        crate::screens::transmit::short(ferrite_core::txplan::Refusal::WfmRxOnly),
+        "WFM is broadcast: RX only"
+    );
 }
 
 /// BCR-25.1, KEY-4 (ferrite#154, #95): an ◀▶ hold that starts on the broadcast VFO steps one band, to the
@@ -462,18 +647,37 @@ fn hold_leaves_broadcast_one_band() {
     tune(&mut t, 0, FM1005);
     assert_eq!(t.app.bcast_slot(), Some(0));
     t.press(Key::Right, 1500); // about 12 repeats
-    assert_eq!(band_of(t.freq()), Some(BAND_AIR), "one band up from broadcast (6 m's neighbour): {}", t.freq());
+    assert_eq!(
+        band_of(t.freq()),
+        Some(BAND_AIR),
+        "one band up from broadcast (6 m's neighbour): {}",
+        t.freq()
+    );
     // the next hold is a fresh one: it repeats through the bands as ever
     t.press(Key::Right, 650); // three repeats
-    assert_eq!(band_of(t.freq()), Some(BAND_AIR + 3), "three bands on: {}", t.freq());
+    assert_eq!(
+        band_of(t.freq()),
+        Some(BAND_AIR + 3),
+        "three bands on: {}",
+        t.freq()
+    );
     // ◀ back onto broadcast's band memory, then a hold the other way: one band down
     tune(&mut t, 0, FM1005);
     t.press(Key::Left, 1500);
-    assert_eq!(band_of(t.freq()), Some(0), "one band down (HF): {}", t.freq());
+    assert_eq!(
+        band_of(t.freq()),
+        Some(0),
+        "one band down (HF): {}",
+        t.freq()
+    );
     tune(&mut t, 0, FM1005);
     t.cmds();
     t.tap(Key::Right);
-    assert!(t.cmds().contains(&RadioCmd::Broadcast(BroadcastCmd::Seek { up: true })), "a tap still seeks");
+    assert!(
+        t.cmds()
+            .contains(&RadioCmd::Broadcast(BroadcastCmd::Seek { up: true })),
+        "a tap still seeks"
+    );
 }
 
 /// BCR-5 (ferrite#495): the sleep timer counts only while the broadcast slot plays. A \* after it fired plays the
@@ -486,7 +690,11 @@ fn sleep_timer_restarts_on_unmute_and_when_set() {
     t.wait(40 * 60_000);
     crate::screens::groups::change(&mut t.app, &[2, 6, 4], 1); // 15 min, after 40 min of listening
     t.wait(1000);
-    assert_eq!(t.app.mute & 1, 0, "set now: counted from here, not from when the slot took the broadcast");
+    assert_eq!(
+        t.app.mute & 1,
+        0,
+        "set now: counted from here, not from when the slot took the broadcast"
+    );
     t.wait(15 * 60_000);
     assert_eq!(t.app.mute & 1, 1, "muted 15 min after it was set");
     t.wait(20 * 60_000); // asleep: well past the time again
@@ -495,7 +703,10 @@ fn sleep_timer_restarts_on_unmute_and_when_set() {
     t.tap(Key::Star);
     t.wait(1000);
     assert_eq!(t.app.mute & 1, 0, "the first * plays it again");
-    assert!(!t.cmds().contains(&RadioCmd::Mute(1)), "and it isn't muted again at once");
+    assert!(
+        !t.cmds().contains(&RadioCmd::Mute(1)),
+        "and it isn't muted again at once"
+    );
     t.wait(14 * 60_000);
     assert_eq!(t.app.mute & 1, 0, "the whole time again");
     t.wait(61_000);

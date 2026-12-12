@@ -104,11 +104,23 @@ pub fn hf(r: Region) -> &'static [TxBand] {
 
 /// A region's VHF/UHF amateur bands (TX-1's table): 2 m, 1.25 m where it exists, 70 cm.
 pub fn bands(r: Region) -> &'static [TxBand] {
-    const US: [TxBand; 3] = [b("2 m", mhz(144), mhz(148)), b("1.25 m", mhz(222), mhz(225)), b("70 cm", mhz(420), mhz(450))];
-    const CA: [TxBand; 3] = [b("2 m", mhz(144), mhz(148)), b("1.25 m", mhz(219), mhz(225)), b("70 cm", mhz(430), mhz(450))];
+    const US: [TxBand; 3] = [
+        b("2 m", mhz(144), mhz(148)),
+        b("1.25 m", mhz(222), mhz(225)),
+        b("70 cm", mhz(420), mhz(450)),
+    ];
+    const CA: [TxBand; 3] = [
+        b("2 m", mhz(144), mhz(148)),
+        b("1.25 m", mhz(219), mhz(225)),
+        b("70 cm", mhz(430), mhz(450)),
+    ];
     const AU: [TxBand; 2] = [b("2 m", mhz(144), mhz(148)), b("70 cm", mhz(420), mhz(450))];
     const NZ: [TxBand; 2] = [b("2 m", mhz(144), mhz(148)), b("70 cm", mhz(430), mhz(440))];
-    const LA: [TxBand; 3] = [b("2 m", mhz(144), mhz(148)), b("1.25 m", mhz(220), mhz(225)), b("70 cm", mhz(430), mhz(440))];
+    const LA: [TxBand; 3] = [
+        b("2 m", mhz(144), mhz(148)),
+        b("1.25 m", mhz(220), mhz(225)),
+        b("70 cm", mhz(430), mhz(440)),
+    ];
     const ITU: [TxBand; 2] = [b("2 m", mhz(144), mhz(146)), b("70 cm", mhz(430), mhz(440))];
     match r {
         Region::Us => &US,
@@ -185,10 +197,20 @@ pub fn relay_ok(rx: Freq10, tx: Freq10) -> bool {
 pub fn check(f: Freq10, region: Region, extend: bool) -> Result<(), Refusal> {
     if extend {
         // Calibration ∩ hardware: the TX chips' ranges; 18-64 MHz is stock's HF-mode window (CB included).
-        let hw = [(18, 64), (136, 174), (200, 260), (400, 520)].iter().any(|&(lo, hi)| (mhz(lo)..mhz(hi)).contains(&f));
-        return if hw { Ok(()) } else { Err(Refusal::NotCalibrated) };
+        let hw = [(18, 64), (136, 174), (200, 260), (400, 520)]
+            .iter()
+            .any(|&(lo, hi)| (mhz(lo)..mhz(hi)).contains(&f));
+        return if hw {
+            Ok(())
+        } else {
+            Err(Refusal::NotCalibrated)
+        };
     }
-    if bands(region).iter().chain(hf(region)).any(|b| (b.lo..b.hi).contains(&f)) {
+    if bands(region)
+        .iter()
+        .chain(hf(region))
+        .any(|b| (b.lo..b.hi).contains(&f))
+    {
         Ok(())
     } else {
         Err(Refusal::OutOfBand)
@@ -197,8 +219,18 @@ pub fn check(f: Freq10, region: Region, extend: bool) -> Result<(), Refusal> {
 
 /// The region's band nearest f, for "outside the 70 cm band in Canada (430-450)".
 pub fn nearest(f: Freq10, region: Region) -> TxBand {
-    let d = |b: &TxBand| if f < b.lo { b.lo - f } else { f.saturating_sub(b.hi) };
-    *bands(region).iter().chain(hf(region)).min_by_key(|b| d(b)).unwrap_or(&hf(region)[3])
+    let d = |b: &TxBand| {
+        if f < b.lo {
+            b.lo - f
+        } else {
+            f.saturating_sub(b.hi)
+        }
+    };
+    *bands(region)
+        .iter()
+        .chain(hf(region))
+        .min_by_key(|b| d(b))
+        .unwrap_or(&hf(region)[3])
 }
 
 #[cfg(test)]
@@ -209,7 +241,10 @@ mod tests {
     #[test]
     fn region_plans() {
         assert_eq!(check(mhz(146) + 52_000, Region::Us, false), Ok(()));
-        assert_eq!(check(mhz(420) + 50_000, Region::Canada, false), Err(Refusal::OutOfBand));
+        assert_eq!(
+            check(mhz(420) + 50_000, Region::Canada, false),
+            Err(Refusal::OutOfBand)
+        );
         assert_eq!(check(mhz(420) + 50_000, Region::Us, false), Ok(()));
         assert_eq!(check(mhz(147), Region::Uk, false), Err(Refusal::OutOfBand));
         assert_eq!(check(mhz(28) + 40_000, Region::Japan, false), Ok(()));
@@ -224,31 +259,80 @@ mod tests {
     fn band_125m_as_stock() {
         assert_eq!(check(mhz(223) + 50_000, Region::Us, false), Ok(()));
         assert_eq!(check(mhz(219) + 50_000, Region::Canada, false), Ok(()));
-        assert_eq!(check(mhz(219) + 50_000, Region::Us, false), Err(Refusal::OutOfBand));
-        assert_eq!(check(mhz(223) + 50_000, Region::Uk, false), Err(Refusal::OutOfBand), "no 1.25 m in the UK");
+        assert_eq!(
+            check(mhz(219) + 50_000, Region::Us, false),
+            Err(Refusal::OutOfBand)
+        );
+        assert_eq!(
+            check(mhz(223) + 50_000, Region::Uk, false),
+            Err(Refusal::OutOfBand),
+            "no 1.25 m in the UK"
+        );
         assert_eq!(check(mhz(243), Region::Us, true), Ok(()));
         assert_eq!(check(mhz(200), Region::Uk, true), Ok(()));
-        assert_eq!(check(mhz(260), Region::Us, true), Err(Refusal::NotCalibrated), "stock's window ends at 260");
+        assert_eq!(
+            check(mhz(260), Region::Us, true),
+            Err(Refusal::NotCalibrated),
+            "stock's window ends at 260"
+        );
     }
 
     /// TX-4, TX-41, SAFE-12.4: the region's amateur bands in 18-64 MHz (17 m to 6 m, 6 m by the region's allocation); with
     /// Extend TX, all of 18-64 MHz as stock's HF work mode, CB included; below 18 MHz never.
     #[test]
     fn hf_as_stock() {
-        for f in [mhz(18) + 10_000, mhz(21) + 20_000, mhz(24) + 94_000, mhz(28) + 40_000, mhz(51)] {
+        for f in [
+            mhz(18) + 10_000,
+            mhz(21) + 20_000,
+            mhz(24) + 94_000,
+            mhz(28) + 40_000,
+            mhz(51),
+        ] {
             assert_eq!(check(f, Region::Uk, false), Ok(()), "{f}");
         }
-        assert_eq!(check(mhz(52) + 52_500, Region::Us, false), Ok(()), "6 m: 50-54 in the US");
+        assert_eq!(
+            check(mhz(52) + 52_500, Region::Us, false),
+            Ok(()),
+            "6 m: 50-54 in the US"
+        );
         assert_eq!(check(mhz(53), Region::Japan, false), Ok(()), "and Japan");
-        assert_eq!(check(mhz(52) + 52_500, Region::Europe, false), Err(Refusal::OutOfBand), "50-52 in Europe");
-        assert_eq!(check(mhz(27) + 18_500, Region::Us, false), Err(Refusal::OutOfBand), "CB: Extend TX only");
-        assert_eq!(check(mhz(21) + 45_000, Region::Us, false), Err(Refusal::OutOfBand), "15 m's top edge");
-        assert_eq!(check(mhz(27) + 18_500, Region::Us, true), Ok(()), "CB with Extend TX, as stock");
+        assert_eq!(
+            check(mhz(52) + 52_500, Region::Europe, false),
+            Err(Refusal::OutOfBand),
+            "50-52 in Europe"
+        );
+        assert_eq!(
+            check(mhz(27) + 18_500, Region::Us, false),
+            Err(Refusal::OutOfBand),
+            "CB: Extend TX only"
+        );
+        assert_eq!(
+            check(mhz(21) + 45_000, Region::Us, false),
+            Err(Refusal::OutOfBand),
+            "15 m's top edge"
+        );
+        assert_eq!(
+            check(mhz(27) + 18_500, Region::Us, true),
+            Ok(()),
+            "CB with Extend TX, as stock"
+        );
         assert_eq!(check(mhz(18), Region::Us, true), Ok(()));
         assert_eq!(check(mhz(64) - 1, Region::Us, true), Ok(()));
-        assert_eq!(check(mhz(18) - 1, Region::Us, true), Err(Refusal::NotCalibrated), "below 18 MHz: never");
-        assert_eq!(check(mhz(64), Region::Us, true), Err(Refusal::NotCalibrated), "64-136 MHz: never");
-        assert_eq!(check(mhz(121) + 50_000, Region::Us, true), Err(Refusal::NotCalibrated), "airband");
+        assert_eq!(
+            check(mhz(18) - 1, Region::Us, true),
+            Err(Refusal::NotCalibrated),
+            "below 18 MHz: never"
+        );
+        assert_eq!(
+            check(mhz(64), Region::Us, true),
+            Err(Refusal::NotCalibrated),
+            "64-136 MHz: never"
+        );
+        assert_eq!(
+            check(mhz(121) + 50_000, Region::Us, true),
+            Err(Refusal::NotCalibrated),
+            "airband"
+        );
         assert_eq!(nearest(mhz(55), Region::Us).name, "6 m");
     }
 
@@ -263,9 +347,18 @@ mod tests {
 
     #[test]
     fn relay_pairs() {
-        assert!(relay_ok(mhz(446), mhz(146) + 52_000), "cross-band, same relay state");
-        assert!(!relay_ok(mhz(146) + 52_000, mhz(50) + 12_500), "2 m RX, 6 m TX");
-        assert!(!relay_ok(mhz(28) + 40_000, mhz(146) + 52_000), "10 m RX, 2 m TX");
+        assert!(
+            relay_ok(mhz(446), mhz(146) + 52_000),
+            "cross-band, same relay state"
+        );
+        assert!(
+            !relay_ok(mhz(146) + 52_000, mhz(50) + 12_500),
+            "2 m RX, 6 m TX"
+        );
+        assert!(
+            !relay_ok(mhz(28) + 40_000, mhz(146) + 52_000),
+            "10 m RX, 2 m TX"
+        );
         assert!(relay_ok(mhz(28) + 40_000, mhz(29) + 60_000));
     }
 
@@ -273,28 +366,80 @@ mod tests {
     #[test]
     fn region_names_and_weather() {
         let names: std::vec::Vec<&str> = Region::ALL.iter().map(|r| r.name()).collect();
-        assert_eq!(names, ["the US", "Canada", "the UK", "Europe", "Australia", "New Zealand", "Japan", "this region", "China", "Latin America", "the Philippines"]);
-        let wx: std::vec::Vec<Region> = Region::ALL.into_iter().filter(|r| r.has_weather()).collect();
+        assert_eq!(
+            names,
+            [
+                "the US",
+                "Canada",
+                "the UK",
+                "Europe",
+                "Australia",
+                "New Zealand",
+                "Japan",
+                "this region",
+                "China",
+                "Latin America",
+                "the Philippines"
+            ]
+        );
+        let wx: std::vec::Vec<Region> = Region::ALL
+            .into_iter()
+            .filter(|r| r.has_weather())
+            .collect();
         assert_eq!(wx, [Region::Us, Region::Canada]);
     }
 
     /// TX-1.1: each region's VHF/UHF plan, edges included at the bottom and excluded at the top.
     #[test]
     fn every_region_plan() {
-        let plan = |r| bands(r).iter().map(|b| (b.name, b.lo, b.hi)).collect::<std::vec::Vec<_>>();
-        assert_eq!(plan(Region::Australia), [("2 m", mhz(144), mhz(148)), ("70 cm", mhz(420), mhz(450))]);
-        assert_eq!(plan(Region::NewZealand), [("2 m", mhz(144), mhz(148)), ("70 cm", mhz(430), mhz(440))]);
-        assert_eq!(plan(Region::Other), [("2 m", mhz(144), mhz(146)), ("70 cm", mhz(430), mhz(440))]);
+        let plan = |r| {
+            bands(r)
+                .iter()
+                .map(|b| (b.name, b.lo, b.hi))
+                .collect::<std::vec::Vec<_>>()
+        };
+        assert_eq!(
+            plan(Region::Australia),
+            [("2 m", mhz(144), mhz(148)), ("70 cm", mhz(420), mhz(450))]
+        );
+        assert_eq!(
+            plan(Region::NewZealand),
+            [("2 m", mhz(144), mhz(148)), ("70 cm", mhz(430), mhz(440))]
+        );
+        assert_eq!(
+            plan(Region::Other),
+            [("2 m", mhz(144), mhz(146)), ("70 cm", mhz(430), mhz(440))]
+        );
         // China (decision 542): 2 m 144-148, 70 cm 430-440, 6 m 50-54.
-        assert_eq!(plan(Region::China), [("2 m", mhz(144), mhz(148)), ("70 cm", mhz(430), mhz(440))]);
+        assert_eq!(
+            plan(Region::China),
+            [("2 m", mhz(144), mhz(148)), ("70 cm", mhz(430), mhz(440))]
+        );
         assert_eq!(check(mhz(147), Region::China, false), Ok(()));
-        assert_eq!(check(mhz(440), Region::China, false), Err(Refusal::OutOfBand));
+        assert_eq!(
+            check(mhz(440), Region::China, false),
+            Err(Refusal::OutOfBand)
+        );
         assert_eq!(check(mhz(53), Region::China, false), Ok(()), "6 m: 50-54");
         assert_eq!(check(mhz(430), Region::NewZealand, false), Ok(()));
-        assert_eq!(check(mhz(440), Region::NewZealand, false), Err(Refusal::OutOfBand));
+        assert_eq!(
+            check(mhz(440), Region::NewZealand, false),
+            Err(Refusal::OutOfBand)
+        );
         assert_eq!(check(mhz(147), Region::Australia, false), Ok(()));
-        assert_eq!(nearest(mhz(1), Region::Other).name, "17 m", "below everything: the lowest band");
-        assert_eq!(b("x", 1, 2), TxBand { name: "x", lo: 1, hi: 2 });
+        assert_eq!(
+            nearest(mhz(1), Region::Other).name,
+            "17 m",
+            "below everything: the lowest band"
+        );
+        assert_eq!(
+            b("x", 1, 2),
+            TxBand {
+                name: "x",
+                lo: 1,
+                hi: 2
+            }
+        );
     }
 
     /// TX-1.1, TX-4 (decision 557): Latin America transmits on 6 m 50-54, 2 m 144-148, 1.25 m 220-225 and 70 cm
@@ -302,9 +447,21 @@ mod tests {
     /// 10 m as every region does.
     #[test]
     fn latin_america_and_philippines_plans() {
-        let plan = |r| bands(r).iter().map(|b| (b.name, b.lo, b.hi)).collect::<std::vec::Vec<_>>();
+        let plan = |r| {
+            bands(r)
+                .iter()
+                .map(|b| (b.name, b.lo, b.hi))
+                .collect::<std::vec::Vec<_>>()
+        };
         let la = Region::LatinAmerica;
-        assert_eq!(plan(la), [("2 m", mhz(144), mhz(148)), ("1.25 m", mhz(220), mhz(225)), ("70 cm", mhz(430), mhz(440))]);
+        assert_eq!(
+            plan(la),
+            [
+                ("2 m", mhz(144), mhz(148)),
+                ("1.25 m", mhz(220), mhz(225)),
+                ("70 cm", mhz(430), mhz(440))
+            ]
+        );
         for (f, ok) in [
             (mhz(50), true),
             (mhz(54) - 1, true),
@@ -325,7 +482,10 @@ mod tests {
             assert_eq!(check(f, la, false).is_ok(), ok, "Latin America {f}");
         }
         let ph = Region::Philippines;
-        assert_eq!(plan(ph), [("2 m", mhz(144), mhz(146)), ("70 cm", mhz(430), mhz(440))]);
+        assert_eq!(
+            plan(ph),
+            [("2 m", mhz(144), mhz(146)), ("70 cm", mhz(430), mhz(440))]
+        );
         for (f, ok) in [
             (mhz(50), true),
             (mhz(54) - 1, true),
@@ -341,7 +501,11 @@ mod tests {
         ] {
             assert_eq!(check(f, ph, false).is_ok(), ok, "Philippines {f}");
         }
-        assert_eq!(nearest(mhz(223), ph).name, "2 m", "no 1.25 m: the nearest band");
+        assert_eq!(
+            nearest(mhz(223), ph).name,
+            "2 m",
+            "no 1.25 m: the nearest band"
+        );
     }
 
     /// SETUP-3 (decisions 542, 557): a region is stored as 1 + its index in `ALL`, so the order there never changes:
@@ -349,7 +513,13 @@ mod tests {
     #[test]
     fn stored_order_is_fixed() {
         let at = |r| Region::ALL.iter().position(|&x| x == r).unwrap() + 1;
-        assert_eq!((at(Region::Us), at(Region::Other), at(Region::China)), (1, 8, 9));
-        assert_eq!((at(Region::LatinAmerica), at(Region::Philippines)), (10, 11));
+        assert_eq!(
+            (at(Region::Us), at(Region::Other), at(Region::China)),
+            (1, 8, 9)
+        );
+        assert_eq!(
+            (at(Region::LatinAmerica), at(Region::Philippines)),
+            (10, 11)
+        );
     }
 }

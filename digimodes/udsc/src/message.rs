@@ -24,7 +24,13 @@ pub enum Address {
     Mmsi(u32),
     /// Ships in an area: quadrant (0 NE, 1 NW, 2 SE, 3 SW), latitude and longitude of its corner (degrees), and
     /// its height and width (degrees).
-    Area { quadrant: u8, lat: u8, lon: u16, dlat: u8, dlon: u8 },
+    Area {
+        quadrant: u8,
+        lat: u8,
+        lon: u16,
+        dlat: u8,
+        dlon: u8,
+    },
 }
 
 /// A position as DSC sends it: whole minutes, north and east positive.
@@ -78,7 +84,9 @@ fn digits(s: u8) -> Option<u32> {
 
 /// Ten digits from five symbols; an MMSI is the first nine.
 fn mmsi(s: &[u8]) -> Option<u32> {
-    let v = s.iter().try_fold(0u64, |v, &x| Some(v * 100 + digits(x)? as u64))?;
+    let v = s
+        .iter()
+        .try_fold(0u64, |v, &x| Some(v * 100 + digits(x)? as u64))?;
     Some((v / 10) as u32)
 }
 
@@ -102,7 +110,10 @@ fn position(s: &[u8]) -> Option<Position> {
         3 => (-1, -1),
         _ => return None,
     };
-    Some(Position { lat_min: ns * lat, lon_min: ew * lon })
+    Some(Position {
+        lat_min: ns * lat,
+        lon_min: ew * lon,
+    })
 }
 
 fn utc(s: &[u8]) -> Option<(u8, u8)> {
@@ -112,7 +123,13 @@ fn utc(s: &[u8]) -> Option<(u8, u8)> {
 /// Nature, position, time, subsequent communications: from `s` on.
 fn distress(mmsi_: u32, s: &[u8]) -> Option<Distress> {
     let s = s.get(..9)?;
-    Some(Distress { mmsi: mmsi_, nature: s[0], position: position(&s[1..6]), utc: utc(&s[6..8]), subsequent: s[8] })
+    Some(Distress {
+        mmsi: mmsi_,
+        nature: s[0],
+        position: position(&s[1..6]),
+        utc: utc(&s[6..8]),
+        subsequent: s[8],
+    })
 }
 
 impl Message {
@@ -148,8 +165,20 @@ impl Message {
             AREA => {
                 let a = body.get(..5)?;
                 let d = |k: usize| digits(a[k]);
-                let (q, lat, lon, dlat, dlon) = (d(0)? / 10, d(0)? % 10 * 10 + d(1)? / 10, d(1)? % 10 * 100 + d(2)?, d(3)?, d(4)?);
-                m.address = Address::Area { quadrant: q as u8, lat: lat as u8, lon: lon as u16, dlat: dlat as u8, dlon: dlon as u8 };
+                let (q, lat, lon, dlat, dlon) = (
+                    d(0)? / 10,
+                    d(0)? % 10 * 10 + d(1)? / 10,
+                    d(1)? % 10 * 100 + d(2)?,
+                    d(3)?,
+                    d(4)?,
+                );
+                m.address = Address::Area {
+                    quadrant: q as u8,
+                    lat: lat as u8,
+                    lon: lon as u16,
+                    dlat: dlat as u8,
+                    dlon: dlon as u8,
+                };
                 &body[5..]
             }
             _ => return None,

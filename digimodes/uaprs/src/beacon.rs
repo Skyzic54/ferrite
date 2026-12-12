@@ -56,7 +56,8 @@ impl Beaconer {
             c.fast_rate
         } else {
             // never slower than parked
-            (c.fast_rate as u64 * c.fast_speed as u64 / speed.max(1) as u64).min(c.slow_rate as u64) as u32
+            (c.fast_rate as u64 * c.fast_speed as u64 / speed.max(1) as u64).min(c.slow_rate as u64)
+                as u32
         };
         if since >= rate {
             return true;

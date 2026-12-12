@@ -69,7 +69,14 @@ fn survey() -> BTreeMap<String, Tally> {
         r.wait(1000);
         r.sim.watch_passes(true);
         exercise(&mut r);
-        for k in [Key::Slot, Key::Slot, Key::VfoMem, Key::VfoMem, Key::Side(2), Key::Side(2)] {
+        for k in [
+            Key::Slot,
+            Key::Slot,
+            Key::VfoMem,
+            Key::VfoMem,
+            Key::Side(2),
+            Key::Side(2),
+        ] {
             r.press(k).wait(800);
         }
         r.event(Event::Message);
@@ -87,9 +94,15 @@ fn survey() -> BTreeMap<String, Tally> {
 #[test]
 #[ignore]
 fn flicker_survey() {
-    println!("{:28} {:>6} {:>9} {:>10} {:>9}  bbox", "screen", "passes", "flicker", "writes", "changed");
+    println!(
+        "{:28} {:>6} {:>9} {:>10} {:>9}  bbox",
+        "screen", "passes", "flicker", "writes", "changed"
+    );
     for (s, t) in survey() {
-        println!("{:28} {:>6} {:>9} {:>10} {:>9}  {:?}", s, t.passes, t.flicker, t.writes, t.changed, t.bbox);
+        println!(
+            "{:28} {:>6} {:>9} {:>10} {:>9}  {:?}",
+            s, t.passes, t.flicker, t.writes, t.changed, t.bbox
+        );
     }
 }
 
@@ -144,7 +157,10 @@ fn flicker_where() {
         let cells = hot_cells(&r.sim.flicker_heat());
         println!("{n}: {:?}", &cells[..cells.len().min(14)]);
         for h in r.sim.passes.iter().filter(|h| h.report.flicker > 0) {
-            println!("  {:>6} ms {:24} live {:5} flicker {:>6} {:?}", h.at, h.screen, h.live, h.report.flicker, h.report.bbox);
+            println!(
+                "  {:>6} ms {:24} live {:5} flicker {:>6} {:?}",
+                h.at, h.screen, h.live, h.report.flicker, h.report.bbox
+            );
         }
     }
 }
@@ -322,16 +338,27 @@ fn no_flicker_and_overdraw_in_budget() {
         for h in r.sim.passes.iter().filter(|h| h.live) {
             writes += h.report.writes;
             if h.report.flicker > 0 {
-                bad.push(format!("{name}: {} at {} ms: {} px flicker in {:?}", h.screen, h.at, h.report.flicker, h.report.bbox));
+                bad.push(format!(
+                    "{name}: {} at {} ms: {} px flicker in {:?}",
+                    h.screen, h.at, h.report.flicker, h.report.bbox
+                ));
             }
         }
         match BUDGET.iter().find(|(n, _)| *n == name) {
-            Some(&(_, b)) if writes > b => bad.push(format!("{name}: {writes} px written by live updates, budget {b}")),
+            Some(&(_, b)) if writes > b => bad.push(format!(
+                "{name}: {writes} px written by live updates, budget {b}"
+            )),
             Some(_) => {}
-            None => bad.push(format!("{name}: no overdraw budget (add it to BUDGET: {writes} px now)")),
+            None => bad.push(format!(
+                "{name}: no overdraw budget (add it to BUDGET: {writes} px now)"
+            )),
         }
     }
-    assert!(bad.is_empty(), "DISP-25 (find a region with flicker_where):\n{}", bad.join("\n"));
+    assert!(
+        bad.is_empty(),
+        "DISP-25 (find a region with flicker_where):\n{}",
+        bad.join("\n")
+    );
 }
 
 /// DISP-25, HOME-17: the quick menu over home in each layout while the fake radio's traffic runs: the box comes up,
@@ -351,9 +378,17 @@ fn quick_menu_has_no_flicker() {
         r.sim.watch_passes(true);
         for close in [Key::Exit, Key::Digit(5)] {
             r.hold(Key::Star).wait(300);
-            r.press(Key::Ptt(PTT_A)).wait(300).press(Key::Side(1)).wait(300).press(Key::Side(2)).wait(300);
+            r.press(Key::Ptt(PTT_A))
+                .wait(300)
+                .press(Key::Side(1))
+                .wait(300)
+                .press(Key::Side(2))
+                .wait(300);
             r.knob(2).wait(200).knob(-1).wait(200);
-            r.press(Key::Ptt(PTT_B)).wait(300).press(Key::Ptt(PTT_B)).wait(300);
+            r.press(Key::Ptt(PTT_B))
+                .wait(300)
+                .press(Key::Ptt(PTT_B))
+                .wait(300);
             r.wait(2000); // traffic under the box
             r.press(close).wait(1500);
         }
@@ -361,8 +396,16 @@ fn quick_menu_has_no_flicker() {
         r.wait(25_000); // a cycle of the fake radio's traffic after it
         let live = r.sim.passes.iter().filter(|h| h.live).count();
         assert!(live > 0, "layout {layout}: live updates watched");
-        for h in r.sim.passes.iter().filter(|h| h.live && h.report.flicker > 0) {
-            bad.push(format!("layout {layout}: {} at {} ms: {} px flicker in {:?}", h.screen, h.at, h.report.flicker, h.report.bbox));
+        for h in r
+            .sim
+            .passes
+            .iter()
+            .filter(|h| h.live && h.report.flicker > 0)
+        {
+            bad.push(format!(
+                "layout {layout}: {} at {} ms: {} px flicker in {:?}",
+                h.screen, h.at, h.report.flicker, h.report.bbox
+            ));
         }
     }
     assert!(bad.is_empty(), "DISP-25:\n{}", bad.join("\n"));
@@ -376,7 +419,13 @@ fn overdraw_table() {
         r.wait(1000);
         r.sim.watch_passes(true);
         short(&name, &mut r);
-        let writes: u64 = r.sim.passes.iter().filter(|h| h.live).map(|h| h.report.writes).sum();
+        let writes: u64 = r
+            .sim
+            .passes
+            .iter()
+            .filter(|h| h.live)
+            .map(|h| h.report.writes)
+            .sum();
         let b = (writes * 5 / 4).div_ceil(1000) * 1000;
         println!("    ({name:?}, {b}),");
     }

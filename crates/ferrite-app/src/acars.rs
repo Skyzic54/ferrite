@@ -22,7 +22,10 @@ pub type AcarsLog = Log<KEEP, POOL>;
 /// ACARS-3: the frequencies ◀▶ step through (10 Hz units), the first the default: 131.550 worldwide, then North
 /// America's others, Japan's and Europe's; Europe's 131.825 and 131.525 come last, so a stored choice (an index)
 /// keeps its frequency.
-pub const FREQS: [Freq10; 9] = [13_155_000, 13_172_500, 13_002_500, 12_912_500, 13_045_000, 13_145_000, 13_690_000, 13_182_500, 13_152_500];
+pub const FREQS: [Freq10; 9] = [
+    13_155_000, 13_172_500, 13_002_500, 12_912_500, 13_045_000, 13_145_000, 13_690_000, 13_182_500,
+    13_152_500,
+];
 
 /// ACARS-3.1: the setting's stop after [`FREQS`]: the active slot's frequency (a VFO or a channel), any frequency.
 pub const SLOT: u8 = FREQS.len() as u8;
@@ -86,7 +89,9 @@ pub struct Scan {
 /// ACARS-3, ACARS-3.1, ACARS-3.2: the setting's stops in ◀▶'s order: the fixed list, your own set, then the slot's.
 fn stops(own: &[u32; OWN], f: &mut dyn FnMut(u8)) {
     (0..SLOT).for_each(&mut *f);
-    (0..OWN as u8).filter(|&i| own[i as usize] != 0).for_each(|i| f(OWN_BASE + i));
+    (0..OWN as u8)
+        .filter(|&i| own[i as usize] != 0)
+        .for_each(|i| f(OWN_BASE + i));
     f(SLOT);
 }
 
@@ -124,7 +129,9 @@ impl Default for AcarsLive {
 
 impl AcarsLive {
     pub const fn new() -> Self {
-        AcarsLive { log: RefCell::new(Log::new()) }
+        AcarsLive {
+            log: RefCell::new(Log::new()),
+        }
     }
 
     /// A frame's bytes after SOH, heard at `now_s` on `freq` (ACARS-2.1). A frame that doesn't parse is
@@ -193,7 +200,9 @@ impl crate::App {
     pub fn acars_decoding(&self, live: &ferrite_core::msg::LiveAll) -> bool {
         let want = self.acars_freq();
         let on = self.radio.mode == crate::screens::activity::Mode::Acars;
-        want != 0 && on && matches!(live.mode, ferrite_core::msg::ModeLive::Acars { freq, .. } if freq == want)
+        want != 0
+            && on
+            && matches!(live.mode, ferrite_core::msg::ModeLive::Acars { freq, .. } if freq == want)
     }
 
     /// ACARS-11: the frequency the radio is to listen on: ACARS-11.1's bench override, the scan's (ACARS-12), or
@@ -242,7 +251,15 @@ impl crate::App {
             Some(_) => None,
             None => {
                 let freq = scan_set(&st.data().acars_own(), 0).unwrap_or(FREQS[0]);
-                Some(Scan { pos: 0, freq, held: false, frames: u16::MAX, at: self.now, base: 0, mark: 0 })
+                Some(Scan {
+                    pos: 0,
+                    freq,
+                    held: false,
+                    frames: u16::MAX,
+                    at: self.now,
+                    base: 0,
+                    mark: 0,
+                })
             }
         };
     }
@@ -250,12 +267,18 @@ impl crate::App {
     /// ACARS-12: one turn of a scan: it waits on a frequency [`SCAN_DWELL_MS`] once the radio listens there, while
     /// the squelch is open (up to [`SCAN_OPEN_MAX_MS`] without a frame), and [`SCAN_HOLD_MS`] after each frame
     /// heard; then on to the next, round the set. It ends with the ACARS mode.
-    pub fn acars_scan_tick(&mut self, live: &ferrite_core::msg::LiveAll, st: &impl crate::chan::ChannelStore) {
+    pub fn acars_scan_tick(
+        &mut self,
+        live: &ferrite_core::msg::LiveAll,
+        st: &impl crate::chan::ChannelStore,
+    ) {
         let on = self.radio.mode == crate::screens::activity::Mode::Acars;
         if on && self.set.acars_freq >= OWN_BASE && self.radio.acars_own_f == 0 {
             self.acars_own_load(&st.data().acars_own()); // ACARS-3.2: read as the screen opens
         }
-        let Some(mut s) = self.radio.acars_scan else { return };
+        let Some(mut s) = self.radio.acars_scan else {
+            return;
+        };
         if !on || self.radio.acars_test != 0 {
             self.radio.acars_scan = None;
             return;
@@ -275,7 +298,11 @@ impl crate::App {
             if frames != s.frames {
                 (s.frames, s.base, s.mark, s.held) = (frames, now | 1, now, true);
             }
-            if matches!(live.mode, ferrite_core::msg::ModeLive::Acars { open: true, .. }) && now.wrapping_sub(s.base) < SCAN_OPEN_MAX_MS {
+            if matches!(
+                live.mode,
+                ferrite_core::msg::ModeLive::Acars { open: true, .. }
+            ) && now.wrapping_sub(s.base) < SCAN_OPEN_MAX_MS
+            {
                 s.mark = now;
             }
             now.wrapping_sub(s.mark) >= if s.held { SCAN_HOLD_MS } else { SCAN_DWELL_MS }
@@ -286,7 +313,15 @@ impl crate::App {
                 Some(f) => (s.pos + 1, f),
                 None => (0, scan_set(&own, 0).unwrap_or(FREQS[0])),
             };
-            s = Scan { pos, freq, held: false, frames, at: now, base: 0, mark: 0 };
+            s = Scan {
+                pos,
+                freq,
+                held: false,
+                frames,
+                at: now,
+                base: 0,
+                mark: 0,
+            };
         }
         self.radio.acars_scan = Some(s);
     }
@@ -314,12 +349,44 @@ pub mod sample {
     use super::AcarsLive;
     use ferrite_core::acars::{encode, Fields, DEL, NAK};
 
-    const fn down(reg: &'static [u8], label: &[u8; 2], block: u8, msgno: &'static [u8], flight: &'static [u8], text: &'static [u8]) -> Fields<'static> {
-        Fields { mode: b'2', reg, ack: NAK, label: *label, block, msgno, flight, text, more: false }
+    const fn down(
+        reg: &'static [u8],
+        label: &[u8; 2],
+        block: u8,
+        msgno: &'static [u8],
+        flight: &'static [u8],
+        text: &'static [u8],
+    ) -> Fields<'static> {
+        Fields {
+            mode: b'2',
+            reg,
+            ack: NAK,
+            label: *label,
+            block,
+            msgno,
+            flight,
+            text,
+            more: false,
+        }
     }
 
-    const fn up(reg: &'static [u8], label: &[u8; 2], block: u8, text: &'static [u8]) -> Fields<'static> {
-        Fields { mode: b'2', reg, ack: b'3', label: *label, block, msgno: b"", flight: b"", text, more: false }
+    const fn up(
+        reg: &'static [u8],
+        label: &[u8; 2],
+        block: u8,
+        text: &'static [u8],
+    ) -> Fields<'static> {
+        Fields {
+            mode: b'2',
+            reg,
+            ack: b'3',
+            label: *label,
+            block,
+            msgno: b"",
+            flight: b"",
+            text,
+            more: false,
+        }
     }
 
     const fn more(f: Fields<'static>) -> Fields<'static> {
@@ -328,18 +395,130 @@ pub mod sample {
 
     /// (seconds before the feed, the frame, its CRC spoiled), oldest first.
     pub static FRAMES: [(u16, Fields<'static>, bool); 12] = [
-        (600, up(b"", b"SQ", b'A', b"02XSYVRCYVR04912N12311WV136975/"), false),
-        (540, down(b"C-FWSX", b"QB", b'2', b"M11A", b"WS1702", b"OFF 0706 CYVR/CYYC"), false),
-        (420, down(b"C-FGKZ", b"H1", b'5', b"M03A", b"AC0322", b"REQ WX UPDATE CYYZ AND ALTN CYOW"), false),
-        (240, down(b"C-GKQB", b"80", b'1', b"M22A", b"PD0442", b"POS N4912.3 W12241.8,FL120,CYVR/CYYJ,ETA 0731"), false),
-        (418, more(down(b"C-FIUA", b"H1", b'3', b"M01A", b"AC0115", b"POSN49123W123158,0712,350,CYVR,KSFO,")), false),
-        (417, down(b"C-FIUA", b"H1", b'4', b"M01B", b"AC0115", b"FOB 182,SAT -52,WIND 270/085,NO DELAY EXPECTED"), false),
-        (160, up(b"C-GWSZ", b"RA", b'B', b"METAR CYVR 240700Z 09008KT 15SM -RA BKN030 07/05 A2990"), false),
-        (120, down(b"C-GWSZ", &[b'_', DEL], b'6', b"M02A", b"WS0123", b""), false),
-        (95, down(b"N37502", b"5Z", b'7', b"M14A", b"UA0947", b"/ IN KSFO 0711 FUEL 042"), false),
-        (70, down(b"N619AS", b"H1", b'8', b"M31A", b"AS0207", b"POSN47271W122187,0713,280,KSEA,KLAX"), true),
-        (40, down(b"C-GTSF", b"SA", b'9', b"M07A", b"TS0811", b"0EV071240V"), false),
-        (10, Fields { mode: b'2', reg: b"C-FJZS", ack: NAK, label: *b"Q0", block: b'1', msgno: b"", flight: b"", text: b"", more: false }, false),
+        (
+            600,
+            up(b"", b"SQ", b'A', b"02XSYVRCYVR04912N12311WV136975/"),
+            false,
+        ),
+        (
+            540,
+            down(
+                b"C-FWSX",
+                b"QB",
+                b'2',
+                b"M11A",
+                b"WS1702",
+                b"OFF 0706 CYVR/CYYC",
+            ),
+            false,
+        ),
+        (
+            420,
+            down(
+                b"C-FGKZ",
+                b"H1",
+                b'5',
+                b"M03A",
+                b"AC0322",
+                b"REQ WX UPDATE CYYZ AND ALTN CYOW",
+            ),
+            false,
+        ),
+        (
+            240,
+            down(
+                b"C-GKQB",
+                b"80",
+                b'1',
+                b"M22A",
+                b"PD0442",
+                b"POS N4912.3 W12241.8,FL120,CYVR/CYYJ,ETA 0731",
+            ),
+            false,
+        ),
+        (
+            418,
+            more(down(
+                b"C-FIUA",
+                b"H1",
+                b'3',
+                b"M01A",
+                b"AC0115",
+                b"POSN49123W123158,0712,350,CYVR,KSFO,",
+            )),
+            false,
+        ),
+        (
+            417,
+            down(
+                b"C-FIUA",
+                b"H1",
+                b'4',
+                b"M01B",
+                b"AC0115",
+                b"FOB 182,SAT -52,WIND 270/085,NO DELAY EXPECTED",
+            ),
+            false,
+        ),
+        (
+            160,
+            up(
+                b"C-GWSZ",
+                b"RA",
+                b'B',
+                b"METAR CYVR 240700Z 09008KT 15SM -RA BKN030 07/05 A2990",
+            ),
+            false,
+        ),
+        (
+            120,
+            down(b"C-GWSZ", &[b'_', DEL], b'6', b"M02A", b"WS0123", b""),
+            false,
+        ),
+        (
+            95,
+            down(
+                b"N37502",
+                b"5Z",
+                b'7',
+                b"M14A",
+                b"UA0947",
+                b"/ IN KSFO 0711 FUEL 042",
+            ),
+            false,
+        ),
+        (
+            70,
+            down(
+                b"N619AS",
+                b"H1",
+                b'8',
+                b"M31A",
+                b"AS0207",
+                b"POSN47271W122187,0713,280,KSEA,KLAX",
+            ),
+            true,
+        ),
+        (
+            40,
+            down(b"C-GTSF", b"SA", b'9', b"M07A", b"TS0811", b"0EV071240V"),
+            false,
+        ),
+        (
+            10,
+            Fields {
+                mode: b'2',
+                reg: b"C-FJZS",
+                ack: NAK,
+                label: *b"Q0",
+                block: b'1',
+                msgno: b"",
+                flight: b"",
+                text: b"",
+                more: false,
+            },
+            false,
+        ),
     ];
 
     /// The first `n` sample frames, heard as if `now_s` was when the last came; the frames put in.
@@ -355,7 +534,10 @@ pub mod sample {
             if *bad {
                 b[len - 3] ^= 0x5A; // the CRC's first byte
             }
-            if live.frame(&b[..len], freq, now_s.wrapping_sub(*ago as u32)).is_ok() {
+            if live
+                .frame(&b[..len], freq, now_s.wrapping_sub(*ago as u32))
+                .is_ok()
+            {
                 put += 1;
             }
         }
@@ -396,6 +578,10 @@ mod tests {
     #[test]
     fn log_ram() {
         std::println!("AcarsLog: {} bytes", core::mem::size_of::<AcarsLog>());
-        assert!(core::mem::size_of::<AcarsLog>() <= 3232, "{}", core::mem::size_of::<AcarsLog>());
+        assert!(
+            core::mem::size_of::<AcarsLog>() <= 3232,
+            "{}",
+            core::mem::size_of::<AcarsLog>()
+        );
     }
 }

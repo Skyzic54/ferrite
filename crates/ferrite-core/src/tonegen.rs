@@ -10,11 +10,11 @@ pub type Step = (u16, u16);
 /// The end tone choices (TONE-10), index as 0 8 4's list: 0 off.
 pub const END_TONES: [&[Step]; 6] = [
     &[],
-    &[(1000, 150)],                           // Beep
-    &[(800, 100), (1200, 100)],               // Two-tone up
-    &[(1200, 100), (800, 100)],               // Two-tone down
-    &[(1000, 60), (1250, 60), (1500, 60)],    // Chirp
-    &[(2475, 250)],                           // Quindar
+    &[(1000, 150)],                        // Beep
+    &[(800, 100), (1200, 100)],            // Two-tone up
+    &[(1200, 100), (800, 100)],            // Two-tone down
+    &[(1000, 60), (1250, 60), (1500, 60)], // Chirp
+    &[(2475, 250)],                        // Quindar
 ];
 
 /// TONE-8.1 (ferrite#296): the end tone a PTT over just sent on air, to play again on the radio's own speaker once
@@ -74,18 +74,23 @@ pub const fn dit_ms(wpm: u16) -> u16 {
 /// element 2 bits (1 dit, 3 dah, 0 end).
 fn morse(c: u8) -> u16 {
     const LETTERS: [&[u8]; 26] = [
-        b".-", b"-...", b"-.-.", b"-..", b".", b"..-.", b"--.", b"....", b"..", b".---", b"-.-", b".-..", b"--",
-        b"-.", b"---", b".--.", b"--.-", b".-.", b"...", b"-", b"..-", b"...-", b".--", b"-..-", b"-.--", b"--..",
+        b".-", b"-...", b"-.-.", b"-..", b".", b"..-.", b"--.", b"....", b"..", b".---", b"-.-",
+        b".-..", b"--", b"-.", b"---", b".--.", b"--.-", b".-.", b"...", b"-", b"..-", b"...-",
+        b".--", b"-..-", b"-.--", b"--..",
     ];
-    const DIGITS: [&[u8]; 10] =
-        [b"-----", b".----", b"..---", b"...--", b"....-", b".....", b"-....", b"--...", b"---..", b"----."];
+    const DIGITS: [&[u8]; 10] = [
+        b"-----", b".----", b"..---", b"...--", b"....-", b".....", b"-....", b"--...", b"---..",
+        b"----.",
+    ];
     let pat: &[u8] = match c.to_ascii_uppercase() {
         b'A'..=b'Z' => LETTERS[(c.to_ascii_uppercase() - b'A') as usize],
         b'0'..=b'9' => DIGITS[(c - b'0') as usize],
         b'/' => b"-..-.",
         _ => return 0,
     };
-    pat.iter().rev().fold(0, |acc, &e| acc << 2 | if e == b'-' { 3 } else { 1 })
+    pat.iter()
+        .rev()
+        .fold(0, |acc, &e| acc << 2 | if e == b'-' { 3 } else { 1 })
 }
 
 /// The CW keying of `text`: (key down?, ms) steps, gaps included, at `wpm`. Characters CW can't send are
@@ -101,7 +106,13 @@ pub struct Cw<'a> {
 
 impl<'a> Cw<'a> {
     pub fn new(text: &'a [u8], wpm: u16) -> Self {
-        Cw { text, i: 0, left: 0, gap: false, dit: dit_ms(wpm) }
+        Cw {
+            text,
+            i: 0,
+            left: 0,
+            gap: false,
+            dit: dit_ms(wpm),
+        }
     }
 }
 
@@ -112,7 +123,14 @@ impl Iterator for Cw<'_> {
             if self.gap {
                 self.gap = false;
                 // After an element: 1 dit inside a character, 3 between characters (letter gap).
-                return Some((false, if self.left == 0 { 3 * self.dit } else { self.dit }));
+                return Some((
+                    false,
+                    if self.left == 0 {
+                        3 * self.dit
+                    } else {
+                        self.dit
+                    },
+                ));
             }
             if self.left != 0 {
                 let e = self.left & 3;
@@ -184,17 +202,35 @@ pub fn dtmf_seq_ms(digits: usize, ms: u16, delay_ms: u16) -> u32 {
 /// (slowcheck).
 pub static CHIMES: [[(u16, u16); CHIME_STEPS]; 6] = [
     [(0, 0); CHIME_STEPS],
-    pad([(1568, 260)]),                                                                   // Ding: one bright note (G6)
-    pad([(1047, 110), (1568, 230)]),                                                      // Mail: a rising fifth (C6, G6)
-    [(0, 0); CHIME_STEPS],                                                                // Packet: [`PACKET`], not steps
-    pad([(2400, 45), (1700, 40), (3100, 35), (0, 25), (1900, 45), (2800, 35), (2200, 40), (3300, 70)]), // Droid
-    pad([(1760, 60), (0, 40), (1760, 60), (0, 40), (2093, 110)]),                        // Pager: two chirps, a higher one
+    pad([(1568, 260)]),              // Ding: one bright note (G6)
+    pad([(1047, 110), (1568, 230)]), // Mail: a rising fifth (C6, G6)
+    [(0, 0); CHIME_STEPS],           // Packet: [`PACKET`], not steps
+    pad([
+        (2400, 45),
+        (1700, 40),
+        (3100, 35),
+        (0, 25),
+        (1900, 45),
+        (2800, 35),
+        (2200, 40),
+        (3300, 70),
+    ]), // Droid
+    pad([(1760, 60), (0, 40), (1760, 60), (0, 40), (2093, 110)]), // Pager: two chirps, a higher one
 ];
 /// Packet's place in [`CHIMES`]: a short fake APRS burst, 1200 and 2200 Hz a bit or a few at a time.
 pub const CHIME_PACKET: u8 = 3;
 /// Packet's bits as (Hz, bits), played [`PACKET_REPEAT`] times; a bit is 1 ms (the timer's 0.5 ms ticks; AFSK's is
 /// 0.83 ms, which sounds the same).
-pub static PACKET: [(u16, u8); 8] = [(1200, 1), (2200, 2), (1200, 1), (2200, 3), (1200, 1), (2200, 2), (1200, 1), (2200, 1)];
+pub static PACKET: [(u16, u8); 8] = [
+    (1200, 1),
+    (2200, 2),
+    (1200, 1),
+    (2200, 3),
+    (1200, 1),
+    (2200, 2),
+    (1200, 1),
+    (2200, 1),
+];
 pub const PACKET_REPEAT: u8 = 18;
 /// The most steps one sound has.
 pub const CHIME_STEPS: usize = 10;
@@ -235,13 +271,46 @@ pub const BEEP_MAX_MS: u16 = 1_000;
 /// step two levels (12 dB) louder at the owner's ask, the flash at 11, the DAC's full swing; the glide's pitch steps
 /// grow with it (about a semitone at the top), accepted for the loudness.
 pub static BOOT_SOUND: [(u16, u8, u8); 40] = [
-    (330, 9, 25), (364, 9, 25), (402, 9, 25), (444, 9, 25), (490, 9, 25), (541, 9, 25), (598, 10, 25), (660, 10, 25),
-    (729, 10, 25), (805, 10, 25), (888, 10, 25), (981, 10, 25), (1083, 10, 25), (1196, 10, 25), // the 14 windings
-    (1209, 10, 10), (1237, 10, 10), (1265, 10, 10), (1294, 10, 10), (1323, 10, 10), (1353, 10, 10), (1384, 11, 10),
-    (1416, 11, 10), (1448, 11, 10), (1481, 11, 10), (1515, 11, 10), (1549, 11, 10), (1584, 11, 10), (1620, 11, 10),
-    (1657, 11, 10), (1695, 11, 10), (1734, 11, 10), (1773, 11, 10), // the glide up a fifth
+    (330, 9, 25),
+    (364, 9, 25),
+    (402, 9, 25),
+    (444, 9, 25),
+    (490, 9, 25),
+    (541, 9, 25),
+    (598, 10, 25),
+    (660, 10, 25),
+    (729, 10, 25),
+    (805, 10, 25),
+    (888, 10, 25),
+    (981, 10, 25),
+    (1083, 10, 25),
+    (1196, 10, 25), // the 14 windings
+    (1209, 10, 10),
+    (1237, 10, 10),
+    (1265, 10, 10),
+    (1294, 10, 10),
+    (1323, 10, 10),
+    (1353, 10, 10),
+    (1384, 11, 10),
+    (1416, 11, 10),
+    (1448, 11, 10),
+    (1481, 11, 10),
+    (1515, 11, 10),
+    (1549, 11, 10),
+    (1584, 11, 10),
+    (1620, 11, 10),
+    (1657, 11, 10),
+    (1695, 11, 10),
+    (1734, 11, 10),
+    (1773, 11, 10),  // the glide up a fifth
     (1793, 11, 230), // the flash, held
-    (1793, 10, 100), (1793, 9, 110), (1793, 8, 100), (1793, 7, 100), (1793, 6, 100), (1793, 5, 110), (1793, 4, 50), // the fade
+    (1793, 10, 100),
+    (1793, 9, 110),
+    (1793, 8, 100),
+    (1793, 7, 100),
+    (1793, 6, 100),
+    (1793, 5, 110),
+    (1793, 4, 50), // the fade
 ];
 /// When the boot sound's first note is heard, ms after the animation starts (the first winding fills then); the DAC
 /// comes on 30 ms before with the amp still off, as a key beep's (SND-11).
@@ -289,7 +358,14 @@ pub const SIDETONE_VOLS: [u8; 4] = [2, 3, 5, 5];
 
 /// The DAC1 level for beep volume `v` (1-4; out of range clamps).
 pub const fn beep_level(v: u8) -> u8 {
-    BEEP_LEVELS[(if v < 1 { 1 } else if v > 4 { 4 } else { v }) as usize - 1]
+    BEEP_LEVELS[(if v < 1 {
+        1
+    } else if v > 4 {
+        4
+    } else {
+        v
+    }) as usize
+        - 1]
 }
 
 /// The DTMF sidetone's gain for beep volume `v` (1-4; out of range clamps).
@@ -358,8 +434,10 @@ pub const REG_VOICE_AMP: u8 = 0x64;
 /// The mic meter's steps (TX-12): REG_64 at 1 dB to 20 dB over its floor with the mic quiet, 110 on black
 /// (Nov 22, 2026: Dry TX, gain 9, 110-114 silent; speech at a normal distance read a median of 263 and peaks of
 /// 700-1050). 110 x 10^(d/20), rounded.
-pub static MIC_AMP_STEPS: [u16; 20] =
-    [123, 138, 155, 174, 196, 219, 246, 276, 310, 348, 390, 438, 491, 551, 619, 694, 779, 874, 981, 1100];
+pub static MIC_AMP_STEPS: [u16; 20] = [
+    123, 138, 155, 174, 196, 219, 246, 276, 310, 348, 390, 438, 491, 551, 619, 694, 779, 874, 981,
+    1100,
+];
 
 /// REG_64's reading as the mic meter's 0-100: 5 a dB over the floor, full at 20 dB.
 pub fn mic_amp_percent(amp: u16) -> u8 {
@@ -393,9 +471,18 @@ mod tests {
     fn end_tones_as_listed() {
         let ms = |i: usize| END_TONES[i].iter().map(|s| s.1 as u32).sum::<u32>();
         assert!(END_TONES[0].is_empty());
-        assert_eq!((ms(1), ms(2), ms(3), ms(4), ms(5)), (150, 200, 200, 180, 250));
+        assert_eq!(
+            (ms(1), ms(2), ms(3), ms(4), ms(5)),
+            (150, 200, 200, 180, 250)
+        );
         assert_eq!(END_TONES[5], &[(2475, 250)], "Quindar");
-        assert!(END_TONES.iter().flat_map(|t| t.iter()).all(|s| (300..=3000).contains(&s.0)), "inside the voice band");
+        assert!(
+            END_TONES
+                .iter()
+                .flat_map(|t| t.iter())
+                .all(|s| (300..=3000).contains(&s.0)),
+            "inside the voice band"
+        );
     }
 
     /// TONE-8.1: a PTT over's end tone plays once after its own release; a crossband pass's, or one from an
@@ -436,11 +523,20 @@ mod tests {
         assert_eq!(dit_ms(CW_WPM), 60);
         // "E" is one dit; "T" one dah; "ET": dit, letter gap, dah.
         assert_eq!(Cw::new(b"E", 20).collect::<Vec<_>>(), [(true, 60)]);
-        assert_eq!(Cw::new(b"ET", 20).collect::<Vec<_>>(), [(true, 60), (false, 180), (true, 180)]);
+        assert_eq!(
+            Cw::new(b"ET", 20).collect::<Vec<_>>(),
+            [(true, 60), (false, 180), (true, 180)]
+        );
         // "A": dit, element gap, dah.
-        assert_eq!(Cw::new(b"A", 20).collect::<Vec<_>>(), [(true, 60), (false, 60), (true, 180)]);
+        assert_eq!(
+            Cw::new(b"A", 20).collect::<Vec<_>>(),
+            [(true, 60), (false, 60), (true, 180)]
+        );
         // A word gap is 7 dits: the letter gap's 3 plus 4.
-        assert_eq!(Cw::new(b"E E", 20).collect::<Vec<_>>(), [(true, 60), (false, 180), (false, 240), (true, 60)]);
+        assert_eq!(
+            Cw::new(b"E E", 20).collect::<Vec<_>>(),
+            [(true, 60), (false, 180), (false, 240), (true, 60)]
+        );
         // PARIS is 50 dits including its word gap: 43 without.
         assert_eq!(cw_ms(b"PARIS", 20), 43 * 60);
         // A callsign: its characters only, lower case too, unknown ones skipped.
@@ -458,8 +554,15 @@ mod tests {
 
     #[test]
     fn counter() {
-        assert_eq!(counter_agree(mhz(146) + 52_000, mhz(146) + 52_040), Some(mhz(146) + 52_020));
-        assert_eq!(counter_agree(mhz(146) + 52_000, mhz(146) + 52_050), None, "500 Hz apart: not the same carrier");
+        assert_eq!(
+            counter_agree(mhz(146) + 52_000, mhz(146) + 52_040),
+            Some(mhz(146) + 52_020)
+        );
+        assert_eq!(
+            counter_agree(mhz(146) + 52_000, mhz(146) + 52_050),
+            None,
+            "500 Hz apart: not the same carrier"
+        );
         assert_eq!(counter_chip(mhz(146)), Some(0));
         assert_eq!(counter_chip(mhz(446)), Some(1));
         assert_eq!(counter_chip(mhz(700)), None, "the chip's gap");
@@ -474,7 +577,13 @@ mod tests {
         let mut c = CounterPair::default();
         let uhf = mhz(446) + 47_500;
         // The VHF chip returns junk every reading (never two alike, or out of its band); the UHF chip reads true.
-        let junk = [mhz(148) + 65_830, mhz(223) + 23_750, mhz(149) + 1_200, mhz(446) + 47_500, mhz(150) + 7];
+        let junk = [
+            mhz(148) + 65_830,
+            mhz(223) + 23_750,
+            mhz(149) + 1_200,
+            mhz(446) + 47_500,
+            mhz(150) + 7,
+        ];
         let mut t = 0;
         for (i, j) in junk.iter().enumerate() {
             assert_eq!(c.reading(0, *j, -60, t), None, "junk {i} kept");
@@ -508,7 +617,11 @@ mod tests {
             super::mic_meter(amp, m, p)
         };
         assert_eq!(at(263, 9), mic_amp_percent(263), "at 9 as before");
-        assert_eq!(at(263, 12), 35 + 8 * 5, "12: 8 dB more (REG_7D at its top, REG_2C 42 against 34)");
+        assert_eq!(
+            at(263, 12),
+            35 + 8 * 5,
+            "12: 8 dB more (REG_7D at its top, REG_2C 42 against 34)"
+        );
         assert_eq!(at(263, 8), 35 - 15, "8: 2.5 dB less, rounded down");
         assert_eq!(at(263, 1), 0, "1: 20 dB less, empty");
         for g in [1, 8, 9, 12] {
@@ -522,10 +635,22 @@ mod tests {
     /// code on DCS.
     #[test]
     fn tails_and_dtmf_timing() {
-        assert_eq!(tail_kind(0, 2), TailKind::Tone55, "no sub-tone: 55 Hz whatever the phase");
+        assert_eq!(
+            tail_kind(0, 2),
+            TailKind::Tone55,
+            "no sub-tone: 55 Hz whatever the phase"
+        );
         assert_eq!(tail_kind(885, 0), TailKind::Tone55);
-        assert_eq!(tail_kind(885, 2), TailKind::Shift(2), "CTCSS: the phase shift");
-        assert_eq!(tail_kind(0x8000 | 0o23, 2), TailKind::Shift(0), "DCS: the turn-off code, phase or not");
+        assert_eq!(
+            tail_kind(885, 2),
+            TailKind::Shift(2),
+            "CTCSS: the phase shift"
+        );
+        assert_eq!(
+            tail_kind(0x8000 | 0o23, 2),
+            TailKind::Shift(0),
+            "DCS: the turn-off code, phase or not"
+        );
         assert_eq!(dtmf_seq_ms(4, 100, 300), 1100);
     }
 
@@ -542,9 +667,21 @@ mod tests {
     #[test]
     fn snd_3_1_max_is_full_scale_and_nothing_on_air_changes() {
         assert_eq!([1, 2, 3, 4].map(beep_level), [5, 7, 9, 11]);
-        assert_eq!((beep_level(0), beep_level(9)), (5, 11), "out of range clamps");
-        assert_eq!([1, 2, 3].map(sidetone_gain), [beep_gain(2), beep_gain(3), beep_gain(5)], "as before");
-        assert_eq!(sidetone_gain(4), sidetone_gain(3), "Max: the sidetone (on air) as High");
+        assert_eq!(
+            (beep_level(0), beep_level(9)),
+            (5, 11),
+            "out of range clamps"
+        );
+        assert_eq!(
+            [1, 2, 3].map(sidetone_gain),
+            [beep_gain(2), beep_gain(3), beep_gain(5)],
+            "as before"
+        );
+        assert_eq!(
+            sidetone_gain(4),
+            sidetone_gain(3),
+            "Max: the sidetone (on air) as High"
+        );
     }
 
     /// Lower-case A-D send as upper case; a speed of 0 counts as 1 wpm (no division by zero); a chime row is its
@@ -567,22 +704,50 @@ mod tests {
     fn boot_sound_charges_glides_and_fades() {
         for (i, s) in BOOT_SOUND[..14].iter().enumerate() {
             let want = 330.0 * 2f64.powf(i as f64 / 7.0);
-            assert!((s.0 as f64 - want).abs() < 1.0, "note {i}: {} Hz, want {want:.0}", s.0);
+            assert!(
+                (s.0 as f64 - want).abs() < 1.0,
+                "note {i}: {} Hz, want {want:.0}",
+                s.0
+            );
             assert_eq!(s.2, 25, "note {i}");
         }
-        assert!(BOOT_SOUND.windows(2).all(|w| w[1].0 >= w[0].0), "the pitch only rises");
+        assert!(
+            BOOT_SOUND.windows(2).all(|w| w[1].0 >= w[0].0),
+            "the pitch only rises"
+        );
         let flash = boot_sound_step(630).unwrap().0;
-        assert_eq!(BOOT_SOUND[flash].0, 1793, "a fifth over the last note at the flash");
+        assert_eq!(
+            BOOT_SOUND[flash].0, 1793,
+            "a fifth over the last note at the flash"
+        );
         assert!((BOOT_SOUND[flash].0 as f64 / BOOT_SOUND[13].0 as f64 - 1.5).abs() < 0.01);
-        assert_eq!(boot_sound_step(629).map(|s| BOOT_SOUND[s.0].0), Some(1773), "still gliding before it");
-        let peak = BOOT_SOUND.iter().position(|s| s.1 == BOOT_SOUND_PEAK).unwrap();
-        assert!(BOOT_SOUND[..peak].windows(2).all(|w| w[1].1 >= w[0].1), "louder into the flash");
-        assert!(BOOT_SOUND[peak..].windows(2).all(|w| w[1].1 <= w[0].1), "then only quieter");
-        assert!(BOOT_SOUND.iter().all(|s| (1..=11).contains(&s.1) && s.0 > 0 && s.2 > 0));
+        assert_eq!(
+            boot_sound_step(629).map(|s| BOOT_SOUND[s.0].0),
+            Some(1773),
+            "still gliding before it"
+        );
+        let peak = BOOT_SOUND
+            .iter()
+            .position(|s| s.1 == BOOT_SOUND_PEAK)
+            .unwrap();
+        assert!(
+            BOOT_SOUND[..peak].windows(2).all(|w| w[1].1 >= w[0].1),
+            "louder into the flash"
+        );
+        assert!(
+            BOOT_SOUND[peak..].windows(2).all(|w| w[1].1 <= w[0].1),
+            "then only quieter"
+        );
+        assert!(BOOT_SOUND
+            .iter()
+            .all(|s| (1..=11).contains(&s.1) && s.0 > 0 && s.2 > 0));
         assert_eq!(boot_sound_end(), 1530);
         assert_eq!(boot_sound_step(99), None);
         assert_eq!(boot_sound_step(100), Some((0, 125)));
-        assert_eq!(boot_sound_step(1529).map(|s| s.0), Some(BOOT_SOUND.len() - 1));
+        assert_eq!(
+            boot_sound_step(1529).map(|s| s.0),
+            Some(BOOT_SOUND.len() - 1)
+        );
         assert_eq!(boot_sound_step(1530), None);
     }
 }

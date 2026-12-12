@@ -14,7 +14,10 @@ pub fn save_rgb(px: &[u32], w: usize, h: usize, path: &std::path::Path) {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).unwrap();
     }
-    let out: Vec<u8> = px.iter().flat_map(|&c| [(c >> 16) as u8, (c >> 8) as u8, c as u8]).collect();
+    let out: Vec<u8> = px
+        .iter()
+        .flat_map(|&c| [(c >> 16) as u8, (c >> 8) as u8, c as u8])
+        .collect();
     let mut enc = png::Encoder::new(std::fs::File::create(path).unwrap(), w as u32, h as u32);
     enc.set_color(png::ColorType::Rgb);
     enc.write_header().unwrap().write_image_data(&out).unwrap();

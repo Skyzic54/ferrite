@@ -32,14 +32,24 @@ fn resample(s: &[i16], rate: u32) -> Vec<i16> {
 /// Up to `max` samples of each recording in `dir` (24 kHz, as bytes), from where the signal starts.
 fn recordings(dir: &str, max: usize) -> Vec<Vec<u8>> {
     let Some(td) = testdata() else { return vec![] };
-    let mut files: Vec<_> = std::fs::read_dir(td.join(dir)).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "wav")).collect();
+    let mut files: Vec<_> = std::fs::read_dir(td.join(dir))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "wav"))
+        .collect();
     files.sort();
     files
         .iter()
         .filter_map(|p| read_wav(p))
         .map(|(s, rate)| {
             let s = resample(&s, rate);
-            let start = s.iter().position(|x| x.unsigned_abs() > 2000).unwrap_or(0).saturating_sub(2400);
+            let start = s
+                .iter()
+                .position(|x| x.unsigned_abs() > 2000)
+                .unwrap_or(0)
+                .saturating_sub(2400);
             samples_to_bytes(&s[start..(start + max).min(s.len())])
         })
         .collect()
@@ -47,14 +57,20 @@ fn recordings(dir: &str, max: usize) -> Vec<Vec<u8>> {
 
 fn pocsag_words(address: u32, text: &[u8], alpha: bool) -> Vec<u32> {
     let mut w = Vec::new();
-    let c = if alpha { upocsag::encode::Content::Alpha(text) } else { upocsag::encode::Content::Numeric(text) };
+    let c = if alpha {
+        upocsag::encode::Content::Alpha(text)
+    } else {
+        upocsag::encode::Content::Numeric(text)
+    };
     upocsag::encode::encode(address, if alpha { 3 } else { 0 }, c, |x| w.push(x));
     w
 }
 
 /// A DSC call's bits as sent: dot pattern, phasing, DX and RX copies (as udsc's unit tests build them).
 fn dsc_bits(call: &[u8]) -> Vec<u8> {
-    let ph = [125u8, 111, 125, 110, 125, 109, 125, 108, 125, 107, 125, 106, 125, 105, 125, 104];
+    let ph = [
+        125u8, 111, 125, 110, 125, 109, 125, 108, 125, 107, 125, 106, 125, 105, 125, 104,
+    ];
     let mut seq: Vec<u8> = ph[..12].to_vec();
     seq.extend([call[0], ph[13], call[1], ph[15], call[2]]);
     for i in 0..call.len() - 3 {
@@ -76,16 +92,27 @@ fn dsc_calls() -> &'static Vec<Vec<u8>> {
     static C: OnceLock<Vec<Vec<u8>>> = OnceLock::new();
     C.get_or_init(|| {
         let mut calls: Vec<Vec<u8>> = vec![
-            vec![120, 120, 36, 61, 23, 45, 0, 100, 23, 50, 12, 34, 0, 100, 126, 90, 0, 72, 117],
-            vec![116, 116, 108, 23, 50, 12, 34, 0, 118, 126, 126, 126, 126, 126, 126, 126, 127],
-            vec![112, 112, 23, 50, 12, 34, 0, 101, 49, 12, 34, 56, 78, 12, 0, 109, 126, 127],
+            vec![
+                120, 120, 36, 61, 23, 45, 0, 100, 23, 50, 12, 34, 0, 100, 126, 90, 0, 72, 117,
+            ],
+            vec![
+                116, 116, 108, 23, 50, 12, 34, 0, 118, 126, 126, 126, 126, 126, 126, 126, 127,
+            ],
+            vec![
+                112, 112, 23, 50, 12, 34, 0, 101, 49, 12, 34, 56, 78, 12, 0, 109, 126, 127,
+            ],
         ];
         if let Some(td) = testdata() {
             // "symbols": [ ... ] lists, read without a JSON parser
             let j = std::fs::read_to_string(td.join("dsc/vectors.json")).unwrap_or_default();
             for part in j.split("\"symbols\"").skip(1) {
-                let Some(body) = part.split('[').nth(1).and_then(|b| b.split(']').next()) else { continue };
-                let v: Vec<u8> = body.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                let Some(body) = part.split('[').nth(1).and_then(|b| b.split(']').next()) else {
+                    continue;
+                };
+                let v: Vec<u8> = body
+                    .split(',')
+                    .filter_map(|x| x.trim().parse().ok())
+                    .collect();
                 if v.len() > 4 {
                     calls.push(v);
                 }
@@ -138,8 +165,22 @@ fn through(mut d: Decoder, audio: &[u8]) {
 #[test]
 fn fuzz_pocsag_words() {
     let mut corpus: Vec<Vec<u8>> = Vec::new();
-    for (a, t, alpha) in [(1_234_567u32, &b"HELLO WORLD 73"[..], true), (8, b"0123456789*U -[]", false), (2_097_151, b"", true), (77, b"A much longer message that takes several batches to send, more than one", true)] {
-        corpus.push(pocsag_words(a, t, alpha).iter().flat_map(|w| w.to_le_bytes()).collect());
+    for (a, t, alpha) in [
+        (1_234_567u32, &b"HELLO WORLD 73"[..], true),
+        (8, b"0123456789*U -[]", false),
+        (2_097_151, b"", true),
+        (
+            77,
+            b"A much longer message that takes several batches to send, more than one",
+            true,
+        ),
+    ] {
+        corpus.push(
+            pocsag_words(a, t, alpha)
+                .iter()
+                .flat_map(|w| w.to_le_bytes())
+                .collect(),
+        );
     }
     Fuzz::new("pocsag_words", 0x9C5A, 40_000).run(
         |r| {
@@ -207,7 +248,10 @@ fn fuzz_dsc_audio() {
     if corpus.is_empty() {
         eprintln!("fuzz_dsc_audio: no dsc recordings in the test data, random audio only");
     }
-    Fuzz::new("dsc_audio", 0xD5C3, 300).slow_ms(5_000).run(|r| mutated(r, &corpus, 120_000), |a| through(Decoder::dsc(), a));
+    Fuzz::new("dsc_audio", 0xD5C3, 300).slow_ms(5_000).run(
+        |r| mutated(r, &corpus, 120_000),
+        |a| through(Decoder::dsc(), a),
+    );
 }
 
 #[test]
@@ -231,7 +275,10 @@ fn fuzz_sstv_audio() {
             samples_to_bytes(&s)
         })
         .collect();
-    Fuzz::new("sstv_audio", 0x557F, 150).slow_ms(5_000).run(|r| mutated(r, &corpus, 160_000), |a| through(Decoder::sstv(), a));
+    Fuzz::new("sstv_audio", 0x557F, 150).slow_ms(5_000).run(
+        |r| mutated(r, &corpus, 160_000),
+        |a| through(Decoder::sstv(), a),
+    );
 }
 
 const SAME: &[u8] = b"ZCZC-WXR-TOR-039173-039051-139069+0030-1591829-KCLE/NWS-";
@@ -256,7 +303,11 @@ fn same_words(text: &[u8], o: Orient) -> Vec<u8> {
 
 #[test]
 fn fuzz_same() {
-    let headers: [&[u8]; 3] = [SAME, b"ZCZC-EAS-RWT-000000+0015-0011200-WAEB/AM -", b"ZCZC-CIV-CEM-024031-024033-024510-024005+0100-3651430-WBAL/TV -"];
+    let headers: [&[u8]; 3] = [
+        SAME,
+        b"ZCZC-EAS-RWT-000000+0015-0011200-WAEB/AM -",
+        b"ZCZC-CIV-CEM-024031-024033-024510-024005+0100-3651430-WBAL/TV -",
+    ];
     let mut corpus: Vec<Vec<u8>> = Vec::new();
     for h in headers {
         for o in Orient::ALL {
@@ -271,7 +322,9 @@ fn fuzz_same() {
     Fuzz::new("same", 0x5A3E, 60_000).run(
         |r| mutated(r, &corpus, 300),
         |d| {
-            let Some((&kind, rest)) = d.split_first() else { return };
+            let Some((&kind, rest)) = d.split_first() else {
+                return;
+            };
             let mut rep = Repeats::new();
             if kind == b'T' {
                 // the text alone, twice: the second is a repeat
@@ -312,7 +365,9 @@ fn fuzz_dtmf_track() {
             let mut t = Track::NEW;
             let mut now = 0u32;
             for e in d.as_chunks::<3>().0 {
-                now = now.wrapping_add(u16::from_le_bytes([e[1], e[2]]) as u32 * if e[0] & 0x80 != 0 { 97 } else { 1 });
+                now = now.wrapping_add(
+                    u16::from_le_bytes([e[1], e[2]]) as u32 * if e[0] & 0x80 != 0 { 97 } else { 1 },
+                );
                 if e[0] & 0x40 != 0 {
                     let _ = t.tick(now, e[0] & 0x20 != 0);
                 } else {
@@ -320,7 +375,11 @@ fn fuzz_dtmf_track() {
                 }
                 assert!(t.heard.len() <= DTMF_MAX);
                 for i in 0..t.heard.len() {
-                    assert!(b"0123456789ABCD*#".contains(&t.heard.char(i)), "{}", t.heard.char(i));
+                    assert!(
+                        b"0123456789ABCD*#".contains(&t.heard.char(i)),
+                        "{}",
+                        t.heard.char(i)
+                    );
                 }
             }
         },
@@ -337,20 +396,30 @@ fn fuzz_dtmf_track() {
 fn fuzz_pager_recovers() {
     use ferrite_core::pagerrx::PagerRx;
     let page = pocsag_words(1_234_567, b"FERRITE 73", true);
-    let first = page.iter().position(|&w| w == upocsag::SYNC).expect("a sync codeword");
-    let words: Vec<u16> = page[first + 1..].iter().flat_map(|&cw| [((cw >> 16) as u16).swap_bytes(), (cw as u16).swap_bytes()]).collect();
+    let first = page
+        .iter()
+        .position(|&w| w == upocsag::SYNC)
+        .expect("a sync codeword");
+    let words: Vec<u16> = page[first + 1..]
+        .iter()
+        .flat_map(|&cw| [((cw >> 16) as u16).swap_bytes(), (cw as u16).swap_bytes()])
+        .collect();
     let corpus: Vec<Vec<u8>> = vec![words.iter().flat_map(|w| w.to_le_bytes()).collect()];
     Fuzz::new("pager_recovers", 0x9C5B, 20_000).run(
         |r| mutated(r, &corpus, 1200),
         |d| {
-            let Some((&baud, rest)) = d.split_first() else { return };
+            let Some((&baud, rest)) = d.split_first() else {
+                return;
+            };
             let mut rx = PagerRx::new(ferrite_core::pagerrx::BAUDS[baud as usize & 1]);
             // the garbage: each 3 bytes an event (a word, now and then a sync or an end)
             for e in rest.as_chunks::<3>().0 {
                 match e[0] & 0x1F {
                     0 => rx.sync(|_| {}),
                     1 => rx.end(|_| {}),
-                    _ => rx.word(u16::from_le_bytes([e[1], e[2]]), |p| assert!(p.len as usize <= p.text.len())),
+                    _ => rx.word(u16::from_le_bytes([e[1], e[2]]), |p| {
+                        assert!(p.len as usize <= p.text.len())
+                    }),
                 }
             }
             let mut got = Vec::new();
@@ -360,7 +429,8 @@ fn fuzz_pager_recovers() {
             }
             rx.end(|p| got.push(p));
             assert!(
-                got.iter().any(|p| p.capcode == 1_234_567 && &p.text[..p.len as usize] == b"FERRITE 73"),
+                got.iter()
+                    .any(|p| p.capcode == 1_234_567 && &p.text[..p.len as usize] == b"FERRITE 73"),
                 "a good page lost after garbage ({} pages)",
                 got.len()
             );
@@ -382,12 +452,16 @@ fn fuzz_dsc_recovers() {
             v
         },
         |d| {
-            let Some((&pick, g)) = d.split_first() else { return };
+            let Some((&pick, g)) = d.split_first() else {
+                return;
+            };
             let call = &calls[pick as usize % calls.len()];
             let bits = dsc_bits(call);
             let clean: Vec<Vec<u8>> = {
                 let mut f = udsc::framer::Framer::new();
-                bits.iter().filter_map(|&b| f.push(b != 0).map(|c| c.symbols.to_vec())).collect()
+                bits.iter()
+                    .filter_map(|&b| f.push(b != 0).map(|c| c.symbols.to_vec()))
+                    .collect()
             };
             let mut f = udsc::framer::Framer::new();
             for &b in g {
@@ -425,14 +499,19 @@ fn fuzz_same_recovers() {
             v
         },
         |d| {
-            let Some((&o, g)) = d.split_first() else { return };
+            let Some((&o, g)) = d.split_first() else {
+                return;
+            };
             let mut a = Assembler::new();
             let mut since = 0usize;
             for w in g.as_chunks::<2>().0 {
                 // no start(): the words keep coming as the radio's FIFO could hand them
                 since += 1;
                 match a.push(u16::from_le_bytes([w[0], w[1]])) {
-                    Step::More => assert!(since <= ferrite_core::same_rx::MAX_LEN / 2 + 8, "a burst that never ends"),
+                    Step::More => assert!(
+                        since <= ferrite_core::same_rx::MAX_LEN / 2 + 8,
+                        "a burst that never ends"
+                    ),
                     Step::Done | Step::Bad => since = 0,
                 }
                 assert!(a.text().len() <= 4 + ferrite_core::same_rx::MAX_LEN);
@@ -481,7 +560,10 @@ fn fuzz_dtmf_clears() {
             }
             let Some(at) = last else { return };
             let _ = t.tick(at.wrapping_add(ferrite_core::dtmfrx::HOLD_MS), false);
-            assert!(t.heard.is_empty(), "the digits stuck after the carrier went");
+            assert!(
+                t.heard.is_empty(),
+                "the digits stuck after the carrier went"
+            );
         },
     );
 }
@@ -546,8 +628,15 @@ fn fuzz_gps_recovers() {
             for &c in &good {
                 n.feed(c);
             }
-            assert_eq!(n.sentences.wrapping_sub(before), 2, "a good sentence lost after garbage");
-            assert!(n.has_fix() && n.lat_e7 == 490_100_000 && n.lon_e7 == -1_230_900_000, "no fix from good sentences after garbage");
+            assert_eq!(
+                n.sentences.wrapping_sub(before),
+                2,
+                "a good sentence lost after garbage"
+            );
+            assert!(
+                n.has_fix() && n.lat_e7 == 490_100_000 && n.lon_e7 == -1_230_900_000,
+                "no fix from good sentences after garbage"
+            );
         },
     );
 }

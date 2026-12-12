@@ -51,11 +51,11 @@ mod ring;
 mod screen;
 
 use board::{POWER_HOLD, POWER_SW};
-use hal::gpio::Mode;
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use cortex_m_rt::{entry, exception, ExceptionFrame};
 use ferrite_core::reader::{self as proto, Command, Fed, LineEdit, Out};
 use ferrite_ui::reader::{self as ui, Phase};
+use hal::gpio::Mode;
 use hal::{clock, sys, time, uart};
 use report::UART_CPS;
 
@@ -137,7 +137,8 @@ fn now_ms() -> u32 {
     let d = c.wrapping_sub(LAST.swap(c, Relaxed)) as u64 + PART.load(Relaxed) as u64;
     let per = clock::mhz() as u64 * 1000;
     PART.store((d % per) as u32, Relaxed);
-    MS.fetch_add((d / per) as u32, Relaxed).wrapping_add((d / per) as u32)
+    MS.fetch_add((d / per) as u32, Relaxed)
+        .wrapping_add((d / per) as u32)
 }
 
 // ---- the cable ----
@@ -171,7 +172,9 @@ impl proto::Link for Dump {
         if p >= ZFRAMES_FROM.load(Relaxed) && p + n <= ZFRAMES_TO.load(Relaxed) {
             // SAFETY: inside the static frames, which live for the whole run; fdumpz leaves a frame alone from
             // `send` until `sent` (and its ACK).
-            uart::send_async(UART_CPS, unsafe { core::slice::from_raw_parts(frame.as_ptr(), frame.len()) });
+            uart::send_async(UART_CPS, unsafe {
+                core::slice::from_raw_parts(frame.as_ptr(), frame.len())
+            });
         } else {
             self.write(frame);
         }
@@ -180,7 +183,10 @@ impl proto::Link for Dump {
         while uart::tx_busy(UART_CPS) {}
     }
     fn write(&mut self, b: &[u8]) {
-        let (n, us) = (PACE_BYTES.load(Relaxed).max(1) as usize, PACE_US.load(Relaxed));
+        let (n, us) = (
+            PACE_BYTES.load(Relaxed).max(1) as usize,
+            PACE_US.load(Relaxed),
+        );
         for chunk in b.chunks(n) {
             uart::write(UART_CPS, chunk);
             if us > 0 {
@@ -301,9 +307,14 @@ impl Reader {
         match cmd {
             Command::Empty => {}
             Command::Help => Cable.put(proto::HELP),
-            Command::Sys => {
-                proto::sys_line(&mut Cable, ferrite_core::VERSION, clock::mhz(), sys::idcode(), sys::flash_kb(), sys::uid())
-            }
+            Command::Sys => proto::sys_line(
+                &mut Cable,
+                ferrite_core::VERSION,
+                clock::mhz(),
+                sys::idcode(),
+                sys::flash_kb(),
+                sys::uid(),
+            ),
             Command::Flash => self.flash_info(),
             Command::FlashCrc => self.crc_start(),
             Command::Fdump { addr, len, baud } => self.fdump(addr, len, baud, false),
@@ -374,7 +385,13 @@ impl Reader {
         }
         self.backup_screen();
         ui::progress(&mut self.lcd, Phase::Checking, 0, size);
-        self.crc = Some(Crc { addr: 0, size, crc: 0, t0: now_ms(), busy_ms: 0 });
+        self.crc = Some(Crc {
+            addr: 0,
+            size,
+            crc: 0,
+            t0: now_ms(),
+            busy_ms: 0,
+        });
     }
 
     fn crc_step(&mut self) {
@@ -389,7 +406,13 @@ impl Reader {
             ui::progress(&mut self.lcd, Phase::Checking, c.addr, c.size);
         }
         if c.addr >= c.size {
-            proto::flashcrc_line(&mut Cable, c.crc, c.size, now_ms().wrapping_sub(c.t0), c.busy_ms);
+            proto::flashcrc_line(
+                &mut Cable,
+                c.crc,
+                c.size,
+                now_ms().wrapping_sub(c.t0),
+                c.busy_ms,
+            );
             self.crc = None;
         }
     }
@@ -412,7 +435,15 @@ impl Reader {
         uart::set_rate(UART_CPS, baud);
         uart::set_stop2(UART_CPS, STOP2.load(Relaxed));
         uart::clear_rx(UART_CPS);
-        let Reader { lcd, flash, power, buf, zchunk, zbuf, .. } = self;
+        let Reader {
+            lcd,
+            flash,
+            power,
+            buf,
+            zchunk,
+            zbuf,
+            ..
+        } = self;
         let mut progress = |done: u32, _blocks: u32| {
             // Every 64 KB, and at the end.
             if done.is_multiple_of(0x10000) || done == len {
@@ -421,9 +452,24 @@ impl Reader {
             !power.off()
         };
         let r = if z {
-            proto::fdumpz_run(&mut Dump, zchunk, zbuf, addr, len, |a, d| flash.read(a, d), &mut progress)
+            proto::fdumpz_run(
+                &mut Dump,
+                zchunk,
+                zbuf,
+                addr,
+                len,
+                |a, d| flash.read(a, d),
+                &mut progress,
+            )
         } else {
-            proto::fdump_run(&mut Dump, buf, addr, len, |a, d| flash.read(a, d), &mut progress)
+            proto::fdump_run(
+                &mut Dump,
+                buf,
+                addr,
+                len,
+                |a, d| flash.read(a, d),
+                &mut progress,
+            )
         };
         uart::flush(UART_CPS);
         uart::set_stop2(UART_CPS, false);
@@ -440,7 +486,12 @@ impl Reader {
         // What the cable's receiver saw since start-up: line errors by kind, bytes the ring had no room for.
         let (fe, ore) = uart::errors(UART_CPS);
         let st = uart::stats(UART_CPS);
-        for (k, v) in [(&b"uart rx "[..], st.rx_bytes), (b" framing ", fe), (b" overrun ", ore), (b" ring dropped ", st.dropped)] {
+        for (k, v) in [
+            (&b"uart rx "[..], st.rx_bytes),
+            (b" framing ", fe),
+            (b" overrun ", ore),
+            (b" ring dropped ", st.dropped),
+        ] {
             Cable.put(k);
             let mut d = [0u8; 10];
             let mut n = v;

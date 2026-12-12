@@ -70,15 +70,47 @@ pub(crate) fn render(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelSt
     let (clock, pct) = (cx.dev.clock_min, cx.dev.battery_pct);
     if app.dirty(R_TOP, Mix::new().h(&clock).h(&pct).get()) {
         lcd.fill(0, 0, 240, TOP_H, LP_AMBER);
-        w::field(lcd, 8, 90, 0, TOP_H, 18, b"LOW POWER", const { &w::st(&UI_12B, LP_BLACK, LP_AMBER, Align::Left) });
+        w::field(
+            lcd,
+            8,
+            90,
+            0,
+            TOP_H,
+            18,
+            b"LOW POWER",
+            const { &w::st(&UI_12B, LP_BLACK, LP_AMBER, Align::Left) },
+        );
         if let Some(m) = clock {
             let mut t = Buf::<8>::new();
-            let _ = ufmt::uwrite!(t, "{}:{}", ferrite_ui::text::Zero((m / 60) as u32, 2), ferrite_ui::text::Zero((m % 60) as u32, 2));
-            w::field(lcd, 98, 44, 0, TOP_H, 18, t.as_bytes(), const { &w::st(&UI_12B, LP_BLACK, LP_AMBER, Align::Center) });
+            let _ = ufmt::uwrite!(
+                t,
+                "{}:{}",
+                ferrite_ui::text::Zero((m / 60) as u32, 2),
+                ferrite_ui::text::Zero((m % 60) as u32, 2)
+            );
+            w::field(
+                lcd,
+                98,
+                44,
+                0,
+                TOP_H,
+                18,
+                t.as_bytes(),
+                const { &w::st(&UI_12B, LP_BLACK, LP_AMBER, Align::Center) },
+            );
         }
         let mut p = Buf::<6>::new();
         let _ = ufmt::uwrite!(p, "{}%", pct);
-        w::field(lcd, 172, 60, 0, TOP_H, 18, p.as_bytes(), const { &w::st(&UI_12B, LP_BLACK, LP_AMBER, Align::Right) });
+        w::field(
+            lcd,
+            172,
+            60,
+            0,
+            TOP_H,
+            18,
+            p.as_bytes(),
+            const { &w::st(&UI_12B, LP_BLACK, LP_AMBER, Align::Right) },
+        );
     }
     // The head line, and RX or TX on its right.
     let keyed = app.radio.keyed.is_some();
@@ -89,7 +121,16 @@ pub(crate) fn render(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelSt
         lcd.fill(SIDE_W, HEAD.0, 240 - 2 * SIDE_W, HEAD.1 - HEAD.0, LP_BLACK);
         let tag_w = if keyed || rx { 44 } else { 0 };
         let name = w::fit(h.as_bytes(), &UI_15B, W - tag_w);
-        w::field(lcd, X, W - tag_w, HEAD.0, HEAD.1, HEAD.2, name, const { &w::st(&UI_15B, LP_SUB, LP_BLACK, Align::Left) });
+        w::field(
+            lcd,
+            X,
+            W - tag_w,
+            HEAD.0,
+            HEAD.1,
+            HEAD.2,
+            name,
+            const { &w::st(&UI_15B, LP_SUB, LP_BLACK, Align::Left) },
+        );
         if keyed {
             filled_tag(lcd, X + W, HEAD.2, b"TX", LP_RED);
         } else if rx {
@@ -98,10 +139,16 @@ pub(crate) fn render(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelSt
         drew = true;
     }
     // The frequency (the transmit one while keyed), big.
-    let f = if keyed { app.tuned_cfg(a).tx_of(app.tuned_freq(a)) } else { app.label(a, app.shown_freq(a, live)) }; // VFO-18.2
+    let f = if keyed {
+        app.tuned_cfg(a).tx_of(app.tuned_freq(a))
+    } else {
+        app.label(a, app.shown_freq(a, live))
+    }; // VFO-18.2
     if app.dirty(R_FREQ, Mix::new().h(&f).get()) || drew {
         lcd.fill(SIDE_W, FREQ.0, 240 - 2 * SIDE_W, FREQ.1 - FREQ.0, LP_BLACK);
-        w::freq(lcd, 10, 232, FREQ.2, f, &DIG_46, &DIG_28, LP_TEXT, LP_SUB, LP_BLACK);
+        w::freq(
+            lcd, 10, 232, FREQ.2, f, &DIG_46, &DIG_28, LP_TEXT, LP_SUB, LP_BLACK,
+        );
         drew = true;
     }
     // Mode, tone, shift, power.
@@ -134,18 +181,46 @@ pub(crate) fn render(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelSt
     if app.dirty(R_INFO, Mix::new().h(&line).get()) || drew {
         // the strips either side of the text column too: the leaving box reaches into them
         lcd.fill(SIDE_W, INFO.0, X - SIDE_W, INFO.1 - INFO.0, LP_BLACK);
-        lcd.fill(X + W, INFO.0, 240 - SIDE_W - X - W, INFO.1 - INFO.0, LP_BLACK);
-        let st = if small { const { &w::st(&UI_12B, LP_SUB, LP_BLACK, Align::Left) } } else { const { &w::st(&UI_15B, LP_SUB, LP_BLACK, Align::Left) } };
+        lcd.fill(
+            X + W,
+            INFO.0,
+            240 - SIDE_W - X - W,
+            INFO.1 - INFO.0,
+            LP_BLACK,
+        );
+        let st = if small {
+            const { &w::st(&UI_12B, LP_SUB, LP_BLACK, Align::Left) }
+        } else {
+            const { &w::st(&UI_15B, LP_SUB, LP_BLACK, Align::Left) }
+        };
         w::field(lcd, X, W, INFO.0, INFO.1, INFO.2, line.as_bytes(), st);
         drew = true;
     }
     // RX: the S-meter's text and 8 blocks; TX: the time keyed; else Quiet and empty blocks.
     let rssi = live.slots[a as usize].rssi;
-    let lit = if rx { ((w::meter_level(rssi) as u32 * BLOCKS as u32).div_ceil(w::METER_SEGS as u32)) as i32 } else { 0 };
-    let secs = if keyed { app.now.wrapping_sub(app.radio.t0) / 1000 } else { 0 };
+    let lit = if rx {
+        ((w::meter_level(rssi) as u32 * BLOCKS as u32).div_ceil(w::METER_SEGS as u32)) as i32
+    } else {
+        0
+    };
+    let secs = if keyed {
+        app.now.wrapping_sub(app.radio.t0) / 1000
+    } else {
+        0
+    };
     // the S text as well as the blocks: S7 and S8 can light the same blocks
     let st = if rx { w::s_text(rssi) } else { Buf::new() };
-    if app.dirty(R_SUB, Mix::new().h(&keyed).h(&rx).h(&lit).h(&secs).b(st.as_bytes()).get()) || drew {
+    if app.dirty(
+        R_SUB,
+        Mix::new()
+            .h(&keyed)
+            .h(&rx)
+            .h(&lit)
+            .h(&secs)
+            .b(st.as_bytes())
+            .get(),
+    ) || drew
+    {
         lcd.fill(SIDE_W, SUB.0, 240 - 2 * SIDE_W, SUB.1 - SUB.0, LP_BLACK);
         let mut t = Buf::<8>::new();
         let (text, c) = if keyed {
@@ -156,7 +231,16 @@ pub(crate) fn render(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelSt
         } else {
             (b"Quiet".as_slice(), LP_DIM)
         };
-        w::field(lcd, X, W, SUB.0, METER_Y - 4, SUB_BASE, text, &w::st(&UI_15B, c, LP_BLACK, Align::Left));
+        w::field(
+            lcd,
+            X,
+            W,
+            SUB.0,
+            METER_Y - 4,
+            SUB_BASE,
+            text,
+            &w::st(&UI_15B, c, LP_BLACK, Align::Left),
+        );
         if !keyed {
             let (bw, bh, pitch) = BLOCK;
             for i in 0..BLOCKS {
@@ -190,7 +274,16 @@ pub(crate) fn render(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelSt
     }
     if app.dirty(R_NOTE, Mix::new().h(&heard).get()) || drew {
         lcd.fill(SIDE_W, SUB.1, 240 - 2 * SIDE_W, BOTTOM_Y - SUB.1, LP_BLACK);
-        w::field(lcd, X, W, SUB.1, BOTTOM_Y - 4, HEARD_BASE, w::fit(heard.as_bytes(), &UI_15B, W), const { &w::st(&UI_15B, LP_SUB, LP_BLACK, Align::Left) });
+        w::field(
+            lcd,
+            X,
+            W,
+            SUB.1,
+            BOTTOM_Y - 4,
+            HEARD_BASE,
+            w::fit(heard.as_bytes(), &UI_15B, W),
+            const { &w::st(&UI_15B, LP_SUB, LP_BLACK, Align::Left) },
+        );
     }
     // No standing note of what is off or how to leave: both are said on entering and whenever something the mode
     // refuses is tried (PWR-24.6); the room went to bigger text (Alex, Oct 21, 2026).
@@ -205,7 +298,13 @@ pub(crate) fn render(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelSt
     let line = app.dirty(R_LINE, Mix::new().any(&hints.as_slice()).h(&toast).get());
     if line {
         // a toast covers the hint bar's rows only: the band's top rows stay amber above it
-        lcd.fill(0, BOTTOM_Y, 240, if toast { w::HINT_Y } else { 320 } - BOTTOM_Y, LP_AMBER);
+        lcd.fill(
+            0,
+            BOTTOM_Y,
+            240,
+            if toast { w::HINT_Y } else { 320 } - BOTTOM_Y,
+            LP_AMBER,
+        );
     }
     if line && !toast {
         let items = hints.as_slice();
@@ -229,8 +328,26 @@ pub(crate) fn render(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelSt
                 let (x, y, bw, bh) = BOX;
                 lcd.fill(x, y, bw, bh, LP_AMBER);
                 lcd.fill(x + 2, y + 2, bw - 4, bh - 4, LP_BLACK);
-                w::field(lcd, x + 12, bw - 24, y + 10, y + 36, y + 32, b"Leaving", const { &w::st(&UI_15B, LP_AMBER, LP_BLACK, Align::Left) });
-                w::field(lcd, x + 12, bw - 24, y + 36, y + 62, y + 58, b"Keep both held.", const { &w::st(&UI_15B, LP_TEXT, LP_BLACK, Align::Left) });
+                w::field(
+                    lcd,
+                    x + 12,
+                    bw - 24,
+                    y + 10,
+                    y + 36,
+                    y + 32,
+                    b"Leaving",
+                    const { &w::st(&UI_15B, LP_AMBER, LP_BLACK, Align::Left) },
+                );
+                w::field(
+                    lcd,
+                    x + 12,
+                    bw - 24,
+                    y + 36,
+                    y + 62,
+                    y + 58,
+                    b"Keep both held.",
+                    const { &w::st(&UI_15B, LP_TEXT, LP_BLACK, Align::Left) },
+                );
                 lcd.fill(x + 12, y + 72, bw - 24, 10, LP_EMPTY);
                 lcd.fill(x + 12, y + 72, fill, 10, LP_AMBER);
             }
@@ -250,7 +367,16 @@ pub(crate) fn render(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelSt
 fn filled_tag(lcd: &mut impl Panel, x_right: i32, baseline: i32, s: &[u8], c: u16) {
     let wd = ferrite_ui::gfx::text4_width(s, &UI_15B) + 12;
     let y = baseline - 16;
-    w::field(lcd, x_right - wd, wd, y, y + 20, baseline, s, &w::st(&UI_15B, LP_BLACK, c, Align::Center));
+    w::field(
+        lcd,
+        x_right - wd,
+        wd,
+        y,
+        y + 20,
+        baseline,
+        s,
+        &w::st(&UI_15B, LP_BLACK, c, Align::Center),
+    );
 }
 
 fn push_num(b: &mut Buf<32>, n: u32) {

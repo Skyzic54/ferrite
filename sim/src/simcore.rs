@@ -16,19 +16,19 @@ use ferrite_app::chan::ChannelStore;
 use ferrite_app::data::{Data, MsgState, Src};
 use ferrite_app::ports::{Port, Ports, To};
 use ferrite_app::sample::Sample;
-use ferrite_app::settings::Settings;
-use ferrite_core::layout::{LAYOUT_HEADER, MAILBOX};
-use ferrite_store::sim::SimFlash;
-use ferrite_store::FlashStore;
 use ferrite_app::screens::nav::{self, Dest};
+use ferrite_app::settings::Settings;
+use ferrite_app::term::{cmd, Sink};
 use ferrite_app::{App, Screen as AppScreen};
 use ferrite_core::freq;
 use ferrite_core::keys::Key;
+use ferrite_core::layout::{LAYOUT_HEADER, MAILBOX};
 use ferrite_core::msg::{Device, GpsState};
 use ferrite_core::VERSION;
+use ferrite_store::sim::SimFlash;
+use ferrite_store::FlashStore;
 use ferrite_ui::boot::{self, BootInfo, Check, State};
 use ferrite_ui::fb::FrameBuffer;
-use ferrite_app::term::{cmd, Sink};
 use ferrite_ui::gfx::Gfx;
 use ferrite_ui::panel::{Panel, H, W};
 
@@ -76,7 +76,14 @@ pub struct TextItem {
 
 impl Counting {
     fn new() -> Self {
-        Counting { fb: FrameBuffer::new(), rects: Vec::new(), pixels: 0, texts: Vec::new(), owner: vec![0; (W * H) as usize], next_id: 1 }
+        Counting {
+            fb: FrameBuffer::new(),
+            rects: Vec::new(),
+            pixels: 0,
+            texts: Vec::new(),
+            owner: vec![0; (W * H) as usize],
+            next_id: 1,
+        }
     }
 
     fn mark(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, id: u32) {
@@ -95,7 +102,9 @@ impl Counting {
                 *owned.entry(o).or_default() += 1;
             }
         }
-        self.texts.retain(|(id, t)| 2 * owned.get(id).copied().unwrap_or(0) >= (t.x1 - t.x0 + 1) * (t.y1 - t.y0 + 1));
+        self.texts.retain(|(id, t)| {
+            2 * owned.get(id).copied().unwrap_or(0) >= (t.x1 - t.x0 + 1) * (t.y1 - t.y0 + 1)
+        });
         self.texts.iter().map(|(_, t)| t.clone()).collect()
     }
 }
@@ -110,7 +119,16 @@ impl Panel for Counting {
         let id = self.next_id;
         self.next_id += 1;
         self.mark(x0, y0, x1, y1, id);
-        self.texts.push((id, TextItem { x0, y0, x1, y1, s: String::from_utf8_lossy(s).into_owned() }));
+        self.texts.push((
+            id,
+            TextItem {
+                x0,
+                y0,
+                x1,
+                y1,
+                s: String::from_utf8_lossy(s).into_owned(),
+            },
+        ));
         if self.texts.len() > 4096 {
             self.visible();
         }
@@ -174,12 +192,36 @@ struct Flash {
 
 /// The boot checks the simulator shows: all passed.
 const CHECKS: [Check; 6] = [
-    Check { label: "MCU", value: "AT32F403A", state: State::Ok },
-    Check { label: "SPI flash", value: "4 MB", state: State::Ok },
-    Check { label: "BK4829 VHF", value: "0x4829", state: State::Ok },
-    Check { label: "BK4829 UHF", value: "0x4829", state: State::Ok },
-    Check { label: "SI4732", value: "not tested", state: State::Off },
-    Check { label: "Calibration", value: "", state: State::Ok },
+    Check {
+        label: "MCU",
+        value: "AT32F403A",
+        state: State::Ok,
+    },
+    Check {
+        label: "SPI flash",
+        value: "4 MB",
+        state: State::Ok,
+    },
+    Check {
+        label: "BK4829 VHF",
+        value: "0x4829",
+        state: State::Ok,
+    },
+    Check {
+        label: "BK4829 UHF",
+        value: "0x4829",
+        state: State::Ok,
+    },
+    Check {
+        label: "SI4732",
+        value: "not tested",
+        state: State::Off,
+    },
+    Check {
+        label: "Calibration",
+        value: "",
+        state: State::Ok,
+    },
 ];
 
 /// The simulated flash's saved part ([`SimFlash::image`]): the chip from the layout header to the end of the packet
@@ -311,13 +353,19 @@ impl Sink for TermBuf<'_> {
 
 /// A window position to panel (buffer) pixels: the panel sits 1:1 in the middle of the window.
 pub fn to_panel(m: (f32, f32), win: (usize, usize), buf: (usize, usize)) -> (i32, i32) {
-    let (ox, oy) = ((win.0 as f32 - buf.0 as f32) / 2.0, (win.1 as f32 - buf.1 as f32) / 2.0);
+    let (ox, oy) = (
+        (win.0 as f32 - buf.0 as f32) / 2.0,
+        (win.1 as f32 - buf.1 as f32) / 2.0,
+    );
     ((m.0 - ox).floor() as i32, (m.1 - oy).floor() as i32)
 }
 
 /// The largest whole scale whose panel fits the window; 1 if none does. `sizes[i]` is the panel at scale i + 1.
 pub fn fit_scale(win: (usize, usize), sizes: &[(usize, usize)]) -> usize {
-    sizes.iter().rposition(|&(w, h)| w <= win.0 && h <= win.1).map_or(1, |i| i + 1)
+    sizes
+        .iter()
+        .rposition(|&(w, h)| w <= win.0 && h <= win.1)
+        .map_or(1, |i| i + 1)
 }
 
 /// RGB565 to 0xRRGGBB.
@@ -375,14 +423,18 @@ impl SimCore {
     pub fn with_flash(scale: usize, owner_card: bool, stored: Stored) -> Self {
         let scale = scale.clamp(1, MAX_SCALE);
         let mut nor = match &stored {
-            Stored::Image(img) if img.len() == ferrite_store::sim::IMAGE_LEN => SimFlash::from_image(img),
+            Stored::Image(img) if img.len() == ferrite_store::sim::IMAGE_LEN => {
+                SimFlash::from_image(img)
+            }
             _ => SimFlash::new(),
         };
         // a kept image from another layout (its length): the sample, as if none was kept
-        let sample = matches!(&stored, Stored::Sample) || matches!(&stored, Stored::Image(img) if !img.is_empty() && img.len() != ferrite_store::sim::IMAGE_LEN);
+        let sample = matches!(&stored, Stored::Sample)
+            || matches!(&stored, Stored::Image(img) if !img.is_empty() && img.len() != ferrite_store::sim::IMAGE_LEN);
         let stored = if sample { Stored::Sample } else { stored };
         // ACARS-6: the airline table's test fixture, as Console would write it (the kept image doesn't hold it)
-        let mut air = [0u8; ferrite_core::airlines::HEADER + ferrite_core::airlines::FIXTURE.len() * ferrite_core::airlines::ROW];
+        let mut air = [0u8; ferrite_core::airlines::HEADER
+            + ferrite_core::airlines::FIXTURE.len() * ferrite_core::airlines::ROW];
         ferrite_core::airlines::fixture(&mut air);
         let at = SimFlash::at(ferrite_core::layout::AIRLINES.start);
         nor.mem[at..at + air.len()].copy_from_slice(&air);
@@ -480,7 +532,15 @@ impl SimCore {
         let set = *self.app.settings();
         ferrite_ui::theme::set(set.theme); // the boot screen in the saved theme (0 7 1)
         ferrite_ui::theme::set_color(set.theme_color);
-        let info = BootInfo { version: VERSION, callsign: set.boot_callsign(), line: set.boot_line(), owner: set.boot_owner(), checks: &CHECKS, note: None };
+        ferrite_ui::theme::set_mix(set.smeter_mix);
+        let info = BootInfo {
+            version: VERSION,
+            callsign: set.boot_callsign(),
+            line: set.boot_line(),
+            owner: set.boot_owner(),
+            checks: &CHECKS,
+            note: None,
+        };
         // BOOT-18: the logo screen animates as on the radio (no sound: the simulator has no DAC).
         self.boot_anim = !boot::shows_card(&info);
         if self.boot_anim {
@@ -492,9 +552,18 @@ impl SimCore {
 
     /// BOOT-18: the boot animation's frame for now, the last one the still screen.
     fn boot_frame(&mut self) {
-        let t = self.now.saturating_sub(self.boot_end.saturating_sub(BOOT_MS));
+        let t = self
+            .now
+            .saturating_sub(self.boot_end.saturating_sub(BOOT_MS));
         let set = *self.app.settings();
-        let info = BootInfo { version: VERSION, callsign: set.boot_callsign(), line: set.boot_line(), owner: set.boot_owner(), checks: &CHECKS, note: None };
+        let info = BootInfo {
+            version: VERSION,
+            callsign: set.boot_callsign(),
+            line: set.boot_line(),
+            owner: set.boot_owner(),
+            checks: &CHECKS,
+            note: None,
+        };
         boot::frame(&mut self.lcd, &info, t);
         self.boot_anim = t < boot::ANIM_MS;
     }
@@ -537,7 +606,9 @@ impl SimCore {
 
     /// Whether MENU is held, by key or mouse.
     fn menu_held(&self) -> bool {
-        self.face.find(Key::Menu).is_some_and(|i| self.kb_held.contains(&i) || self.mouse == Some(i))
+        self.face
+            .find(Key::Menu)
+            .is_some_and(|i| self.kb_held.contains(&i) || self.mouse == Some(i))
     }
 
     /// Advance to `now_ms` (since start): boot and power-off timing, the fake radio following the app's commands,
@@ -569,7 +640,8 @@ impl SimCore {
             }
         }
         if self.live() {
-            let (app, radio, store, dev) = (&mut self.app, &mut self.radio, &*self.store, &mut self.dev);
+            let (app, radio, store, dev) =
+                (&mut self.app, &mut self.radio, &*self.store, &mut self.dev);
             let (log, cmds) = (self.log_cmds, &mut self.cmds);
             let mut send = |radio: &mut FakeRadio, c| {
                 if log {
@@ -587,7 +659,13 @@ impl SimCore {
             if let Some(a) = radio.take_same() {
                 app.same_alert(&a.header, a.slot, a.freq); // WX-4: the decoder's alert, over any screen
                 let name = ferrite_core::same::event_name(&a.header.event).unwrap_or("Alert");
-                store.log(&log_event(Src::Same, a.slot, a.freq, name.as_bytes(), &a.header.event)); // INBOX-6
+                store.log(&log_event(
+                    Src::Same,
+                    a.slot,
+                    a.freq,
+                    name.as_bytes(),
+                    &a.header.event,
+                )); // INBOX-6
             }
             // The pager decoder (DEC-4, DEC-18): the fake system's pages while a slot sits on 0 4 2's frequency.
             if let Some(p) = radio.take_page(app.pager_wanted(&radio.live)) {
@@ -614,13 +692,24 @@ impl SimCore {
                 self.aprs_s = now / 1000;
             } else if now / 1000 != self.aprs_s {
                 self.aprs_s = now / 1000;
-                let relay_ok = ferrite_core::txplan::relay_ok(app.tuned_freq(app.active()), app.aprs_freq());
+                let relay_ok =
+                    ferrite_core::txplan::relay_ok(app.tuned_freq(app.active()), app.aprs_freq());
                 // APRS-29: beacons alone run the beacon's timer too (the card's countdown).
-                let n = store.extra.aprs_tick(self.aprs_s, app.aprs_on() || app.aprs_holder() == Some(ferrite_app::aprs::Holder::Beacon), relay_ok);
+                let n = store.extra.aprs_tick(
+                    self.aprs_s,
+                    app.aprs_on() || app.aprs_holder() == Some(ferrite_app::aprs::Holder::Beacon),
+                    relay_ok,
+                );
                 if let Some((from, text)) = n.inbound {
                     app.notify(from.as_bytes(), text.as_bytes(), false); // APRS-6
                     store.message_in(true, from.as_bytes(), text.as_bytes(), 0);
-                    store.log(&log_event(Src::Aprs, 2, app.aprs_freq(), from.as_bytes(), text.as_bytes())); // INBOX-6
+                    store.log(&log_event(
+                        Src::Aprs,
+                        2,
+                        app.aprs_freq(),
+                        from.as_bytes(),
+                        text.as_bytes(),
+                    )); // INBOX-6
                 }
                 for (peer, text, st) in n.states.into_iter().flatten() {
                     store.message_state(peer.as_bytes(), text.as_bytes(), st);
@@ -646,7 +735,19 @@ impl SimCore {
             let gps_on = ferrite_app::gpsdata::cfg(app.settings(), app.gps_auto().powered()).on;
             let set = app.settings();
             if !gps_on {
-                let fix = set.fixed_on.then_some(ferrite_app::data::Fix { pos: set.fixed, three_d: false, alt_m: 0, speed_kmh: 0, heading: 0, hdop_x10: 0, used: 0, age_s: ferrite_app::gpsdata::FIXED_AGE, utc_s: 0, phone: false, phone_send: false });
+                let fix = set.fixed_on.then_some(ferrite_app::data::Fix {
+                    pos: set.fixed,
+                    three_d: false,
+                    alt_m: 0,
+                    speed_kmh: 0,
+                    heading: 0,
+                    hdop_x10: 0,
+                    used: 0,
+                    age_s: ferrite_app::gpsdata::FIXED_AGE,
+                    utc_s: 0,
+                    phone: false,
+                    phone_send: false,
+                });
                 if store.extra.fix.get() != fix {
                     store.extra.fix.set(fix);
                 }
@@ -663,8 +764,16 @@ impl SimCore {
                 app.battery(dev.battery_pct);
             }
             // Satellite mode (SAT-5): the clock (a fixed day when the simulator's isn't set) and the fix or fixed position.
-            let sat_t = if secs < 1_700_000_000 { ferrite_app::sat::SIM_T0 + now / 1000 } else { secs as u32 };
-            let here = store.extra.fix.get().map(|f| (f.pos.lat, f.pos.lon, f.alt_m));
+            let sat_t = if secs < 1_700_000_000 {
+                ferrite_app::sat::SIM_T0 + now / 1000
+            } else {
+                secs as u32
+            };
+            let here = store
+                .extra
+                .fix
+                .get()
+                .map(|f| (f.pos.lat, f.pos.lon, f.alt_m));
             app.sat_clock(Some(sat_t), true, here);
             app.tick(now, &radio.live, store);
             while let Some(c) = app.pop_cmd() {
@@ -687,7 +796,10 @@ impl SimCore {
             app.render(&mut self.lcd, &radio.live, dev, store);
             if self.repaint && !app.redraw_deferred() {
                 // DISP-31: the same state drawn from scratch must give the same screen.
-                let before: Vec<u16> = (0..H).flat_map(|y| (0..W).map(move |x| (x, y))).map(|(x, y)| self.lcd.fb.at(x, y)).collect();
+                let before: Vec<u16> = (0..H)
+                    .flat_map(|y| (0..W).map(move |x| (x, y)))
+                    .map(|(x, y)| self.lcd.fb.at(x, y))
+                    .collect();
                 app.redraw_all();
                 app.render(&mut self.lcd, &radio.live, dev, store);
                 let (mut n, mut b) = (0u32, (u16::MAX, u16::MAX, 0u16, 0u16));
@@ -699,31 +811,70 @@ impl SimCore {
                     for x in 0..W {
                         if before[(y * W + x) as usize] != self.lcd.fb.at(x, y) {
                             n += 1;
-                            b = (b.0.min(x as u16), b.1.min(y as u16), b.2.max(x as u16), b.3.max(y as u16));
+                            b = (
+                                b.0.min(x as u16),
+                                b.1.min(y as u16),
+                                b.2.max(x as u16),
+                                b.3.max(y as u16),
+                            );
                         }
                     }
                 }
                 if n > 0 {
                     if std::env::var("FERRITE_REPAINT_DEBUG").is_ok() {
-                        eprintln!("REPAINT miss at {now}: screen {} toast_up {} lock {}", app.screen().name(), app.toast_up(), app.locked());
+                        eprintln!(
+                            "REPAINT miss at {now}: screen {} toast_up {} lock {}",
+                            app.screen().name(),
+                            app.toast_up(),
+                            app.locked()
+                        );
                     }
-                    let shots = (self.repaint_misses.len() < 8).then(|| (before, (0..H).flat_map(|y| (0..W).map(move |x| (x, y))).map(|(x, y)| self.lcd.fb.at(x, y)).collect()));
-                    self.repaint_misses.push(RepaintMiss { at: now, screen: app.screen().name(), pixels: n, area: b, shots });
+                    let shots = (self.repaint_misses.len() < 8).then(|| {
+                        (
+                            before,
+                            (0..H)
+                                .flat_map(|y| (0..W).map(move |x| (x, y)))
+                                .map(|(x, y)| self.lcd.fb.at(x, y))
+                                .collect(),
+                        )
+                    });
+                    self.repaint_misses.push(RepaintMiss {
+                        at: now,
+                        screen: app.screen().name(),
+                        pixels: n,
+                        area: b,
+                        shots,
+                    });
                 }
             }
             if self.watch {
                 let screen = app.screen().name();
                 let page = app.page_shown();
                 let theme = app.settings().theme;
-                let live = screen == self.last_screen && page == self.last_page && theme == self.last_theme;
+                let live = screen == self.last_screen
+                    && page == self.last_page
+                    && theme == self.last_theme;
                 let report = self.lcd.fb.end_pass(live);
                 if report.writes > 0 {
-                    self.passes.push(PassHit { at: now, screen, live, report });
+                    self.passes.push(PassHit {
+                        at: now,
+                        screen,
+                        live,
+                        report,
+                    });
                 }
                 (self.last_screen, self.last_page, self.last_theme) = (screen, page, theme);
             }
             dev.bt = self.ports.bt_connected(app, now);
-            self.ports.poll(app, store, dev, &radio.live, now, &mut TermBuf(&mut self.term_out), &mut TermBuf(&mut self.bt_out));
+            self.ports.poll(
+                app,
+                store,
+                dev,
+                &radio.live,
+                now,
+                &mut TermBuf(&mut self.term_out),
+                &mut TermBuf(&mut self.bt_out),
+            );
             // LINK-13.4: receive audio while the cable's session listens (the fake radio's: a tone)
             if self.ports.audio_wanted(now) != 0 {
                 let mut blocks = std::vec::Vec::new();
@@ -736,7 +887,8 @@ impl SimCore {
                     self.audio_ms += 1;
                 }
                 for b in &blocks {
-                    self.ports.audio(b, &radio.live, now, &mut TermBuf(&mut self.term_out));
+                    self.ports
+                        .audio(b, &radio.live, now, &mut TermBuf(&mut self.term_out));
                 }
             } else {
                 self.audio_ms = now;
@@ -752,7 +904,8 @@ impl SimCore {
                 store.apply(w);
             }
         }
-        if self.live() && (!self.term_in.is_empty() || !self.bt_in.is_empty() || self.ports.busy()) {
+        if self.live() && (!self.term_in.is_empty() || !self.bt_in.is_empty() || self.ports.busy())
+        {
             self.term_pump(); // a load or a dump goes on between frames
         }
         if self.ports.take_reboot() {
@@ -766,7 +919,8 @@ impl SimCore {
         if self.lcd.pixels > 0 {
             self.last_px = self.lcd.pixels;
         }
-        self.flashes.extend(self.lcd.rects.iter().map(|&rect| Flash { rect, at: now }));
+        self.flashes
+            .extend(self.lcd.rects.iter().map(|&rect| Flash { rect, at: now }));
         self.flashes.retain(|f| now.wrapping_sub(f.at) < 250);
     }
 
@@ -775,9 +929,17 @@ impl SimCore {
     pub fn compose(&mut self, show_flash: bool, mockup: Option<&[u32]>) -> &[u32] {
         let mut pressed = self.kb_held.clone();
         pressed.extend(self.mouse);
-        let knob = if self.now < self.knob_flash.1 { self.knob_flash.0 } else { 0 };
+        let knob = if self.now < self.knob_flash.1 {
+            self.knob_flash.0
+        } else {
+            0
+        };
         // The LEDs as the firmware drives them (decision 63: RX, TX and the dark-screen heartbeat).
-        let leds = if self.live() { self.app.leds(&self.radio.live, &self.dev) } else { Default::default() };
+        let leds = if self.live() {
+            self.app.leds(&self.radio.live, &self.dev)
+        } else {
+            Default::default()
+        };
         // A dark screen (backlight off) shows dimmed, so the sim stays readable.
         let dark = self.live() && self.app.dark();
         let (face, lcd, flashes, scale) = (&self.face, &self.lcd, &self.flashes, self.scale);
@@ -793,7 +955,8 @@ impl SimCore {
             if show_flash
                 && flashes.iter().any(|f| {
                     let (x0, y0, x1, y1) = f.rect;
-                    (x == x0 || x == x1) && (y0..=y1).contains(&y) || (y == y0 || y == y1) && (x0..=x1).contains(&x)
+                    (x == x0 || x == x1) && (y0..=y1).contains(&y)
+                        || (y == y0 || y == y1) && (x0..=x1).contains(&x)
                 })
             {
                 c = 0xFF00FF;
@@ -867,7 +1030,8 @@ impl SimCore {
                     self.tx = None;
                 }
                 if self.live() {
-                    self.app.key_up(key_of(self.face.hits[i].part), self.now, &*self.store);
+                    self.app
+                        .key_up(key_of(self.face.hits[i].part), self.now, &*self.store);
                 }
             }
         }
@@ -888,26 +1052,49 @@ impl SimCore {
         for _ in 0..400 {
             for port in [Port::Cable, Port::Bt] {
                 while self.ports.ready_for(port) {
-                    let q = if port == Port::Cable { &mut self.term_in } else { &mut self.bt_in };
+                    let q = if port == Port::Cable {
+                        &mut self.term_in
+                    } else {
+                        &mut self.bt_in
+                    };
                     let Some(b) = q.pop_front() else { break };
                     match self.ports.route(&self.app, port, b, self.now) {
                         To::Kiss if self.kiss_in.len() < 4096 => self.kiss_in.push(b),
                         To::Kiss => {}
-                        to => self.ports.feed(&mut self.app, &*self.store, &self.dev, &self.radio.live, to, b, self.now),
+                        to => self.ports.feed(
+                            &mut self.app,
+                            &*self.store,
+                            &self.dev,
+                            &self.radio.live,
+                            to,
+                            b,
+                            self.now,
+                        ),
                     }
                     while let Some(w) = self.app.pop_write() {
                         self.store.apply(w); // one channel write per key
                     }
                 }
             }
-            self.ports.poll(&mut self.app, &*self.store, &self.dev, &self.radio.live, self.now, &mut TermBuf(&mut self.term_out), &mut TermBuf(&mut self.bt_out));
+            self.ports.poll(
+                &mut self.app,
+                &*self.store,
+                &self.dev,
+                &self.radio.live,
+                self.now,
+                &mut TermBuf(&mut self.term_out),
+                &mut TermBuf(&mut self.bt_out),
+            );
             if let Some(r) = self.ports.debug_req() {
                 self.ports.debug_answer(self.radio.debug(r));
             }
             while let Some(w) = self.app.pop_write() {
                 self.store.apply(w);
             }
-            if self.term_in.is_empty() && self.bt_in.is_empty() && self.ports.ready() || self.term_out.len() >= TERM_BUF / 2 || self.bt_out.len() >= TERM_BUF / 2 {
+            if self.term_in.is_empty() && self.bt_in.is_empty() && self.ports.ready()
+                || self.term_out.len() >= TERM_BUF / 2
+                || self.bt_out.len() >= TERM_BUF / 2
+            {
                 break;
             }
         }
@@ -932,7 +1119,11 @@ impl SimCore {
         }
         for line in text.split(|&b| b == b'\n') {
             let line = line.strip_suffix(b"\r").unwrap_or(line);
-            if line.iter().filter(|b| !b.is_ascii_whitespace()).eq(b"end".iter()) {
+            if line
+                .iter()
+                .filter(|b| !b.is_ascii_whitespace())
+                .eq(b"end".iter())
+            {
                 break;
             }
             n += 1;
@@ -946,7 +1137,10 @@ impl SimCore {
                 Ok(_) => ok += 1,
                 Err(m) => {
                     bad += 1;
-                    report.push_str(&format!("line {n}: {}\n", String::from_utf8_lossy(m.as_bytes())));
+                    report.push_str(&format!(
+                        "line {n}: {}\n",
+                        String::from_utf8_lossy(m.as_bytes())
+                    ));
                 }
             }
             while let Some(w) = self.app.pop_write() {
@@ -999,7 +1193,12 @@ impl SimCore {
     fn power_switch(&mut self) {
         if self.off {
             // On: RAM is gone, so the app starts again from what the flash kept.
-            let flash = std::mem::replace(&mut *self.store, FlashStore::mount(SimFlash::new(), Sample::new())).into_parts().0;
+            let flash = std::mem::replace(
+                &mut *self.store,
+                FlashStore::mount(SimFlash::new(), Sample::new()),
+            )
+            .into_parts()
+            .0;
             *self.store = FlashStore::mount(flash, Sample::new()); // the same place: the App's satellite source reads it
             self.radio = FakeRadio::new();
             self.app = power_on(&self.store, &mut self.radio);
@@ -1040,11 +1239,17 @@ impl SimCore {
         if cut {
             self.cut_restart = false;
         }
-        let flash = std::mem::replace(&mut *self.store, FlashStore::mount(SimFlash::new(), Sample::new())).into_parts().0;
+        let flash = std::mem::replace(
+            &mut *self.store,
+            FlashStore::mount(SimFlash::new(), Sample::new()),
+        )
+        .into_parts()
+        .0;
         *self.store = FlashStore::mount(flash, Sample::new()); // the same place: the App's satellite source reads it
         self.radio = FakeRadio::new();
         self.app = power_on(&self.store, &mut self.radio);
-        (self.off, self.off_at, self.booting, self.boot_end) = (false, None, true, self.now + BOOT_MS);
+        (self.off, self.off_at, self.booting, self.boot_end) =
+            (false, None, true, self.now + BOOT_MS);
         self.ports = Ports::new();
         self.ports.set_cable_max_baud(921_600);
         self.term_in.clear();
@@ -1088,12 +1293,20 @@ impl SimCore {
             }
             Event::FmStation if live => {
                 let a = app.active();
-                let f = if app.slot(a).freq() == freq::mhz(100) + 50_000 { freq::mhz(99) + 10_000 } else { freq::mhz(100) + 50_000 };
+                let f = if app.slot(a).freq() == freq::mhz(100) + 50_000 {
+                    freq::mhz(99) + 10_000
+                } else {
+                    freq::mhz(100) + 50_000
+                };
                 app.set_vfo(a, f);
             }
             Event::ToneHint if live => {
                 let a = app.active();
-                self.radio.hint = if self.radio.hint.is_some() { None } else { Some((a, 885)) };
+                self.radio.hint = if self.radio.hint.is_some() {
+                    None
+                } else {
+                    Some((a, 885))
+                };
             }
             Event::ScreenOff if live => {
                 self.radio.quiet = !self.radio.quiet;
@@ -1106,8 +1319,11 @@ impl SimCore {
             Event::Battery => {
                 self.battery = (self.battery + 1) % 3;
                 let d = &mut self.dev;
-                (d.battery_low, d.battery_cutoff, d.battery_pct, d.battery_mv) =
-                    [(false, false, 82, 7700), (true, false, 15, 7000), (true, true, 3, 6600)][self.battery];
+                (d.battery_low, d.battery_cutoff, d.battery_pct, d.battery_mv) = [
+                    (false, false, 82, 7700),
+                    (true, false, 15, 7000),
+                    (true, true, 3, 6600),
+                ][self.battery];
             }
             Event::PowerSwitch => self.power_switch(),
             Event::EmptyBattery if live => app.battery_empty(),
@@ -1164,7 +1380,9 @@ impl SimCore {
 
     /// The look-review mock-up for the screen on show (a placeholder has none: the boot one stands in).
     pub fn mockup_name(&self) -> &'static str {
-        self.screen().map_or(Some("BootA.png"), |s| s.mockup()).unwrap_or("BootA.png")
+        self.screen()
+            .map_or(Some("BootA.png"), |s| s.mockup())
+            .unwrap_or("BootA.png")
     }
 
     /// One line of state: screen, last key, TX, the active slot and frequency, lock, the last redraw's pixels.
@@ -1174,7 +1392,9 @@ impl SimCore {
             "{} · key {} · {}{} {} · last redraw {} px{}",
             self.screen_name(),
             self.last_key,
-            self.tx.map(|n| format!("TX {} · ", ["A", "B", "C"][n as usize % 3])).unwrap_or_default(),
+            self.tx
+                .map(|n| format!("TX {} · ", ["A", "B", "C"][n as usize % 3]))
+                .unwrap_or_default(),
             ["A", "B", "C"][a as usize],
             freq_text(self.app.slot(a).freq()),
             self.last_px,
@@ -1216,7 +1436,11 @@ impl SimCore {
     /// indoors or out), None stops it (the status bar back to F5's state).
     pub fn gps_model(&mut self, indoor: Option<bool>) {
         match indoor {
-            Some(i) => self.gps.get_or_insert_with(crate::fakegps::FakeGps::new).indoor = i,
+            Some(i) => {
+                self.gps
+                    .get_or_insert_with(crate::fakegps::FakeGps::new)
+                    .indoor = i
+            }
             None => self.gps = None,
         }
     }
@@ -1232,9 +1456,17 @@ impl SimCore {
     /// `--sats N`: N satellites (the sample over and over), so a test can watch the pass list fill in (SAT-6).
     pub fn many_sats(&mut self, n: usize) {
         let s = ferrite_app::sat::sample();
-        let v: Vec<ferrite_core::sat::Sat> = (0..n.min(32)).map(|i| ferrite_core::sat::Sat { id: s[i % 4].id + i as u32 * 100_000, ..s[i % 4] }).collect();
+        let v: Vec<ferrite_core::sat::Sat> = (0..n.min(32))
+            .map(|i| ferrite_core::sat::Sat {
+                id: s[i % 4].id + i as u32 * 100_000,
+                ..s[i % 4]
+            })
+            .collect();
         let list = ferrite_core::sat::List(Box::leak(v.into_boxed_slice()));
-        self.app.sat_attach(Box::leak(Box::new(ferrite_core::sat::data::Live::new(list))));
+        self.app
+            .sat_attach(Box::leak(Box::new(ferrite_core::sat::data::Live::new(
+                list,
+            ))));
     }
 
     /// `--no-zones`: every zone deleted, highest first, as the zones page deletes one (CHAN-12, CHAN-12.1): the
@@ -1272,7 +1504,10 @@ impl SimCore {
     pub fn screen_text(&mut self) -> String {
         let mut lines: Vec<(i32, i32, Vec<TextItem>)> = Vec::new();
         for t in self.screen_texts() {
-            match lines.iter_mut().find(|(y0, y1, _)| t.y0 <= *y1 && *y0 <= t.y1) {
+            match lines
+                .iter_mut()
+                .find(|(y0, y1, _)| t.y0 <= *y1 && *y0 <= t.y1)
+            {
                 Some(l) => l.2.push(t),
                 None => lines.push((t.y0, t.y1, vec![t])),
             }
@@ -1290,7 +1525,14 @@ impl SimCore {
     /// The UI readback (LINK-19, `ui`), as the link sends it.
     pub fn readback(&self) -> String {
         let (mut out, mut l, mut i) = (String::new(), ferrite_app::term::cmd::Line::new(), 0);
-        while ferrite_app::uistate::line(&self.app, &*self.store, &self.dev, &self.radio.live, i, &mut l) {
+        while ferrite_app::uistate::line(
+            &self.app,
+            &*self.store,
+            &self.dev,
+            &self.radio.live,
+            i,
+            &mut l,
+        ) {
             out.push_str(&String::from_utf8_lossy(l.as_bytes()));
             out.push('\n');
             i += 1;
@@ -1306,7 +1548,15 @@ impl SimCore {
     /// LINK-19.5: the readback with the screen's texts, as a session that asked for them gets it (`UI` what=3).
     pub fn readback_texts(&mut self) -> String {
         let (mut out, mut l, mut i) = (String::new(), ferrite_app::term::cmd::Line::new(), 0);
-        while ferrite_app::uistate::line_all(&mut self.app, &*self.store, &self.dev, &self.radio.live, true, i, &mut l) {
+        while ferrite_app::uistate::line_all(
+            &mut self.app,
+            &*self.store,
+            &self.dev,
+            &self.radio.live,
+            true,
+            i,
+            &mut l,
+        ) {
             out.push_str(&String::from_utf8_lossy(l.as_bytes()));
             out.push('\n');
             i += 1;
@@ -1317,7 +1567,13 @@ impl SimCore {
     /// The App's bytes: a test that drawing the screen again for the readback changed nothing (LINK-19.5).
     pub fn app_bytes(&self) -> Vec<u8> {
         // SAFETY: reading the App's own bytes, no more; it is plain data (the comparison is only ever with itself).
-        unsafe { core::slice::from_raw_parts((&self.app as *const ferrite_app::App).cast::<u8>(), core::mem::size_of::<ferrite_app::App>()) }.to_vec()
+        unsafe {
+            core::slice::from_raw_parts(
+                (&self.app as *const ferrite_app::App).cast::<u8>(),
+                core::mem::size_of::<ferrite_app::App>(),
+            )
+        }
+        .to_vec()
     }
 
     /// The screen alone, 240 x 320, 0xRRGGBB (not dimmed when dark): for the goldens.
@@ -1358,9 +1614,28 @@ fn power_on(store: &Store, radio: &mut FakeRadio) -> App {
 }
 
 /// An event for the log, heard now.
-fn log_event(src: Src, slot: u8, freq: freq::Freq10, name: &[u8], text: &[u8]) -> ferrite_app::data::Event {
+fn log_event(
+    src: Src,
+    slot: u8,
+    freq: freq::Freq10,
+    name: &[u8],
+    text: &[u8],
+) -> ferrite_app::data::Event {
     use ferrite_ui::text::Buf;
-    ferrite_app::data::Event { part: 0, src, ago_s: 0, freq, slot, unread: true, id: 0, x: 0, y: 0, pos: None, name: Buf::from(name), text: Buf::from(text) }
+    ferrite_app::data::Event {
+        part: 0,
+        src,
+        ago_s: 0,
+        freq,
+        slot,
+        unread: true,
+        id: 0,
+        x: 0,
+        y: 0,
+        pos: None,
+        name: Buf::from(name),
+        text: Buf::from(text),
+    }
 }
 
 /// The look review's sample written to a blank flash: its zones, channels (with positions) and range presets,
@@ -1386,7 +1661,12 @@ fn seed(store: &Store) {
                 *v = sample.preset_skip(i, j as u8).unwrap_or(0);
             }
             if n > 0 {
-                store.request(ferrite_app::data::Op::PresetSkips { preset: i, at: 0, count: n as u8, f });
+                store.request(ferrite_app::data::Op::PresetSkips {
+                    preset: i,
+                    at: 0,
+                    count: n as u8,
+                    f,
+                });
             }
         }
     }
@@ -1397,7 +1677,11 @@ fn seed(store: &Store) {
         store.sat_stage(s);
         store.request(ferrite_app::data::Op::PutSat(k as u8));
     }
-    let info = ferrite_core::sat::wire::Info { decl: Some(ferrite_app::sat::SIM_DECL), stamp: 1_793_500_000, written: ferrite_app::sat::SIM_T0 };
+    let info = ferrite_core::sat::wire::Info {
+        decl: Some(ferrite_app::sat::SIM_DECL),
+        stamp: 1_793_500_000,
+        written: ferrite_app::sat::SIM_T0,
+    };
     store.request(ferrite_app::data::Op::SatInfo(Some(info)));
     // The event log, messages and waypoints, oldest first, each as old as the sample says.
     for i in (0..sample.events()).rev() {
@@ -1416,7 +1700,15 @@ fn seed(store: &Store) {
                 s => {
                     if let MsgState::Retrying(n) = s {
                         for k in 1..n {
-                            store.message_state(m.peer.as_bytes(), m.text.as_bytes(), if k == 1 { MsgState::Pending } else { MsgState::Retrying(k) });
+                            store.message_state(
+                                m.peer.as_bytes(),
+                                m.text.as_bytes(),
+                                if k == 1 {
+                                    MsgState::Pending
+                                } else {
+                                    MsgState::Retrying(k)
+                                },
+                            );
                         }
                     }
                     store.message_state(m.peer.as_bytes(), m.text.as_bytes(), s);
@@ -1455,7 +1747,10 @@ mod tests {
             let p = s.store.preset(i).unwrap();
             for j in 0..p.skips {
                 let f = s.store.preset_skip(i, j).unwrap();
-                assert!((p.start..=p.end).contains(&f), "preset {i} skip {j}: {f:#x}");
+                assert!(
+                    (p.start..=p.end).contains(&f),
+                    "preset {i} skip {j}: {f:#x}"
+                );
                 seen += 1;
             }
         }
@@ -1467,7 +1762,10 @@ mod tests {
         let mut s = SimCore::new(1, false);
         run(&mut s, 0, 2500);
         assert_eq!(s.screen_name(), "Home");
-        assert!(s.store.count() > 10, "the sample's channels are in the flash");
+        assert!(
+            s.store.count() > 10,
+            "the sample's channels are in the flash"
+        );
         s.event(Event::Layout);
         run(&mut s, 2520, 5000); // saved 2 s after the change
         let layout = s.app.settings().layout;
@@ -1478,8 +1776,16 @@ mod tests {
         s.event(Event::PowerSwitch);
         run(&mut s, 7020, 9500);
         assert_eq!(s.screen_name(), "Home");
-        assert_eq!(s.app.settings().layout, layout, "kept through the power switch");
-        assert_eq!(s.app.slot(1).ch.map(|c| c.num), Some(11), "B still on Club repeater");
+        assert_eq!(
+            s.app.settings().layout,
+            layout,
+            "kept through the power switch"
+        );
+        assert_eq!(
+            s.app.slot(1).ch.map(|c| c.num),
+            Some(11),
+            "B still on Club repeater"
+        );
         // The image, as the desktop and the page keep it.
         let img = s.flash_image();
         let mut t = SimCore::with_flash(1, false, Stored::Image(img));
@@ -1491,7 +1797,11 @@ mod tests {
     fn a_blank_flash_runs_setup() {
         let mut s = SimCore::with_flash(1, false, Stored::Blank);
         run(&mut s, 0, 2500);
-        assert!(matches!(s.app.screen(), AppScreen::Setup(_)), "{}", s.screen_name());
+        assert!(
+            matches!(s.app.screen(), AppScreen::Setup(_)),
+            "{}",
+            s.screen_name()
+        );
         assert_eq!(s.store.count(), 0);
     }
 
@@ -1509,7 +1819,11 @@ mod tests {
             t += 120;
         }
         let zone = s.app.slot(1).zone;
-        let zone_freqs: std::vec::Vec<u32> = (0..s.store.zone_len(zone)).filter_map(|i| s.store.zone_at(zone, i)).filter(|c| !c.skip() && !c.is_hf()).map(|c| c.rx).collect();
+        let zone_freqs: std::vec::Vec<u32> = (0..s.store.zone_len(zone))
+            .filter_map(|i| s.store.zone_at(zone, i))
+            .filter(|c| !c.skip() && !c.is_hf())
+            .map(|c| c.rx)
+            .collect();
         s.key(ferrite_core::keys::Key::Side(2), true);
         s.key(ferrite_core::keys::Key::Side(2), false);
         let mut seen = std::vec::Vec::new();
@@ -1521,9 +1835,15 @@ mod tests {
             }
         }
         assert!(s.radio.live.slots[1].scanning, "still scanning");
-        assert!(seen.len() >= 2.min(zone_freqs.len()), "moved through the zone: {seen:?}");
+        assert!(
+            seen.len() >= 2.min(zone_freqs.len()),
+            "moved through the zone: {seen:?}"
+        );
         for f in &seen {
-            assert!(zone_freqs.contains(f), "{f} is not one of the zone's channels {zone_freqs:?}");
+            assert!(
+                zone_freqs.contains(f),
+                "{f} is not one of the zone's channels {zone_freqs:?}"
+            );
         }
     }
 }

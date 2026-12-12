@@ -53,8 +53,20 @@ impl Observer {
         const E2: f32 = 6.694_38e-3;
         let n = A / sqrt(1.0 - E2 * sl * sl);
         let h = alt_m as f32 * 1e-3;
-        let xyz = [(n + h) * cl * co, (n + h) * cl * so, (n * (1.0 - E2) + h) * sl];
-        Observer { lat, lon, sl, cl, so, co, xyz }
+        let xyz = [
+            (n + h) * cl * co,
+            (n + h) * cl * so,
+            (n * (1.0 - E2) + h) * sl,
+        ];
+        Observer {
+            lat,
+            lon,
+            sl,
+            cl,
+            so,
+            co,
+            xyz,
+        }
     }
 
     /// Azimuth (degrees from true north, [0, 360)), elevation (degrees), range (km) and range rate (km/s,
@@ -79,7 +91,12 @@ impl Observer {
         if az < 0.0 {
             az += 360.0;
         }
-        Look { az, el, range, rate }
+        Look {
+            az,
+            el,
+            range,
+            rate,
+        }
     }
 
     /// The sun's azimuth and elevation in degrees at UTC `unix` (the Astronomical Almanac's low-precision formula,
@@ -147,7 +164,11 @@ pub struct Tracker {
 
 impl Tracker {
     pub fn new(e: &Elements, obs: Observer) -> Result<Tracker, Error> {
-        Ok(Tracker { g: Sgp4::new(e)?, epoch: e.epoch_unix(), obs })
+        Ok(Tracker {
+            g: Sgp4::new(e)?,
+            epoch: e.epoch_unix(),
+            obs,
+        })
     }
 
     /// Where the satellite is at UTC `unix`.
@@ -181,7 +202,10 @@ pub fn from_sun(sat: (f32, f32), sun: (f32, f32)) -> (i16, i16) {
 
 /// SAT-17: the compass point of a bearing, 16 of them ("SSW").
 pub fn point16(deg: f32) -> &'static str {
-    const P: [&str; 16] = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+    const P: [&str; 16] = [
+        "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW",
+        "NW", "NNW",
+    ];
     P[((deg * (16.0 / 360.0) + 0.5) as i32 & 15) as usize]
 }
 
@@ -199,7 +223,13 @@ mod tests {
     #[test]
     fn sidereal_time_matches_the_iau_formula() {
         // f64 reference, the sgp4 crate's expression
-        for unix in [946_728_000u32, 1_000_000_000, 1_791_383_530, 1_793_500_000, 2_100_000_000] {
+        for unix in [
+            946_728_000u32,
+            1_000_000_000,
+            1_791_383_530,
+            1_793_500_000,
+            2_100_000_000,
+        ] {
             let years = (unix as f64 - 946_728_000.0) / 86_400.0 / 365.25;
             let want = sgp4::iau_epoch_to_sidereal_time(years);
             let got = gmst(unix) as f64;
@@ -223,22 +253,32 @@ mod tests {
             let t = (jd - 2_451_545.0) / 36_525.0;
             let l0 = 280.46646 + 36000.76983 * t;
             let m = (357.52911 + 35999.05029 * t).to_radians();
-            let c = (1.914602 - 0.004817 * t) * m.sin() + (0.019993 - 0.000101 * t) * (2.0 * m).sin() + 0.000289 * (3.0 * m).sin();
+            let c = (1.914602 - 0.004817 * t) * m.sin()
+                + (0.019993 - 0.000101 * t) * (2.0 * m).sin()
+                + 0.000289 * (3.0 * m).sin();
             let lam = (l0 + c - 0.00569).to_radians();
             let eps = (23.439291 - 0.0130042 * t).to_radians();
             let ra = (eps.cos() * lam.sin()).atan2(lam.cos());
             let dec = (eps.sin() * lam.sin()).asin();
-            let theta = sgp4::iau_epoch_to_sidereal_time((unix as f64 - 946_728_000.0) / 86_400.0 / 365.25);
+            let theta =
+                sgp4::iau_epoch_to_sidereal_time((unix as f64 - 946_728_000.0) / 86_400.0 / 365.25);
             let h = theta + (-75.6f64).to_radians() - ra;
             let phi = 45.3f64.to_radians();
-            let el = (phi.sin() * dec.sin() + phi.cos() * dec.cos() * h.cos()).asin().to_degrees();
-            let az = (-h.sin()).atan2(dec.tan() * phi.cos() - phi.sin() * h.cos()).to_degrees().rem_euclid(360.0);
+            let el = (phi.sin() * dec.sin() + phi.cos() * dec.cos() * h.cos())
+                .asin()
+                .to_degrees();
+            let az = (-h.sin())
+                .atan2(dec.tan() * phi.cos() - phi.sin() * h.cos())
+                .to_degrees()
+                .rem_euclid(360.0);
             let (gaz, gel) = obs.sun(unix);
             let mut da = (gaz as f64 - az).abs();
             if da > 180.0 {
                 da = 360.0 - da;
             }
-            worst = worst.max((gel as f64 - el).abs()).max(da * el.to_radians().cos());
+            worst = worst
+                .max((gel as f64 - el).abs())
+                .max(da * el.to_radians().cos());
         }
         assert!(worst < 0.1, "sun worst {worst}°");
     }
@@ -259,7 +299,10 @@ mod tests {
     /// SAT-8: Doppler's signs on each side.
     #[test]
     fn doppler_signs() {
-        let l = Look { rate: -6.85, ..Default::default() }; // coming closer at 6.85 km/s
+        let l = Look {
+            rate: -6.85,
+            ..Default::default()
+        }; // coming closer at 6.85 km/s
         assert_eq!(l.down_shift(43_679_500), 998); // 436.795 heard 9.98 kHz high
         assert_eq!(l.up_shift(14_585_000), -333); // 145.850 sent 3.33 kHz low
     }

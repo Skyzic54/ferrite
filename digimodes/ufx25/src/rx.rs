@@ -62,7 +62,12 @@ const FLAGS: u64 = 0x7E7E_7E7E_7E7E_7E7E;
 
 impl Hunter {
     pub const fn new() -> Self {
-        Hunter { reg: 0, prev: 0, left: 0, mode: 0 }
+        Hunter {
+            reg: 0,
+            prev: 0,
+            left: 0,
+            mode: 0,
+        }
     }
 
     /// Feed one data bit (0 or 1); `max_errors` wrong bits accepted in a tag (0 to 15;
@@ -99,7 +104,10 @@ impl Hunter {
                 if d <= max {
                     self.mode = i as u8 + 1;
                     self.left = m.n as u16 * 8;
-                    return Some(Tag { mode: *m, errors: d as u8 });
+                    return Some(Tag {
+                        mode: *m,
+                        errors: d as u8,
+                    });
                 }
             }
         }
@@ -132,7 +140,13 @@ pub struct Collector {
 
 impl Collector {
     pub const fn new() -> Self {
-        Collector { block: [0; MAX_BLOCK], nbits: 0, id: 0, tag_errors: 0, full: false }
+        Collector {
+            block: [0; MAX_BLOCK],
+            nbits: 0,
+            id: 0,
+            tag_errors: 0,
+            full: false,
+        }
     }
 
     /// Collect the block behind `tag` from the next bit on (whatever it held is dropped).
@@ -242,7 +256,11 @@ impl Receiver {
 
     /// Accept up to `max` wrong bits in a tag (0 to 15).
     pub const fn with_tag_errors(max: u8) -> Self {
-        Receiver { hunter: Hunter::new(), rx: Collector::new(), max_tag_errors: max }
+        Receiver {
+            hunter: Hunter::new(),
+            rx: Collector::new(),
+            max_tag_errors: max,
+        }
     }
 
     /// Collecting a block (to hold off transmitting, or to keep a decoder running until it finishes).
@@ -302,7 +320,13 @@ pub fn decode(block: &mut [u8], mode: Mode, tag_errors: u8) -> Option<Decoded<'_
     let corrected = Rs::new(mode.check()).decode(block, k).ok()?;
     let len = deframe(&mut block[..k])?;
     let fcs = u16::from_le_bytes([block[len - 2], block[len - 1]]);
-    Some(Decoded { frame: &block[..len - 2], fcs, corrected: corrected as u8, tag_errors, mode })
+    Some(Decoded {
+        frame: &block[..len - 2],
+        fcs,
+        corrected: corrected as u8,
+        tag_errors,
+        mode,
+    })
 }
 
 impl Default for Receiver {
@@ -334,7 +358,11 @@ fn deframe(buf: &mut [u8]) -> Option<usize> {
                 6 => {
                     ones = 0;
                     // The flag's leading 0 and six 1s went into `byte`: an aligned frame has exactly 7 bits there.
-                    if in_frame && nbits == 7 && len >= MIN_FRAME && crc16_x25_update(0xFFFF, &buf[..len]) == CRC16_X25_GOOD {
+                    if in_frame
+                        && nbits == 7
+                        && len >= MIN_FRAME
+                        && crc16_x25_update(0xFFFF, &buf[..len]) == CRC16_X25_GOOD
+                    {
                         return Some(len);
                     }
                     in_frame = true;
@@ -364,8 +392,8 @@ mod tests {
     use crate::{Encoder, FLAG};
 
     const FRAME: &[u8] = &[
-        0x82, 0xA0, 0xA4, 0xA6, 0x40, 0x40, 0xE0, 0x9C, 0x60, 0x86, 0x82, 0x98, 0x98, 0xE1, 0x03, 0xF0, b'>', b'h',
-        b'e', b'l', b'l', b'o', 0xFF, 0xFF, 0xFF, 0x7E, 0x7E,
+        0x82, 0xA0, 0xA4, 0xA6, 0x40, 0x40, 0xE0, 0x9C, 0x60, 0x86, 0x82, 0x98, 0x98, 0xE1, 0x03,
+        0xF0, b'>', b'h', b'e', b'l', b'l', b'o', 0xFF, 0xFF, 0xFF, 0x7E, 0x7E,
     ];
 
     fn run(rx: &mut Receiver, bits: impl Iterator<Item = u8>) -> Vec<(Vec<u8>, u8, u8)> {
@@ -398,10 +426,18 @@ mod tests {
                 }
                 let mut rx = Receiver::new();
                 let got = run(&mut rx, enc.bits(4, 2));
-                assert_eq!(got, [(frame.clone(), t as u8, 0)], "check {check} len {len}");
+                assert_eq!(
+                    got,
+                    [(frame.clone(), t as u8, 0)],
+                    "check {check} len {len}"
+                );
             }
             sizes.dedup();
-            assert_eq!(sizes.len(), 4 - (check == 64) as usize, "every block size used: {sizes:?}");
+            assert_eq!(
+                sizes.len(),
+                4 - (check == 64) as usize,
+                "every block size used: {sizes:?}"
+            );
         }
     }
 
@@ -500,7 +536,11 @@ mod tests {
                 continue;
             } else if ones == 6 {
                 ones = 0;
-                if inf && nb == 7 && buf.len() >= MIN_FRAME && crc16_x25_update(0xFFFF, &buf) == CRC16_X25_GOOD {
+                if inf
+                    && nb == 7
+                    && buf.len() >= MIN_FRAME
+                    && crc16_x25_update(0xFFFF, &buf) == CRC16_X25_GOOD
+                {
                     assert_eq!(&buf[..buf.len() - 2], FRAME);
                     found += 1;
                 }
@@ -603,7 +643,11 @@ mod tests {
             }
         }
         assert_eq!(done, Some(mode));
-        assert_eq!(busy_bits, mode.n as usize * 8, "busy from the tag's last bit until the block's last");
+        assert_eq!(
+            busy_bits,
+            mode.n as usize * 8,
+            "busy from the tag's last bit until the block's last"
+        );
         assert_eq!(rx.collecting(), None);
         let d = decode(rx.block_mut(), mode, 0).unwrap();
         assert_eq!((d.frame, d.corrected), (FRAME, 1));

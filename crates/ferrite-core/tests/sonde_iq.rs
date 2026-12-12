@@ -17,7 +17,12 @@ fn audio(path: &str, secs: usize) -> Vec<f32> {
     let iq: Vec<(f32, f32)> = b
         .chunks_exact(8)
         .take(secs * FS_IN as usize)
-        .map(|c| (f32::from_le_bytes(c[0..4].try_into().unwrap()), f32::from_le_bytes(c[4..8].try_into().unwrap())))
+        .map(|c| {
+            (
+                f32::from_le_bytes(c[0..4].try_into().unwrap()),
+                f32::from_le_bytes(c[4..8].try_into().unwrap()),
+            )
+        })
         .collect();
     // channel filter (+-6 kHz): a 4-pole low-pass on I and Q
     let k = 1.0 - (-2.0 * PI * 6000.0 / FS_IN).exp();
@@ -45,7 +50,9 @@ fn audio(path: &str, secs: usize) -> Vec<f32> {
     // the chip's wall: flat to 2.5 kHz, steep past 3.1 (Ferrite's bench, clean_body.html): a 4th-order
     // Butterworth at 3.1 kHz, two biquads
     let mut w = [Biquad::low(3100.0, 0.5412), Biquad::low(3100.0, 1.3066)];
-    out.iter().map(|&v| w.iter_mut().fold(v, |y, b| b.step(y))).collect()
+    out.iter()
+        .map(|&v| w.iter_mut().fold(v, |y, b| b.step(y)))
+        .collect()
 }
 
 struct Biquad {
@@ -59,7 +66,11 @@ impl Biquad {
         let w = 2.0 * PI * fc / FS;
         let (c, al) = (w.cos(), w.sin() / (2.0 * q));
         let a0 = 1.0 + al;
-        Biquad { b: [(1.0 - c) / 2.0 / a0, (1.0 - c) / a0, (1.0 - c) / 2.0 / a0], a: [-2.0 * c / a0, (1.0 - al) / a0], z: [0.0; 2] }
+        Biquad {
+            b: [(1.0 - c) / 2.0 / a0, (1.0 - c) / a0, (1.0 - c) / 2.0 / a0],
+            a: [-2.0 * c / a0, (1.0 - al) / a0],
+            z: [0.0; 2],
+        }
     }
     fn step(&mut self, x: f32) -> f32 {
         let y = self.b[0] * x + self.z[0];
@@ -97,7 +108,9 @@ fn frames(x: &[f32]) -> usize {
 #[test]
 #[ignore]
 fn real_rs41_through_the_boards_coupling() {
-    let Ok(path) = std::env::var("IQ") else { return };
+    let Ok(path) = std::env::var("IQ") else {
+        return;
+    };
     let a = audio(&path, 40);
     let plain = frames(&a);
     let board = frames(&hp(&hp(&a, BOARD_HP_HZ[0]), BOARD_HP_HZ[1]));
@@ -106,6 +119,9 @@ fn real_rs41_through_the_boards_coupling() {
     let much_higher = frames(&hp(&hp(&a, BOARD_HP_HZ[0] * 1.5), BOARD_HP_HZ[1] * 1.5));
     let higher = frames(&hp(&hp(&a, BOARD_HP_HZ[0] * 1.25), BOARD_HP_HZ[1] * 1.25));
     println!("frames: no coupling {plain}, the board's {board}, -50 % {much_lower}, -25 % {lower}, +25 % {higher}, +50 % {much_higher}");
-    let need: usize = std::env::var("NEED").ok().and_then(|v| v.parse().ok()).unwrap_or(30);
+    let need: usize = std::env::var("NEED")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(30);
     assert!(plain >= need && board >= need && lower >= need && higher >= need);
 }

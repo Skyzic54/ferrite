@@ -94,7 +94,13 @@ impl App {
     /// `KEY` on from `by`: key `slot` (`key::ACTIVE` or 0-2) as its PTT would, with every check. Ok: the slot keyed;
     /// Err: why not, for the PC (the radio shows a refusal as a PTT's: the refused screen, or the toast VOX gets).
     /// One keyer at a time (LINK-28): refused while the other port's session holds the key.
-    pub fn remote_key(&mut self, slot: u8, by: u8, now: u32, store: &impl ChannelStore) -> Result<u8, &'static str> {
+    pub fn remote_key(
+        &mut self,
+        slot: u8,
+        by: u8,
+        now: u32,
+        store: &impl ChannelStore,
+    ) -> Result<u8, &'static str> {
         self.now = now;
         // The PTT that keys it (KEY-7): PTT B keys B; PTT A and the side connector the active slot. A or C keys only
         // while it is the active slot, since the radio has no PTT for it otherwise.
@@ -102,7 +108,9 @@ impl App {
             key::ACTIVE => (PTT_ACTIVE, self.active),
             1 => (PTT_B, 1),
             s if s == self.active => (PTT_ACTIVE, s),
-            s if (s as usize) < SLOTS => return Err("that slot isn't active: the active slot or B"),
+            s if (s as usize) < SLOTS => {
+                return Err("that slot isn't active: the active slot or B")
+            }
             _ => return Err("no such slot"),
         };
         if let Some(r) = self.remote {
@@ -122,7 +130,9 @@ impl App {
             return Err(short(Refusal::InProgress));
         }
         // TX-35: not a person pressing PTT, so never an emergency frequency, and never the prompt's second press.
-        if matches!(self.screen, Screen::Emergency(_)) || txplan::emergency(transmit::tx_freq(self, s)) {
+        if matches!(self.screen, Screen::Emergency(_))
+            || txplan::emergency(transmit::tx_freq(self, s))
+        {
             self.show_toast(b"No remote TX", b"emergency frequency", false);
             return Err("emergency frequency: only PTT on the radio, twice");
         }
@@ -139,9 +149,18 @@ impl App {
         }
         // APRS-18: a PTT there sends or opens a message; remote PTT is voice only.
         if matches!(self.screen, Screen::Compose(_)) || self.aprs_slot(s) {
-            return Err(if self.pager_on() { "Pager: no voice there" } else { "APRS: no voice there" });
+            return Err(if self.pager_on() {
+                "Pager: no voice there"
+            } else {
+                "APRS: no voice there"
+            });
         }
-        self.remote = Some(Remote { ptt, slot: s, last: now, by });
+        self.remote = Some(Remote {
+            ptt,
+            slot: s,
+            last: now,
+            by,
+        });
         self.remote_ended = None;
         self.press(Key::Ptt(ptt), true, now, store);
         if self.radio.keyed == Some(s) {
@@ -209,7 +228,9 @@ impl App {
         if self.radio.keyed != Some(r.slot) {
             let why = match self.screen {
                 Screen::TxRefused(t) => RemoteEnd::Radio(t.why),
-                _ if now.wrapping_sub(self.radio.t0) >= self.set.tx_timeout_s() * 1000 => RemoteEnd::Timeout,
+                _ if now.wrapping_sub(self.radio.t0) >= self.set.tx_timeout_s() * 1000 => {
+                    RemoteEnd::Timeout
+                }
                 _ => RemoteEnd::Stopped,
             };
             self.remote_unkey(why, now, store);
@@ -329,7 +350,14 @@ impl App {
     /// crossband repeater's # starts it (XB-20.2) ([`App::remote_tx_refused`]). The PTTs are not keys here (LINK-20 is remote PTT).
     ///
     /// `by` is who presses: while another holds keys, a press is `busy` (LINK-28).
-    pub fn remote_press(&mut self, code: u8, how: Press, by: u8, now: u32, store: &impl ChannelStore) -> Result<(), KeyRefusal> {
+    pub fn remote_press(
+        &mut self,
+        code: u8,
+        how: Press,
+        by: u8,
+        now: u32,
+        store: &impl ChannelStore,
+    ) -> Result<(), KeyRefusal> {
         let k = match ferrite_core::keys::key(code) {
             Some(k) if code <= key::LAST_CODE && !matches!(k, Key::Ptt(_)) => k,
             _ => return Err(KeyRefusal::Invalid("no such key: stock key codes 0-21")),
@@ -348,7 +376,9 @@ impl App {
             return Err(KeyRefusal::Busy);
         }
         if self.radio.keyed.is_some() {
-            return Err(KeyRefusal::Invalid("transmitting: remote keys wait for the unkey"));
+            return Err(KeyRefusal::Invalid(
+                "transmitting: remote keys wait for the unkey",
+            ));
         }
         if self.rkeys.held & bit != 0 {
             return match how {
@@ -373,7 +403,12 @@ impl App {
     }
 
     /// LINK-19: knob steps from the link, one click at a time as the encoder gives them ([`App::knob`]).
-    pub fn remote_knob(&mut self, steps: i8, now: u32, store: &impl ChannelStore) -> Result<(), KeyRefusal> {
+    pub fn remote_knob(
+        &mut self,
+        steps: i8,
+        now: u32,
+        store: &impl ChannelStore,
+    ) -> Result<(), KeyRefusal> {
         if steps == 0 || steps.unsigned_abs() > key::KNOB_MAX as u8 {
             return Err(KeyRefusal::Invalid("knob: 1 to 20 steps either way"));
         }
@@ -381,7 +416,9 @@ impl App {
             return Err(KeyRefusal::Busy);
         }
         if self.radio.keyed.is_some() {
-            return Err(KeyRefusal::Invalid("transmitting: remote keys wait for the unkey"));
+            return Err(KeyRefusal::Invalid(
+                "transmitting: remote keys wait for the unkey",
+            ));
         }
         self.remote_in = true;
         for _ in 0..steps.unsigned_abs() {

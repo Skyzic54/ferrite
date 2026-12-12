@@ -34,7 +34,17 @@ impl Default for Zip {
 
 impl Zip {
     pub const fn new() -> Self {
-        Zip { enc: LzEnc::new(), dec: LzDec::new(), down_n: 0, up_n: 0, owner: None, out: [0; MAX_WIRE], out_n: 0, inb: [0; MAX_WIRE], in_n: 0 }
+        Zip {
+            enc: LzEnc::new(),
+            dec: LzDec::new(),
+            down_n: 0,
+            up_n: 0,
+            owner: None,
+            out: [0; MAX_WIRE],
+            out_n: 0,
+            inb: [0; MAX_WIRE],
+            in_n: 0,
+        }
     }
 
     /// Both windows and counts start over (a `HELLO` answer, a new owner, a release).
@@ -72,7 +82,9 @@ impl Zip {
         let (ty, seq) = (f.ty, f.seq);
         let mut plain = [0u8; MAX_PAYLOAD];
         let (ty, len) = if ty & 0x7F == Z {
-            let (Some(&inner), Some(&cnt)) = (f.payload.first(), f.payload.get(1)) else { return };
+            let (Some(&inner), Some(&cnt)) = (f.payload.first(), f.payload.get(1)) else {
+                return;
+            };
             if cnt != self.up_n {
                 return; // a frame lost on the way: the PC hears nothing and starts over
             }
@@ -115,7 +127,9 @@ impl Zip {
         let mut w = [0u8; MAX_WIRE];
         match k.filter(|&k| k + 2 < f.payload.len()) {
             Some(k) => {
-                if let Some(m) = wire::build(Z | (f.ty & wire::ANSWER), f.seq, &coded[..k + 2], &mut w) {
+                if let Some(m) =
+                    wire::build(Z | (f.ty & wire::ANSWER), f.seq, &coded[..k + 2], &mut w)
+                {
                     sink.put(&w[..m]);
                 }
             }

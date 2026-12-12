@@ -74,8 +74,14 @@ fn the_lock_names_its_check() {
     t.dev.selftest.mcu_ok = true;
     for (cal, text) in [
         (CalState::Blank, "the calibration is blank."),
-        (CalState::Invalid, "a calibration value failed its check (Passed)."),
-        (CalState::CrcMismatch, "the calibration changed since Ferrite first read it."),
+        (
+            CalState::Invalid,
+            "a calibration value failed its check (Passed).",
+        ),
+        (
+            CalState::CrcMismatch,
+            "the calibration changed since Ferrite first read it.",
+        ),
     ] {
         t.dev.selftest.cal = cal;
         t.app.screen = Screen::Home;
@@ -85,19 +91,38 @@ fn the_lock_names_its_check() {
     }
     t.shows("OK on About uses it as it is, if it checks out:");
     // CAL-20.4: which value, and the store not ready
-    (t.dev.selftest.cal, t.dev.selftest.cal_fault, t.dev.selftest.cal_at) = (CalState::Invalid, ferrite_core::msg::CalFault::Windows, [0; 3]);
+    (
+        t.dev.selftest.cal,
+        t.dev.selftest.cal_fault,
+        t.dev.selftest.cal_at,
+    ) = (
+        CalState::Invalid,
+        ferrite_core::msg::CalFault::Windows,
+        [0; 3],
+    );
     t.app.screen = Screen::Home;
     t.draw();
     refused(&mut t, Refusal::Locked);
     t.shows("(TX windows).");
     // CAL-6.1: a band's curves: the sector valid, that band locked, the rest transmits
-    (t.dev.selftest.cal, t.dev.selftest.cal_fault, t.dev.selftest.cal_at) = (CalState::Ok, ferrite_core::msg::CalFault::LevelOrder, [3, 1, 0]);
+    (
+        t.dev.selftest.cal,
+        t.dev.selftest.cal_fault,
+        t.dev.selftest.cal_at,
+    ) = (
+        CalState::Ok,
+        ferrite_core::msg::CalFault::LevelOrder,
+        [3, 1, 0],
+    );
     t.app.screen = Screen::Home;
     t.draw();
     refused(&mut t, Refusal::Locked);
     t.shows("locked on this band");
     t.shows("The other bands transmit.");
-    (t.dev.selftest.cal, t.dev.selftest.cal_fault) = (CalState::CrcMismatch, ferrite_core::msg::CalFault::Unchecked);
+    (t.dev.selftest.cal, t.dev.selftest.cal_fault) = (
+        CalState::CrcMismatch,
+        ferrite_core::msg::CalFault::Unchecked,
+    );
     t.app.screen = Screen::Home;
     t.draw();
     refused(&mut t, Refusal::Locked);
@@ -126,7 +151,11 @@ fn out_of_band_names_the_band_and_its_edges() {
     t.shows("Region isn't set. To set it:");
     t.shows("MENU 0 9 4");
     t.tap(Key::Menu);
-    assert_eq!(t.name(), Dest::Group(9).name(), "OK goes to the region's group");
+    assert_eq!(
+        t.name(),
+        Dest::Group(9).name(),
+        "OK goes to the region's group"
+    );
 }
 
 /// TX-20: OK on a refusal without a fix does nothing; on no callsign it opens the callsign page alone.
@@ -134,14 +163,26 @@ fn out_of_band_names_the_band_and_its_edges() {
 fn refused_ok_goes_to_the_fix() {
     let mut t = T::ready();
     t.open(Dest::TxRefused);
-    t.app.screen = Screen::TxRefused(TxRefused { why: Refusal::Hot, slot: 0 });
+    t.app.screen = Screen::TxRefused(TxRefused {
+        why: Refusal::Hot,
+        slot: 0,
+    });
     t.tap(Key::Menu);
-    assert!(matches!(t.screen(), Screen::TxRefused(_)), "no fix: OK does nothing");
+    assert!(
+        matches!(t.screen(), Screen::TxRefused(_)),
+        "no fix: OK does nothing"
+    );
     t.tap(Key::Digit(4));
     assert!(matches!(t.screen(), Screen::TxRefused(_)));
-    t.app.screen = Screen::TxRefused(TxRefused { why: Refusal::NoCallsign, slot: 0 });
+    t.app.screen = Screen::TxRefused(TxRefused {
+        why: Refusal::NoCallsign,
+        slot: 0,
+    });
     t.tap(Key::Menu);
-    assert_eq!(t.screen(), Screen::Setup(crate::screens::setup::Setup::single(1)));
+    assert_eq!(
+        t.screen(),
+        Screen::Setup(crate::screens::setup::Setup::single(1))
+    );
     t.tap(Key::Exit);
     assert_eq!(t.screen(), Screen::Home);
 }
@@ -157,8 +198,18 @@ fn refused_hf_ptt_tries_hf_again() {
     t.shows("Receive only here");
     let beeps = t.app.refusal_beeps;
     t.ptt(true);
-    assert!(matches!(t.screen(), Screen::TxRefused(TxRefused { why: Refusal::ReceiveOnlyHere, slot: HF_SLOT })));
-    assert_eq!(t.app.refusal_beeps, beeps.wrapping_add(1), "TX-20.5: beeps again");
+    assert!(matches!(
+        t.screen(),
+        Screen::TxRefused(TxRefused {
+            why: Refusal::ReceiveOnlyHere,
+            slot: HF_SLOT
+        })
+    ));
+    assert_eq!(
+        t.app.refusal_beeps,
+        beeps.wrapping_add(1),
+        "TX-20.5: beeps again"
+    );
 }
 
 /// HF-23: HF mode's transmit card says "HF mode" and its mode, above A, B and C.
@@ -167,11 +218,16 @@ fn hf_transmit_card() {
     let mut t = T::ready();
     t.app.set.hf.freq = mhz(29) + 60_000;
     t.app.set.hf.mode = crate::screens::hf::FM;
-    t.app.set_region(Some(ferrite_core::txplan::Region::Us), true);
+    t.app
+        .set_region(Some(ferrite_core::txplan::Region::Us), true);
     t.open(Dest::HfMode);
     crate::screens::hf::transmit(&mut t.app);
     t.draw();
-    assert!(matches!(t.screen(), Screen::Transmit(Transmit { slot: HF_SLOT, .. })), "{:?}", t.screen());
+    assert!(
+        matches!(t.screen(), Screen::Transmit(Transmit { slot: HF_SLOT, .. })),
+        "{:?}",
+        t.screen()
+    );
     t.shows("HF mode");
     t.shows("TRANSMIT");
     assert_eq!(tx::tx_freq(&t.app, HF_SLOT), mhz(29) + 60_000);
@@ -195,13 +251,20 @@ fn transmit_screen_rows() {
     t.shows("Dry TX: no RF");
     t.shows("7.4 V");
     t.hides("Battery under load");
-    assert!(t.px(0, 320, ferrite_ui::gfx::AMBER) > 0, "low battery and Dry TX in amber");
+    assert!(
+        t.px(0, 320, ferrite_ui::gfx::AMBER) > 0,
+        "low battery and Dry TX in amber"
+    );
     t.shows(core::str::from_utf8(ch.name()).unwrap());
     t.reads("hints \"PTT\" \"Release to stop\"");
     t.ptt(false);
     t.app.set_dry_tx(false);
     t.ptt(true);
-    assert!(matches!(t.screen(), Screen::Transmit(_)), "{:?}", t.screen());
+    assert!(
+        matches!(t.screen(), Screen::Transmit(_)),
+        "{:?}",
+        t.screen()
+    );
     t.shows("Battery under load 7.4 V");
     t.ptt(false);
 }
@@ -215,7 +278,11 @@ fn transmit_on_a_channel_names_it() {
     t.app.slots[a].ch = Some(ch);
     t.app.slots[a].vfo_mode = false;
     t.ptt(true);
-    assert!(matches!(t.screen(), Screen::Transmit(_)), "{:?}", t.screen());
+    assert!(
+        matches!(t.screen(), Screen::Transmit(_)),
+        "{:?}",
+        t.screen()
+    );
     t.shows(core::str::from_utf8(ch.name()).unwrap());
     t.ptt(false);
 }
@@ -228,7 +295,11 @@ fn remote_key_up_shows_remote() {
     let r = t.app.remote_key(0, 0, t.t, &s);
     assert!(r.is_ok(), "{r:?}");
     t.wait(100);
-    assert!(matches!(t.screen(), Screen::Transmit(_)), "{:?}", t.screen());
+    assert!(
+        matches!(t.screen(), Screen::Transmit(_)),
+        "{:?}",
+        t.screen()
+    );
     t.shows("Remote");
     t.reads("hints \"PTT\" \"Stop remote\"");
 }
@@ -240,7 +311,11 @@ fn cable_link_blocks_the_radios_ptt() {
     let mut t = T::ready();
     t.app.cable_link = true;
     t.ptt(true);
-    assert!(matches!(t.screen(), Screen::TxRefused(r) if r.why == Refusal::Cable), "{:?}", t.screen());
+    assert!(
+        matches!(t.screen(), Screen::TxRefused(r) if r.why == Refusal::Cable),
+        "{:?}",
+        t.screen()
+    );
     t.ptt(false);
     assert_eq!(t.app.radio.keyed, None);
     t.app.go_home();
@@ -248,25 +323,39 @@ fn cable_link_blocks_the_radios_ptt() {
     let r = t.app.remote_key(0, 0, t.t, &s);
     assert!(r.is_ok(), "{r:?}");
     t.wait(100);
-    assert!(matches!(t.screen(), Screen::Transmit(_)), "{:?}", t.screen());
+    assert!(
+        matches!(t.screen(), Screen::Transmit(_)),
+        "{:?}",
+        t.screen()
+    );
     t.app.remote_unkey(crate::remote::RemoteEnd::Off, t.t, &s);
     t.wait(100);
     t.app.set_dry_tx(true);
     t.app.go_home();
     t.ptt(true);
-    assert!(matches!(t.screen(), Screen::Transmit(_)), "Dry TX keys with the cable: {:?}", t.screen());
+    assert!(
+        matches!(t.screen(), Screen::Transmit(_)),
+        "Dry TX keys with the cable: {:?}",
+        t.screen()
+    );
     t.ptt(false);
     t.wait(100);
     t.app.set_dry_tx(false);
     t.app.cable_link = false;
     t.app.go_home();
     t.ptt(true);
-    assert!(matches!(t.screen(), Screen::Transmit(_)), "{:?}", t.screen());
+    assert!(
+        matches!(t.screen(), Screen::Transmit(_)),
+        "{:?}",
+        t.screen()
+    );
     t.ptt(false);
 }
 
 fn code(k: Key) -> u8 {
-    (0..ferrite_core::keys::CODES as u8).find(|&c| ferrite_core::keys::key(c) == Some(k)).expect("a matrix code")
+    (0..ferrite_core::keys::CODES as u8)
+        .find(|&c| ferrite_core::keys::key(c) == Some(k))
+        .expect("a matrix code")
 }
 
 /// DTMF-7, DTMF-11, TONE-13: while keyed the digits, \* and # send their DTMF, MENU, \u{25b2}, \u{25bc} and BACK
@@ -276,11 +365,26 @@ fn keys_while_keyed_send_dtmf() {
     let mut t = T::ready();
     t.ptt(true);
     t.cmds();
-    for (k, c) in [(Key::Digit(5), b'5'), (Key::Star, b'*'), (Key::Hash, b'#'), (Key::Menu, b'A'), (Key::Up, b'B'), (Key::Down, b'C'), (Key::Exit, b'D')] {
+    for (k, c) in [
+        (Key::Digit(5), b'5'),
+        (Key::Star, b'*'),
+        (Key::Hash, b'#'),
+        (Key::Menu, b'A'),
+        (Key::Up, b'B'),
+        (Key::Down, b'C'),
+        (Key::Exit, b'D'),
+    ] {
         t.app.raw_key(code(k), true);
         t.app.raw_key(code(k), false);
         let cmds = t.cmds();
-        assert_eq!(cmds, [RadioCmd::Dtmf { key: c, on: true }, RadioCmd::Dtmf { key: c, on: false }], "{k:?}");
+        assert_eq!(
+            cmds,
+            [
+                RadioCmd::Dtmf { key: c, on: true },
+                RadioCmd::Dtmf { key: c, on: false }
+            ],
+            "{k:?}"
+        );
     }
     t.app.raw_key(code(Key::Side(2)), true);
     assert_eq!(t.cmds(), [RadioCmd::ToneBurst { on: true }]);
@@ -301,25 +405,64 @@ fn dial_sends_and_unkeys() {
     let mut t = T::ready();
     assert!(tx::dial(&mut t.app, 0, b"123456789012345678"));
     let cmds = t.cmds();
-    let chunks: Vec<_> = cmds.iter().filter_map(|c| if let RadioCmd::DtmfSeq { chunk, keys } = c { Some((*chunk, *keys)) } else { None }).collect();
-    assert_eq!(chunks, [(0, *b"12345"), (1, *b"67890"), (2, *b"12345"), (3, [b'6', 0, 0, 0, 0])], "16 keys at most");
+    let chunks: Vec<_> = cmds
+        .iter()
+        .filter_map(|c| {
+            if let RadioCmd::DtmfSeq { chunk, keys } = c {
+                Some((*chunk, *keys))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(
+        chunks,
+        [
+            (0, *b"12345"),
+            (1, *b"67890"),
+            (2, *b"12345"),
+            (3, [b'6', 0, 0, 0, 0])
+        ],
+        "16 keys at most"
+    );
     assert!(cmds.contains(&RadioCmd::DtmfSend { len: 16 }));
-    assert!(matches!(t.screen(), Screen::Transmit(Transmit { dial: true, .. })), "{:?}", t.screen());
+    assert!(
+        matches!(t.screen(), Screen::Transmit(Transmit { dial: true, .. })),
+        "{:?}",
+        t.screen()
+    );
     t.cmds();
-    t.live.tx = TxLive { keyed: true, slot: 0, dtmf_sent: t.app.radio.dtmf_seen.wrapping_add(1), ..TxLive::default() };
+    t.live.tx = TxLive {
+        keyed: true,
+        slot: 0,
+        dtmf_sent: t.app.radio.dtmf_seen.wrapping_add(1),
+        ..TxLive::default()
+    };
     t.wait(100);
-    assert!(!matches!(t.screen(), Screen::Transmit(_)), "out: unkeyed and back");
-    assert!(t.cmds().contains(&RadioCmd::Transmit { slot: 0, on: false }));
+    assert!(
+        !matches!(t.screen(), Screen::Transmit(_)),
+        "out: unkeyed and back"
+    );
+    assert!(t
+        .cmds()
+        .contains(&RadioCmd::Transmit { slot: 0, on: false }));
     t.live.tx = TxLive::default();
     // Refused: the refused screen.
     t.dev.battery_cutoff = true;
     t.draw();
     assert!(!tx::dial(&mut t.app, 0, b"1"));
-    assert!(matches!(t.screen(), Screen::TxRefused(TxRefused { why: Refusal::Battery, .. })));
+    assert!(matches!(
+        t.screen(),
+        Screen::TxRefused(TxRefused {
+            why: Refusal::Battery,
+            ..
+        })
+    ));
     t.dev.battery_cutoff = false;
     t.tap(Key::Exit);
     // An emergency frequency: a toast, nothing keyed.
-    t.app.set_region(Some(ferrite_core::txplan::Region::Us), true);
+    t.app
+        .set_region(Some(ferrite_core::txplan::Region::Us), true);
     t.tune(mhz(243));
     let a = t.app.active;
     assert!(!tx::dial(&mut t.app, a, b"1"));
@@ -332,11 +475,16 @@ fn dial_sends_and_unkeys() {
 #[test]
 fn emergency_prompt_counts_down() {
     let mut t = T::ready();
-    t.app.set_region(Some(ferrite_core::txplan::Region::Us), true);
+    t.app
+        .set_region(Some(ferrite_core::txplan::Region::Us), true);
     t.tune(mhz(243));
     t.ptt(true);
     t.ptt(false);
-    assert!(matches!(t.screen(), Screen::Emergency(Emergency { aprs: false, .. })), "{:?}", t.screen());
+    assert!(
+        matches!(t.screen(), Screen::Emergency(Emergency { aprs: false, .. })),
+        "{:?}",
+        t.screen()
+    );
     assert_eq!(t.name(), "Emergency frequency");
     t.reads("title=\"Distress\"");
     t.shows("243.000 MHz is kept for distress and rescue.");
@@ -353,7 +501,10 @@ fn emergency_prompt_counts_down() {
     t.ptt(false);
     t.app.vox_on = true;
     t.ptt(true);
-    assert!(matches!(t.screen(), Screen::Emergency(_)), "VOX doesn't confirm");
+    assert!(
+        matches!(t.screen(), Screen::Emergency(_)),
+        "VOX doesn't confirm"
+    );
     t.app.vox_on = false;
     t.ptt(false);
     t.wait(5200);
@@ -364,7 +515,10 @@ fn emergency_prompt_counts_down() {
 #[test]
 fn aprs_frequency_prompt() {
     let mut t = T::ready();
-    t.app.screen = Screen::Emergency(Emergency { slot: 0, aprs: true });
+    t.app.screen = Screen::Emergency(Emergency {
+        slot: 0,
+        aprs: true,
+    });
     t.app.radio.t0 = t.app.now.wrapping_add(tx::EMERGENCY_MS);
     t.draw();
     assert_eq!(t.name(), "APRS frequency");
@@ -381,16 +535,41 @@ fn not_sent_toast_fits() {
     use ferrite_ui::widgets::toast_fits;
     let mut t = T::ready();
     let refusals = ALL.into_iter().chain([Refusal::WfmRxOnly]).map(tx::short);
-    let whys = refusals.chain(["emergency frequency", "no callsign set", "callsign over 6", "no position", "channel busy"]);
+    let whys = refusals.chain([
+        "emergency frequency",
+        "no callsign set",
+        "callsign over 6",
+        "no position",
+        "channel busy",
+    ]);
     for why in whys {
-        for what in ["Beacon", "KISS", "Digipeat", "Message", "Ack", "Query reply", "SSTV"] {
+        for what in [
+            "Beacon",
+            "KISS",
+            "Digipeat",
+            "Message",
+            "Ack",
+            "Query reply",
+            "SSTV",
+        ] {
             tx::not_sent(&mut t.app, what.as_bytes(), why.as_bytes());
             let shown = t.toast();
             let (head, body) = shown.split_once(" / ").unwrap();
-            assert!(toast_fits(head.as_bytes(), body.as_bytes(), false), "{what}, {why}: {shown}");
-            assert!(head == std::format!("{what} not sent:") || head == std::format!("{what}:") || head == "Not sent:", "{shown}");
+            assert!(
+                toast_fits(head.as_bytes(), body.as_bytes(), false),
+                "{what}, {why}: {shown}"
+            );
+            assert!(
+                head == std::format!("{what} not sent:")
+                    || head == std::format!("{what}:")
+                    || head == "Not sent:",
+                "{shown}"
+            );
             // WFM's reason only, on no automatic transmission's slot but SSTV's (which has it whole)
-            assert!(body == why || why.starts_with(body) && why.starts_with("WFM") && what != "SSTV", "{what}, {why}: cut to {body:?}");
+            assert!(
+                body == why || why.starts_with(body) && why.starts_with("WFM") && what != "SSTV",
+                "{what}, {why}: cut to {body:?}"
+            );
         }
     }
 }
@@ -406,14 +585,28 @@ fn automatic_transmissions_checks() {
     t.app.set.set_callsign(b"VA7FERX-9");
     assert!(!tx::auto_tx(&mut t.app, a, b"Beacon"));
     assert_eq!(t.toast(), "Beacon not sent: / callsign over 6");
-    assert!(tx::auto_tx(&mut t.app, a, b"KISS"), "KISS frames carry their own addresses");
+    assert!(
+        tx::auto_tx(&mut t.app, a, b"KISS"),
+        "KISS frames carry their own addresses"
+    );
     t.app.set.set_callsign(b"VA7FER-9");
-    assert!(tx::auto_tx(&mut t.app, a, b"Beacon"), "the SSID isn't counted");
+    assert!(
+        tx::auto_tx(&mut t.app, a, b"Beacon"),
+        "the SSID isn't counted"
+    );
     t.app.radio.mode = crate::screens::activity::Mode::Xb;
     assert_eq!(tx::refusal(&t.app, a), Some(Refusal::Crossband));
-    assert_eq!(tx::ptt_refusal(&t.app, a), None, "XB-14: a person's PTT isn't refused");
+    assert_eq!(
+        tx::ptt_refusal(&t.app, a),
+        None,
+        "XB-14: a person's PTT isn't refused"
+    );
     assert!(!tx::auto_tx(&mut t.app, a, b"Beacon"));
-    assert_eq!(t.toast(), "Beacon: / repeater running", "too long after \"Beacon not sent:\": the head shortened");
+    assert_eq!(
+        t.toast(),
+        "Beacon: / repeater running",
+        "too long after \"Beacon not sent:\": the head shortened"
+    );
     t.app.radio.mode = crate::screens::activity::Mode::Off;
     t.app.radio.keyed = Some(1);
     assert_eq!(tx::ptt_refusal(&t.app, a), Some(Refusal::InProgress));
@@ -422,9 +615,21 @@ fn automatic_transmissions_checks() {
     assert_eq!(t.toast(), "Beacon not sent: / no position");
     t.cmds();
     tx::data_unkey(&mut t.app, 2);
-    assert_eq!(t.cmds(), [RadioCmd::TransmitData { slot: 2, power: 0, on: false }]);
+    assert_eq!(
+        t.cmds(),
+        [RadioCmd::TransmitData {
+            slot: 2,
+            power: 0,
+            on: false
+        }]
+    );
     // APRS-10.1: a data frame on C while nothing holds C is dropped quietly.
-    assert!(!tx::data_key(&mut t.app, crate::aprs::APRS_SLOT, 0, b"Beacon"));
+    assert!(!tx::data_key(
+        &mut t.app,
+        crate::aprs::APRS_SLOT,
+        0,
+        b"Beacon"
+    ));
     assert!(t.cmds().is_empty());
 }
 
@@ -435,9 +640,17 @@ fn mic_row_names_the_mic_in_use() {
     use ferrite_core::msg::{MIC_SRC_RADIO, MIC_SRC_SPK};
     let mut t = T::ready();
     t.down(Key::Ptt(0), true);
-    t.live.tx = TxLive { keyed: true, slot: 0, mic: 40, ..TxLive::default() };
+    t.live.tx = TxLive {
+        keyed: true,
+        slot: 0,
+        mic: 40,
+        ..TxLive::default()
+    };
     let s = t.texts();
-    assert!(s.contains("Mic") && !s.contains("Spk mic") && !s.contains("Radio mic"), "{s}");
+    assert!(
+        s.contains("Mic") && !s.contains("Spk mic") && !s.contains("Radio mic"),
+        "{s}"
+    );
     t.live.tx.mic_src = MIC_SRC_SPK;
     assert!(t.texts().contains("Spk mic"));
     t.live.tx.mic_src = MIC_SRC_RADIO;
@@ -451,8 +664,17 @@ fn other_row_names_what_holds_c() {
     let mut t = T::ready();
     t.app.set.aprs_mode = true;
     t.down(Key::Ptt(0), true);
-    t.live.tx = TxLive { keyed: true, slot: 0, mic: 35, ..TxLive::default() };
-    assert!(t.texts().contains("APRS mode"), "APRS mode on C: {}", t.texts());
+    t.live.tx = TxLive {
+        keyed: true,
+        slot: 0,
+        mic: 35,
+        ..TxLive::default()
+    };
+    assert!(
+        t.texts().contains("APRS mode"),
+        "APRS mode on C: {}",
+        t.texts()
+    );
     t.app.set.kiss_port = 1;
     assert!(t.texts().contains("KISS"), "KISS on C: {}", t.texts());
     t.app.set.kiss_port = 0;

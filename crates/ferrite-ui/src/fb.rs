@@ -58,7 +58,13 @@ impl FrameBuffer {
                 p.shown.iter_mut().for_each(|s| *s = 0);
             }
             None => {
-                self.pass = Some(Pass { before: self.px.clone(), writes: std::vec![0; n], inter: std::vec![0; n], shown: std::vec![0; n], heat: std::vec![0; n] })
+                self.pass = Some(Pass {
+                    before: self.px.clone(),
+                    writes: std::vec![0; n],
+                    inter: std::vec![0; n],
+                    shown: std::vec![0; n],
+                    heat: std::vec![0; n],
+                })
             }
         }
     }
@@ -78,7 +84,9 @@ impl FrameBuffer {
     /// End the pass begun by [`FrameBuffer::begin_pass`]: its flicker and overdraw, added to the heat map when
     /// `heat` (a live update; a change of screen redraws everything).
     pub fn end_pass(&mut self, heat: bool) -> PassReport {
-        let Some(p) = &mut self.pass else { return PassReport::default() };
+        let Some(p) = &mut self.pass else {
+            return PassReport::default();
+        };
         let mut r = PassReport::default();
         for i in 0..(W * H) as usize {
             r.writes += p.writes[i] as u64;
@@ -126,12 +134,25 @@ impl FrameBuffer {
             self.px[i] = c;
             self.writes[i] = self.writes[i].saturating_add(1);
         }
-        self.cur = if x + 1 > x1 { (x0, if y + 1 > y1 { y0 } else { y + 1 }) } else { (x + 1, y) };
+        self.cur = if x + 1 > x1 {
+            (x0, if y + 1 > y1 { y0 } else { y + 1 })
+        } else {
+            (x + 1, y)
+        };
     }
 
     /// As 8-bit RGB, the way the C simulator writes its .ppm files.
     pub fn rgb(&self) -> Vec<u8> {
-        self.px.iter().flat_map(|&c| [(c >> 8) as u8 & 0xF8, (c >> 3) as u8 & 0xFC, (c << 3) as u8 & 0xF8]).collect()
+        self.px
+            .iter()
+            .flat_map(|&c| {
+                [
+                    (c >> 8) as u8 & 0xF8,
+                    (c >> 3) as u8 & 0xFC,
+                    (c << 3) as u8 & 0xF8,
+                ]
+            })
+            .collect()
     }
 
     pub fn write_ppm(&self, path: &std::path::Path) -> std::io::Result<()> {
@@ -234,7 +255,15 @@ mod tests {
         let mut fb = FrameBuffer::new();
         fb.window(W - 2, 0, W + 1, 1);
         fb.push(9, 8);
-        assert_eq!((fb.at(W - 2, 0), fb.at(W - 1, 0), fb.at(W - 2, 1), fb.at(W - 1, 1)), (9, 9, 9, 9));
+        assert_eq!(
+            (
+                fb.at(W - 2, 0),
+                fb.at(W - 1, 0),
+                fb.at(W - 2, 1),
+                fb.at(W - 1, 1)
+            ),
+            (9, 9, 9, 9)
+        );
         assert_eq!(fb.writes.iter().map(|&w| w as u32).sum::<u32>(), 4);
         assert_eq!(fb.at(0, 1), 0, "nothing wrapped onto the next row's start");
     }
@@ -245,8 +274,12 @@ mod tests {
         let mut fb = FrameBuffer::new();
         fb.window(0, 0, 1, 0);
         fb.push_buf(&[0xFFFF, 0xF81F]);
-        assert_eq!(&fb.rgb()[..9], &[0xF8, 0xFC, 0xF8, 0xF8, 0x00, 0xF8, 0, 0, 0]);
-        let path = std::env::temp_dir().join(std::format!("ferrite-ui-fb-{}.ppm", std::process::id()));
+        assert_eq!(
+            &fb.rgb()[..9],
+            &[0xF8, 0xFC, 0xF8, 0xF8, 0x00, 0xF8, 0, 0, 0]
+        );
+        let path =
+            std::env::temp_dir().join(std::format!("ferrite-ui-fb-{}.ppm", std::process::id()));
         fb.write_ppm(&path).unwrap();
         assert_eq!(read_ppm(&path), Some(fb.rgb()));
         std::fs::write(&path, b"P5\n1 1\n255\n\0").unwrap();

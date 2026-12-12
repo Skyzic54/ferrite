@@ -14,7 +14,11 @@ fn scanning(t: &mut T) -> u8 {
     t.tap(Key::Side(2));
     assert!(matches!(t.screen(), Screen::Scan(_)), "{}", t.name());
     let a = t.app.active;
-    t.live.slots[a as usize] = SlotLive { freq: mhz(145) + 50_000, scanning: true, ..Default::default() };
+    t.live.slots[a as usize] = SlotLive {
+        freq: mhz(145) + 50_000,
+        scanning: true,
+        ..Default::default()
+    };
     t.wait(100);
     a
 }
@@ -43,7 +47,10 @@ fn band_scan_as_drawn() {
     t.live.slots[a as usize].rssi = -70;
     t.wait(100);
     t.shows("RX");
-    assert!(t.px(25, 117, ferrite_ui::gfx::GREEN) > 50, "the card's border green while it hears");
+    assert!(
+        t.px(25, 117, ferrite_ui::gfx::GREEN) > 50,
+        "the card's border green while it hears"
+    );
     t.live.slots[a as usize].squelch_open = false;
     stop_on(&mut t, a, HIT, -70);
     t.shows("146.520");
@@ -64,7 +71,11 @@ fn hints_on_a_hit() {
     t.tap(Key::Up);
     assert_eq!(t.toast(), "Skipped / up");
     t.tap(Key::Hash);
-    assert_eq!(t.toast(), "No skip list / * skips it once", "a band scan has no list to keep it in");
+    assert_eq!(
+        t.toast(),
+        "No skip list / * skips it once",
+        "a band scan has no list to keep it in"
+    );
     t.live.slots[a as usize].held = false;
     t.tap(Key::Hash);
     assert_eq!(t.toast(), "Nothing to skip / ");
@@ -79,7 +90,14 @@ fn hit_list_tunes_the_vfo() {
     stop_on(&mut t, a, HIT, -70);
     stop_on(&mut t, a, mhz(147) + 30_000, -90);
     t.tap(Key::Menu);
-    assert!(matches!(t.screen(), Screen::Scan(Scan { list: true, sel: 0, .. })));
+    assert!(matches!(
+        t.screen(),
+        Screen::Scan(Scan {
+            list: true,
+            sel: 0,
+            ..
+        })
+    ));
     t.shows("Scan hits");
     t.shows("2 of 16");
     t.shows("147.300");
@@ -125,27 +143,45 @@ fn scan_target_fits() {
         let mut b = Buf::<32>::new();
         target_text(added, name.as_bytes(), implicit, &mut b);
         let s = String::from_utf8_lossy(b.as_bytes()).into_owned();
-        assert!(text4_width(b.as_bytes(), &UI_12) <= room, "{s:?} wider than the row's {room} px");
+        assert!(
+            text4_width(b.as_bytes(), &UI_12) <= room,
+            "{s:?} wider than the row's {room} px"
+        );
         s
     };
     let digits = |ds: &[u16]| ds.iter().fold(0u16, |m, d| m | 1 << d);
     assert_eq!(text(0, "Simplex", false), "Zone Simplex");
     assert_eq!(text(digits(&[4]), "Simplex", false), "Zone Simplex +4");
-    assert_eq!(text(digits(&[9, 0, 5, 2]), "Simplex", false), "Zone Simplex +0259", "in order");
-    assert_eq!(text(digits(&[0, 1, 2, 3, 4]), "Simplex", false), "Zone Simplex +5 zones");
+    assert_eq!(
+        text(digits(&[9, 0, 5, 2]), "Simplex", false),
+        "Zone Simplex +0259",
+        "in order"
+    );
+    assert_eq!(
+        text(digits(&[0, 1, 2, 3, 4]), "Simplex", false),
+        "Zone Simplex +5 zones"
+    );
     assert_eq!(text(0x3FF, "Simplex", false), "Zone Simplex +10 zones");
     assert_eq!(text(0, "No zone", true), "No zone");
     assert_eq!(text(digits(&[1]), "No zone", true), "No zone +1");
     // a 16-character name of wide letters, against every shape of the added part: whole when it fits, else
     // the name shortened and the added part kept (at least one case has to give way)
     let mut shortened = 0;
-    for (added, tail) in [(0, ""), (digits(&[7]), " +7"), (digits(&[1, 3, 5, 8]), " +1358"), (0x3FF, " +10 zones")] {
+    for (added, tail) in [
+        (0, ""),
+        (digits(&[7]), " +7"),
+        (digits(&[1, 3, 5, 8]), " +1358"),
+        (0x3FF, " +10 zones"),
+    ] {
         let whole = std::format!("Zone WWWWWWWWWWWWWWWW{tail}");
         let s = text(added, "WWWWWWWWWWWWWWWW", false);
         if text4_width(whole.as_bytes(), &UI_12) <= room {
             assert_eq!(s, whole);
         } else {
-            assert!(s.starts_with("Zone W") && s.ends_with(tail) && s != whole, "{s:?}: the name shortened, {tail:?} kept");
+            assert!(
+                s.starts_with("Zone W") && s.ends_with(tail) && s != whole,
+                "{s:?}: the name shortened, {tail:?} kept"
+            );
             shortened += 1;
         }
     }
@@ -158,8 +194,14 @@ fn scan_target_fits() {
 fn mixed_zone_scan_says_which_side() {
     use crate::chan::{channel, Table};
     let cfg = crate::slot::DEFAULT_CFG;
-    let mixed = [channel(1, 0, mhz(27) + 5_500, "CB 9", cfg), channel(2, 0, mhz(446) + 625, "PMR 1", cfg)];
-    let store = Table { zones: &[b"Mix"], channels: &mixed };
+    let mixed = [
+        channel(1, 0, mhz(27) + 5_500, "CB 9", cfg),
+        channel(2, 0, mhz(446) + 625, "PMR 1", cfg),
+    ];
+    let store = Table {
+        zones: &[b"Mix"],
+        channels: &mixed,
+    };
     for (pos, want) in [(0, "CB channels only / "), (1, "CB channels skipped / ")] {
         let mut t = T::ready();
         let a = t.app.active;
@@ -168,8 +210,14 @@ fn mixed_zone_scan_says_which_side() {
         assert!(matches!(t.screen(), Screen::Scan(_)));
         assert_eq!(t.toast(), want);
     }
-    let plain = [channel(1, 0, mhz(446) + 625, "PMR 1", cfg), channel(2, 0, mhz(446) + 13_125, "PMR 2", cfg)];
-    let store = Table { zones: &[b"PMR"], channels: &plain };
+    let plain = [
+        channel(1, 0, mhz(446) + 625, "PMR 1", cfg),
+        channel(2, 0, mhz(446) + 13_125, "PMR 2", cfg),
+    ];
+    let store = Table {
+        zones: &[b"PMR"],
+        channels: &plain,
+    };
     let mut t = T::ready();
     let a = t.app.active;
     t.app.set_channel(a, 0, 0, &store);
@@ -249,7 +297,12 @@ fn spans_and_ages() {
         scan::span(s, &mut b);
         assert_eq!(b.as_bytes(), want.as_bytes());
     }
-    for (ms, want) in [(500, "now"), (12_000, "12 s"), (180_000, "3 min"), (7_200_000, "2 h")] {
+    for (ms, want) in [
+        (500, "now"),
+        (12_000, "12 s"),
+        (180_000, "3 min"),
+        (7_200_000, "2 h"),
+    ] {
         scan::ago(ms, &mut b);
         assert_eq!(b.as_bytes(), want.as_bytes());
     }

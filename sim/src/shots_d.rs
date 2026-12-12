@@ -2,12 +2,12 @@
 //! warning, the PIN, About and its pages, the key test, the link screens, FM broadcast, HF mode, the alert and
 //! the menu's groups. Each is reached the way the radio reaches it (keys, or the hook the firmware calls).
 
-use ferrite_sim::fake;
 use ferrite_app::screens::alert::AlertInfo;
 use ferrite_app::screens::nav::Dest;
 use ferrite_app::App;
 use ferrite_core::keys::Key;
 use ferrite_core::msg::Device;
+use ferrite_sim::fake;
 use ferrite_ui::fb::FrameBuffer;
 
 struct Shot {
@@ -29,7 +29,8 @@ impl Shot {
             }
             self.radio.step(self.t as f32 / 1000.0, self.app.active());
             self.app.tick(self.t, &self.radio.live, &store);
-            self.app.render(&mut self.fb, &self.radio.live, &self.dev, &store);
+            self.app
+                .render(&mut self.fb, &self.radio.live, &self.dev, &store);
             self.t += 20;
         }
     }
@@ -85,7 +86,14 @@ pub fn run(scale: u32) {
     app.settings_mut().backlight = 0; // shots: the screen never goes dark (lights tested in ferrite-app)
     let mut radio = fake::FakeRadio::new();
     fake::sample(&mut app, &store, &mut radio);
-    let mut s = Shot { app, dev, radio, t: 0, scale, fb: FrameBuffer::new() };
+    let mut s = Shot {
+        app,
+        dev,
+        radio,
+        t: 0,
+        scale,
+        fb: FrameBuffer::new(),
+    };
     s.run(500);
 
     // Setup, from the first-boot hook (BOOT-12), with the mock-ups' answers: from nothing set.
@@ -95,7 +103,18 @@ pub fn run(scale: u32) {
     s.save("setup-1-welcome");
     s.press(Key::Menu, 80);
     use Key::Digit as D;
-    s.keys(&[D(8), D(8), D(8), D(2), Key::Star, D(7), Key::Star, D(3), D(3), D(3)]);
+    s.keys(&[
+        D(8),
+        D(8),
+        D(8),
+        D(2),
+        Key::Star,
+        D(7),
+        Key::Star,
+        D(3),
+        D(3),
+        D(3),
+    ]);
     s.run(1100);
     s.keys(&[D(3), D(3)]);
     s.run(1100);

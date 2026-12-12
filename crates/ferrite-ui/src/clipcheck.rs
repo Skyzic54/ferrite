@@ -29,7 +29,11 @@ pub struct Clip {
 
 impl fmt::Display for Clip {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{} {:?}: {} px in {} px", self.kind, self.text, self.width, self.room)?;
+        write!(
+            f,
+            "{} {:?}: {} px in {} px",
+            self.kind, self.text, self.width, self.room
+        )?;
         if let Some(at) = self.at {
             write!(f, " at {}:{}", at.file(), at.line())?;
         }
@@ -89,9 +93,11 @@ impl Site {
     #[track_caller]
     pub fn new() -> Self {
         let at = Location::caller();
-        Site(SITE.with(|s| s.get().is_none() && ON.with(|o| o.get()) && {
-            s.set(Some(at));
-            true
+        Site(SITE.with(|s| {
+            s.get().is_none() && ON.with(|o| o.get()) && {
+                s.set(Some(at));
+                true
+            }
         }))
     }
 }
@@ -172,12 +178,35 @@ mod tests {
         super::start();
         let mut fb = FrameBuffer::new();
         let s = b"A long line of text";
-        w::field(&mut fb, 8, 40, 0, 17, 13, s, const { &w::st(&UI_12, 0xFFFF, 0, Align::Left) });
+        w::field(
+            &mut fb,
+            8,
+            40,
+            0,
+            17,
+            13,
+            s,
+            const { &w::st(&UI_12, 0xFFFF, 0, Align::Left) },
+        );
         let clips = super::take();
         assert_eq!(clips.len(), 1, "{clips:?}");
-        assert_eq!((clips[0].kind, clips[0].text.as_str(), clips[0].room), ("cut", "A long line of text", 40));
-        assert!(clips[0].at.is_some_and(|l| l.file().ends_with("clipcheck.rs")));
-        w::field(&mut fb, 8, 40, 0, 17, 13, w::fit(s, &UI_12, 40), const { &w::st(&UI_12, 0xFFFF, 0, Align::Left) });
+        assert_eq!(
+            (clips[0].kind, clips[0].text.as_str(), clips[0].room),
+            ("cut", "A long line of text", 40)
+        );
+        assert!(clips[0]
+            .at
+            .is_some_and(|l| l.file().ends_with("clipcheck.rs")));
+        w::field(
+            &mut fb,
+            8,
+            40,
+            0,
+            17,
+            13,
+            w::fit(s, &UI_12, 40),
+            const { &w::st(&UI_12, 0xFFFF, 0, Align::Left) },
+        );
         assert!(super::take().is_empty());
         super::stop();
     }

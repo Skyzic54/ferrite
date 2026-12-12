@@ -153,7 +153,13 @@ pub async fn run<H: Hw>(hw: &mut H, steps: &Steps) {
             Act::TailElim => hw.tail_elim().await,
             // Transmit steps: only a key-up plans them, and a receive-only build never asks for one.
             #[cfg(not(feature = "tx"))]
-            Act::ChipTx(_) | Act::ChipRx(_) | Act::MicOff(_) | Act::PaRamp | Act::EndTone | Act::CwId | Act::TailElim => {}
+            Act::ChipTx(_)
+            | Act::ChipRx(_)
+            | Act::MicOff(_)
+            | Act::PaRamp
+            | Act::EndTone
+            | Act::CwId
+            | Act::TailElim => {}
         }
     }
 }

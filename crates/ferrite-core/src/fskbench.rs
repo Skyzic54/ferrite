@@ -61,19 +61,31 @@ impl Speed {
     pub fn parse(w: &[u8]) -> Option<Speed> {
         let is = |s: &[u8]| w.eq_ignore_ascii_case(s);
         if is(b"acars") {
-            return Some(Speed { mode: Mode::Ffsk2400, baud: 2400 });
+            return Some(Speed {
+                mode: Mode::Ffsk2400,
+                baud: 2400,
+            });
         }
         if is(b"ffsk1800") {
-            return Some(Speed { mode: Mode::Ffsk1800, baud: 1200 });
+            return Some(Speed {
+                mode: Mode::Ffsk1800,
+                baud: 1200,
+            });
         }
         if is(b"ffsk2400") {
-            return Some(Speed { mode: Mode::Ffsk2400, baud: 1200 });
+            return Some(Speed {
+                mode: Mode::Ffsk2400,
+                baud: 1200,
+            });
         }
         if w.is_empty() || w.len() > 4 || !w.iter().all(u8::is_ascii_digit) {
             return None;
         }
         let n = w.iter().fold(0u16, |n, &c| n * 10 + (c - b'0') as u16);
-        (BAUD_MIN..=BAUD_MAX).contains(&n).then_some(Speed { mode: Mode::Fsk, baud: n })
+        (BAUD_MIN..=BAUD_MAX).contains(&n).then_some(Speed {
+            mode: Mode::Fsk,
+            baud: n,
+        })
     }
 
     /// The modes the documents name: FSK 1200 and 2400, both FFSKs. Other plain FSK rates are the bench's guesses.
@@ -116,7 +128,11 @@ impl Speed {
     /// REG_5C: stock's value for the mode (FSK 0x5665, FFSK 0xA730; only bit 6, the CRC, is documented) with bit 6
     /// as asked.
     pub fn reg5c(self, crc: bool) -> u16 {
-        let base: u16 = if self.mode == Mode::Fsk { 0x5665 } else { 0xA730 };
+        let base: u16 = if self.mode == Mode::Fsk {
+            0x5665
+        } else {
+            0xA730
+        };
         (base & !(1 << 6)) | (crc as u16) << 6
     }
 }
@@ -132,7 +148,11 @@ pub struct Cfg {
 impl Cfg {
     /// The bench frame's framing ([`Opts::FRAME`]).
     pub const fn new(speed: Speed, crc: bool) -> Self {
-        Cfg { speed, crc, opt: Opts::FRAME }
+        Cfg {
+            speed,
+            crc,
+            opt: Opts::FRAME,
+        }
     }
 
     /// REG_5C: [`Speed::reg5c`], or with `base=` that mode's base instead, bit 6 the CRC as asked.
@@ -170,13 +190,26 @@ pub struct Opts {
 
 impl Opts {
     /// The bench frame's: [`SYNC`], [`PREAMBLE`] bytes of type 00, no inversion or scramble, the speed's REG_5C.
-    pub const FRAME: Opts = Opts { sync: SYNC, sync4: true, pre: PREAMBLE, ptype: 0, inv: false, scr: false, base: None };
+    pub const FRAME: Opts = Opts {
+        sync: SYNC,
+        sync4: true,
+        pre: PREAMBLE,
+        ptype: 0,
+        inv: false,
+        scr: false,
+        base: None,
+    };
 
     /// One option word into `self`; false if it isn't one.
     pub fn word(&mut self, w: &[u8]) -> bool {
         let is = |s: &[u8]| w.eq_ignore_ascii_case(s);
-        let val = |k: &[u8]| (w.len() > k.len() && w[..k.len()].eq_ignore_ascii_case(k)).then(|| &w[k.len()..]);
-        let num = |v: &[u8]| (!v.is_empty() && v.len() <= 2 && v.iter().all(u8::is_ascii_digit)).then(|| v.iter().fold(0u8, |n, &c| n * 10 + (c - b'0')));
+        let val = |k: &[u8]| {
+            (w.len() > k.len() && w[..k.len()].eq_ignore_ascii_case(k)).then(|| &w[k.len()..])
+        };
+        let num = |v: &[u8]| {
+            (!v.is_empty() && v.len() <= 2 && v.iter().all(u8::is_ascii_digit))
+                .then(|| v.iter().fold(0u8, |n, &c| n * 10 + (c - b'0')))
+        };
         if is(b"inv") {
             self.inv = true;
         } else if is(b"scr") {
@@ -332,7 +365,11 @@ pub fn crc16(data: &[u8]) -> u16 {
     data.iter().fold(0xFFFFu16, |mut c, &b| {
         c ^= (b as u16) << 8;
         for _ in 0..8 {
-            c = if c & 0x8000 != 0 { c << 1 ^ 0x1021 } else { c << 1 };
+            c = if c & 0x8000 != 0 {
+                c << 1 ^ 0x1021
+            } else {
+                c << 1
+            };
         }
         c
     })
@@ -380,10 +417,28 @@ pub fn check(w: &[u16; WORDS]) -> Check {
             x[(i & 1) ^ lo as usize]
         });
         // the frame as sent: shifted, byte 0 is taken as 0 (the FIFO's last byte, after our CRC, is the chip's)
-        let b: [u8; LEN] = core::array::from_fn(|i| if !sh { got[i] } else if i == 0 { 0 } else { got[i - 1] });
-        let errors = b[2..2 + PRBS_LEN].iter().zip(want).map(|(a, e)| (a ^ e).count_ones() as u16).sum();
+        let b: [u8; LEN] = core::array::from_fn(|i| {
+            if !sh {
+                got[i]
+            } else if i == 0 {
+                0
+            } else {
+                got[i - 1]
+            }
+        });
+        let errors = b[2..2 + PRBS_LEN]
+            .iter()
+            .zip(want)
+            .map(|(a, e)| (a ^ e).count_ones() as u16)
+            .sum();
         let crc = crc16(&b[..LEN - 2]) == u16::from_be_bytes([b[LEN - 2], b[LEN - 1]]);
-        Check { counter: u16::from_be_bytes([b[0], b[1]]), errors, crc, lo_first: lo, shifted: sh }
+        Check {
+            counter: u16::from_be_bytes([b[0], b[1]]),
+            errors,
+            crc,
+            lo_first: lo,
+            shifted: sh,
+        }
     };
     let mut best = one(false, false);
     for (lo, sh) in [(true, false), (false, true), (true, true)] {
@@ -411,7 +466,10 @@ mod tests {
         let hex: String = p.iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(hex, PC_FRAME_1);
         assert_eq!(&p[..2], &[0, 1]);
-        assert_eq!(crc16(&p[..LEN - 2]), u16::from_be_bytes([p[LEN - 2], p[LEN - 1]]));
+        assert_eq!(
+            crc16(&p[..LEN - 2]),
+            u16::from_be_bytes([p[LEN - 2], p[LEN - 1]])
+        );
     }
 
     /// The frame 1 bytes from `fskmodem.py --selftest`.
@@ -422,13 +480,31 @@ mod tests {
     #[test]
     fn check_counts_errors_and_byte_order() {
         let w = words(&payload(7));
-        assert_eq!(check(&w), Check { counter: 7, errors: 0, crc: true, lo_first: false, shifted: false });
+        assert_eq!(
+            check(&w),
+            Check {
+                counter: 7,
+                errors: 0,
+                crc: true,
+                lo_first: false,
+                shifted: false
+            }
+        );
         let mut bad = w;
         bad[3] ^= 0x0100;
         let c = check(&bad);
         assert_eq!((c.errors, c.crc), (1, false));
         let swapped = w.map(u16::swap_bytes);
-        assert_eq!(check(&swapped), Check { counter: 7, errors: 0, crc: true, lo_first: true, shifted: false });
+        assert_eq!(
+            check(&swapped),
+            Check {
+                counter: 7,
+                errors: 0,
+                crc: true,
+                lo_first: true,
+                shifted: false
+            }
+        );
     }
 
     /// TERM-43 (ferrite#192): the FIFO as the chip gave it on Nov 25, 2026 (`fsk rx acars`, frame 19 of the bench
@@ -436,9 +512,19 @@ mod tests {
     #[test]
     fn check_finds_the_shifted_frame() {
         let got = [
-            0x0713, 0x2EBE, 0x1264, 0xA39D, 0x9BCF, 0x2315, 0xAB8D, 0x8889, 0x4280, 0x9C30, 0x0DAB, 0xB9E9, 0x2B14, 0xD94F, 0x6525, 0xAAFB,
+            0x0713, 0x2EBE, 0x1264, 0xA39D, 0x9BCF, 0x2315, 0xAB8D, 0x8889, 0x4280, 0x9C30, 0x0DAB,
+            0xB9E9, 0x2B14, 0xD94F, 0x6525, 0xAAFB,
         ];
-        assert_eq!(check(&got), Check { counter: 19, errors: 0, crc: true, lo_first: true, shifted: true });
+        assert_eq!(
+            check(&got),
+            Check {
+                counter: 19,
+                errors: 0,
+                crc: true,
+                lo_first: true,
+                shifted: true
+            }
+        );
     }
 
     /// TERM-43: the counts: a sync, the words, the end with the chip's CRC; a frame cut short counts as short.
@@ -455,8 +541,14 @@ mod tests {
         s.sync(true, &mut f);
         f.push(0x1234);
         s.done(&mut f, Some(false));
-        assert_eq!((s.syncs, s.sync_neg, s.frames, s.crc_ok, s.crc_bad, s.clean, s.short), (2, 1, 2, 1, 1, 1, 1));
-        assert_eq!((s.last_n, s.last_counter, &s.last[..2]), (2, 3, &[0x12, 0x34][..]));
+        assert_eq!(
+            (s.syncs, s.sync_neg, s.frames, s.crc_ok, s.crc_bad, s.clean, s.short),
+            (2, 1, 2, 1, 1, 1, 1)
+        );
+        assert_eq!(
+            (s.last_n, s.last_counter, &s.last[..2]),
+            (2, 3, &[0x12, 0x34][..])
+        );
     }
 
     /// TERM-43: the speeds `fsk` takes and their registers: stock's for FSK 2400 and FFSK 1200/1800.
@@ -464,15 +556,42 @@ mod tests {
     fn speeds_and_registers() {
         let s = |w: &str| Speed::parse(w.as_bytes());
         let fsk2400 = s("2400").unwrap();
-        assert_eq!((fsk2400.reg58() | 1, fsk2400.rate_word(), fsk2400.tone_gain(), fsk2400.reg5c(true)), (0x00C9, 0x60CA, 0x2C, 0x5665));
+        assert_eq!(
+            (
+                fsk2400.reg58() | 1,
+                fsk2400.rate_word(),
+                fsk2400.tone_gain(),
+                fsk2400.reg5c(true)
+            ),
+            (0x00C9, 0x60CA, 0x2C, 0x5665)
+        );
         let ffsk = s("FFSK1800").unwrap();
-        assert_eq!((ffsk.reg58() | 1, ffsk.rate_word(), ffsk.tone_gain(), ffsk.reg5c(false)), (0x3FC3, 0x3065, 0x6C, 0xA730));
+        assert_eq!(
+            (
+                ffsk.reg58() | 1,
+                ffsk.rate_word(),
+                ffsk.tone_gain(),
+                ffsk.reg5c(false)
+            ),
+            (0x3FC3, 0x3065, 0x6C, 0xA730)
+        );
         assert_eq!(s("ffsk2400").unwrap().reg58(), 0x73C8);
         // ferrite#192: `acars` is FFSK 1200/2400's mode and filter at 2400 baud (stock's FSK 2400 rate word)
         let acars = s("ACARS").unwrap();
-        assert_eq!((acars.reg58(), acars.rate_word(), acars.tone_gain(), acars.documented()), (0x73C8, 0x60CA, 0x6C, false));
+        assert_eq!(
+            (
+                acars.reg58(),
+                acars.rate_word(),
+                acars.tone_gain(),
+                acars.documented()
+            ),
+            (0x73C8, 0x60CA, 0x6C, false)
+        );
         assert_eq!(s("1200").unwrap().reg58(), 0x00C0);
-        assert_eq!(s("4800").map(|s| (s.reg58(), s.documented())), Some((0x00C8, false)));
+        assert_eq!(
+            s("4800").map(|s| (s.reg58(), s.documented())),
+            Some((0x00C8, false))
+        );
         assert!(fsk2400.documented() && ffsk.documented());
         for bad in ["299", "9601", "fsk", "", "12000"] {
             assert_eq!(s(bad), None, "{bad}");
@@ -483,18 +602,54 @@ mod tests {
     #[test]
     fn options_set_the_framing() {
         let mut o = Opts::FRAME;
-        for w in ["sync=01A3a33f", "pre=1", "ptype=2", "inv", "scr", "base=fsk"] {
+        for w in [
+            "sync=01A3a33f",
+            "pre=1",
+            "ptype=2",
+            "inv",
+            "scr",
+            "base=fsk",
+        ] {
             assert!(o.word(w.as_bytes()), "{w}");
         }
-        assert_eq!(o, Opts { sync: [0x01, 0xA3, 0xA3, 0x3F], sync4: true, pre: 1, ptype: 2, inv: true, scr: true, base: Some(BASE_FSK) });
+        assert_eq!(
+            o,
+            Opts {
+                sync: [0x01, 0xA3, 0xA3, 0x3F],
+                sync4: true,
+                pre: 1,
+                ptype: 2,
+                inv: true,
+                scr: true,
+                base: Some(BASE_FSK)
+            }
+        );
         assert!(o.word(b"sync=8c5c"));
-        assert_eq!((o.sync[..2].to_vec(), o.sync4), (std::vec![0x8C, 0x5C], false));
-        for bad in ["pre=0", "pre=17", "ptype=4", "sync=123", "sync=12345g78", "nocrc", "base=x", "pre="] {
+        assert_eq!(
+            (o.sync[..2].to_vec(), o.sync4),
+            (std::vec![0x8C, 0x5C], false)
+        );
+        for bad in [
+            "pre=0",
+            "pre=17",
+            "ptype=4",
+            "sync=123",
+            "sync=12345g78",
+            "nocrc",
+            "base=x",
+            "pre=",
+        ] {
             assert!(!Opts::FRAME.clone().word(bad.as_bytes()), "{bad}");
         }
         let acars = Speed::parse(b"acars").unwrap();
-        let c = Cfg { opt: o, ..Cfg::new(acars, false) };
+        let c = Cfg {
+            opt: o,
+            ..Cfg::new(acars, false)
+        };
         assert_eq!((c.reg58(), c.reg5c()), (0x73E8, 0x5625));
-        assert_eq!((Cfg::new(acars, true).reg58(), Cfg::new(acars, true).reg5c()), (0x73C8, 0xA770));
+        assert_eq!(
+            (Cfg::new(acars, true).reg58(), Cfg::new(acars, true).reg5c()),
+            (0x73C8, 0xA770)
+        );
     }
 }

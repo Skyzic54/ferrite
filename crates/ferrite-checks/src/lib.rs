@@ -7,7 +7,10 @@ use std::path::{Path, PathBuf};
 
 /// The ferrite workspace root.
 pub fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().expect("workspace root")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("workspace root")
 }
 
 /// Every `.rs` file under `dir` (relative to the root), sorted.
@@ -24,7 +27,9 @@ pub fn rs_files(dir: &str) -> Vec<PathBuf> {
 
 /// Every file under `dir`, skipping build output and VCS folders.
 pub fn walk(dir: &Path, f: &mut dyn FnMut(&Path)) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
     for e in rd.flatten() {
         let p = e.path();
         let name = e.file_name();
@@ -84,7 +89,10 @@ pub fn hex_literals(code: &str) -> Vec<u64> {
     let mut out = Vec::new();
     let mut i = 0;
     while i + 2 < b.len() {
-        if b[i] == b'0' && (b[i + 1] == b'x' || b[i + 1] == b'X') && (i == 0 || !b[i - 1].is_ascii_alphanumeric()) {
+        if b[i] == b'0'
+            && (b[i + 1] == b'x' || b[i + 1] == b'X')
+            && (i == 0 || !b[i - 1].is_ascii_alphanumeric())
+        {
             let mut j = i + 2;
             let mut v: u64 = 0;
             let mut digits = 0;

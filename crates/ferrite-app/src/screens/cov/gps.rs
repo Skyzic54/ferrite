@@ -58,7 +58,8 @@ fn position_page() {
     t.open(Dest::GpsPosition);
     t.reads("title=\"GPS\"");
     t.shows("E 90\u{b0}");
-    let grid = String::from_utf8_lossy(&crate::screens::lists::grid(t.s.fix.get().unwrap().pos)).into_owned();
+    let grid = String::from_utf8_lossy(&crate::screens::lists::grid(t.s.fix.get().unwrap().pos))
+        .into_owned();
     t.shows(&grid);
     t.reads("gps");
     t.dev.clock_min = None;

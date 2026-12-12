@@ -22,7 +22,14 @@ use ferrite_sim::simcore::jump_names;
 
 /// Inputs on a screen: the radio set up for the state (again, if an input before undid it, or for a place if it
 /// left it), then the inputs, then the checks.
-fn case(r: &mut Radio, s: &State, screen: Option<usize>, acts: &[Act], place_screen: &str, kept: &str) -> Result<(), String> {
+fn case(
+    r: &mut Radio,
+    s: &State,
+    screen: Option<usize>,
+    acts: &[Act],
+    place_screen: &str,
+    kept: &str,
+) -> Result<(), String> {
     attempt(r, |r| {
         wake(r);
         let undone = s.keeps.is_some_and(|k| k(r) != kept);
@@ -51,9 +58,22 @@ fn case(r: &mut Radio, s: &State, screen: Option<usize>, acts: &[Act], place_scr
 
 /// The script that replays a case on a new radio, for the report.
 fn replay(s: &State, screen: Option<usize>, acts: &[Act]) -> String {
-    let jump = screen.map(|i| format!("r.sim.jump({i}) ({}); wait 300ms; ", jump_names().nth(i).unwrap_or_default())).unwrap_or_default();
+    let jump = screen
+        .map(|i| {
+            format!(
+                "r.sim.jump({i}) ({}); wait 300ms; ",
+                jump_names().nth(i).unwrap_or_default()
+            )
+        })
+        .unwrap_or_default();
     let acts: Vec<String> = acts.iter().map(|a| a.name()).collect();
-    format!("Radio::new(); home; {}; {jump}{}; {}; {}", s.setup, s.pre, acts.join("; "), s.post)
+    format!(
+        "Radio::new(); home; {}; {jump}{}; {}; {}",
+        s.setup,
+        s.pre,
+        acts.join("; "),
+        s.post
+    )
 }
 
 struct Sweep {
@@ -71,22 +91,68 @@ impl Sweep {
         let r = fresh(&s).unwrap_or_else(|e| panic!("{e}"));
         let place_screen = crash::place_of(&r);
         let kept = s.keeps.map(|k| k(&r)).unwrap_or_default();
-        Sweep { s, r, place_screen, kept, cases: 0, failures: Vec::new(), seen: Vec::new() }
+        Sweep {
+            s,
+            r,
+            place_screen,
+            kept,
+            cases: 0,
+            failures: Vec::new(),
+            seen: Vec::new(),
+        }
     }
 
     /// One case; a failure is noted (the first of each kind, with whether a new radio given only these inputs fails
     /// too) and the radio started again.
     fn run(&mut self, screen: Option<usize>, acts: &[Act]) -> bool {
         self.cases += 1;
-        let Err(e) = case(&mut self.r, &self.s, screen, acts, &self.place_screen, &self.kept) else { return true };
-        let key = e.lines().next().unwrap_or("").split(" at ").take(2).collect::<Vec<_>>().join(" at ");
+        let Err(e) = case(
+            &mut self.r,
+            &self.s,
+            screen,
+            acts,
+            &self.place_screen,
+            &self.kept,
+        ) else {
+            return true;
+        };
+        let key = e
+            .lines()
+            .next()
+            .unwrap_or("")
+            .split(" at ")
+            .take(2)
+            .collect::<Vec<_>>()
+            .join(" at ");
         if !self.seen.contains(&key) && self.failures.len() < 20 {
             self.seen.push(key);
-            let alone = fresh(&self.s).and_then(|mut n| case(&mut n, &self.s, screen, acts, &self.place_screen, &self.kept)).err();
-            let how = if alone.is_some() { "a new radio given only these inputs fails too" } else { "only after the inputs before it on the same radio (the whole state's run replays it)" };
-            let at = screen.map_or("its own screen".into(), |i| format!("screen {i} {}", jump_names().nth(i).unwrap()));
+            let alone = fresh(&self.s)
+                .and_then(|mut n| {
+                    case(
+                        &mut n,
+                        &self.s,
+                        screen,
+                        acts,
+                        &self.place_screen,
+                        &self.kept,
+                    )
+                })
+                .err();
+            let how = if alone.is_some() {
+                "a new radio given only these inputs fails too"
+            } else {
+                "only after the inputs before it on the same radio (the whole state's run replays it)"
+            };
+            let at = screen.map_or("its own screen".into(), |i| {
+                format!("screen {i} {}", jump_names().nth(i).unwrap())
+            });
             let names: Vec<String> = acts.iter().map(|a| a.name()).collect();
-            self.failures.push(format!("state \"{}\", {at}, {}: {e}\n    replay: {}\n    {how}", self.s.name, names.join(", "), replay(&self.s, screen, acts)));
+            self.failures.push(format!(
+                "state \"{}\", {at}, {}: {e}\n    replay: {}\n    {how}",
+                self.s.name,
+                names.join(", "),
+                replay(&self.s, screen, acts)
+            ));
         }
         let _ = ferrite_ui::clipcheck::take();
         self.r = fresh(&self.s).unwrap_or_else(|e| panic!("{e}"));
@@ -134,7 +200,14 @@ fn sweep(name: &str) {
         }
     }
     let _ = ferrite_ui::clipcheck::take();
-    assert!(w.failures.is_empty(), "{} kinds of failure in {} cases in state \"{}\" (the first of each):\n{}", w.failures.len(), w.cases, s.name, w.failures.join("\n"));
+    assert!(
+        w.failures.is_empty(),
+        "{} kinds of failure in {} cases in state \"{}\" (the first of each):\n{}",
+        w.failures.len(),
+        w.cases,
+        s.name,
+        w.failures.join("\n")
+    );
 }
 
 macro_rules! sweeps {

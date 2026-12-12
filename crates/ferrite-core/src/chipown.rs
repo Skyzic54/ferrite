@@ -39,7 +39,14 @@ pub enum Use {
 }
 
 /// Every user, for tests.
-pub const USES: [Use; 6] = [Use::None, Use::Dtmf, Use::Pager, Use::Same, Use::FskBench, Use::Tx];
+pub const USES: [Use; 6] = [
+    Use::None,
+    Use::Dtmf,
+    Use::Pager,
+    Use::Same,
+    Use::FskBench,
+    Use::Tx,
+];
 
 /// What turns a user's set-up off: DTMF detection's off (`Bk4829::dtmf_rx(false)`), or the modem's
 /// (`Bk4829::fsk_off`: REG_70 then REG_58 to 0).
@@ -104,7 +111,10 @@ pub struct Owners {
 
 impl Owners {
     pub const fn new() -> Self {
-        Owners { who: [Use::None; 2], ready: [false; 2] }
+        Owners {
+            who: [Use::None; 2],
+            ready: [false; 2],
+        }
     }
 
     pub fn owner(&self, n: u8) -> Use {
@@ -118,7 +128,11 @@ impl Owners {
 
     /// TX-49.2: who has REG_30.
     pub fn mode(&self, n: u8) -> Mode {
-        if self.owner(n) == Use::Tx { Mode::Tx } else { Mode::Rx }
+        if self.owner(n) == Use::Tx {
+            Mode::Tx
+        } else {
+            Mode::Rx
+        }
     }
 
     /// The chip `me` owns, the lower first (a decoder owns at most one, but for DTMF detection).
@@ -379,7 +393,19 @@ impl Default for Regs {
 
 impl Regs {
     pub const fn new() -> Self {
-        Regs { r: [0; 128], by: [Writer::Reset; 4], writer: Writer::Rx, owner: Use::None, foul: None, writes: 0, rx_starts: 0, at: [0; 4], guard: false, click: None, dac_offs: 0 }
+        Regs {
+            r: [0; 128],
+            by: [Writer::Reset; 4],
+            writer: Writer::Rx,
+            owner: Use::None,
+            foul: None,
+            writes: 0,
+            rx_starts: 0,
+            at: [0; 4],
+            guard: false,
+            click: None,
+            dac_offs: 0,
+        }
     }
 
     /// Who may write `g` now: REG_30 the mode's holder ([`Owners::mode`]); the tone generators, the modem and
@@ -398,7 +424,12 @@ impl Regs {
         self.writes += 1;
         if let Some(g) = Group::of(reg) {
             if self.foul.is_none() && !self.may(g) {
-                self.foul = Some(Foul { reg, value: v, by: self.writer, owner: self.owner });
+                self.foul = Some(Foul {
+                    reg,
+                    value: v,
+                    by: self.writer,
+                    owner: self.owner,
+                });
             }
             if g == Group::Mode && self.writer == Writer::Rx && v & R30_AF_DAC == 0 {
                 self.dac_offs += 1;
@@ -522,7 +553,12 @@ pub fn check(own: &Owners, regs: &[Regs; 2], keyed: Option<u8>) -> Result<(), Br
             if owner != Use::Tx {
                 return Err(Broken::KeyedNotTx { chip: n });
             }
-            if r.dtmf() || r.holders().iter().flatten().any(|&w| w != Writer::Of(Use::Tx)) {
+            if r.dtmf()
+                || r.holders()
+                    .iter()
+                    .flatten()
+                    .any(|&w| w != Writer::Of(Use::Tx))
+            {
                 return Err(Broken::ToneUnderVoice { chip: n });
             }
         } else if owner == Use::Tx || r.transmitting() {

@@ -51,7 +51,11 @@ pub struct ChipSq {
 }
 
 impl ChipSq {
-    pub const DEFAULT: ChipSq = ChipSq { open: false, n: 0, ms: 0 };
+    pub const DEFAULT: ChipSq = ChipSq {
+        open: false,
+        n: 0,
+        ms: 0,
+    };
 
     pub fn open(&self) -> bool {
         self.open
@@ -77,7 +81,10 @@ impl ChipSq {
             fast && self.n >= 1 || self.n >= MIN_READS && self.ms >= CHIP_OPEN_MS
         };
         if flip {
-            *self = ChipSq { open: !self.open, ..ChipSq::DEFAULT };
+            *self = ChipSq {
+                open: !self.open,
+                ..ChipSq::DEFAULT
+            };
         }
         self.open
     }
@@ -92,7 +99,11 @@ pub struct ToneHold {
 }
 
 impl ToneHold {
-    pub const DEFAULT: ToneHold = ToneHold { held: false, n: 0, ms: 0 };
+    pub const DEFAULT: ToneHold = ToneHold {
+        held: false,
+        n: 0,
+        ms: 0,
+    };
 
     /// `matched`: this reading's tone decision (the squelch open and the tone heard). `open`: the squelch itself;
     /// closed ends the hold at once.
@@ -100,7 +111,10 @@ impl ToneHold {
         if !open {
             *self = ToneHold::DEFAULT;
         } else if matched {
-            *self = ToneHold { held: true, ..ToneHold::DEFAULT };
+            *self = ToneHold {
+                held: true,
+                ..ToneHold::DEFAULT
+            };
         } else if self.held {
             self.n = self.n.saturating_add(1);
             self.ms = self.ms.saturating_add(dt_ms);
@@ -163,7 +177,12 @@ pub struct SoftSq {
 
 impl SoftSq {
     /// Closed, nothing counted (a `const` for the Radio task's static).
-    pub const DEFAULT: SoftSq = SoftSq { open: false, n: 0, ms: 0, noisy: 0 };
+    pub const DEFAULT: SoftSq = SoftSq {
+        open: false,
+        n: 0,
+        ms: 0,
+        noisy: 0,
+    };
 
     /// WATCH-17.5: closed, with passing readings counting toward opening.
     pub fn rising(&self) -> bool {
@@ -184,7 +203,10 @@ impl SoftSq {
                 (self.n, self.ms) = (0, 0);
             }
             if fast && self.n >= 1 || self.n >= MIN_READS && self.ms >= OPEN_MS {
-                *self = SoftSq { open: true, ..SoftSq::DEFAULT };
+                *self = SoftSq {
+                    open: true,
+                    ..SoftSq::DEFAULT
+                };
             }
             return self.open;
         }
@@ -238,7 +260,12 @@ mod tests {
 
     /// 443.475 at level 4 on the test radios (`sqcal`'s stock_thresholds): RSSI open 0x59, close 0x55; noise 40
     /// with 1 of hysteresis.
-    const L: Limits = Limits { rssi_open: 0x59, rssi_close: 0x55, noise_open: 0x27, ceiling: 0x28 };
+    const L: Limits = Limits {
+        rssi_open: 0x59,
+        rssi_close: 0x55,
+        noise_open: 0x27,
+        ceiling: 0x28,
+    };
     /// A carrier: well over the RSSI threshold, quiet.
     const SIG: (u16, u8) = (0x80, 10);
     /// An empty channel as black read it (Oct 23, 2026): no RSSI to speak of, noise 46-50.
@@ -292,12 +319,18 @@ mod tests {
     fn the_ceiling_closes_on_two_readings() {
         let mut s = SoftSq::default();
         s.st(&L, SIG.0, SIG.1, true);
-        assert!(s.st(&L, SIG.0, 0x28, false), "the chip's ceiling, 1 over: stays (a weak signal's wobble)");
+        assert!(
+            s.st(&L, SIG.0, 0x28, false),
+            "the chip's ceiling, 1 over: stays (a weak signal's wobble)"
+        );
         assert!(s.st(&L, SIG.0, 0x29, false), "2 over: stays");
         assert!(s.st(&L, SIG.0, 0x2A, false), "3 over once: rides it");
         assert!(s.st(&L, SIG.0, SIG.1, false), "quiet again");
         assert!(s.st(&L, SIG.0, 0x2A, false));
-        assert!(!s.st(&L, SIG.0, 0x2A, false), "twice in a row, even with RSSI left: shut");
+        assert!(
+            !s.st(&L, SIG.0, 0x2A, false),
+            "twice in a row, even with RSSI left: shut"
+        );
     }
 
     /// SQL-18.5: at the 50 ms poll of a lone slot, two passing readings open (100 ms, not 150): inside Battery Save's
@@ -305,7 +338,10 @@ mod tests {
     #[test]
     fn the_50_ms_poll_opens_on_two_readings() {
         let mut s = SoftSq::default();
-        assert!(!s.step(&L, SIG.0, SIG.1, false, 50), "one reading isn't enough");
+        assert!(
+            !s.step(&L, SIG.0, SIG.1, false, 50),
+            "one reading isn't enough"
+        );
         assert!(s.step(&L, SIG.0, SIG.1, false, 50));
         let mut b = SoftSq::default();
         for r in [SIG, EMPTY, SIG, EMPTY] {
@@ -332,7 +368,10 @@ mod tests {
     fn a_reading_with_no_time_counts_toward_two() {
         let mut s = SoftSq::default();
         assert!(!s.step(&L, SIG.0, SIG.1, false, 0));
-        assert!(!s.step(&L, SIG.0, SIG.1, false, 20), "two readings but only 20 ms");
+        assert!(
+            !s.step(&L, SIG.0, SIG.1, false, 20),
+            "two readings but only 20 ms"
+        );
         assert!(s.step(&L, SIG.0, SIG.1, false, 10), "30 ms");
     }
 
@@ -379,7 +418,10 @@ mod tests {
         for _ in 0..9 {
             assert!(c.step(false, false, 10));
         }
-        assert!(!c.step(false, false, 10), "the tenth closed reading in a row ends it");
+        assert!(
+            !c.step(false, false, 10),
+            "the tenth closed reading in a row ends it"
+        );
         // a lone open reading between closed ones never opens
         for o in [true, false, true, false, true, false] {
             assert!(!c.step(o, false, 10));
@@ -398,7 +440,10 @@ mod tests {
         let mut f = ChipSq::default();
         assert!(f.step(true, true, 10), "fast");
         let mut z = ChipSq::default();
-        assert!(!z.step(true, false, 0), "a reading with no time can't open alone");
+        assert!(
+            !z.step(true, false, 0),
+            "a reading with no time can't open alone"
+        );
         assert!(z.rising(), "WATCH-17.5: counting");
         z.step(false, false, 10);
         assert!(!z.rising());

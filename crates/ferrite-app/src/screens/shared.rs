@@ -52,7 +52,10 @@ pub struct Hints {
 impl Hints {
     pub const fn new(items: &[(&'static str, &'static str)]) -> Self {
         assert!(items.len() <= w::HINT_MAX, "at most three hints (KEY-9)");
-        let mut h = Hints { items: [("", ""); w::HINT_MAX], n: 0 };
+        let mut h = Hints {
+            items: [("", ""); w::HINT_MAX],
+            n: 0,
+        };
         while (h.n as usize) < items.len() && (h.n as usize) < w::HINT_MAX {
             h.items[h.n as usize] = items[h.n as usize];
             h.n += 1;
@@ -231,7 +234,9 @@ impl App {
     /// (HOME-13), home under a shortcut's popup (HOME-8) and under the quick menu (HOME-17): each waits until it goes.
     pub fn redraw_deferred(&self) -> bool {
         self.knob_busy()
-            || matches!(self.screen, crate::Screen::Home) && self.drawn.popup != 0 && self.toast.is_some_and(|t| t.center)
+            || matches!(self.screen, crate::Screen::Home)
+                && self.drawn.popup != 0
+                && self.toast.is_some_and(|t| t.center)
             || super::qmenu::frozen(self)
     }
 
@@ -242,7 +247,8 @@ impl App {
     }
 
     pub(crate) fn knob_busy(&self) -> bool {
-        self.knob_at.is_some_and(|t| (self.now.wrapping_sub(t) as i32) < KNOB_REST_MS as i32)
+        self.knob_at
+            .is_some_and(|t| (self.now.wrapping_sub(t) as i32) < KNOB_REST_MS as i32)
     }
 
     /// HOME-13: region r is on the screen and waits while the knob turns; it redraws once the knob rests (its
@@ -283,11 +289,36 @@ impl App {
     /// rows paint full width, over the cue) or the page moves, and cleared once a list no longer scrolls. A page
     /// whose every row draws its own part of the cue (a [`super::table::Table`]) passes no rows: a row's change
     /// then redraws that row only, not the whole cue as well (Oct 13, 2026).
-    pub(crate) fn scroll_cue(&mut self, lcd: &mut impl Panel, rows: (usize, usize), y: i32, h: i32, more: bool, top: u32, shown: u32, n: u32) {
-        let under = Mix::new().any(&self.drawn.hash[R_ROW + rows.0..(R_ROW + rows.0 + rows.1).min(R_PAGE)]).get();
+    pub(crate) fn scroll_cue(
+        &mut self,
+        lcd: &mut impl Panel,
+        rows: (usize, usize),
+        y: i32,
+        h: i32,
+        more: bool,
+        top: u32,
+        shown: u32,
+        n: u32,
+    ) {
+        let under = Mix::new()
+            .any(&self.drawn.hash[R_ROW + rows.0..(R_ROW + rows.0 + rows.1).min(R_PAGE)])
+            .get();
         let prev = self.drawn.hash[R_SCROLL];
         // bit 0: the cue is on the screen
-        if !self.dirty(R_SCROLL, (Mix::new().h(&under).h(&y).h(&h).h(&more).h(&top).h(&shown).h(&n).get() & !1) | more as u32) {
+        if !self.dirty(
+            R_SCROLL,
+            (Mix::new()
+                .h(&under)
+                .h(&y)
+                .h(&h)
+                .h(&more)
+                .h(&top)
+                .h(&shown)
+                .h(&n)
+                .get()
+                & !1)
+                | more as u32,
+        ) {
             return;
         }
         if more {
@@ -300,7 +331,11 @@ impl App {
 
     /// The scroll cue on the screen, for the rows beside it to draw with (none once the region is forgotten).
     pub(crate) fn cue(&self) -> w::Cue {
-        if self.drawn.hash[R_SCROLL] & 1 != 0 { self.drawn.cue } else { w::Cue::default() }
+        if self.drawn.hash[R_SCROLL] & 1 != 0 {
+            self.drawn.cue
+        } else {
+            w::Cue::default()
+        }
     }
 
     /// A screen with pages (setup, About, a list and its detail): when the page changes, the content area is
@@ -332,8 +367,17 @@ impl App {
         let hf = super::hf::in_hf(self);
         // SBAR-16: only where watch matters (home, the Status page, Watch and scan settings); elsewhere it
         // cost the screen name its room.
-        let here = matches!(self.screen, crate::Screen::Home | crate::Screen::Status(_) | crate::Screen::Group(super::groups::Group { g: 1, .. }));
-        let n = if hf || self.radio.keyed.is_some() || !here { 0 } else { m.count_ones() as u8 };
+        let here = matches!(
+            self.screen,
+            crate::Screen::Home
+                | crate::Screen::Status(_)
+                | crate::Screen::Group(super::groups::Group { g: 1, .. })
+        );
+        let n = if hf || self.radio.keyed.is_some() || !here {
+            0
+        } else {
+            m.count_ones() as u8
+        };
         StatusBar {
             name,
             locked: self.locked(),
@@ -342,27 +386,34 @@ impl App {
             // watched slot's scan shows on its card.
             scan: !hf && live.slots[self.active as usize].scanning,
             watch: if self.watch == 0 || n < 2 { 0 } else { n },
-            vox: self.set.vox, // SBAR-25
-            spk: dev.spkmic, // SBAR-26
+            vox: self.set.vox,   // SBAR-25
+            spk: dev.spkmic,     // SBAR-26
             inbox: self.badge(), // INBOX-3.1, DEC-22
             alert: self.alert & crate::ALERT_UNREAD != 0,
             clock: dev.clock_min,
             utc: dev.utc,
             h12: self.set.clock == 1, // SBAR-2.1: MENU 0 6 6's 12 h
             // SBAR-2: the callsign stands in for a clock with no time source.
-            call: if dev.clock_min.is_none() { Buf::from(self.set.callsign.as_bytes()) } else { Buf::new() },
+            call: if dev.clock_min.is_none() {
+                Buf::from(self.set.callsign.as_bytes())
+            } else {
+                Buf::new()
+            },
             gps: dev.gps,
             bt_on: self.bt_on(), // SBAR-8 (never in Low Power Mode, PWR-24)
             bt: dev.bt,
             battery: ferrite_core::battery::bars(dev.battery_pct), // SBAR-9: stock's bars, at the thresholds
             battery_low: dev.battery_low,
-            battery_tier: ferrite_core::battery::tier(dev.battery_pct, dev.battery_low || dev.battery_cutoff),
+            battery_tier: ferrite_core::battery::tier(
+                dev.battery_pct,
+                dev.battery_low || dev.battery_cutoff,
+            ),
             battery_cutoff: dev.battery_cutoff,
             blink_off: dev.battery_cutoff && (self.now / 500) % 2 == 1,
             alerts_paused: hf && self.set.same_on(),
-            dry: self.dry_tx(), // SBAR-22, TX-48
+            dry: self.dry_tx(),    // SBAR-22, TX-48
             lpm: self.low_power(), // SBAR-24, PWR-24
-            sat: self.sat_mark(), // SAT-20
+            sat: self.sat_mark(),  // SAT-20
         }
     }
 
@@ -379,7 +430,10 @@ impl App {
 
     pub(crate) fn render_hint(&mut self, lcd: &mut impl Panel) {
         if let Some(t) = self.toast.filter(|t| !t.center) {
-            if self.dirty(R_HINT, Mix::new().h(&1u8).h(&t.head).h(&t.body).h(&t.icon).get()) {
+            if self.dirty(
+                R_HINT,
+                Mix::new().h(&1u8).h(&t.head).h(&t.body).h(&t.icon).get(),
+            ) {
                 w::toast(lcd, t.head.as_bytes(), t.body.as_bytes(), t.icon);
             }
             return;
@@ -398,7 +452,17 @@ impl App {
 
     /// List row `i` (region R_ROW + i) at y, drawn when what it shows changed (MENU-12).
     pub(crate) fn list_row(&mut self, lcd: &mut impl Panel, i: usize, y: i32, h: i32, r: &Row) {
-        if self.dirty(R_ROW + i, Mix::new().h(&r.num).h(&r.name).h(&r.value).h(&r.dot).h(&r.selected).h(&r.grey).get()) {
+        if self.dirty(
+            R_ROW + i,
+            Mix::new()
+                .h(&r.num)
+                .h(&r.name)
+                .h(&r.value)
+                .h(&r.dot)
+                .h(&r.selected)
+                .h(&r.grey)
+                .get(),
+        ) {
             w::list_row(lcd, y, h, r, self.cue(), false);
         }
     }
@@ -406,20 +470,52 @@ impl App {
     /// A menu's row (DISP-6, decision 372: MENU 0, Quick settings, the options pages): [`App::list_row`] in the
     /// menus' 14 px text.
     pub(crate) fn menu_row(&mut self, lcd: &mut impl Panel, i: usize, y: i32, h: i32, r: &Row) {
-        if self.dirty(R_ROW + i, Mix::new().h(&r.num).h(&r.name).h(&r.value).h(&r.dot).h(&r.selected).h(&r.grey).get()) {
+        if self.dirty(
+            R_ROW + i,
+            Mix::new()
+                .h(&r.num)
+                .h(&r.name)
+                .h(&r.value)
+                .h(&r.dot)
+                .h(&r.selected)
+                .h(&r.grey)
+                .get(),
+        ) {
             w::list_row(lcd, y, h, r, self.cue(), true);
         }
     }
 
     /// Edit grid cell `i` (region R_ROW + i): label over value, focused or greyed (EDIT-3, EDIT-7).
-    pub(crate) fn grid_cell(&mut self, lcd: &mut impl Panel, i: usize, x: i32, y: i32, w_: i32, h: i32, label: &[u8], value: &[u8], focused: bool, grey: bool) {
-        if self.dirty(R_ROW + i, Mix::new().h(&label).h(&value).h(&focused).h(&grey).get()) {
+    pub(crate) fn grid_cell(
+        &mut self,
+        lcd: &mut impl Panel,
+        i: usize,
+        x: i32,
+        y: i32,
+        w_: i32,
+        h: i32,
+        label: &[u8],
+        value: &[u8],
+        focused: bool,
+        grey: bool,
+    ) {
+        if self.dirty(
+            R_ROW + i,
+            Mix::new().h(&label).h(&value).h(&focused).h(&grey).get(),
+        ) {
             w::edit_cell(lcd, x, y, w_, h, label, value, focused, grey);
         }
     }
 
     /// The help box at the foot of a list: one line of help and the item's path (MENU-15).
-    pub(crate) fn help_box(&mut self, lcd: &mut impl Panel, y: i32, h: i32, text: &[u8], path: &[u8]) {
+    pub(crate) fn help_box(
+        &mut self,
+        lcd: &mut impl Panel,
+        y: i32,
+        h: i32,
+        text: &[u8],
+        path: &[u8],
+    ) {
         if self.dirty(R_HELP, Mix::new().h(&text).h(&path).get()) {
             w::help_box(lcd, y, h, text, path);
         }
@@ -427,7 +523,14 @@ impl App {
 
     /// The help box with a menu's [`Help`]: its region hashes the note's number, so the note is read from the text
     /// pack only when the box is drawn (UPD-22).
-    pub(crate) fn help_note(&mut self, lcd: &mut impl Panel, y: i32, h: i32, help: crate::screens::groups::Help, path: &[u8]) {
+    pub(crate) fn help_note(
+        &mut self,
+        lcd: &mut impl Panel,
+        y: i32,
+        h: i32,
+        help: crate::screens::groups::Help,
+        path: &[u8],
+    ) {
         use crate::screens::groups::Help;
         let m = match help {
             Help::Note(t) => Mix::new().h(&1u8).h(&t.map_or(0xFFFF, |t| t.0)),
@@ -439,16 +542,48 @@ impl App {
     }
 
     /// The help box with a note from the text pack (UPD-22), read only when the box is drawn.
-    pub(crate) fn help_txt(&mut self, lcd: &mut impl Panel, y: i32, h: i32, t: crate::text::Txt, path: &[u8]) {
+    pub(crate) fn help_txt(
+        &mut self,
+        lcd: &mut impl Panel,
+        y: i32,
+        h: i32,
+        t: crate::text::Txt,
+        path: &[u8],
+    ) {
         self.help_note(lcd, y, h, crate::screens::groups::Help::Note(Some(t)), path)
     }
 
     /// A message page (prompts, power off): a centred heading in `c`, an optional second line, wrapped text.
-    pub(crate) fn message(&mut self, lcd: &mut impl Panel, head: &[u8], line: &[u8], text: &[u8], c: u16) {
+    pub(crate) fn message(
+        &mut self,
+        lcd: &mut impl Panel,
+        head: &[u8],
+        line: &[u8],
+        text: &[u8],
+        c: u16,
+    ) {
         if self.dirty(R_TOP, Mix::new().h(&head).h(&line).h(&text).get()) {
             use ferrite_ui::assets::{UI_12, UI_15B};
-            w::field(lcd, 10, 220, 60, 86, 80, head, &w::st(&UI_15B, c, BG, Align::Center));
-            w::field(lcd, 10, 220, 92, 116, 110, line, const { &w::st(&UI_15B, TEXT, BG, Align::Center) });
+            w::field(
+                lcd,
+                10,
+                220,
+                60,
+                86,
+                80,
+                head,
+                &w::st(&UI_15B, c, BG, Align::Center),
+            );
+            w::field(
+                lcd,
+                10,
+                220,
+                92,
+                116,
+                110,
+                line,
+                const { &w::st(&UI_15B, TEXT, BG, Align::Center) },
+            );
             w::wrap(lcd, 16, 208, 124, 290, 140, 15, text, &UI_12, SUB, BG);
         }
     }
@@ -457,11 +592,21 @@ impl App {
 
     /// "VFO · VHF", "012 · Repeaters", "SCAN · Airband" (HOME-4.3): a channel names its zone where a VFO names its
     /// band (decision 178); a channel in no zone keeps the band.
-    pub(crate) fn head_text(&self, s: u8, live: &LiveAll, store: &impl ChannelStore, b: &mut Buf<32>) {
+    pub(crate) fn head_text(
+        &self,
+        s: u8,
+        live: &LiveAll,
+        store: &impl ChannelStore,
+        b: &mut Buf<32>,
+    ) {
         // TX-39.1 (decision 438): a key-up's slot needn't be A-C (satellite mode keys SAT_SLOT, HF mode 3): named,
         // not looked up (a refused satellite key-up drew the TX refused screen here and faulted, Nov 22, 2026)
         if s as usize >= ferrite_core::msg::SLOTS {
-            b.set(if s == crate::sat::SAT_SLOT { b"Satellite".as_slice() } else { b"HF mode" });
+            b.set(if s == crate::sat::SAT_SLOT {
+                b"Satellite".as_slice()
+            } else {
+                b"HF mode"
+            });
             return;
         }
         let sl = &self.slots[s as usize];
@@ -488,12 +633,25 @@ impl App {
         b.push(" \u{b7} ".as_bytes());
         // CHAN-34: a slot on Local names Local, where ◀▶ go on from
         let group = lv.scanning && self.group_watch.is_some() && s < 2;
-        let zone = sl.ch.filter(|_| sl.on_channel() && (!lv.scanning || group) && !self.aprs_slot(s)).and_then(|c| if sl.zone == crate::local::LOCAL { Some(crate::chan::Name::from(b"Local".as_slice())) } else { store.zone_name(c.zone) });
+        let zone = sl
+            .ch
+            .filter(|_| sl.on_channel() && (!lv.scanning || group) && !self.aprs_slot(s))
+            .and_then(|c| {
+                if sl.zone == crate::local::LOCAL {
+                    Some(crate::chan::Name::from(b"Local".as_slice()))
+                } else {
+                    store.zone_name(c.zone)
+                }
+            });
         if self.in_bcast_band(s) && !lv.scanning {
             // BCR-21: a slot in the broadcast band says so where the band goes; BCR-26.8: the programme type there
             // while it plays a station that sends one
             let pty = self.bcast_pty(live, s);
-            b.push(if pty.is_empty() { b"Broadcast".as_slice() } else { pty.as_bytes() });
+            b.push(if pty.is_empty() {
+                b"Broadcast".as_slice()
+            } else {
+                pty.as_bytes()
+            });
         } else if let Some(z) = zone {
             b.push(z.as_bytes());
         } else {
@@ -525,12 +683,26 @@ impl App {
         let lv = &live.slots[s as usize];
         let sl = &self.slots[s as usize];
         // GRP-1: the group watch's card holds still: the last channel heard, or the one it started from
-      let held = None;
-        let scanned = if held.is_some() { held } else if lv.scanning { self.scanned(s, lv.chan, store) } else { None };
-        let name = if lv.scanning { scanned.map_or_else(Buf::new, |c| Buf::from(c.name())) } else { self.chan_name(s, live) };
+        let held = None;
+        let scanned = if held.is_some() {
+            held
+        } else if lv.scanning {
+            self.scanned(s, lv.chan, store)
+        } else {
+            None
+        };
+        let name = if lv.scanning {
+            scanned.map_or_else(Buf::new, |c| Buf::from(c.name()))
+        } else {
+            self.chan_name(s, live)
+        };
         match self.set.ch_display {
             1 if !name.is_empty() || sl.on_channel() && !lv.scanning && !self.aprs_slot(s) => {
-                let num = if lv.scanning { scanned.map_or(0, |c| c.num) } else { sl.ch.map_or(0, |c| c.num) };
+                let num = if lv.scanning {
+                    scanned.map_or(0, |c| c.num)
+                } else {
+                    sl.ch.map_or(0, |c| c.num)
+                };
                 let mut l = Buf::<32>::new();
                 crate::slot::chan_label(num, &mut l);
                 Buf::from(l.as_bytes())
@@ -542,14 +714,18 @@ impl App {
 
     /// A channel scan's last hit by name (HOME-4.1); empty for a band scan or a channel without a name.
     pub(crate) fn hit_name(&self, s: u8, live: &LiveAll, store: &impl ChannelStore) -> Buf<16> {
-        self.scanned(s, live.slots[s as usize].hit_chan, store).map_or_else(Buf::new, |c| Buf::from(c.name()))
+        self.scanned(s, live.slots[s as usize].hit_chan, store)
+            .map_or_else(Buf::new, |c| Buf::from(c.name()))
     }
 
     /// The channel at a channel scan's position plus 1 as the Radio task reports it (0: none): the scan list is the
     /// UI's (SCAN-25), so it knows which channel that is.
     fn scanned(&self, s: u8, at: u16, store: &impl ChannelStore) -> Option<crate::chan::Channel> {
         let p = at.checked_sub(1)?;
-        self.slot(s).on_channel().then(|| crate::chanscan::at(self, s, p, store)).flatten()
+        self.slot(s)
+            .on_channel()
+            .then(|| crate::chanscan::at(self, s, p, store))
+            .flatten()
     }
 
     /// f as slot s draws it: on the airband with the 8.33 kHz step, the channel name ("118.010" for 118.00833,
@@ -561,13 +737,21 @@ impl App {
     /// f as drawn with the step index `step`: the 8.33 kHz step's channel name on the airband (VFO-18.2), unless
     /// 0 7 3 4 shows the frequency (VFO-18.3); else f.
     pub(crate) fn label_step(&self, step: u8, f: u32) -> u32 {
-        if step == crate::slot::STEP_833 && !self.set.air_freq { ferrite_core::freq::shown_833(f) } else { f }
+        if step == crate::slot::STEP_833 && !self.set.air_freq {
+            ferrite_core::freq::shown_833(f)
+        } else {
+            f
+        }
     }
 
     /// The slot's frequency, or the scan's current step while it scans.
     pub(crate) fn shown_freq(&self, s: u8, live: &LiveAll) -> u32 {
         let lv = &live.slots[s as usize];
-        if lv.scanning { lv.freq } else { self.tuned_freq(s) }
+        if lv.scanning {
+            lv.freq
+        } else {
+            self.tuned_freq(s)
+        }
     }
 
     /// The slot's state word and colour on a card: TX (a data key-up, HOME-18), Off (turned off with \*, HOME-15.1),
@@ -591,7 +775,11 @@ impl App {
         // HOME-15: quick mute takes the state word, "RX muted" while it receives (the broadcast slot too); the cards
         // draw that as "Muted" with the RX tag beside it (HOME-15.3), the readback says both.
         if self.mute & 1 << s != 0 && !self.relay_off(s) && !lv.relay {
-            return if lv.squelch_open { ("RX muted", AMBER) } else { ("Muted", AMBER) };
+            return if lv.squelch_open {
+                ("RX muted", AMBER)
+            } else {
+                ("Muted", AMBER)
+            };
         }
         let watched = s == self.active || self.watch_mask() & 1 << s != 0;
         if self.in_bcast_band(s) && !lv.scanning {
@@ -625,7 +813,10 @@ impl App {
             ("watch", SUB) // GRP-1: the group watch, not a scan to look at
         } else if lv.scanning {
             ("scanning", SUB)
-        } else if self.paused_until.is_some() && s != self.active && !(s == crate::aprs::APRS_SLOT && self.aprs_c()) {
+        } else if self.paused_until.is_some()
+            && s != self.active
+            && !(s == crate::aprs::APRS_SLOT && self.aprs_c())
+        {
             ("paused", SUB) // the APRS slot keeps listening through a pause (WATCH-16.1)
         } else {
             ("idle", SUB)
@@ -639,7 +830,12 @@ impl App {
 /// most 17 characters (120 px at UI_12), so a card's state field widens to fit it ([`HEARD_W`] at least).
 /// A state shown as text in a wider field: the tone hint (TSRCH-13) and the DTMF heard (DEC-6.1, "DTMF 101#"); false
 /// for the plain state words.
-pub(crate) fn wide_state(state: &str, lv: &ferrite_core::msg::SlotLive, own: u16, b: &mut Buf<24>) -> bool {
+pub(crate) fn wide_state(
+    state: &str,
+    lv: &ferrite_core::msg::SlotLive,
+    own: u16,
+    b: &mut Buf<24>,
+) -> bool {
     match state {
         "heard" => heard_text(lv.heard_tone, own, b),
         "DTMF" => {
@@ -666,11 +862,27 @@ pub(crate) fn heard_chip(lv: &ferrite_core::msg::SlotLive) -> Option<(Buf<16>, u
 }
 
 /// TONE-ID: the box itself on a card's value line (`y`..`y`+15), right-aligned at `right`; its left edge.
-pub(crate) fn heard_box(lcd: &mut impl Panel, right: i32, y: i32, t: &[u8], c: u16, bg: u16) -> i32 {
+pub(crate) fn heard_box(
+    lcd: &mut impl Panel,
+    right: i32,
+    y: i32,
+    t: &[u8],
+    c: u16,
+    bg: u16,
+) -> i32 {
     let bw = ferrite_ui::gfx::text4_width(t, &ferrite_ui::assets::UI_12) + 8;
     let x = right - bw;
     lcd.fill(x, y, bw, 15, bg);
-    w::field(lcd, x + 1, bw - 2, y + 1, y + 14, y + 11, t, &w::st(&ferrite_ui::assets::UI_12, c, bg, Align::Center));
+    w::field(
+        lcd,
+        x + 1,
+        bw - 2,
+        y + 1,
+        y + 14,
+        y + 11,
+        t,
+        &w::st(&ferrite_ui::assets::UI_12, c, bg, Align::Center),
+    );
     lcd.frame_r(x, y, bw, 15, 1, c);
     x
 }
@@ -687,7 +899,11 @@ pub(crate) fn heard_text(t: u16, own: u16, b: &mut Buf<24>) {
     let mut ob = Buf::<16>::new();
     crate::slot::tone_text(other, &mut ob);
     let mine = own & crate::slot::DCS_FLAG != 0 && other & 0x1FF == own & 0x1FF;
-    let (first, second) = if mine { (ob.as_bytes(), tb) } else { (tb, ob.as_bytes()) };
+    let (first, second) = if mine {
+        (ob.as_bytes(), tb)
+    } else {
+        (tb, ob.as_bytes())
+    };
     b.push(first);
     b.push(b"/");
     b.push(second);

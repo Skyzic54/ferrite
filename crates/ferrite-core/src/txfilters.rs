@@ -27,7 +27,9 @@ impl Filters {
     }
 
     pub fn parse(w: &[u8]) -> Option<Filters> {
-        Filters::ALL.into_iter().find(|f| f.name().as_bytes().eq_ignore_ascii_case(w))
+        Filters::ALL
+            .into_iter()
+            .find(|f| f.name().as_bytes().eq_ignore_ascii_case(w))
     }
 }
 

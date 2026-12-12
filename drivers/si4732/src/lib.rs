@@ -182,7 +182,11 @@ pub struct Si4732<B: I2c> {
 impl<B: I2c> Si4732<B> {
     /// Sends nothing; the chip is assumed powered down (call [`Si4732::power_down`] after an MCU reset if unsure).
     pub fn new(bus: B, addr: u8) -> Self {
-        Si4732 { bus, addr, mode: None }
+        Si4732 {
+            bus,
+            addr,
+            mode: None,
+        }
     }
 
     pub fn mode(&self) -> Option<Mode> {
@@ -206,7 +210,11 @@ impl<B: I2c> Si4732<B> {
         for _ in 0..500 {
             let s = self.status()?;
             if s & CTS != 0 {
-                return if s & ERR != 0 { Err(Error::Rejected) } else { Ok(()) };
+                return if s & ERR != 0 {
+                    Err(Error::Rejected)
+                } else {
+                    Ok(())
+                };
             }
             delay.delay_us(20);
         }
@@ -214,7 +222,12 @@ impl<B: I2c> Si4732<B> {
     }
 
     /// A command: send, wait for CTS, read the reply (`reply[0]` is the status byte).
-    pub fn command(&mut self, cmd: &[u8], reply: &mut [u8], delay: &mut impl Delay) -> Result<(), Error> {
+    pub fn command(
+        &mut self,
+        cmd: &[u8],
+        reply: &mut [u8],
+        delay: &mut impl Delay,
+    ) -> Result<(), Error> {
         self.bus.write(self.addr, cmd)?;
         self.wait_cts(delay)?;
         if !reply.is_empty() {
@@ -223,8 +236,20 @@ impl<B: I2c> Si4732<B> {
         Ok(())
     }
 
-    pub fn set_property(&mut self, prop: u16, value: u16, delay: &mut impl Delay) -> Result<(), Error> {
-        let c = [SET_PROPERTY, 0, (prop >> 8) as u8, prop as u8, (value >> 8) as u8, value as u8];
+    pub fn set_property(
+        &mut self,
+        prop: u16,
+        value: u16,
+        delay: &mut impl Delay,
+    ) -> Result<(), Error> {
+        let c = [
+            SET_PROPERTY,
+            0,
+            (prop >> 8) as u8,
+            prop as u8,
+            (value >> 8) as u8,
+            value as u8,
+        ];
         self.command(&c, &mut [], delay)
     }
 
@@ -271,7 +296,13 @@ impl<B: I2c> Si4732<B> {
     pub fn revision(&mut self, delay: &mut impl Delay) -> Result<Rev, Error> {
         let mut r = [0u8; 9];
         self.command(&[GET_REV], &mut r, delay)?;
-        Ok(Rev { part: r[1], fw: [r[2], r[3]], patch: u16::from_be_bytes([r[4], r[5]]), cmp: [r[6], r[7]], chip: r[8] })
+        Ok(Rev {
+            part: r[1],
+            fw: [r[2], r[3]],
+            patch: u16::from_be_bytes([r[4], r[5]]),
+            cmp: [r[6], r[7]],
+            chip: r[8],
+        })
     }
 
     /// Volume 0-63.
@@ -284,7 +315,12 @@ impl<B: I2c> Si4732<B> {
     }
 
     /// SSB settings and the fine tuning offset (Hz, -16383..16383): after the patch.
-    pub fn ssb(&mut self, cfg: SsbConfig, bfo_hz: i16, delay: &mut impl Delay) -> Result<(), Error> {
+    pub fn ssb(
+        &mut self,
+        cfg: SsbConfig,
+        bfo_hz: i16,
+        delay: &mut impl Delay,
+    ) -> Result<(), Error> {
         if self.mode != Some(Mode::Ssb) {
             return Err(Error::WrongMode);
         }
@@ -301,7 +337,11 @@ impl<B: I2c> Si4732<B> {
     /// most gain), or the AGC back on with None.
     pub fn agc(&mut self, index: Option<u8>, delay: &mut impl Delay) -> Result<(), Error> {
         let cmd = self.op(0x28)?;
-        self.command(&[cmd, index.is_some() as u8, index.unwrap_or(0)], &mut [], delay)
+        self.command(
+            &[cmd, index.is_some() as u8, index.unwrap_or(0)],
+            &mut [],
+            delay,
+        )
     }
 
     /// FM: RDS on (interrupt per group, up to 5 corrected errors per block).
@@ -324,7 +364,12 @@ impl<B: I2c> Si4732<B> {
 
     /// Starts tuning; poll [`Si4732::tune_poll`]. FM: 10 kHz units, 64.00-108.00 MHz (6400-10800); AM and SSB:
     /// kHz, 149-30000. `sideband` only matters for SSB.
-    pub fn tune_start(&mut self, freq: u16, sideband: Sideband, delay: &mut impl Delay) -> Result<(), Error> {
+    pub fn tune_start(
+        &mut self,
+        freq: u16,
+        sideband: Sideband,
+        delay: &mut impl Delay,
+    ) -> Result<(), Error> {
         let mode = self.mode.ok_or(Error::WrongMode)?;
         let ok = match mode {
             Mode::Fm => (6400..=10800).contains(&freq),
@@ -352,7 +397,12 @@ impl<B: I2c> Si4732<B> {
     /// FM and AM only. With `wrap` it goes on from the other edge at a band edge; without, it stops at the edge
     /// (the result there has no valid station). The chip's AM seek band is 520-1710 kHz until
     /// [`Si4732::am_seek_band`] sets it: a seek started outside it jumps to its edge (HF-31, Oct 15, 2026).
-    pub fn seek_start(&mut self, up: bool, wrap: bool, delay: &mut impl Delay) -> Result<(), Error> {
+    pub fn seek_start(
+        &mut self,
+        up: bool,
+        wrap: bool,
+        delay: &mut impl Delay,
+    ) -> Result<(), Error> {
         let arg = (up as u8) << 3 | (wrap as u8) << 2; // SEEKUP (3) | WRAP (2)
         match self.mode {
             Some(Mode::Fm) => self.command(&[FM_SEEK_START, arg], &mut [], delay),
@@ -384,7 +434,12 @@ impl<B: I2c> Si4732<B> {
         let mut r = [0u8; 8];
         let op = self.op(FM_TUNE_STATUS)?;
         self.command(&[op, 0x01], &mut r, delay)?; // INTACK
-        Ok(Some(Tune { freq: (r[2] as u16) << 8 | r[3] as u16, rssi: r[4], snr: r[5], valid: r[1] & 1 != 0 }))
+        Ok(Some(Tune {
+            freq: (r[2] as u16) << 8 | r[3] as u16,
+            rssi: r[4],
+            snr: r[5],
+            valid: r[1] & 1 != 0,
+        }))
     }
 
     /// Stops a seek in progress (FM_TUNE_STATUS with CANCEL and INTACK, AN332): the receiver stays where the seek
@@ -393,7 +448,12 @@ impl<B: I2c> Si4732<B> {
         let mut r = [0u8; 8];
         let op = self.op(FM_TUNE_STATUS)?;
         self.command(&[op, 0x03], &mut r, delay)?; // CANCEL | INTACK
-        Ok(Tune { freq: (r[2] as u16) << 8 | r[3] as u16, rssi: r[4], snr: r[5], valid: r[1] & 1 != 0 })
+        Ok(Tune {
+            freq: (r[2] as u16) << 8 | r[3] as u16,
+            rssi: r[4],
+            snr: r[5],
+            valid: r[1] & 1 != 0,
+        })
     }
 
     /// Signal quality now.
@@ -401,7 +461,12 @@ impl<B: I2c> Si4732<B> {
         let mut r = [0u8; 6];
         let op = self.op(FM_RSQ_STATUS)?;
         self.command(&[op, 0x00], &mut r, delay)?;
-        Ok(Rsq { valid: r[2] & 1 != 0, rssi: r[4], snr: r[5], stereo: r[3] & 0x80 != 0 })
+        Ok(Rsq {
+            valid: r[2] & 1 != 0,
+            rssi: r[4],
+            snr: r[5],
+            stereo: r[3] & 0x80 != 0,
+        })
     }
 
     /// One RDS group from the receiver's FIFO, if it has one.
@@ -416,7 +481,10 @@ impl<B: I2c> Si4732<B> {
             return Ok(None);
         }
         self.command(&[FM_RDS_STATUS, 0x01], &mut r, delay)?;
-        Ok(Some(Group { blocks: core::array::from_fn(|i| (r[4 + 2 * i] as u16) << 8 | r[5 + 2 * i] as u16), errors: r[12] }))
+        Ok(Some(Group {
+            blocks: core::array::from_fn(|i| (r[4 + 2 * i] as u16) << 8 | r[5 + 2 * i] as u16),
+            errors: r[12],
+        }))
     }
 
     /// Empties the RDS FIFO (after retuning: the old station's groups).

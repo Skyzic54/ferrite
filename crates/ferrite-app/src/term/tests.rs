@@ -1,15 +1,15 @@
 //! The terminal against a small VT100 model: what a terminal would show after the bytes it was sent.
 
-use ufmt::uwrite;
 use super::*;
-use crate::sample::Sample;
 use crate::chan::FLAG_PRIORITY;
+use crate::sample::Sample;
 use crate::screens::advanced::GROUPS;
-use ferrite_core::msg::GpsState;
 use ferrite_core::freq::mhz;
+use ferrite_core::msg::GpsState;
 use std::string::String;
 use std::vec;
 use std::vec::Vec;
+use ufmt::uwrite;
 
 /// A VT100 screen: the characters, which cells are reverse video, the cursor; plus every byte, and how much
 /// the sink takes at once.
@@ -47,7 +47,10 @@ impl Vt {
     }
 
     fn text(&self) -> String {
-        (0..self.rows).map(|r| self.line(r)).collect::<Vec<_>>().join("\n")
+        (0..self.rows)
+            .map(|r| self.line(r))
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     fn has(&self, s: &str) -> bool {
@@ -77,9 +80,13 @@ impl Vt {
                         continue;
                     }
                     Some(b'[') => {
-                        let end = rest.iter().position(|c| c.is_ascii_alphabetic()).expect("a CSI final byte");
+                        let end = rest
+                            .iter()
+                            .position(|c| c.is_ascii_alphabetic())
+                            .expect("a CSI final byte");
                         let params = core::str::from_utf8(&rest[1..end]).unwrap();
-                        let n: Vec<usize> = params.split(';').map(|p| p.parse().unwrap_or(0)).collect();
+                        let n: Vec<usize> =
+                            params.split(';').map(|p| p.parse().unwrap_or(0)).collect();
                         match rest[end] {
                             b'H' => {
                                 let r = n.first().copied().unwrap_or(1).max(1);
@@ -186,8 +193,20 @@ impl<S: ChannelStore + Apply> Rig<S> {
     fn with(store: S) -> Self {
         let mut app = App::new(crate::tests::set(), crate::tests::alert());
         while app.pop_cmd().is_some() {}
-        let dev = Device { battery_mv: 7900, clock_min: Some(14 * 60 + 32), ..Default::default() };
-        Rig { app, store, term: Term::new(), vt: Vt::new(80, 24), dev, live: LiveAll::default(), now: 1000 }
+        let dev = Device {
+            battery_mv: 7900,
+            clock_min: Some(14 * 60 + 32),
+            ..Default::default()
+        };
+        Rig {
+            app,
+            store,
+            term: Term::new(),
+            vt: Vt::new(80, 24),
+            dev,
+            live: LiveAll::default(),
+            now: 1000,
+        }
     }
 
     fn send(&mut self, b: &[u8]) {
@@ -196,7 +215,14 @@ impl<S: ChannelStore + Apply> Rig<S> {
             while !self.term.ready() {
                 self.poll();
             }
-            self.term.feed(&mut self.app, c, self.now, &self.store, &self.dev, &self.live);
+            self.term.feed(
+                &mut self.app,
+                c,
+                self.now,
+                &self.store,
+                &self.dev,
+                &self.live,
+            );
             while let Some(w) = self.app.pop_write() {
                 self.store.apply(w);
             }
@@ -206,7 +232,14 @@ impl<S: ChannelStore + Apply> Rig<S> {
 
     fn poll(&mut self) {
         self.now += 100;
-        self.term.poll(&mut self.app, &self.store, &self.dev, &self.live, self.now, &mut self.vt);
+        self.term.poll(
+            &mut self.app,
+            &self.store,
+            &self.dev,
+            &self.live,
+            self.now,
+            &mut self.vt,
+        );
         while let Some(w) = self.app.pop_write() {
             self.store.apply(w);
         }
@@ -225,7 +258,14 @@ impl<S: ChannelStore + Apply> Rig<S> {
     /// <- -> (or Enter) on the settings item the term has selected, through the program (TERM-7).
     fn settings_change(&mut self, d: i32) {
         self.term.go(Page::Settings);
-        let _ = self.term.call(tpl::W_SETTINGS_SCHANGE, d, &mut self.app, &self.store, &self.dev, &self.live);
+        let _ = self.term.call(
+            tpl::W_SETTINGS_SCHANGE,
+            d,
+            &mut self.app,
+            &self.store,
+            &self.dev,
+            &self.live,
+        );
     }
 
     fn bottom(&self) -> String {
@@ -240,7 +280,11 @@ impl<S: ChannelStore + Apply> Rig<S> {
     /// `:load`, the text line by line (CR LF), then polls until the console is done.
     fn load(&mut self, text: &str) {
         self.cmd("load");
-        assert!(matches!(self.term.con, Con::Run(Body::Load { .. })), "{:?}", self.term.con);
+        assert!(
+            matches!(self.term.con, Con::Run(Body::Load { .. })),
+            "{:?}",
+            self.term.con
+        );
         for l in text.lines() {
             self.send(l.as_bytes());
             self.send(b"\r\n");
@@ -248,7 +292,11 @@ impl<S: ChannelStore + Apply> Rig<S> {
         for _ in 0..8 {
             self.poll();
         }
-        assert!(matches!(self.term.con, Con::Done | Con::Off), "the load ended: {:?}", self.term.con);
+        assert!(
+            matches!(self.term.con, Con::Done | Con::Off),
+            "the load ended: {:?}",
+            self.term.con
+        );
     }
 }
 
@@ -274,14 +322,30 @@ fn auto_starts_on_enter_with_the_banner() {
     assert_eq!(r.term.page(), Page::Splash);
     assert!(r.vt.asked_size, "asks the terminal's size (TERM-15)");
     let top = r.vt.line(0);
-    assert!(top.starts_with(" Ferrite 0.9.12") && top.contains("RT-950 Pro") && top.contains("cable 115200"), "{top}");
+    assert!(
+        top.starts_with(" Ferrite 0.9.12")
+            && top.contains("RT-950 Pro")
+            && top.contains("cable 115200"),
+        "{top}"
+    );
     assert!(top.ends_with("14:32"), "the clock at the far right: {top}");
-    assert!(r.vt.rev[0].iter().all(|&v| v), "the top line is reverse video, full width");
-    assert!(r.vt.has("FERRITE 0.9.12 - free firmware for the RT-950 Pro"));
+    assert!(
+        r.vt.rev[0].iter().all(|&v| v),
+        "the top line is reverse video, full width"
+    );
+    assert!(r
+        .vt
+        .has("FERRITE 0.9.12 - free firmware for the RT-950 Pro"));
     assert!(r.vt.has("Press Enter for the menu, ? for help"));
-    assert!(r.vt.line(23).contains("Enter Menu"), "keys on the bottom line");
+    assert!(
+        r.vt.line(23).contains("Enter Menu"),
+        "keys on the bottom line"
+    );
     // No ASCII art: nothing but the banner's three lines in the body.
-    let body: Vec<String> = (1..23).map(|i| r.vt.line(i)).filter(|l| !l.is_empty()).collect();
+    let body: Vec<String> = (1..23)
+        .map(|i| r.vt.line(i))
+        .filter(|l| !l.is_empty())
+        .collect();
     assert_eq!(body.len(), 3, "{body:?}");
 }
 
@@ -306,7 +370,11 @@ fn main_menu_and_leaving() {
     let mut r = Rig::main();
     assert!(r.vt.has("Ferrite terminal"));
     let n = r.store.count();
-    assert!(r.vt.has(&std::format!("2  Channels      {n} used of 4000")), "{}", r.vt.text());
+    assert!(
+        r.vt.has(&std::format!("2  Channels      {n} used of 4000")),
+        "{}",
+        r.vt.text()
+    );
     assert!(r.vt.has("8  About"));
     assert!(r.vt.has("Radio now"));
     assert!(r.vt.has("Battery 7.9 V"));
@@ -316,7 +384,11 @@ fn main_menu_and_leaving() {
     let z = r.vt.row_of("2  Channels").unwrap();
     assert!(r.vt.rev[z][2] && !r.vt.rev[sel][2]);
     r.send(b"9");
-    assert_eq!(r.term.page(), Page::Main, "9: no ninth entry since Remote went");
+    assert_eq!(
+        r.term.page(),
+        Page::Main,
+        "9: no ninth entry since Remote went"
+    );
     r.send(b"8");
     assert_eq!(r.term.page(), Page::About);
     r.send(b"\x1b");
@@ -365,8 +437,15 @@ fn code_read_through_a_cache() {
             let n = fills();
             r.send(b"\x0c");
             let (draw, peak) = (fills() - n, tpl::PEAK.with(|p| p.get()) as usize);
-            std::println!("{p:?}{}: a full redraw read {draw} lines; a run used at most {peak}", if help { " help" } else { "" });
-            assert!(peak <= tpl::LINES - 4, "{p:?}: a run uses {peak} lines of {}", tpl::LINES);
+            std::println!(
+                "{p:?}{}: a full redraw read {draw} lines; a run used at most {peak}",
+                if help { " help" } else { "" }
+            );
+            assert!(
+                peak <= tpl::LINES - 4,
+                "{p:?}: a run uses {peak} lines of {}",
+                tpl::LINES
+            );
             assert!(draw <= 100, "{p:?}: {draw} lines read");
         }
     }
@@ -394,8 +473,15 @@ fn larger_terminal_from_the_size_report() {
     r.send(b"\r");
     r.send(b"\x1b[40;120R");
     assert_eq!(r.term.size(), (120, 40));
-    assert!(r.vt.line(0).ends_with("14:32") && r.vt.line(0).len() > 100, "{}", r.vt.line(0));
-    assert!(r.vt.line(39).contains("Enter Menu"), "the bottom line on the last row");
+    assert!(
+        r.vt.line(0).ends_with("14:32") && r.vt.line(0).len() > 100,
+        "{}",
+        r.vt.line(0)
+    );
+    assert!(
+        r.vt.line(39).contains("Enter Menu"),
+        "the bottom line on the last row"
+    );
     // Smaller than 80 x 24 counts as 80 x 24.
     r.send(b"\x1b[10;40R");
     assert_eq!(r.term.size(), (80, 24));
@@ -441,7 +527,11 @@ fn channels_list_and_edit() {
     assert_eq!(FIELDS[r.term.field() as usize], F::It(Item::Power));
     r.send(b"\x1b[C");
     let after = r.store.by_num(first.num).unwrap().0;
-    assert_eq!(after.cfg.power, (first.cfg.power + 1) % 3, "saved in the store");
+    assert_eq!(
+        after.cfg.power,
+        (first.cfg.power + 1) % 3,
+        "saved in the store"
+    );
     assert!(r.vt.has("Saved"));
 }
 
@@ -469,7 +559,11 @@ fn typed_values() {
     r.send(b"\x1b");
     r.now += 100;
     r.poll();
-    assert_eq!(r.store.by_num(num).unwrap().0.rx, 14_652_000, "Esc cancels typing");
+    assert_eq!(
+        r.store.by_num(num).unwrap().0.rx,
+        14_652_000,
+        "Esc cancels typing"
+    );
     assert_eq!(r.term.page(), Page::Edit);
 }
 
@@ -490,7 +584,11 @@ fn the_radio_follows_an_edit() {
     }
     assert_eq!(FIELDS[r.term.field() as usize], F::It(Item::Squelch));
     r.send(b"\x1b[C");
-    let next = if first.cfg.squelch >= 9 { crate::slot::SQ_GLOBAL } else { first.cfg.squelch + 1 }; // 9, then Global
+    let next = if first.cfg.squelch >= 9 {
+        crate::slot::SQ_GLOBAL
+    } else {
+        first.cfg.squelch + 1
+    }; // 9, then Global
     assert_eq!(r.app.slot(0).cfg().squelch, next, "the slot's copy follows");
 }
 
@@ -525,7 +623,11 @@ fn settings_same_numbers_and_validation() {
     assert!(r.vt.has("Path on the radio: MENU 0 7 1"));
     let theme = r.app.set.theme;
     r.send(b"\x1b[C");
-    assert_eq!(r.app.set.theme, (theme + 1) % crate::settings::THEMES.len() as u8, "changed in the App");
+    assert_eq!(
+        r.app.set.theme,
+        (theme + 1) % crate::settings::THEMES.len() as u8,
+        "changed in the App"
+    );
     assert!(r.vt.has("* "), "marked as not the default");
     r.send(b"#");
     assert_eq!(r.app.set.theme, theme);
@@ -565,7 +667,9 @@ fn monitor() {
     assert!(r.vt.has("-- live --"));
     let newest = r.store.data().event(0).unwrap();
     let now_row = r.vt.row_of("B 443.475").expect("the slot receiving now");
-    let ev_row = r.vt.row_of(core::str::from_utf8(newest.src.name().as_bytes()).unwrap()).unwrap();
+    let ev_row =
+        r.vt.row_of(core::str::from_utf8(newest.src.name().as_bytes()).unwrap())
+            .unwrap();
     assert!(ev_row < now_row, "events above the live slots");
     assert!(r.vt.line(now_row).trim_start().starts_with("now"));
 }
@@ -581,7 +685,8 @@ fn radio_now_shows_the_aprs_slot() {
     }
     let f = super::mhz5(r.app.aprs_freq());
     let f = core::str::from_utf8(f.as_bytes()).unwrap().trim();
-    let line = r.vt.line(r.vt.row_of("C  APRS").expect("an APRS slot line"));
+    let line =
+        r.vt.line(r.vt.row_of("C  APRS").expect("an APRS slot line"));
     assert!(line.trim_start().starts_with("C  APRS"), "{line}");
     assert!(line.contains(f), "{line}");
 }
@@ -614,7 +719,10 @@ fn small() {
     let n = core::mem::size_of::<Term>();
     std::eprintln!("Term is {n} bytes");
     let bench = if cfg!(feature = "bench") { 48 } else { 0 };
-    assert!(n <= 512 + 256 + 112 + 304 + 16 + 375 + 64 + 16 + 44 + bench, "Term is {n} bytes");
+    assert!(
+        n <= 512 + 256 + 112 + 304 + 16 + 375 + 64 + 16 + 44 + bench,
+        "Term is {n} bytes"
+    );
 }
 
 // ---- The command line and dump/load (TERM-12, TERM-13) ----
@@ -663,7 +771,10 @@ impl Apply for Blank {
             ChanWrite::Delete(n) => {
                 c.remove(&n);
             }
-            ChanWrite::DeleteZone(z) => c.values_mut().filter(|x| x.zone == z).for_each(|x| x.zone = NO_ZONE),
+            ChanWrite::DeleteZone(z) => c
+                .values_mut()
+                .filter(|x| x.zone == z)
+                .for_each(|x| x.zone = NO_ZONE),
             ChanWrite::EraseAll => c.clear(),
         }
     }
@@ -677,24 +788,42 @@ impl ChannelStore for Blank {
         self.zones.borrow().get(zone as usize).map(|z| z.0)
     }
     fn zone_len(&self, zone: crate::chan::ZoneId) -> u16 {
-        self.chans.borrow().values().filter(|c| c.zone == zone).count() as u16
+        self.chans
+            .borrow()
+            .values()
+            .filter(|c| c.zone == zone)
+            .count() as u16
     }
     fn zone_at(&self, zone: crate::chan::ZoneId, i: u16) -> Option<Channel> {
-        self.chans.borrow().values().filter(|c| c.zone == zone).nth(i as usize).copied()
+        self.chans
+            .borrow()
+            .values()
+            .filter(|c| c.zone == zone)
+            .nth(i as usize)
+            .copied()
     }
     fn count(&self) -> u16 {
         self.chans.borrow().len() as u16
     }
     fn by_num(&self, num: u16) -> Option<(Channel, u16)> {
         let c = *self.chans.borrow().get(&num)?;
-        let pos = self.chans.borrow().values().filter(|x| x.zone == c.zone && x.num < num).count() as u16;
+        let pos = self
+            .chans
+            .borrow()
+            .values()
+            .filter(|x| x.zone == c.zone && x.num < num)
+            .count() as u16;
         Some((c, pos))
     }
     fn by_number(&self, i: u16) -> Option<Channel> {
         self.chans.borrow().values().nth(i as usize).copied()
     }
     fn position(&self, num: u16) -> Option<crate::data::Pos> {
-        self.chans.borrow().contains_key(&num).then(|| self.pos.borrow().get(&num).copied()).flatten()
+        self.chans
+            .borrow()
+            .contains_key(&num)
+            .then(|| self.pos.borrow().get(&num).copied())
+            .flatten()
     }
     fn data(&self) -> &dyn Data {
         self
@@ -709,7 +838,13 @@ impl Data for Blank {
         self.presets.borrow().get(i as usize).copied()
     }
     fn zone_cfg(&self, zone: crate::chan::ZoneId) -> ZoneCfg {
-        self.zones.borrow().get(zone as usize).map_or(ZoneCfg { shown: true, ..ZoneCfg::default() }, |z| z.1)
+        self.zones.borrow().get(zone as usize).map_or(
+            ZoneCfg {
+                shown: true,
+                ..ZoneCfg::default()
+            },
+            |z| z.1,
+        )
     }
     fn request(&self, op: Op) -> bool {
         match op {
@@ -726,7 +861,10 @@ impl Data for Blank {
                 let mut ps = self.presets.borrow_mut();
                 let n = ps.len();
                 if let Some(o) = ps.get_mut(i as usize) {
-                    *o = RangePreset { skips: o.skips, ..p };
+                    *o = RangePreset {
+                        skips: o.skips,
+                        ..p
+                    };
                 } else if i as usize == n && n < 16 {
                     ps.push(RangePreset { skips: 0, ..p });
                 } else {
@@ -750,15 +888,31 @@ fn command_line_set_and_get() {
     let mut r = Rig::main();
     r.send(b":set 0 7");
     assert!(r.bottom().starts_with(" :set 0 7_"), "{}", r.bottom());
-  r.send(b" 1 marine\r");
+    r.send(b" 1 marine\r");
     r.poll();
-    assert_eq!(r.app.set.theme, 2, "set by the value the radio shows, any case");
-    assert!(r.bottom().contains("0 7 1 1 Theme: Marine"), "{}", r.bottom());
+    assert_eq!(
+        r.app.set.theme, 2,
+        "set by the value the radio shows, any case"
+    );
+    assert!(
+        r.bottom().contains("0 7 1 1 Theme: Marine"),
+        "{}",
+        r.bottom()
+    );
     // TERM-12.1: a row that is a page, not a setting, says so rather than an empty value.
     r.cmd("get 0 5 1");
-    assert!(r.bottom().contains("0 5 1 Heard: a page on the radio, not a setting"), "{}", r.bottom());
+    assert!(
+        r.bottom()
+            .contains("0 5 1 Heard: a page on the radio, not a setting"),
+        "{}",
+        r.bottom()
+    );
     r.cmd("get 0 7 1");
-   assert!(r.bottom().contains("Theme: Marine (not the default)"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("Theme: Marine (not the default)"),
+        "{}",
+        r.bottom()
+    );
     // Up brings the last command back; Esc closes the line without running it.
     r.send(b":\x1b[A");
     assert!(r.bottom().contains(":get 0 7 1_"), "{}", r.bottom());
@@ -782,7 +936,11 @@ fn command_line_set_and_get() {
     r.cmd("set 0 4 2 4 none");
     assert_eq!(r.app.set.pocsag_cap, 0);
     r.cmd("set 0 4 2 4 9999999");
-    assert!(r.bottom().contains("a capcode up to 2097151"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("a capcode up to 2097151"),
+        "{}",
+        r.bottom()
+    );
     r.cmd("set 0 5 9 2 wide2-2");
     assert_eq!(r.app.aprs_cfg().custom_text(), b"WIDE2-2");
     assert_eq!(r.app.aprs_cfg().path, crate::aprs::PATH_CUSTOM);
@@ -815,18 +973,41 @@ fn set_every_light_setting() {
         ("set 0 7 4 2 4", "0 7 4 2 Brightness: 4"),
         ("set 0 7 4 3 off", "0 7 4 3 On transmit: Off"),
         ("set 0 7 4 4 keys", "0 7 4 4 Wake on: Keys"),
-        ("set 0 7 4 4 keys, rx and tx", "0 7 4 4 Wake on: Keys, RX and TX"),
-        ("set 0 7 4 5 on key press", "0 7 4 5 Key light: On key press"),
-        ("set 0 7 6 rx, tx, heartbeat", "0 7 6 LEDs: RX, TX, heartbeat"),
+        (
+            "set 0 7 4 4 keys, rx and tx",
+            "0 7 4 4 Wake on: Keys, RX and TX",
+        ),
+        (
+            "set 0 7 4 5 on key press",
+            "0 7 4 5 Key light: On key press",
+        ),
+        (
+            "set 0 7 6 rx, tx, heartbeat",
+            "0 7 6 LEDs: RX, TX, heartbeat",
+        ),
         ("set 0 7 6 rx and tx", "0 7 6 LEDs: RX and TX"),
     ] {
         r.cmd(cmd);
         assert!(r.bottom().contains(says), "{cmd}: {}", r.bottom());
     }
     let s = &r.app.set;
-    assert_eq!((s.backlight, s.brightness, s.tx_light, s.wake_on, s.keypad_light, s.leds), (4, 4, false, 2, 2, 1));
+    assert_eq!(
+        (
+            s.backlight,
+            s.brightness,
+            s.tx_light,
+            s.wake_on,
+            s.keypad_light,
+            s.leds
+        ),
+        (4, 4, false, 2, 2, 1)
+    );
     r.cmd("set 0 7 4 2 11");
-    assert!(r.bottom().contains("one of 10, 9, 8, 7, 6, 5, 4, 3, 2, 1"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("one of 10, 9, 8, 7, 6, 5, 4, 3, 2, 1"),
+        "{}",
+        r.bottom()
+    );
     assert_eq!(r.app.set.brightness, 4, "a refused level changes nothing");
     // Marine (night red's place): 0 7 4 2 is its own level.
     r.cmd("set 0 7 1 marine");
@@ -853,11 +1034,16 @@ fn set_short_forms() {
         r.cmd(cmd);
         assert!(r.bottom().contains(says), "{cmd}: {}", r.bottom());
     }
-       assert_eq!(r.app.set.brightness_night, 1, "Marine has night red's own level");
+    assert_eq!(
+        r.app.set.brightness_night, 1,
+        "Marine has night red's own level"
+    );
     let (theme, bs) = (r.app.set.theme, r.app.bsave);
     for (cmd, says) in [
-     
-       ("set 0 7 1 d", "Theme: one of Marine, Cyberpunk, Yaesu, Kenwood"),
+        (
+            "set 0 7 1 d",
+            "Theme: one of Marine, Cyberpunk, Yaesu, Kenwood",
+        ),
         ("set 0 7 7 1 level", "Battery Save: one of"),
         ("set 0 7 7 1 4", "Battery Save: one of"),
         ("set 0 7 4 1 7", "Timeout: one of"),
@@ -865,7 +1051,11 @@ fn set_short_forms() {
         r.cmd(cmd);
         assert!(r.bottom().contains(says), "{cmd}: {}", r.bottom());
     }
-    assert_eq!((r.app.set.theme, r.app.bsave), (theme, bs), "a refused short form changes nothing");
+    assert_eq!(
+        (r.app.set.theme, r.app.bsave),
+        (theme, bs),
+        "a refused short form changes nothing"
+    );
 }
 
 /// TX-48, TX-48.2: `set` (typed, or a `term` line over the link) turns Dry TX on but never off, and `get` reads it;
@@ -876,23 +1066,39 @@ fn dry_tx_on_from_the_pc_never_off() {
     r.app.radio.tx_built = true;
     for c in ["set 0 8 8 5 Off", "set 0 8 8 4 On"] {
         r.cmd(c);
-        assert!(r.bottom().contains("only on the radio"), "{c}: {}", r.bottom());
+        assert!(
+            r.bottom().contains("only on the radio"),
+            "{c}: {}",
+            r.bottom()
+        );
         assert!(!r.app.dry_tx() && !r.app.set.extend_tx, "{c}");
     }
     r.cmd("set 0 8 8 5 On");
     assert!(r.bottom().contains("Dry TX: On"), "{}", r.bottom());
     assert!(r.app.dry_tx(), "on from the PC");
     r.cmd("set 0 8 8 5 Off");
-    assert!(r.bottom().contains("Dry TX goes off only on the radio"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("Dry TX goes off only on the radio"),
+        "{}",
+        r.bottom()
+    );
     assert!(r.app.dry_tx(), "still on");
     r.cmd("get 0 8 8 5");
     assert!(r.bottom().contains("Dry TX: On"), "{}", r.bottom());
     r.cmd("get 0 8 8 4");
-    assert!(r.bottom().contains("0 8 8 4 Extend TX: Off"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("0 8 8 4 Extend TX: Off"),
+        "{}",
+        r.bottom()
+    );
     let mut rx = Rig::main();
     rx.app.radio.tx_built = false;
     rx.cmd("set 0 8 8 5 On");
-    assert!(!rx.app.dry_tx() && rx.bottom().contains("only on the radio"), "{}", rx.bottom());
+    assert!(
+        !rx.app.dry_tx() && rx.bottom().contains("only on the radio"),
+        "{}",
+        rx.bottom()
+    );
 }
 
 /// Every refusal says what was wrong and how to put it right; nothing changes.
@@ -902,7 +1108,10 @@ fn command_errors() {
     let theme = r.app.set.theme;
     for (c, says) in [
         ("set 0 7 1 purple", "Theme: one of Dark, Daylight, Marine"),
-        ("set 0 7 1 2 red", "Colour: one of Phosphor, Amber, Aurora, Ice, Plasma, Neon, Xenon, Sodium, Radiu"),
+        (
+            "set 0 7 1 2 red",
+            "Colour: one of Phosphor, Amber, Aurora, Ice, Plasma, Neon, Xenon, Sodium, Radiu",
+        ),
         ("set 0 7 1", "set needs a value"),
         ("set 7 1 Dark", "a menu number from MENU"),
         ("set 0 9 4 EU", "changes only on the radio"),
@@ -912,7 +1121,10 @@ fn command_errors() {
         ("ch 12 power ultra", "power: low, mid, high"),
         ("ch 12 tone 300.0", "300.0 Hz is outside 60.0 to 260.0 Hz"),
         ("ch 12 tone D028N", "a DCS code (D023N, D023I)"),
-        ("ch 12 rx 700", "rx: 0.15-64 MHz (HF), 64-630 or 756-1300 MHz"),
+        (
+            "ch 12 rx 700",
+            "rx: 0.15-64 MHz (HF), 64-630 or 756-1300 MHz",
+        ),
         ("ch 12 rx 7", "an HF channel is AM, USB, LSB or CW"),
         ("ch 12 mode usb", "USB, LSB and CW are for HF channels"),
         ("ch 12 zone 9", "zone 9 doesn't exist"),
@@ -937,12 +1149,26 @@ fn command_channels() {
     assert_eq!(r.store.by_num(11).unwrap().0.cfg.power, 2);
     r.cmd("ch 12 tone=D023I");
     let c = r.store.by_num(11).unwrap().0;
-    assert_eq!((c.cfg.tx_tone, c.cfg.rx_tone), (DCS_FLAG | DCS_INV | 0o023, DCS_FLAG | DCS_INV | 0o023));
+    assert_eq!(
+        (c.cfg.tx_tone, c.cfg.rx_tone),
+        (DCS_FLAG | DCS_INV | 0o023, DCS_FLAG | DCS_INV | 0o023)
+    );
     r.cmd("ch 12 name \"Club \\\"north\\\"\"");
     assert_eq!(r.store.by_num(11).unwrap().0.name(), b"Club -north-"); // CHAN-31: '"' is not a name character
     r.cmd("ch 300 \"Test\" 146.6 offset=-0.6 tone=100.0 power=mid zone=1 skip squelch=6");
     let t = r.store.by_num(299).expect("made").0;
-    assert_eq!((t.rx, t.cfg.offset, t.cfg.tx_tone, t.cfg.power, t.zone, t.flags & FLAG_SKIP, t.cfg.squelch), (14_660_000, -60_000, 1000, 1, 0, FLAG_SKIP, 6));
+    assert_eq!(
+        (
+            t.rx,
+            t.cfg.offset,
+            t.cfg.tx_tone,
+            t.cfg.power,
+            t.zone,
+            t.flags & FLAG_SKIP,
+            t.cfg.squelch
+        ),
+        (14_660_000, -60_000, 1000, 1, 0, FLAG_SKIP, 6)
+    );
     // TX-9: 1.25 m takes any level, as stock.
     r.cmd("ch 301 \"Two20\" 223.5 power=high");
     assert_eq!(r.store.by_num(300).expect("made").0.cfg.power, 2);
@@ -1019,7 +1245,10 @@ fn dump_load_round_trip() {
     b.send(b"\r\r");
     b.load(&text);
     assert!(b.raw().contains(" 0 refused."), "{}", b.raw());
-    assert_eq!(dump(&b.app, &b.store, &b.dev), dump(&a.app, &a.store, &a.dev));
+    assert_eq!(
+        dump(&b.app, &b.store, &b.dev),
+        dump(&a.app, &a.store, &a.dev)
+    );
 }
 
 /// A full radio: 1000 channels with every field in use, 30 zones, 16 presets; round trip through the terminal.
@@ -1029,11 +1258,30 @@ fn dump_load_1000_channels() {
     for z in 0..30u8 {
         let mut n = Name::new();
         let _ = uwrite!(n, "Zone \"{}\\", z);
-        let cfg = ZoneCfg { scan_all: z % 2 == 0, shown: z % 3 != 0, by_distance: z % 5 == 0, resume: z % 13, dwell: if z % 4 == 0 { 255 } else { z }, pri: [Some(z as u16 * 3), if z % 2 == 1 { Some(999) } else { None }] };
+        let cfg = ZoneCfg {
+            scan_all: z % 2 == 0,
+            shown: z % 3 != 0,
+            by_distance: z % 5 == 0,
+            resume: z % 13,
+            dwell: if z % 4 == 0 { 255 } else { z },
+            pri: [
+                Some(z as u16 * 3),
+                if z % 2 == 1 { Some(999) } else { None },
+            ],
+        };
         assert!(full.request(Op::PutZone(z as crate::chan::ZoneId, n, cfg)));
     }
     for i in 0..16u8 {
-        let p = RangePreset { name: Buf::from(&b"Range 1234567"[..12 - (i as usize % 3)]), start: mhz(140) + i as u32 * 1_000_000, end: mhz(150) + i as u32 * 1_000_000, step: i % 14, mode: i % 3, narrow: i % 2 == 0, skips: 0, resume: i % 13 };
+        let p = RangePreset {
+            name: Buf::from(&b"Range 1234567"[..12 - (i as usize % 3)]),
+            start: mhz(140) + i as u32 * 1_000_000,
+            end: mhz(150) + i as u32 * 1_000_000,
+            step: i % 14,
+            mode: i % 3,
+            narrow: i % 2 == 0,
+            skips: 0,
+            resume: i % 13,
+        };
         assert!(full.request(Op::PutPreset(i, p)));
     }
     let bases = [mhz(144), mhz(430), mhz(156), mhz(118), mhz(222)];
@@ -1053,7 +1301,11 @@ fn dump_load_1000_channels() {
             rx_tone: tone(k / 3),
             tx_tone: tone(k / 2),
             offset: off,
-            power: if bases[n as usize % 5] == mhz(222) { 0 } else { (n % 3) as u8 },
+            power: if bases[n as usize % 5] == mhz(222) {
+                0
+            } else {
+                (n % 3) as u8
+            },
             step: (n % 14) as u8,
             squelch: (n % 10) as u8,
             busy: (n % 3) as u8,
@@ -1061,8 +1313,24 @@ fn dump_load_1000_channels() {
             // every 7th a split (odd: RX on one band, TX on another)
             split: n % 7 == 3,
         };
-        let cfg = if cfg.split { SlotCfg { offset: mhz(146) as i32 + (n as i32 % 40) * 1250, power: 0, ..cfg } } else { cfg };
-        let mut c = Channel { num: n, zone: if n % 31 == 30 { NO_ZONE } else { n % 31 }, rx, name: [0; 16], cfg, flags: (n % 8) as u8 & (FLAG_SKIP | FLAG_APRS | FLAG_RX_ONLY), tones: (n % 7) as u8 | ((n % 3) as u8) << 3 };
+        let cfg = if cfg.split {
+            SlotCfg {
+                offset: mhz(146) as i32 + (n as i32 % 40) * 1250,
+                power: 0,
+                ..cfg
+            }
+        } else {
+            cfg
+        };
+        let mut c = Channel {
+            num: n,
+            zone: if n % 31 == 30 { NO_ZONE } else { n % 31 },
+            rx,
+            name: [0; 16],
+            cfg,
+            flags: (n % 8) as u8 & (FLAG_SKIP | FLAG_APRS | FLAG_RX_ONLY),
+            tones: (n % 7) as u8 | ((n % 3) as u8) << 3,
+        };
         let mut name = Buf::<16>::new();
         let _ = uwrite!(name, "{}{}", if n % 9 == 0 { "q\"\\ " } else { "Ch " }, n);
         c.set_name(name.as_bytes());
@@ -1077,7 +1345,11 @@ fn dump_load_1000_channels() {
     b.send(b"\r\r");
     b.vt.room = usize::MAX / 2;
     b.load(&d.join("\n"));
-    assert!(b.raw().contains(" 0 refused."), "{}", &b.raw()[b.raw().len().saturating_sub(400)..]);
+    assert!(
+        b.raw().contains(" 0 refused."),
+        "{}",
+        &b.raw()[b.raw().len().saturating_sub(400)..]
+    );
     assert_eq!(dump(&b.app, &b.store, &b.dev), d);
     assert_eq!(DEFAULT_CFG.squelch, 4);
 }
@@ -1105,7 +1377,10 @@ fn load_reports_bad_lines() {
     }
     assert_eq!(r.app.set.theme, 1);
     assert!(r.store.by_num(4).is_none() && r.store.by_num(6).is_none());
-    assert_eq!(r.store.by_num(5).expect("1.25 m at high, TX-9").0.cfg.power, 2);
+    assert_eq!(
+        r.store.by_num(5).expect("1.25 m at high, TX-9").0.cfg.power,
+        2
+    );
     assert_eq!(r.store.by_num(7).unwrap().0.cfg.power, 2);
     assert!(r.store.by_num(8).is_none(), "nothing after end");
     assert_eq!(r.app.set.region, crate::tests::set().region);
@@ -1133,7 +1408,10 @@ fn load_refuses_a_line_with_lost_bytes() {
     let raw = r.raw();
     assert!(raw.contains("line 2: bytes lost on the way"), "{raw}");
     assert!(raw.contains("line 4: bytes lost on the way"), "{raw}");
-    assert!(raw.contains("Done: 4 lines read, 2 applied, 2 refused."), "{raw}");
+    assert!(
+        raw.contains("Done: 4 lines read, 2 applied, 2 refused."),
+        "{raw}"
+    );
     assert!(r.store.by_num(0).is_some() && r.store.by_num(3).is_some()); // numbers from 0 here
     assert!(r.store.by_num(1).is_none());
 }
@@ -1158,9 +1436,10 @@ fn load_waits_for_the_store() {
     r.send(b"\x04");
     r.poll();
     assert_eq!(r.term.con, Con::Done);
-    assert!(r.raw().contains("Done: 1 lines read, 1 applied, 0 refused."));
+    assert!(r
+        .raw()
+        .contains("Done: 1 lines read, 1 applied, 0 refused."));
 }
-
 
 /// Split from the command line and the dump: offset=split with tx= (either order), the TX band's power cap,
 /// squelch=global, and a ch line that loads back the same.
@@ -1170,23 +1449,38 @@ fn command_split_and_global() {
     r.cmd("ch 310 \"Cross\" 446.0 tx=146.52 offset=split squelch=global");
     let c = r.store.by_num(309).expect("made").0;
     assert!(c.cfg.split);
-    assert_eq!((c.cfg.offset, c.cfg.squelch), (14_652_000, crate::slot::SQ_GLOBAL));
+    assert_eq!(
+        (c.cfg.offset, c.cfg.squelch),
+        (14_652_000, crate::slot::SQ_GLOBAL)
+    );
     r.cmd("ch 311 \"Cross2\" 446.0 offset=split tx=146.52");
     assert!(r.store.by_num(310).expect("either order").0.cfg.split);
     r.cmd("ch 312 \"NoTx\" 446.0 offset=split");
-    assert!(r.bottom().contains("needs its TX frequency"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("needs its TX frequency"),
+        "{}",
+        r.bottom()
+    );
     assert!(r.store.by_num(311).is_none());
     // TX on 1.25 m with RX on 70 cm: any level (TX-9).
     r.cmd("ch 313 \"Odd\" 446.0 tx=223.5 power=high");
     assert_eq!(r.store.by_num(312).expect("made").0.cfg.power, 2);
     // The ch line, and back.
     r.cmd("ch 310");
-    assert!(r.raw().contains("ch 310 \"Cross\" 446.00000 offset=split tx=146.52000 mode=NFM"), "{}", r.raw());
+    assert!(
+        r.raw()
+            .contains("ch 310 \"Cross\" 446.00000 offset=split tx=146.52000 mode=NFM"),
+        "{}",
+        r.raw()
+    );
     assert!(r.raw().contains("squelch=global"), "{}", r.raw());
     r.send(b"\r");
     r.cmd("ch 310 offset=+5");
     let c = r.store.by_num(309).unwrap().0;
-    assert!(!c.cfg.split && c.cfg.offset == 500_000, "a shift ends the split");
+    assert!(
+        !c.cfg.split && c.cfg.offset == 500_000,
+        "a shift ends the split"
+    );
 }
 
 /// The channel editor: Offset stepped onto Split moves to the TX row to type the frequency.
@@ -1197,7 +1491,10 @@ fn editor_split() {
     r.send(b"2");
     r.send(b"\x1b[H");
     r.send(b"\r");
-    let off = FIELDS.iter().position(|f| *f == F::It(Item::Offset)).unwrap();
+    let off = FIELDS
+        .iter()
+        .position(|f| *f == F::It(Item::Offset))
+        .unwrap();
     for _ in 0..off {
         r.send(b"\x1b[B");
     }
@@ -1209,7 +1506,11 @@ fn editor_split() {
     let c = r.store.by_num(first.num).unwrap().0;
     assert!(c.cfg.split, "{:?}", c.cfg);
     assert_eq!(c.cfg.offset, 14_439_000);
-    assert!(r.vt.has("Split 144.390") && r.vt.has("144.39000 MHz, split"), "{}", r.vt.text());
+    assert!(
+        r.vt.has("Split 144.390") && r.vt.has("144.39000 MHz, split"),
+        "{}",
+        r.vt.text()
+    );
 }
 
 /// The last `ch N` line the console printed.
@@ -1229,29 +1530,59 @@ fn ch_field_rules() {
     r.cmd("ch 330 \"Scan\" 146.52 skip");
     r.cmd("ch 330 priority");
     let c = r.store.by_num(329).unwrap().0;
-    assert_eq!((c.scan(), c.flags & FLAG_SKIP), (2, 0), "priority replaces skip");
+    assert_eq!(
+        (c.scan(), c.flags & FLAG_SKIP),
+        (2, 0),
+        "priority replaces skip"
+    );
     r.cmd("ch 330 skip off");
-    assert_eq!(r.store.by_num(329).unwrap().0.scan(), 2, "skip off leaves priority");
+    assert_eq!(
+        r.store.by_num(329).unwrap().0.scan(),
+        2,
+        "skip off leaves priority"
+    );
     r.cmd("ch 330");
     let l = ch_shown(&r, 330);
     assert!(l.ends_with(" priority") && !l.contains("skip"), "{l}");
     r.send(b"\r");
     r.cmd("ch 331 \"Hi\" 1296.0");
-    assert!(r.store.by_num(330).is_some(), "receive only up there: {}", r.bottom());
+    assert!(
+        r.store.by_num(330).is_some(),
+        "receive only up there: {}",
+        r.bottom()
+    );
     r.cmd("ch 331 offset=+5");
-    assert!(r.bottom().contains("offset: TX outside 64 to 1000 MHz"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("offset: TX outside 64 to 1000 MHz"),
+        "{}",
+        r.bottom()
+    );
     r.cmd("ch 332 \"Odd\" 223.5 tx=446.0");
     r.cmd("ch 332 power high");
-    assert_eq!(r.store.by_num(331).unwrap().0.cfg.power, 2, "TX on 70 cm: {}", r.bottom());
+    assert_eq!(
+        r.store.by_num(331).unwrap().0.cfg.power,
+        2,
+        "TX on 70 cm: {}",
+        r.bottom()
+    );
     r.cmd("ch 333 \"Was cap\" 446.0 tx=223.5");
     r.cmd("ch 333 power high");
-    assert_eq!(r.store.by_num(332).unwrap().0.cfg.power, 2, "TX on 1.25 m, as stock: {}", r.bottom());
+    assert_eq!(
+        r.store.by_num(332).unwrap().0.cfg.power,
+        2,
+        "TX on 1.25 m, as stock: {}",
+        r.bottom()
+    );
     r.cmd("ch 333");
     assert!(ch_shown(&r, 333).contains(" power=high"), "as set");
     r.send(b"\r");
     r.cmd("ch 335 \"RO\" 146.52 rxonly");
     r.cmd("ch 335 power high");
-    assert!(r.bottom().contains("power: this channel is RX only"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("power: this channel is RX only"),
+        "{}",
+        r.bottom()
+    );
 }
 
 /// CHAN-32, decision 223: the terminal's editor with the radio's rules: # on Squelch is Global (SQL-6, MENU-18), one
@@ -1263,24 +1594,35 @@ fn editor_shared_rules() {
     r.cmd("ch 340 \"Ed\" 146.52 squelch=7");
     let open = |r: &mut Rig<Sample>, f: F| {
         r.term.set_edit(r.store.get(339));
-        r.term.set_field(FIELDS.iter().position(|x| *x == f).unwrap() as u8);
+        r.term
+            .set_field(FIELDS.iter().position(|x| *x == f).unwrap() as u8);
         r.term.go(Page::Edit);
         r.poll();
     };
     open(&mut r, F::It(Item::Squelch));
     r.send(b"#");
-    assert_eq!(r.store.get(339).unwrap().cfg.squelch, crate::slot::SQ_GLOBAL);
+    assert_eq!(
+        r.store.get(339).unwrap().cfg.squelch,
+        crate::slot::SQ_GLOBAL
+    );
     open(&mut r, F::Scan);
     r.send(b"\x1b[C");
     assert!(r.vt.has("Skip"), "{}", r.vt.text());
     r.send(b"\x1b[C");
-    assert_eq!(r.store.get(339).unwrap().flags & (FLAG_SKIP | FLAG_PRIORITY), FLAG_PRIORITY);
+    assert_eq!(
+        r.store.get(339).unwrap().flags & (FLAG_SKIP | FLAG_PRIORITY),
+        FLAG_PRIORITY
+    );
     open(&mut r, F::It(Item::Offset));
     r.send(b"\x1b[D");
     assert_eq!(FIELDS[r.term.field() as usize], F::Tx, "typing the TX now");
     r.send(b"\x1b");
     let c = r.store.get(339).unwrap();
-    assert!(c.cfg.split && c.cfg.offset == c.rx as i32, "split on today's TX: {:?}", c.cfg);
+    assert!(
+        c.cfg.split && c.cfg.offset == c.rx as i32,
+        "split on today's TX: {:?}",
+        c.cfg
+    );
     open(&mut r, F::Rx);
     r.send(b"\r7.1\r");
     assert!(r.vt.has("Mode: an HF channel is AM"), "{}", r.vt.text());
@@ -1292,21 +1634,35 @@ fn editor_shared_rules() {
 fn split_across_the_relay_refused() {
     let mut r = Rig::main();
     r.cmd("ch 320 \"Cross\" 446.0 offset=split tx=146.52");
-    assert!(r.store.by_num(319).expect("allowed: same relay state").0.cfg.split);
+    assert!(
+        r.store
+            .by_num(319)
+            .expect("allowed: same relay state")
+            .0
+            .cfg
+            .split
+    );
     r.cmd("ch 321 \"Six\" 146.52 offset=split tx=50.125");
-    assert!(r.bottom().contains("Split TX needs the HF relay"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("Split TX needs the HF relay"),
+        "{}",
+        r.bottom()
+    );
     assert!(r.store.by_num(320).is_none());
     r.load("ch 322 \"Ok\" 146.55\nch 323 \"Bad\" 146.52 offset=split tx=50.125\nend");
     let raw = r.raw();
-    assert!(raw.contains("line 2: Split TX needs the HF relay: not allowed with this RX frequency"), "{raw}");
+    assert!(
+        raw.contains("line 2: Split TX needs the HF relay: not allowed with this RX frequency"),
+        "{raw}"
+    );
     assert!(r.store.by_num(321).is_some() && r.store.by_num(322).is_none());
 }
 
 // ---- Debug commands (TERM-21 to TERM-24) ----
 
-use ferrite_core::msg::{DebugAns, DebugReq};
 #[cfg(feature = "bench")]
 use ferrite_core::msg::DEBUG_MEM;
+use ferrite_core::msg::{DebugAns, DebugReq};
 
 impl Rig<Sample> {
     /// Polls, answering each debug request with `f`; every request seen, in order.
@@ -1327,7 +1683,11 @@ impl Rig<Sample> {
 fn regs(r: DebugReq) -> DebugAns {
     match r {
         #[cfg(feature = "bench")]
-        DebugReq::BkRead { chip, reg } => DebugAns::Reg { chip, reg, val: reg as u16 * 0x101 },
+        DebugReq::BkRead { chip, reg } => DebugAns::Reg {
+            chip,
+            reg,
+            val: reg as u16 * 0x101,
+        },
         #[cfg(feature = "bench")]
         DebugReq::BkWrite { chip, reg, val } => DebugAns::Reg { chip, reg, val },
         #[cfg(feature = "bench")]
@@ -1354,7 +1714,16 @@ fn regs(r: DebugReq) -> DebugAns {
         #[cfg(feature = "bench")]
         DebugReq::Linkz => DebugAns::Linkz([0; 11]),
         #[cfg(feature = "bench")]
-        DebugReq::BtStat { baud, pace } => DebugAns::BtStat(ferrite_core::msg::BtStats { rx: 12, tx: 340, framing: 1, overrun: 0, dropped: 0, baud: if baud == 0 { 9600 } else { baud }, on: true, pace: pace.unwrap_or_default() }),
+        DebugReq::BtStat { baud, pace } => DebugAns::BtStat(ferrite_core::msg::BtStats {
+            rx: 12,
+            tx: 340,
+            framing: 1,
+            overrun: 0,
+            dropped: 0,
+            baud: if baud == 0 { 9600 } else { baud },
+            on: true,
+            pace: pace.unwrap_or_default(),
+        }),
         #[cfg(feature = "bench")]
         DebugReq::RxBoth(on) => DebugAns::RxBoth(on.unwrap_or(false)),
         #[cfg(feature = "bench")]
@@ -1362,30 +1731,73 @@ fn regs(r: DebugReq) -> DebugAns {
         #[cfg(feature = "bench")]
         DebugReq::Settle(s) => DebugAns::Settle(s.unwrap_or(ferrite_core::settle::Settle::DEFAULT)),
         #[cfg(feature = "bench")]
-        DebugReq::Save(c) => DebugAns::Save { cycle: c.flatten(), level: Some((300, 500)), asleep: false },
+        DebugReq::Save(c) => DebugAns::Save {
+            cycle: c.flatten(),
+            level: Some((300, 500)),
+            asleep: false,
+        },
         #[cfg(feature = "bench")]
-        DebugReq::Spi { half, reads, set } => DebugAns::Spi { half: half.unwrap_or(30), reads, rd: [0, if half == Some(10) { 3 } else { 0 }], wr: [0, 0], us: 250, now: set.unwrap_or([30, 15]) },
+        DebugReq::Spi { half, reads, set } => DebugAns::Spi {
+            half: half.unwrap_or(30),
+            reads,
+            rd: [0, if half == Some(10) { 3 } else { 0 }],
+            wr: [0, 0],
+            us: 250,
+            now: set.unwrap_or([30, 15]),
+        },
         #[cfg(feature = "bench")]
-        DebugReq::Turns { .. } => DebugAns::Turns(ferrite_core::watch::Turns { n: [27, 27, 0], ms: [4050, 1890, 0], steps: [40, 0, 0], step_ms: [2800, 0, 0], tunes: 94, tune_us: 470_000, tune_max_us: 9_100 }),
+        DebugReq::Turns { .. } => DebugAns::Turns(ferrite_core::watch::Turns {
+            n: [27, 27, 0],
+            ms: [4050, 1890, 0],
+            steps: [40, 0, 0],
+            step_ms: [2800, 0, 0],
+            tunes: 94,
+            tune_us: 470_000,
+            tune_max_us: 9_100,
+        }),
         #[cfg(feature = "bench")]
-        DebugReq::Lcd(l) => DebugAns::Lcd(ferrite_core::msg::LcdBench { idle: true, ..Default::default() }.apply(l)),
+        DebugReq::Lcd(l) => DebugAns::Lcd(
+            ferrite_core::msg::LcdBench {
+                idle: true,
+                ..Default::default()
+            }
+            .apply(l),
+        ),
         #[cfg(feature = "bench")]
         DebugReq::RxAf(set) => DebugAns::RxAf(set.flatten()),
         #[cfg(feature = "bench")]
         DebugReq::RxIf(set) => DebugAns::RxIf(set.flatten()),
         #[cfg(feature = "bench")]
-        DebugReq::SynthFsk(_) => DebugAns::SynthFsk(ferrite_core::synthfsk::Report { steps: 57600, write_max_x10: 123, write_avg_x10: 45, late: 2, late_max_us: 31, freq_word: 44_647_500 }),
+        DebugReq::SynthFsk(_) => DebugAns::SynthFsk(ferrite_core::synthfsk::Report {
+            steps: 57600,
+            write_max_x10: 123,
+            write_avg_x10: 45,
+            late: 2,
+            late_max_us: 31,
+            freq_word: 44_647_500,
+        }),
         #[cfg(feature = "bench")]
-        DebugReq::Pin { which, mode } => DebugAns::Pin { which, mode, high: mode == ferrite_core::msg::PinMode::High || mode == ferrite_core::msg::PinMode::PullUp },
+        DebugReq::Pin { which, mode } => DebugAns::Pin {
+            which,
+            mode,
+            high: mode == ferrite_core::msg::PinMode::High
+                || mode == ferrite_core::msg::PinMode::PullUp,
+        },
         #[cfg(feature = "bench")]
         DebugReq::Dac { hz, level } => DebugAns::Dac { hz, level },
         #[cfg(feature = "bench")]
-        DebugReq::Hold(set) => DebugAns::Hold([set.flatten().unwrap_or((0, 0)), (0, 0), (0, 0), (0, 0)]),
+        DebugReq::Hold(set) => {
+            DebugAns::Hold([set.flatten().unwrap_or((0, 0)), (0, 0), (0, 0), (0, 0)])
+        }
         #[cfg(feature = "bench")]
         DebugReq::Swap(set) => DebugAns::Swap(set.unwrap_or(0)),
         #[cfg(feature = "bench")]
         DebugReq::Meter(set) => {
-            let mut r = ferrite_core::rxmeter::Report { on: set != Some(false), windows: 31, ..ferrite_core::rxmeter::Report::OFF };
+            let mut r = ferrite_core::rxmeter::Report {
+                on: set != Some(false),
+                windows: 31,
+                ..ferrite_core::rxmeter::Report::OFF
+            };
             r.db10[13] = -123;
             r.db10[24] = -5;
             DebugAns::Meter(r)
@@ -1393,20 +1805,28 @@ fn regs(r: DebugReq) -> DebugAns {
         #[cfg(feature = "bench")]
         DebugReq::Fsk(a) => DebugAns::Fsk(fsk_answer(a)),
         #[cfg(feature = "bench")]
-        DebugReq::Mic(_) => DebugAns::Mic(ferrite_core::vox::MicCapture::from_samples(&[0; 256], 32_000)),
+        DebugReq::Mic(_) => DebugAns::Mic(ferrite_core::vox::MicCapture::from_samples(
+            &[0; 256], 32_000,
+        )),
         #[cfg(feature = "bench")]
         DebugReq::TxTest(ferrite_core::txtest::Ask::Set(a)) => DebugAns::TxTest(a),
         #[cfg(feature = "bench")]
         DebugReq::TxTest(ferrite_core::txtest::Ask::Show) => DebugAns::TxTest(None),
         // The ATGM336H sentence suspected on the black radio: field 9 low, field 11 empty.
-        DebugReq::Gga => gga(b"$GNGGA,143210.000,4525.2950,N,07541.8600,W,1,09,0.9,-12.3,M,,M,,*57", 12),
+        DebugReq::Gga => gga(
+            b"$GNGGA,143210.000,4525.2950,N,07541.8600,W,1,09,0.9,-12.3,M,,M,,*57",
+            12,
+        ),
         #[cfg(feature = "bench")]
         // A module that answers its firmware version.
         DebugReq::Gps { .. } => {
             let s = b"$GPTXT,01,01,02,SW=URANUS5,V5.3.0.0*1D";
             let mut data = [0u8; ferrite_core::msg::GGA_MAX];
             data[..s.len()].copy_from_slice(s);
-            DebugAns::GpsSent { data, n: s.len() as u8 }
+            DebugAns::GpsSent {
+                data,
+                n: s.len() as u8,
+            }
         }
     }
 }
@@ -1415,14 +1835,40 @@ fn regs(r: DebugReq) -> DebugAns {
 #[cfg(feature = "bench")]
 fn fsk_answer(a: ferrite_core::fskbench::Ask) -> ferrite_core::fskbench::Report {
     use ferrite_core::fskbench::{payload, Ask, Report, Stats, LEN};
-    let off = Report { cfg: None, tx: None, armed: false, chip: None, stats: Stats::default() };
+    let off = Report {
+        cfg: None,
+        tx: None,
+        armed: false,
+        chip: None,
+        stats: Stats::default(),
+    };
     match a {
         Ask::Show | Ask::Off => off,
         Ask::Rx(cfg) => {
-            let stats = Stats { syncs: 3, frames: 2, crc_ok: 1, crc_bad: 1, clean: 1, last: payload(3), last_n: LEN as u8, last_counter: 3, ..Stats::default() };
-            Report { cfg: Some(cfg), chip: Some(0), stats, ..off }
+            let stats = Stats {
+                syncs: 3,
+                frames: 2,
+                crc_ok: 1,
+                crc_bad: 1,
+                clean: 1,
+                last: payload(3),
+                last_n: LEN as u8,
+                last_counter: 3,
+                ..Stats::default()
+            };
+            Report {
+                cfg: Some(cfg),
+                chip: Some(0),
+                stats,
+                ..off
+            }
         }
-        Ask::Tx(cfg, n) => Report { cfg: Some(cfg), tx: Some(n), armed: true, ..off },
+        Ask::Tx(cfg, n) => Report {
+            cfg: Some(cfg),
+            tx: Some(n),
+            armed: true,
+            ..off
+        },
     }
 }
 
@@ -1437,7 +1883,11 @@ fn fsk_answer(a: ferrite_core::fskbench::Ask) -> ferrite_core::fskbench::Report 
 #[test]
 fn debug_bk_rxif_and_meter() {
     let mut r = Rig::main();
-    for (cmd, want) in [("bk rxif", None), ("bk rxif 5a20", Some(Some(0x5A20))), ("bk rxif off", Some(None))] {
+    for (cmd, want) in [
+        ("bk rxif", None),
+        ("bk rxif 5a20", Some(Some(0x5A20))),
+        ("bk rxif off", Some(None)),
+    ] {
         r.send(b"\r");
         r.cmd(cmd);
         assert_eq!(r.serve(4, regs), vec![DebugReq::RxIf(want)], "{cmd}");
@@ -1445,13 +1895,25 @@ fn debug_bk_rxif_and_meter() {
     r.send(b"\r");
     r.cmd("bk rxif 7e28");
     r.serve(4, regs);
-    assert!(r.raw().contains("REG_43 = 0x7E28") && r.raw().contains("IF 7 / weak 7, x2 on"), "{}", r.raw());
+    assert!(
+        r.raw().contains("REG_43 = 0x7E28") && r.raw().contains("IF 7 / weak 7, x2 on"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     for bad in ["bk rxif 10000", "bk rxif 5a20 1", "bk rxif on"] {
         r.cmd(bad);
-        assert!(r.bottom().contains("bk rxif [HEX|off]"), "{bad}: {}", r.bottom());
+        assert!(
+            r.bottom().contains("bk rxif [HEX|off]"),
+            "{bad}: {}",
+            r.bottom()
+        );
     }
-    for (cmd, want) in [("meter", None), ("meter on", Some(true)), ("METER off", Some(false))] {
+    for (cmd, want) in [
+        ("meter", None),
+        ("meter on", Some(true)),
+        ("METER off", Some(false)),
+    ] {
         r.send(b"\r");
         r.cmd(cmd);
         assert_eq!(r.serve(8, regs), vec![DebugReq::Meter(want)], "{cmd}");
@@ -1461,7 +1923,12 @@ fn debug_bk_rxif_and_meter() {
     r.serve(8, regs);
     let raw = r.raw();
     assert!(raw.contains("meter on: 31 windows"), "{raw}");
-    assert!(raw.contains("  1000  -12.3") && raw.contains(" 12500   -0.5") && raw.contains("    50   --.-"), "{raw}");
+    assert!(
+        raw.contains("  1000  -12.3")
+            && raw.contains(" 12500   -0.5")
+            && raw.contains("    50   --.-"),
+        "{raw}"
+    );
     r.send(b"\r");
     r.cmd("meter loud");
     assert!(r.bottom().contains("meter [on|off]"), "{}", r.bottom());
@@ -1469,13 +1936,21 @@ fn debug_bk_rxif_and_meter() {
     assert!(!super::cmd::writes(b"meter") && super::cmd::writes(b"meter on"));
     // TERM-42.3: `bk hold`
     r.send(b"\r");
-    for (cmd, want) in [("bk hold", None), ("bk hold 73 4692", Some(Some((0x73, 0x4692)))), ("bk hold off", Some(None))] {
+    for (cmd, want) in [
+        ("bk hold", None),
+        ("bk hold 73 4692", Some(Some((0x73, 0x4692)))),
+        ("bk hold off", Some(None)),
+    ] {
         r.send(b"\r");
         r.cmd(cmd);
         assert_eq!(r.serve(4, regs), vec![DebugReq::Hold(want)], "{cmd}");
     }
     // TERM-29.4: `bk swap` (the fox-hunt measurement): a slot on the other band's chip, off, or asked
-    for (cmd, want) in [("bk swap", None), ("bk swap b", Some(0b010)), ("bk swap off", Some(0))] {
+    for (cmd, want) in [
+        ("bk swap", None),
+        ("bk swap b", Some(0b010)),
+        ("bk swap off", Some(0)),
+    ] {
         r.send(b"\r");
         r.cmd(cmd);
         assert_eq!(r.serve(4, regs), vec![DebugReq::Swap(want)], "{cmd}");
@@ -1483,7 +1958,11 @@ fn debug_bk_rxif_and_meter() {
     r.send(b"\r");
     r.cmd("bk swap A");
     r.serve(4, regs);
-    assert!(r.raw().contains("bk swap: A on the other band's chip"), "{}", r.raw());
+    assert!(
+        r.raw().contains("bk swap: A on the other band's chip"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     r.cmd("bk swap D");
     assert!(r.bottom().contains("bk swap [A|B|C|off]"), "{}", r.bottom());
@@ -1491,35 +1970,99 @@ fn debug_bk_rxif_and_meter() {
     r.send(b"\r");
     r.cmd("bk hold 28 0040");
     r.serve(4, regs);
-    assert!(r.raw().contains("bk hold: REG_28 = 0x0040 after every FM tune"), "{}", r.raw());
+    assert!(
+        r.raw()
+            .contains("bk hold: REG_28 = 0x0040 after every FM tune"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
-    for bad in ["bk hold 0 1", "bk hold 73", "bk hold 73 10000", "bk hold on"] {
+    for bad in [
+        "bk hold 0 1",
+        "bk hold 73",
+        "bk hold 73 10000",
+        "bk hold on",
+    ] {
         r.cmd(bad);
-        assert!(r.bottom().contains("bk hold [REG VALUE|off]"), "{bad}: {}", r.bottom());
+        assert!(
+            r.bottom().contains("bk hold [REG VALUE|off]"),
+            "{bad}: {}",
+            r.bottom()
+        );
     }
     assert!(!super::cmd::writes(b"bk hold") && super::cmd::writes(b"bk hold 73 4692"));
     // TERM-45: `synthfsk`
     r.cmd("synthfsk 3000 4 2400 1290 10 40 70 100");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::SynthFsk(ferrite_core::synthfsk::Cfg { cal: false, ms: 3000, sub: 4, shift_hz: 2400, dev: 1290, g: [10, 40, 70, 100] })]);
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::SynthFsk(ferrite_core::synthfsk::Cfg {
+            cal: false,
+            ms: 3000,
+            sub: 4,
+            shift_hz: 2400,
+            dev: 1290,
+            g: [10, 40, 70, 100]
+        })]
+    );
     assert!(r.raw().contains("synthfsk 4fsk: 57600 steps at 4 a symbol; gain write 4.5 us avg, 12.3 max; 2 late (worst 31 us)"), "{}", r.raw());
     r.send(b"\r");
     r.cmd("synthfsk cal 1800 2400 1290");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::SynthFsk(ferrite_core::synthfsk::Cfg { cal: true, ms: 1800, sub: 1, shift_hz: 2400, dev: 1290, g: [0; 4] })]);
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::SynthFsk(ferrite_core::synthfsk::Cfg {
+            cal: true,
+            ms: 1800,
+            sub: 1,
+            shift_hz: 2400,
+            dev: 1290,
+            g: [0; 4]
+        })]
+    );
     r.send(b"\r");
     // TERM-46: `pin`
     use ferrite_core::msg::PinMode;
     r.cmd("pin PA15 0");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::Pin { which: 0, mode: PinMode::Low }]);
-    assert!(r.raw().contains("pin pa15 driven low: reads 0"), "{}", r.raw());
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::Pin {
+            which: 0,
+            mode: PinMode::Low
+        }]
+    );
+    assert!(
+        r.raw().contains("pin pa15 driven low: reads 0"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
-    for (cmd, which, mode) in [("pin pc12 1", 1, PinMode::High), ("pin pc9 u", 2, PinMode::PullUp), ("pin PB8 d", 3, PinMode::PullDown), ("pin pe1 0", 4, PinMode::Low), ("pin pe4 1", 5, PinMode::High)] {
+    for (cmd, which, mode) in [
+        ("pin pc12 1", 1, PinMode::High),
+        ("pin pc9 u", 2, PinMode::PullUp),
+        ("pin PB8 d", 3, PinMode::PullDown),
+        ("pin pe1 0", 4, PinMode::Low),
+        ("pin pe4 1", 5, PinMode::High),
+    ] {
         r.cmd(cmd);
-        assert_eq!(r.serve(4, regs), vec![DebugReq::Pin { which, mode }], "{cmd}");
+        assert_eq!(
+            r.serve(4, regs),
+            vec![DebugReq::Pin { which, mode }],
+            "{cmd}"
+        );
         r.send(b"\r");
     }
-    for bad in ["pin", "pin pa14 0", "pin pa15 2", "pin pc12 1 1", "pin pc9 x"] {
+    for bad in [
+        "pin",
+        "pin pa14 0",
+        "pin pa15 2",
+        "pin pc12 1 1",
+        "pin pc9 x",
+    ] {
         r.cmd(bad);
-        assert!(r.bottom().contains("pin pa15|pc12|pc9|pb8|pe1|pe4 0|1|u|d"), "{bad}: {}", r.bottom());
+        assert!(
+            r.bottom().contains("pin pa15|pc12|pc9|pb8|pe1|pe4 0|1|u|d"),
+            "{bad}: {}",
+            r.bottom()
+        );
     }
     // TERM-54: `dac`
     r.cmd("dac 1000 4");
@@ -1527,19 +2070,45 @@ fn debug_bk_rxif_and_meter() {
     assert!(r.raw().contains("dac 1000 Hz, level 4"), "{}", r.raw());
     r.send(b"\r");
     r.cmd("dac 1500");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::Dac { hz: 1500, level: 6 }], "level 6 when left out");
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::Dac { hz: 1500, level: 6 }],
+        "level 6 when left out"
+    );
     r.send(b"\r");
     r.cmd("dac off");
     assert_eq!(r.serve(4, regs), vec![DebugReq::Dac { hz: 0, level: 0 }]);
     assert!(r.raw().contains("dac off"), "{}", r.raw());
     r.send(b"\r");
-    for bad in ["dac", "dac 50", "dac 6000", "dac 1000 12", "dac 1000 0", "dac off 3", "dac 1000 4 4"] {
+    for bad in [
+        "dac",
+        "dac 50",
+        "dac 6000",
+        "dac 1000 12",
+        "dac 1000 0",
+        "dac off 3",
+        "dac 1000 4 4",
+    ] {
         r.cmd(bad);
-        assert!(r.bottom().contains("dac HZ [LEVEL]"), "{bad}: {}", r.bottom());
+        assert!(
+            r.bottom().contains("dac HZ [LEVEL]"),
+            "{bad}: {}",
+            r.bottom()
+        );
     }
-    for bad in ["synthfsk", "synthfsk cal 50 0 0", "synthfsk 3000 17 0 0 1 2 3 4", "synthfsk 3000 4 0 0 1 2 3 200", "synthfsk 3000 4 0 0 1 2 3"] {
+    for bad in [
+        "synthfsk",
+        "synthfsk cal 50 0 0",
+        "synthfsk 3000 17 0 0 1 2 3 4",
+        "synthfsk 3000 4 0 0 1 2 3 200",
+        "synthfsk 3000 4 0 0 1 2 3",
+    ] {
         r.cmd(bad);
-        assert!(r.bottom().contains("synthfsk cal MS SHIFT DEV"), "{bad}: {}", r.bottom());
+        assert!(
+            r.bottom().contains("synthfsk cal MS SHIFT DEV"),
+            "{bad}: {}",
+            r.bottom()
+        );
     }
 }
 
@@ -1550,7 +2119,13 @@ fn debug_bk_rxaf() {
     r.cmd("bk rxaf");
     assert_eq!(r.serve(4, regs), vec![DebugReq::RxAf(None)]);
     assert!(r.raw().contains("bk rxaf: off"), "{}", r.raw());
-    for (cmd, want) in [("bk rxaf 700", Some(Some(0x0700))), ("BK RXAF 0x400", Some(Some(0x0400))), ("bk rxaf 0", Some(Some(0))), ("bk rxaf 9700", Some(Some(0x9700))), ("bk rxaf off", Some(None))] {
+    for (cmd, want) in [
+        ("bk rxaf 700", Some(Some(0x0700))),
+        ("BK RXAF 0x400", Some(Some(0x0400))),
+        ("bk rxaf 0", Some(Some(0))),
+        ("bk rxaf 9700", Some(Some(0x9700))),
+        ("bk rxaf off", Some(None)),
+    ] {
         r.send(b"\r");
         r.cmd(cmd);
         assert_eq!(r.serve(4, regs), vec![DebugReq::RxAf(want)], "{cmd}");
@@ -1562,7 +2137,11 @@ fn debug_bk_rxaf() {
     r.send(b"\r");
     for bad in ["bk rxaf 800", "bk rxaf 701", "bk rxaf 700 1", "bk rxaf on"] {
         r.cmd(bad);
-        assert!(r.bottom().contains("bk rxaf [HEX|off]"), "{bad}: {}", r.bottom());
+        assert!(
+            r.bottom().contains("bk rxaf [HEX|off]"),
+            "{bad}: {}",
+            r.bottom()
+        );
         assert_eq!(r.term.debug_req(), None, "{bad}: nothing sent");
     }
     assert!(!super::cmd::writes(b"bk rxaf") && super::cmd::writes(b"bk rxaf 700"));
@@ -1582,15 +2161,31 @@ fn debug_fsk() {
     assert!(r.raw().contains("fsk: off"), "{}", r.raw());
     for (cmd, want) in [
         ("fsk rx 2400", Ask::Rx(Cfg::new(sp(Mode::Fsk, 2400), true))),
-        ("FSK RX ffsk2400 NOCRC", Ask::Rx(Cfg::new(sp(Mode::Ffsk2400, 1200), false))),
+        (
+            "FSK RX ffsk2400 NOCRC",
+            Ask::Rx(Cfg::new(sp(Mode::Ffsk2400, 1200), false)),
+        ),
         ("fsk rx 4800", Ask::Rx(Cfg::new(sp(Mode::Fsk, 4800), true))),
-        ("fsk tx ffsk1800 20", Ask::Tx(Cfg::new(sp(Mode::Ffsk1800, 1200), true), 20)),
-        ("fsk tx 1200 999 nocrc", Ask::Tx(Cfg::new(sp(Mode::Fsk, 1200), false), 999)),
+        (
+            "fsk tx ffsk1800 20",
+            Ask::Tx(Cfg::new(sp(Mode::Ffsk1800, 1200), true), 20),
+        ),
+        (
+            "fsk tx 1200 999 nocrc",
+            Ask::Tx(Cfg::new(sp(Mode::Fsk, 1200), false), 999),
+        ),
         ("fsk off", Ask::Off),
         (
             "fsk rx acars nocrc sync=01a3a33f pre=1 ptype=2 inv base=fsk",
             Ask::Rx(Cfg {
-                opt: Opts { sync: [0x01, 0xA3, 0xA3, 0x3F], pre: 1, ptype: 2, inv: true, base: Some(BASE_FSK), ..Opts::FRAME },
+                opt: Opts {
+                    sync: [0x01, 0xA3, 0xA3, 0x3F],
+                    pre: 1,
+                    ptype: 2,
+                    inv: true,
+                    base: Some(BASE_FSK),
+                    ..Opts::FRAME
+                },
                 ..Cfg::new(sp(Mode::Ffsk2400, 2400), false)
             }),
         ),
@@ -1603,20 +2198,47 @@ fn debug_fsk() {
     r.cmd("fsk rx 4800");
     r.serve(6, regs);
     let raw = r.raw();
-    assert!(raw.contains("fsk rx 4800 (chip CRC on) (not a documented speed): chip 0 listening"), "{raw}");
-    assert!(raw.contains("syncs 3 (0 inverted), frames 2: chip CRC ok 1 bad 1; clean 1, short 0"), "{raw}");
+    assert!(
+        raw.contains("fsk rx 4800 (chip CRC on) (not a documented speed): chip 0 listening"),
+        "{raw}"
+    );
+    assert!(
+        raw.contains("syncs 3 (0 inverted), frames 2: chip CRC ok 1 bad 1; clean 1, short 0"),
+        "{raw}"
+    );
     assert!(raw.contains("last, #3 (32 bytes): 00 03 07 BE 2E"), "{raw}");
     r.send(b"\r");
     r.cmd("fsk tx 2400 20");
     r.serve(6, regs);
     assert!(r.raw().contains("fsk tx 2400 (chip CRC on): 0 of 20 frames sent, armed for the next PTT key-up (Dry TX on only)"), "{}", r.raw());
     r.send(b"\r");
-    for bad in ["fsk rx", "fsk rx 299", "fsk rx 9601", "fsk rx ffsk", "fsk tx 2400", "fsk tx 2400 0", "fsk tx 2400 1000", "fsk rx 2400 crc", "fsk on", "fsk off 1", "fsk rx acars pre=0", "fsk rx acars sync=12"] {
+    for bad in [
+        "fsk rx",
+        "fsk rx 299",
+        "fsk rx 9601",
+        "fsk rx ffsk",
+        "fsk tx 2400",
+        "fsk tx 2400 0",
+        "fsk tx 2400 1000",
+        "fsk rx 2400 crc",
+        "fsk on",
+        "fsk off 1",
+        "fsk rx acars pre=0",
+        "fsk rx acars sync=12",
+    ] {
         r.cmd(bad);
-        assert!(r.bottom().contains("fsk [off], fsk rx|tx SPEED"), "{bad}: {}", r.bottom());
+        assert!(
+            r.bottom().contains("fsk [off], fsk rx|tx SPEED"),
+            "{bad}: {}",
+            r.bottom()
+        );
         assert_eq!(r.term.debug_req(), None, "{bad}: nothing sent");
     }
-    assert!(!super::cmd::writes(b"fsk") && super::cmd::writes(b"fsk off") && super::cmd::writes(b"fsk rx 2400"));
+    assert!(
+        !super::cmd::writes(b"fsk")
+            && super::cmd::writes(b"fsk off")
+            && super::cmd::writes(b"fsk rx 2400")
+    );
 }
 
 #[cfg(feature = "bench")]
@@ -1629,29 +2251,86 @@ fn debug_fsk() {
 fn terminal_gps_casic() {
     let mut r = Rig::main();
     r.cmd("gps query");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::Gps { id: 6, arg: 0, quiet: false }]);
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::Gps {
+            id: 6,
+            arg: 0,
+            quiet: false
+        }]
+    );
     let raw = r.raw();
     assert!(raw.contains("sent $PCAS06,0*1B CR LF"), "{raw}");
-    assert!(raw.contains("answer: $GPTXT,01,01,02,SW=URANUS5,V5.3.0.0*1D"), "{raw}");
+    assert!(
+        raw.contains("answer: $GPTXT,01,01,02,SW=URANUS5,V5.3.0.0*1D"),
+        "{raw}"
+    );
     r.send(b"\r");
     r.cmd("gps standby 60");
     let data = [0u8; ferrite_core::msg::GGA_MAX];
-    assert_eq!(r.serve(4, |_| DebugAns::GpsSent { data, n: 0 }), vec![DebugReq::Gps { id: 12, arg: 60, quiet: false }]);
+    assert_eq!(
+        r.serve(4, |_| DebugAns::GpsSent { data, n: 0 }),
+        vec![DebugReq::Gps {
+            id: 12,
+            arg: 60,
+            quiet: false
+        }]
+    );
     assert!(r.raw().contains("sent $PCAS12,60*28 CR LF"), "{}", r.raw());
     // TERM-36.1, TERM-36.2, TERM-36.3, TERM-36.4, TERM-36.6, TERM-36.9: NMEA off and Ferrite's set on (CAS03,
     // GPS-34.1), and the quiet standby (NMEA off, then CAS12).
     for (c, want, shown) in [
-        ("gps nmea off", DebugReq::Gps { id: 3, arg: 0, quiet: false }, "sent $PCAS03,0,0,0,0,0,0,0,0*02 CR LF"),
-        ("gps nmea on", DebugReq::Gps { id: 3, arg: 1, quiet: false }, "sent $PCAS03,1,0,5,5,1,0,0,0*02 CR LF"),
-        ("gps standby 40 quiet", DebugReq::Gps { id: 12, arg: 40, quiet: true }, "sent $PCAS03,0,0,0,0,0,0,0,0*02 CR LF, 100 ms later $PCAS12,40*2A CR LF"),
+        (
+            "gps nmea off",
+            DebugReq::Gps {
+                id: 3,
+                arg: 0,
+                quiet: false,
+            },
+            "sent $PCAS03,0,0,0,0,0,0,0,0*02 CR LF",
+        ),
+        (
+            "gps nmea on",
+            DebugReq::Gps {
+                id: 3,
+                arg: 1,
+                quiet: false,
+            },
+            "sent $PCAS03,1,0,5,5,1,0,0,0*02 CR LF",
+        ),
+        (
+            "gps standby 40 quiet",
+            DebugReq::Gps {
+                id: 12,
+                arg: 40,
+                quiet: true,
+            },
+            "sent $PCAS03,0,0,0,0,0,0,0,0*02 CR LF, 100 ms later $PCAS12,40*2A CR LF",
+        ),
     ] {
         r.send(b"\r");
         r.cmd(c);
-        assert_eq!(r.serve(4, |_| DebugAns::GpsSent { data, n: 0 }), vec![want], "{c}");
+        assert_eq!(
+            r.serve(4, |_| DebugAns::GpsSent { data, n: 0 }),
+            vec![want],
+            "{c}"
+        );
         assert!(r.raw().contains(shown), "{c}: {}", r.raw());
         assert!(super::cmd::writes(c.as_bytes()), "{c}");
     }
-    for bad in ["gps query 3", "gps standby 0", "gps standby 70000", "gps baud 9600", "gps query 0 1", "gps nmea", "gps nmea 1", "gps nmea off on", "gps standby 40 loud", "gps standby 40 quiet 1", "gps query 1 quiet"] {
+    for bad in [
+        "gps query 3",
+        "gps standby 0",
+        "gps standby 70000",
+        "gps baud 9600",
+        "gps query 0 1",
+        "gps nmea",
+        "gps nmea 1",
+        "gps nmea off on",
+        "gps standby 40 loud",
+        "gps standby 40 quiet 1",
+        "gps query 1 quiet",
+    ] {
         r.send(b"\r");
         r.cmd(bad);
         assert!(r.serve(4, regs).is_empty(), "{bad}");
@@ -1663,7 +2342,11 @@ fn terminal_gps_casic() {
 fn gga(s: &[u8], age_s: u32) -> DebugAns {
     let mut data = [0u8; ferrite_core::msg::GGA_MAX];
     data[..s.len()].copy_from_slice(s);
-    DebugAns::Gga { data, n: s.len() as u8, age_s }
+    DebugAns::Gga {
+        data,
+        n: s.len() as u8,
+        age_s,
+    }
 }
 
 /// TERM-30: `gps` shows the module's last GGA sentence as received, its age, and fields 9 and 11 as read; with
@@ -1674,12 +2357,30 @@ fn debug_gps_gga() {
     r.cmd("gps");
     assert_eq!(r.serve(4, regs), vec![DebugReq::Gga]);
     let raw = r.raw();
-    assert!(raw.contains("GGA, 12 s ago: $GNGGA,143210.000,4525.2950,N,07541.8600,W,1,09,0.9,-12.3,M,,M,,*57"), "{raw}");
-    assert!(raw.contains("altitude (field 9) -12.3 m, geoid separation (field 11) empty"), "{raw}");
+    assert!(
+        raw.contains(
+            "GGA, 12 s ago: $GNGGA,143210.000,4525.2950,N,07541.8600,W,1,09,0.9,-12.3,M,,M,,*57"
+        ),
+        "{raw}"
+    );
+    assert!(
+        raw.contains("altitude (field 9) -12.3 m, geoid separation (field 11) empty"),
+        "{raw}"
+    );
     r.send(b"\r");
     r.cmd("GPS");
-    r.serve(4, |_| gga(b"$GPGGA,1,4525.2950,N,07541.8600,W,1,09,0.9,71.2,M,-34.0,M,,*00", 0));
-    assert!(r.raw().contains("altitude (field 9) 71.2 m, geoid separation (field 11) -34.0 m"), "{}", r.raw());
+    r.serve(4, |_| {
+        gga(
+            b"$GPGGA,1,4525.2950,N,07541.8600,W,1,09,0.9,71.2,M,-34.0,M,,*00",
+            0,
+        )
+    });
+    assert!(
+        r.raw()
+            .contains("altitude (field 9) 71.2 m, geoid separation (field 11) -34.0 m"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     r.cmd("gps");
     r.serve(4, |_| gga(b"", 0));
@@ -1691,8 +2392,14 @@ fn debug_gps_gga() {
 #[test]
 fn gga_heights() {
     use super::debug::gga_heights as h;
-    assert_eq!(h(b"$GNGGA,143210.000,4525.2950,N,07541.8600,W,1,09,0.9,71.2,M,-34.0,M,,*5E"), (Some(712), Some(-340)));
-    assert_eq!(h(b"GNGGA,1,4525.2950,N,07541.8600,W,1,09,0.9,-12.34,M,,M,,"), (Some(-123), None));
+    assert_eq!(
+        h(b"$GNGGA,143210.000,4525.2950,N,07541.8600,W,1,09,0.9,71.2,M,-34.0,M,,*5E"),
+        (Some(712), Some(-340))
+    );
+    assert_eq!(
+        h(b"GNGGA,1,4525.2950,N,07541.8600,W,1,09,0.9,-12.34,M,,M,,"),
+        (Some(-123), None)
+    );
     assert_eq!(h(b"GNGGA,143000.000,,,,,0,00,25.5,,,,,,"), (None, None));
     assert_eq!(h(b"GNGGA,1,,,,,1,09,0.9,5,M,0.0,M,,"), (Some(50), Some(0)));
     assert_eq!(h(b"GNGGA,1,,,,,1,09,0.9,5.,M,x,M,,"), (Some(50), None));
@@ -1715,7 +2422,11 @@ fn debug_crash() {
         let mut r = Rig::main();
         r.cmd(c);
         assert_eq!(r.term.debug_req(), None, "{c}");
-        assert!(r.raw().contains("crash fault or crash hang"), "{c}: {}", r.raw());
+        assert!(
+            r.raw().contains("crash fault or crash hang"),
+            "{c}: {}",
+            r.raw()
+        );
     }
 }
 
@@ -1727,22 +2438,38 @@ fn debug_rx_both() {
     let mut r = Rig::main();
     r.cmd("rx both");
     assert_eq!(r.serve(4, regs), vec![DebugReq::RxBoth(Some(true))]);
-    assert!(r.raw().contains("rx both: VHF RX (PB0) and UHF RX (PE12) held on"), "{}", r.raw());
+    assert!(
+        r.raw()
+            .contains("rx both: VHF RX (PB0) and UHF RX (PE12) held on"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     r.cmd("RX one");
     assert_eq!(r.serve(4, regs), vec![DebugReq::RxBoth(Some(false))]);
-    assert!(r.raw().contains("rx one: only the receiving band's select on"), "{}", r.raw());
+    assert!(
+        r.raw()
+            .contains("rx one: only the receiving band's select on"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     r.cmd("rx");
     assert_eq!(r.serve(4, regs), vec![DebugReq::RxBoth(None)]);
     r.send(b"\r");
     r.cmd("rx both");
-    r.serve(4, |_| DebugAns::Refused("HF mode is on: it has the HF path and the relay; leave HF mode first"));
+    r.serve(4, |_| {
+        DebugAns::Refused("HF mode is on: it has the HF path and the relay; leave HF mode first")
+    });
     assert!(r.raw().contains("refused: HF mode is on"), "{}", r.raw());
     r.send(b"\r");
     for bad in ["rx all", "rx both now"] {
         r.cmd(bad);
-        assert!(r.bottom().contains("rx both, rx one"), "{bad}: {}", r.bottom());
+        assert!(
+            r.bottom().contains("rx both, rx one"),
+            "{bad}: {}",
+            r.bottom()
+        );
         assert_eq!(r.term.debug_req(), None, "{bad}: nothing sent");
     }
     assert!(!super::cmd::writes(b"rx") && super::cmd::writes(b"rx both"));
@@ -1755,9 +2482,14 @@ fn debug_mic() {
     use ferrite_core::vox::MicCapture;
     let mut r = Rig::main();
     r.cmd("mic");
-    let sine: Vec<u16> = (0..256).map(|i| (2048.0 + 600.0 * (i as f64 * core::f64::consts::TAU / 8.0 + 0.3).sin()) as u16).collect();
+    let sine: Vec<u16> = (0..256)
+        .map(|i| (2048.0 + 600.0 * (i as f64 * core::f64::consts::TAU / 8.0 + 0.3).sin()) as u16)
+        .collect();
     let cap = MicCapture::from_samples(&sine, 32_000);
-    assert_eq!(r.serve(6, |_| DebugAns::Mic(cap)), vec![DebugReq::Mic(false)]);
+    assert_eq!(
+        r.serve(6, |_| DebugAns::Mic(cap)),
+        vec![DebugReq::Mic(false)]
+    );
     let raw = r.raw();
     assert!(raw.contains("mic PA0: 256 readings in 32000 us"), "{raw}");
     assert!(raw.contains(" Hz if this is raw audio"), "{raw}");
@@ -1773,8 +2505,15 @@ fn debug_af() {
     let mut r = Rig::main();
     r.cmd("af");
     let cap = MicCapture::from_samples(&[1250; 256], 32_000);
-    assert_eq!(r.serve(6, |_| DebugAns::Mic(cap)), vec![DebugReq::Mic(true)]);
-    assert!(r.raw().contains("af PA2: 256 readings in 32000 us"), "{}", r.raw());
+    assert_eq!(
+        r.serve(6, |_| DebugAns::Mic(cap)),
+        vec![DebugReq::Mic(true)]
+    );
+    assert!(
+        r.raw().contains("af PA2: 256 readings in 32000 us"),
+        "{}",
+        r.raw()
+    );
     assert!(!super::cmd::writes(b"af"));
 }
 
@@ -1790,7 +2529,11 @@ fn debug_txtest() {
     let mut r = Rig::main();
     r.cmd("txtest");
     assert_eq!(r.serve(4, regs), vec![DebugReq::TxTest(Ask::Show)]);
-    assert!(r.raw().contains("txtest: off (nothing armed"), "{}", r.raw());
+    assert!(
+        r.raw().contains("txtest: off (nothing armed"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     for (line, signal, filters, level) in [
         ("txtest 4fsk", Signal::Fsk4, Filters::Data, 100),
@@ -1807,9 +2550,24 @@ fn debug_txtest() {
         ("txtest AFSK-BK 150", Signal::AfskBk, Filters::Voice, 150),
     ] {
         r.cmd(line);
-        assert_eq!(r.serve(4, regs), vec![DebugReq::TxTest(Ask::Set(Some(Arm { signal, filters, level, ..Arm::new(signal) })))], "{line}");
+        assert_eq!(
+            r.serve(4, regs),
+            vec![DebugReq::TxTest(Ask::Set(Some(Arm {
+                signal,
+                filters,
+                level,
+                ..Arm::new(signal)
+            })))],
+            "{line}"
+        );
         let raw = r.raw();
-        assert!(raw.contains(&std::format!("txtest: {} at {level} % armed for the next PTT key-up", signal.name())), "{raw}");
+        assert!(
+            raw.contains(&std::format!(
+                "txtest: {} at {level} % armed for the next PTT key-up",
+                signal.name()
+            )),
+            "{raw}"
+        );
         let want = match filters {
             _ if signal == Signal::AfskBk => "afsk-bk: tone 1 1200/2200 Hz (REG_71) at gain",
             Filters::Flat => "flat: TX HPF, LPF, pre-emphasis",
@@ -1818,22 +2576,58 @@ fn debug_txtest() {
         };
         assert!(raw.contains(want), "{line}: {raw}");
         if signal == Signal::AfskBk {
-            assert!(raw.contains(&std::format!("at gain {} (REG_70)", if level == 100 { 66 } else { 99 })), "{raw}");
+            assert!(
+                raw.contains(&std::format!(
+                    "at gain {} (REG_70)",
+                    if level == 100 { 66 } else { 99 }
+                )),
+                "{raw}"
+            );
         }
         r.send(b"\r");
     }
     r.cmd("txtest off");
     assert_eq!(r.serve(4, regs), vec![DebugReq::TxTest(Ask::Set(None))]);
     r.send(b"\r");
-    for bad in ["txtest fsk", "txtest 4fsk loud", "txtest sweep flat 2", "txtest off now", "txtest 4fsk 9", "txtest 4fsk 151", "txtest afsk data 100 1", "txtest 4fsk 100 flat", "txtest afsk-bk data", "txtest afsk-bk voice 100", "txtest afsk-bk 151"] {
+    for bad in [
+        "txtest fsk",
+        "txtest 4fsk loud",
+        "txtest sweep flat 2",
+        "txtest off now",
+        "txtest 4fsk 9",
+        "txtest 4fsk 151",
+        "txtest afsk data 100 1",
+        "txtest 4fsk 100 flat",
+        "txtest afsk-bk data",
+        "txtest afsk-bk voice 100",
+        "txtest afsk-bk 151",
+    ] {
         r.cmd(bad);
-        assert!(r.bottom().contains("txtest 4fsk|sweep|afsk"), "{bad}: {}", r.bottom());
+        assert!(
+            r.bottom().contains("txtest 4fsk|sweep|afsk"),
+            "{bad}: {}",
+            r.bottom()
+        );
         assert_eq!(r.term.debug_req(), None, "{bad}: nothing sent");
     }
     r.cmd("txtest 4fsk");
-    assert_eq!(r.serve(4, |_| DebugAns::Refused("the receive-only build has no transmit")), vec![DebugReq::TxTest(Ask::Set(Some(Arm::new(Signal::Fsk4))))]);
-    assert!(r.raw().contains("refused: the receive-only build has no transmit"), "{}", r.raw());
-    assert!(!super::cmd::writes(b"txtest") && super::cmd::writes(b"txtest 4fsk") && super::cmd::writes(b"txtest off"));
+    assert_eq!(
+        r.serve(4, |_| DebugAns::Refused(
+            "the receive-only build has no transmit"
+        )),
+        vec![DebugReq::TxTest(Ask::Set(Some(Arm::new(Signal::Fsk4))))]
+    );
+    assert!(
+        r.raw()
+            .contains("refused: the receive-only build has no transmit"),
+        "{}",
+        r.raw()
+    );
+    assert!(
+        !super::cmd::writes(b"txtest")
+            && super::cmd::writes(b"txtest 4fsk")
+            && super::cmd::writes(b"txtest off")
+    );
 }
 
 #[cfg(feature = "bench")]
@@ -1847,27 +2641,108 @@ fn debug_txtest_data() {
     let mut r = Rig::main();
     let a = |s| Arm::new(s);
     for (line, arm) in [
-        ("txtest fsk 1200", Arm { baud: 1200, ..a(Signal::Fsk) }),
-        ("txtest FSK 9600 rc", Arm { baud: 9600, shaped: true, ..a(Signal::Fsk) }),
-        ("txtest fsk 300 rc flat bypass eq 150", Arm { baud: 300, shaped: true, filters: Filters::Flat, bypass: true, eq: Eq::Eq, level: 150, ..a(Signal::Fsk) }),
-        ("txtest gmsk 4800 data eq8 bypass", Arm { baud: 4800, eq: Eq::Eq8, bypass: true, ..a(Signal::Gmsk) }),
-        ("txtest g3ruh", Arm { baud: 9600, shaped: true, ..a(Signal::G3ruh) }),
-        ("txtest g3ruh bypass 80", Arm { baud: 9600, shaped: true, bypass: true, level: 80, ..a(Signal::G3ruh) }),
-        ("txtest sweep data bypass eq", Arm { bypass: true, eq: Eq::Eq, ..a(Signal::Sweep) }),
-        ("txtest sweep bypass", Arm { bypass: true, ..a(Signal::Sweep) }),
-        ("txtest 4fsk eq", Arm { eq: Eq::Eq, ..a(Signal::Fsk4) }),
+        (
+            "txtest fsk 1200",
+            Arm {
+                baud: 1200,
+                ..a(Signal::Fsk)
+            },
+        ),
+        (
+            "txtest FSK 9600 rc",
+            Arm {
+                baud: 9600,
+                shaped: true,
+                ..a(Signal::Fsk)
+            },
+        ),
+        (
+            "txtest fsk 300 rc flat bypass eq 150",
+            Arm {
+                baud: 300,
+                shaped: true,
+                filters: Filters::Flat,
+                bypass: true,
+                eq: Eq::Eq,
+                level: 150,
+                ..a(Signal::Fsk)
+            },
+        ),
+        (
+            "txtest gmsk 4800 data eq8 bypass",
+            Arm {
+                baud: 4800,
+                eq: Eq::Eq8,
+                bypass: true,
+                ..a(Signal::Gmsk)
+            },
+        ),
+        (
+            "txtest g3ruh",
+            Arm {
+                baud: 9600,
+                shaped: true,
+                ..a(Signal::G3ruh)
+            },
+        ),
+        (
+            "txtest g3ruh bypass 80",
+            Arm {
+                baud: 9600,
+                shaped: true,
+                bypass: true,
+                level: 80,
+                ..a(Signal::G3ruh)
+            },
+        ),
+        (
+            "txtest sweep data bypass eq",
+            Arm {
+                bypass: true,
+                eq: Eq::Eq,
+                ..a(Signal::Sweep)
+            },
+        ),
+        (
+            "txtest sweep bypass",
+            Arm {
+                bypass: true,
+                ..a(Signal::Sweep)
+            },
+        ),
+        (
+            "txtest 4fsk eq",
+            Arm {
+                eq: Eq::Eq,
+                ..a(Signal::Fsk4)
+            },
+        ),
     ] {
         let n0 = r.vt.raw.len();
         r.cmd(line);
-        assert_eq!(r.serve(4, regs), vec![DebugReq::TxTest(Ask::Set(Some(arm)))], "{line}");
+        assert_eq!(
+            r.serve(4, regs),
+            vec![DebugReq::TxTest(Ask::Set(Some(arm)))],
+            "{line}"
+        );
         let raw: std::string::String = std::string::String::from_utf8_lossy(&r.vt.raw[n0..]).into();
         let title = if arm.signal.takes_baud() {
-            std::format!("txtest: {} {}{} at {} % armed", arm.signal.name(), arm.baud, if arm.shaped { " rc" } else { "" }, arm.level)
+            std::format!(
+                "txtest: {} {}{} at {} % armed",
+                arm.signal.name(),
+                arm.baud,
+                if arm.shaped { " rc" } else { "" },
+                arm.level
+            )
         } else {
             std::format!("txtest: {} at {} % armed", arm.signal.name(), arm.level)
         };
         assert!(raw.contains(&title), "{line}: {raw}");
-        assert_eq!(raw.contains("bypass: all AF TX filters off (REG_47 0 = 1), soft limiter off"), arm.bypass, "{line}: {raw}");
+        assert_eq!(
+            raw.contains("bypass: all AF TX filters off (REG_47 0 = 1), soft limiter off"),
+            arm.bypass,
+            "{line}: {raw}"
+        );
         match arm.eq {
             Eq::Eq => assert!(raw.contains("eq: flat 100 Hz-5 kHz, 95 taps, +1.3 dB at 1 kHz; REG_7D 0x3F, REG_40 0x50A;"), "{raw}"),
             Eq::Eq8 => assert!(raw.contains("eq8: flat 100 Hz-8 kHz, 127 taps, -0.6 dB at 1 kHz; REG_7D 0x3F, REG_40 0x57A;"), "{raw}"),
@@ -1876,12 +2751,30 @@ fn debug_txtest_data() {
         r.send(b"\r");
     }
     for bad in [
-        "txtest fsk", "txtest fsk 299", "txtest fsk 9601", "txtest gmsk", "txtest gmsk 4800 rc", "txtest g3ruh 9600", "txtest g3ruh rc",
-        "txtest fsk 1200 data rc", "txtest sweep voice bypass", "txtest sweep voice eq", "txtest sweep bypass bypass", "txtest sweep eq eq8",
-        "txtest sweep bypass data", "txtest sweep eq 100 bypass", "txtest afsk-bk bypass", "txtest suite eq", "txtest sweep eq5",
+        "txtest fsk",
+        "txtest fsk 299",
+        "txtest fsk 9601",
+        "txtest gmsk",
+        "txtest gmsk 4800 rc",
+        "txtest g3ruh 9600",
+        "txtest g3ruh rc",
+        "txtest fsk 1200 data rc",
+        "txtest sweep voice bypass",
+        "txtest sweep voice eq",
+        "txtest sweep bypass bypass",
+        "txtest sweep eq eq8",
+        "txtest sweep bypass data",
+        "txtest sweep eq 100 bypass",
+        "txtest afsk-bk bypass",
+        "txtest suite eq",
+        "txtest sweep eq5",
     ] {
         r.cmd(bad);
-        assert!(r.bottom().contains("txtest 4fsk|sweep|afsk"), "{bad}: {}", r.bottom());
+        assert!(
+            r.bottom().contains("txtest 4fsk|sweep|afsk"),
+            "{bad}: {}",
+            r.bottom()
+        );
         assert_eq!(r.term.debug_req(), None, "{bad}: nothing sent");
     }
 }
@@ -1894,16 +2787,33 @@ fn debug_txtest_data() {
 fn debug_txtest_suite() {
     use ferrite_core::txtest::{Arm, Ask, Filters, Signal};
     let mut r = Rig::main();
-    let arm = Arm { filters: Filters::Data, ..Arm::new(Signal::Suite) };
+    let arm = Arm {
+        filters: Filters::Data,
+        ..Arm::new(Signal::Suite)
+    };
     r.cmd("txtest suite");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::TxTest(Ask::Set(Some(arm)))]);
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::TxTest(Ask::Set(Some(arm)))]
+    );
     let raw = r.raw();
-    assert!(raw.contains("txtest: suite at 100 % armed for the next PTT key-up"), "{raw}");
+    assert!(
+        raw.contains("txtest: suite at 100 % armed for the next PTT key-up"),
+        "{raw}"
+    );
     assert!(raw.contains("suite: 7 sections, 60 s, each after a marker tone (400-700 Hz); then 1 kHz until release"), "{raw}");
     r.send(b"\r");
-    for bad in ["txtest suite data", "txtest suite 100", "txtest suite voice 50"] {
+    for bad in [
+        "txtest suite data",
+        "txtest suite 100",
+        "txtest suite voice 50",
+    ] {
         r.cmd(bad);
-        assert!(r.bottom().contains("txtest 4fsk|sweep|afsk"), "{bad}: {}", r.bottom());
+        assert!(
+            r.bottom().contains("txtest 4fsk|sweep|afsk"),
+            "{bad}: {}",
+            r.bottom()
+        );
         assert_eq!(r.term.debug_req(), None, "{bad}: nothing sent");
     }
     for (section, left_ms, want) in [
@@ -1917,8 +2827,14 @@ fn debug_txtest_suite() {
         r.send(b"\r");
     }
     r.cmd("txtest suite");
-    r.serve(4, |_| DebugAns::Refused("the suite runs 60 s: set the TX timeout (0 8 1) to 90 s or more first"));
-    assert!(r.raw().contains("refused: the suite runs 60 s"), "{}", r.raw());
+    r.serve(4, |_| {
+        DebugAns::Refused("the suite runs 60 s: set the TX timeout (0 8 1) to 90 s or more first")
+    });
+    assert!(
+        r.raw().contains("refused: the suite runs 60 s"),
+        "{}",
+        r.raw()
+    );
 }
 
 #[cfg(feature = "bench")]
@@ -1930,20 +2846,52 @@ fn debug_bk_save() {
     let mut r = Rig::main();
     r.cmd("bk save");
     assert_eq!(r.serve(4, regs), vec![DebugReq::Save(None)]);
-    assert!(r.raw().contains("bk save: the level's 300/500 ms"), "{}", r.raw());
+    assert!(
+        r.raw().contains("bk save: the level's 300/500 ms"),
+        "{}",
+        r.raw()
+    );
     for (cmd, want) in [
         ("bk save lp", Some(Some(LOW_POWER))),
         ("bk save normal", Some(None)),
-        ("bk save 180 800", Some(Some(Cycle { on_ms: 180, off_ms: 800, hold_ms: 0, recent_ms: 0 }))),
-        ("BK SAVE 300 300 10 60", Some(Some(Cycle { on_ms: 300, off_ms: 300, hold_ms: 10_000, recent_ms: 60_000 }))),
+        (
+            "bk save 180 800",
+            Some(Some(Cycle {
+                on_ms: 180,
+                off_ms: 800,
+                hold_ms: 0,
+                recent_ms: 0,
+            })),
+        ),
+        (
+            "BK SAVE 300 300 10 60",
+            Some(Some(Cycle {
+                on_ms: 300,
+                off_ms: 300,
+                hold_ms: 10_000,
+                recent_ms: 60_000,
+            })),
+        ),
     ] {
         r.send(b"\r");
         r.cmd(cmd);
         assert_eq!(r.serve(4, regs), vec![DebugReq::Save(want)], "{cmd}");
     }
-    assert!(r.raw().contains("300/300 ms, hold 10 s, then 300/300 for 60 s (override)"), "{}", r.raw());
+    assert!(
+        r.raw()
+            .contains("300/300 ms, hold 10 s, then 300/300 for 60 s (override)"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
-    for bad in ["bk save 5", "bk save 180", "bk save 180 9000", "bk save 180 800 4000", "bk save 1 2 3 4 5", "bk save lp 3"] {
+    for bad in [
+        "bk save 5",
+        "bk save 180",
+        "bk save 180 9000",
+        "bk save 180 800 4000",
+        "bk save 1 2 3 4 5",
+        "bk save lp 3",
+    ] {
         r.cmd(bad);
         assert!(r.bottom().contains("bk save ["), "{bad}: {}", r.bottom());
         assert_eq!(r.term.debug_req(), None, "{bad}: nothing sent");
@@ -1993,9 +2941,19 @@ fn debug_lcd() {
     r.serve(4, regs);
     assert!(r.raw().contains("hz 31687, dither 2.5 %"), "{}", r.raw());
     r.send(b"\r");
-    for bad in
-        ["lcd bl 101", "lcd fps 21", "lcd idle maybe", "lcd bright 3", "lcd sleep", "lcd bl 3 4", "lcd bus 2", "lcd hz 1999", "lcd hz 60001", "lcd dither 51", "lcd hz"]
-    {
+    for bad in [
+        "lcd bl 101",
+        "lcd fps 21",
+        "lcd idle maybe",
+        "lcd bright 3",
+        "lcd sleep",
+        "lcd bl 3 4",
+        "lcd bus 2",
+        "lcd hz 1999",
+        "lcd hz 60001",
+        "lcd dither 51",
+        "lcd hz",
+    ] {
         r.cmd(bad);
         assert!(r.bottom().contains("lcd [idle"), "{bad}: {}", r.bottom());
         assert_eq!(r.term.debug_req(), None, "{bad}: nothing sent");
@@ -2010,7 +2968,11 @@ fn debug_lcd_paint() {
     use ferrite_ui::canvas::single_pass;
     let mut r = Rig::main();
     assert!(single_pass(), "new by default");
-    for (cmd, on, says) in [("lcd paint old", false, "paint old"), ("lcd paint", false, "paint old"), ("LCD PAINT NEW", true, "paint new")] {
+    for (cmd, on, says) in [
+        ("lcd paint old", false, "paint old"),
+        ("lcd paint", false, "paint old"),
+        ("LCD PAINT NEW", true, "paint new"),
+    ] {
         r.cmd(cmd);
         assert_eq!(r.term.debug_req(), None, "{cmd}: nothing sent");
         assert_eq!(single_pass(), on, "{cmd}: {}", r.raw());
@@ -2032,25 +2994,62 @@ fn debug_bk_settle() {
     let mut r = Rig::main();
     r.cmd("bk settle");
     assert_eq!(r.serve(4, regs), vec![DebugReq::Settle(None)]);
-    assert!(r.raw().contains("bk settle: wake 2 ms, sleep 1 ms"), "{}", r.raw());
+    assert!(
+        r.raw().contains("bk settle: wake 2 ms, sleep 1 ms"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     r.cmd("bk settle 5");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::Settle(Some(Settle { wake_ms: 5, sleep_ms: 5 }))]);
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::Settle(Some(Settle {
+            wake_ms: 5,
+            sleep_ms: 5
+        }))]
+    );
     assert!(r.raw().contains("wake 5 ms, sleep 5 ms"), "{}", r.raw());
     r.send(b"\r");
     r.cmd("BK SETTLE 10 0");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::Settle(Some(Settle { wake_ms: 10, sleep_ms: 0 }))]);
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::Settle(Some(Settle {
+            wake_ms: 10,
+            sleep_ms: 0
+        }))]
+    );
     r.send(b"\r");
     r.cmd("bk settle 0");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::Settle(Some(Settle::STOCK))]);
-    assert!(r.raw().contains("wake 0 ms, sleep 0 ms (stock's: no wait)"), "{}", r.raw());
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::Settle(Some(Settle::STOCK))]
+    );
+    assert!(
+        r.raw().contains("wake 0 ms, sleep 0 ms (stock's: no wait)"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
-    for bad in ["bk settle 21", "bk settle 2 21", "bk settle 2 1 0", "bk settle x", "bk settle -1"] {
+    for bad in [
+        "bk settle 21",
+        "bk settle 2 21",
+        "bk settle 2 1 0",
+        "bk settle x",
+        "bk settle -1",
+    ] {
         r.cmd(bad);
-        assert!(r.bottom().contains("bk settle [WAKE [SLEEP]]"), "{bad}: {}", r.bottom());
+        assert!(
+            r.bottom().contains("bk settle [WAKE [SLEEP]]"),
+            "{bad}: {}",
+            r.bottom()
+        );
         assert_eq!(r.term.debug_req(), None, "{bad}: nothing sent");
     }
-    assert!(!super::cmd::writes(b"bk settle") && super::cmd::writes(b"bk settle 2") && super::cmd::writes(b"bk 0 30"));
+    assert!(
+        !super::cmd::writes(b"bk settle")
+            && super::cmd::writes(b"bk settle 2")
+            && super::cmd::writes(b"bk 0 30")
+    );
 }
 
 #[cfg(feature = "bench")]
@@ -2061,23 +3060,82 @@ fn debug_bk_settle() {
 fn debug_bk_spi() {
     let mut r = Rig::main();
     r.cmd("bk spi");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::Spi { half: None, reads: 0, set: None }]);
-    assert!(r.raw().contains("bk spi: reads 3.0 us, writes 1.5 us"), "{}", r.raw());
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::Spi {
+            half: None,
+            reads: 0,
+            set: None
+        }]
+    );
+    assert!(
+        r.raw().contains("bk spi: reads 3.0 us, writes 1.5 us"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     r.cmd("bk spi 2.5 500");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::Spi { half: Some(25), reads: 500, set: None }]);
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::Spi {
+            half: Some(25),
+            reads: 500,
+            set: None
+        }]
+    );
     assert!(r.raw().contains("bk spi: half 2.5 us, 500 rounds a chip: chip 0 reads 0 wrong, writes 0 wrong chip 1 reads 0 wrong, writes 0 wrong; 250 us an operation; now reads 3.0 us, writes 1.5 us"), "{}", r.raw());
     r.send(b"\r");
     r.cmd("bk spi 1");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::Spi { half: Some(10), reads: 2000, set: None }]);
-    assert!(r.raw().contains("chip 1 reads 3 wrong, writes 0 wrong; 250 us an operation"), "{}", r.raw());
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::Spi {
+            half: Some(10),
+            reads: 2000,
+            set: None
+        }]
+    );
+    assert!(
+        r.raw()
+            .contains("chip 1 reads 3 wrong, writes 0 wrong; 250 us an operation"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     r.cmd("bk spi use 5 4.5");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::Spi { half: None, reads: 0, set: Some([50, 45]) }]);
-    assert!(r.raw().contains("bk spi: reads 5.0 us, writes 4.5 us"), "{}", r.raw());
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::Spi {
+            half: None,
+            reads: 0,
+            set: Some([50, 45])
+        }]
+    );
+    assert!(
+        r.raw().contains("bk spi: reads 5.0 us, writes 4.5 us"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
-    assert!(!super::cmd::writes(b"bk spi") && super::cmd::writes(b"bk spi 2") && super::cmd::writes(b"bk spi use 5 5"));
-    for bad in ["bk spi 0", "bk spi 6", "bk spi 0.9", "bk spi 2.55", "bk spi 2.", "bk spi .5", "bk spi 2 0", "bk spi 2 6000", "bk spi 2 10 x", "bk spi use", "bk spi use 3", "bk spi use 3 0.5", "bk spi use 3 2 1"] {
+    assert!(
+        !super::cmd::writes(b"bk spi")
+            && super::cmd::writes(b"bk spi 2")
+            && super::cmd::writes(b"bk spi use 5 5")
+    );
+    for bad in [
+        "bk spi 0",
+        "bk spi 6",
+        "bk spi 0.9",
+        "bk spi 2.55",
+        "bk spi 2.",
+        "bk spi .5",
+        "bk spi 2 0",
+        "bk spi 2 6000",
+        "bk spi 2 10 x",
+        "bk spi use",
+        "bk spi use 3",
+        "bk spi use 3 0.5",
+        "bk spi use 3 2 1",
+    ] {
         r.cmd(bad);
         assert_eq!(r.serve(4, regs), vec![], "{bad}");
         r.send(b"\r");
@@ -2101,7 +3159,11 @@ fn debug_bk_turns() {
     r.send(b"\r");
     for bad in ["bk turns x", "bk turns reset now"] {
         r.cmd(bad);
-        assert!(r.bottom().contains("bk turns [reset]"), "{bad}: {}", r.bottom());
+        assert!(
+            r.bottom().contains("bk turns [reset]"),
+            "{bad}: {}",
+            r.bottom()
+        );
         assert_eq!(r.term.debug_req(), None, "{bad}: nothing sent");
     }
 }
@@ -2132,14 +3194,46 @@ fn debug_bt_queries_only() {
 fn debug_bt_stat_and_baud() {
     let mut r = Rig::main();
     r.cmd("bt stat");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::BtStat { baud: 0, pace: None }]);
-    assert!(r.raw().contains("bt: USART1 9600 baud, module on"), "{}", r.raw());
-    assert!(r.raw().contains("in 12 out 340 bytes, framing 1, overrun 0"), "{}", r.raw());
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::BtStat {
+            baud: 0,
+            pace: None
+        }]
+    );
+    assert!(
+        r.raw().contains("bt: USART1 9600 baud, module on"),
+        "{}",
+        r.raw()
+    );
+    assert!(
+        r.raw()
+            .contains("in 12 out 340 bytes, framing 1, overrun 0"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     r.cmd("bt baud 115200");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::BtStat { baud: 115_200, pace: None }]);
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::BtStat {
+            baud: 115_200,
+            pace: None
+        }]
+    );
     r.send(b"\r");
-    for bad in ["bt baud 12345", "bt baud", "bt baud 9600 x", "bt stat x", "bt pace", "bt pace 20", "bt pace 256 30", "bt pace 20 1001", "bt pace 20 30 x", "bt pace x 30"] {
+    for bad in [
+        "bt baud 12345",
+        "bt baud",
+        "bt baud 9600 x",
+        "bt stat x",
+        "bt pace",
+        "bt pace 20",
+        "bt pace 256 30",
+        "bt pace 20 1001",
+        "bt pace 20 30 x",
+        "bt pace x 30",
+    ] {
         r.cmd(bad);
         assert_eq!(r.term.debug_req(), None, "{bad}: nothing sent");
     }
@@ -2153,16 +3247,46 @@ fn debug_bt_pace() {
     use ferrite_core::link::BtPace;
     let mut r = Rig::main();
     r.cmd("bt stat");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::BtStat { baud: 0, pace: None }]);
-    assert!(r.raw().contains("pace: 20 B bursts, 50 ms gaps (~282 B/s)"), "{}", r.raw());
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::BtStat {
+            baud: 0,
+            pace: None
+        }]
+    );
+    assert!(
+        r.raw().contains("pace: 20 B bursts, 50 ms gaps (~282 B/s)"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     r.cmd("bt pace 20 10");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::BtStat { baud: 0, pace: BtPace::new(20, 10) }]);
-    assert!(r.raw().contains("pace: 20 B bursts, 10 ms gaps (~648 B/s)"), "{}", r.raw());
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::BtStat {
+            baud: 0,
+            pace: BtPace::new(20, 10)
+        }]
+    );
+    assert!(
+        r.raw().contains("pace: 20 B bursts, 10 ms gaps (~648 B/s)"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     r.cmd("bt pace 0 0");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::BtStat { baud: 0, pace: BtPace::new(0, 0) }]);
-    assert!(r.raw().contains("pace: off, back to back (~960 B/s)"), "{}", r.raw());
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::BtStat {
+            baud: 0,
+            pace: BtPace::new(0, 0)
+        }]
+    );
+    assert!(
+        r.raw().contains("pace: off, back to back (~960 B/s)"),
+        "{}",
+        r.raw()
+    );
 }
 
 #[cfg(feature = "bench")]
@@ -2171,12 +3295,31 @@ fn debug_bt_pace() {
 fn debug_bk_read_and_write() {
     let mut r = Rig::main();
     r.cmd("bk 0 30");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::BkRead { chip: 0, reg: 0x30 }]);
-    assert!(r.raw().contains("bk0 REG_30 = 0x3030   0011 0000 0011 0000"), "{}", r.raw());
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::BkRead { chip: 0, reg: 0x30 }]
+    );
+    assert!(
+        r.raw()
+            .contains("bk0 REG_30 = 0x3030   0011 0000 0011 0000"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     r.cmd("bk 1 0x47 6142");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::BkWrite { chip: 1, reg: 0x47, val: 0x6142 }]);
-    assert!(r.raw().contains("bk1 REG_47 <- 0x6142, reads back 0x6142"), "{}", r.raw());
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::BkWrite {
+            chip: 1,
+            reg: 0x47,
+            val: 0x6142
+        }]
+    );
+    assert!(
+        r.raw().contains("bk1 REG_47 <- 0x6142, reads back 0x6142"),
+        "{}",
+        r.raw()
+    );
 }
 
 #[cfg(feature = "bench")]
@@ -2186,16 +3329,33 @@ fn debug_bk_read_and_write() {
 fn debug_bk_refuses_tx_and_gpio() {
     let mut r = Rig::main();
     r.cmd("bk 0 30 BFF9");
-    assert!(r.bottom().contains("refused: REG_30's PA Gain bit"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("refused: REG_30's PA Gain bit"),
+        "{}",
+        r.bottom()
+    );
     assert_eq!(r.term.debug_req(), None);
     // decision 317: the Tx DSP only with the PLL off
     r.cmd("bk 0 30 BFF3");
-    assert!(r.bottom().contains("refused: REG_30's Tx DSP bit only with the PLL/VCO bits"), "{}", r.bottom());
+    assert!(
+        r.bottom()
+            .contains("refused: REG_30's Tx DSP bit only with the PLL/VCO bits"),
+        "{}",
+        r.bottom()
+    );
     assert_eq!(r.term.debug_req(), None);
     r.cmd("bk 1 33 0000");
     assert!(r.bottom().contains("REG_33 and REG_34"), "{}", r.bottom());
     r.cmd("bk 0 30 BFF1");
-    assert_eq!(r.serve(2, regs), vec![DebugReq::BkWrite { chip: 0, reg: 0x30, val: 0xBFF1 }], "receive bits are fine");
+    assert_eq!(
+        r.serve(2, regs),
+        vec![DebugReq::BkWrite {
+            chip: 0,
+            reg: 0x30,
+            val: 0xBFF1
+        }],
+        "receive bits are fine"
+    );
     r.send(b"\r");
     r.cmd("bk 2 30");
     assert!(r.bottom().contains("bk CHIP REG"), "{}", r.bottom());
@@ -2213,8 +3373,14 @@ fn debug_bk_dump() {
     assert_eq!(seen.len(), 128);
     assert_eq!(seen[127], DebugReq::BkRead { chip: 1, reg: 0x7F });
     let raw = r.raw();
-    assert!(raw.contains("bk1 00: 0000 0101 0202 0303 0404 0505 0606 0707"), "{raw}");
-    assert!(raw.contains("bk1 78: 7878 7979 7A7A 7B7B 7C7C 7D7D 7E7E 7F7F"), "{raw}");
+    assert!(
+        raw.contains("bk1 00: 0000 0101 0202 0303 0404 0505 0606 0707"),
+        "{raw}"
+    );
+    assert!(
+        raw.contains("bk1 78: 7878 7979 7A7A 7B7B 7C7C 7D7D 7E7E 7F7F"),
+        "{raw}"
+    );
     assert!(raw.contains("Enter or Esc returns"), "{raw}");
 }
 
@@ -2225,15 +3391,45 @@ fn debug_mem() {
     let mut r = Rig::main();
     r.cmd("mem 20000000 100");
     let seen = r.serve(20, regs);
-    assert_eq!(seen, vec![DebugReq::Mem { addr: 0x2000_0000, n: 64, words: false }, DebugReq::Mem { addr: 0x2000_0040, n: 36, words: false }]);
+    assert_eq!(
+        seen,
+        vec![
+            DebugReq::Mem {
+                addr: 0x2000_0000,
+                n: 64,
+                words: false
+            },
+            DebugReq::Mem {
+                addr: 0x2000_0040,
+                n: 36,
+                words: false
+            }
+        ]
+    );
     let raw = r.raw();
-    assert!(raw.contains("20000000  00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F  |................|"), "{raw}");
+    assert!(
+        raw.contains(
+            "20000000  00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F  |................|"
+        ),
+        "{raw}"
+    );
     assert!(raw.contains("20000060  60 61 62 63"), "{raw}");
     assert!(!raw.contains("20000070"), "100 bytes end at 0x63: {raw}");
     r.send(b"\r");
     r.cmd("mem32 40010808 2");
-    assert_eq!(r.serve(6, regs), vec![DebugReq::Mem { addr: 0x4001_0808, n: 8, words: true }]);
-    assert!(r.raw().contains("40010808  0B0A0908 0F0E0D0C"), "{}", r.raw());
+    assert_eq!(
+        r.serve(6, regs),
+        vec![DebugReq::Mem {
+            addr: 0x4001_0808,
+            n: 8,
+            words: true
+        }]
+    );
+    assert!(
+        r.raw().contains("40010808  0B0A0908 0F0E0D0C"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     r.cmd("mem32 40010809");
     assert!(r.bottom().contains("word-aligned"), "{}", r.bottom());
@@ -2257,7 +3453,14 @@ fn debug_mem_refuses_unsafe_addresses() {
         assert!(r.bottom().contains(says), "{c}: {}", r.bottom());
     }
     r.cmd("mem 1FFFF800 48");
-    assert_eq!(r.serve(6, regs), vec![DebugReq::Mem { addr: 0x1FFF_F800, n: 48, words: false }]);
+    assert_eq!(
+        r.serve(6, regs),
+        vec![DebugReq::Mem {
+            addr: 0x1FFF_F800,
+            n: 48,
+            words: false
+        }]
+    );
 }
 
 #[cfg(feature = "bench")]
@@ -2268,8 +3471,20 @@ fn debug_gpio() {
     r.cmd("gpio");
     let seen = r.serve(20, regs);
     assert_eq!(seen.len(), 5);
-    assert_eq!(seen[4], DebugReq::Mem { addr: 0x4001_1808, n: 8, words: true });
-    assert!(r.raw().contains("PA  in 0000 1001 0000 1000   out 0000 1101 0000 1100"), "{}", r.raw());
+    assert_eq!(
+        seen[4],
+        DebugReq::Mem {
+            addr: 0x4001_1808,
+            n: 8,
+            words: true
+        }
+    );
+    assert!(
+        r.raw()
+            .contains("PA  in 0000 1001 0000 1000   out 0000 1101 0000 1100"),
+        "{}",
+        r.raw()
+    );
     assert!(r.raw().contains("  PE  in "), "{}", r.raw());
 }
 
@@ -2280,11 +3495,32 @@ fn debug_si() {
     let mut r = Rig::main();
     r.cmd("si prop 4001");
     let seen = r.serve(4, regs);
-    assert!(matches!(seen[0], DebugReq::Si { cmd: [0x13, 0, 0x40, 0x01, ..], n: 4, reply: 4 }), "{seen:?}");
-    assert!(r.raw().contains("si 13 00 40 01 -> 80 00 00 00"), "{}", r.raw());
+    assert!(
+        matches!(
+            seen[0],
+            DebugReq::Si {
+                cmd: [0x13, 0, 0x40, 0x01, ..],
+                n: 4,
+                reply: 4
+            }
+        ),
+        "{seen:?}"
+    );
+    assert!(
+        r.raw().contains("si 13 00 40 01 -> 80 00 00 00"),
+        "{}",
+        r.raw()
+    );
     r.send(b"\r");
     r.cmd("si 10 00 reply 9");
-    assert!(matches!(r.serve(4, regs)[0], DebugReq::Si { cmd: [0x10, 0, ..], n: 2, reply: 9 }));
+    assert!(matches!(
+        r.serve(4, regs)[0],
+        DebugReq::Si {
+            cmd: [0x10, 0, ..],
+            n: 2,
+            reply: 9
+        }
+    ));
 }
 
 /// TERM-21: no answer in 2 s ends the command; Esc stops one, and a late answer is dropped. (`gps`: in every build.)
@@ -2307,7 +3543,11 @@ fn debug_no_answer_and_stop() {
     r.term.debug_answer(gga(b"$GNGGA,1", 0));
     r.poll();
     assert!(!r.raw().contains("GGA, 0 s ago"), "stopped: {}", r.raw());
-    assert!(matches!(r.term.con, Con::Done | Con::Off), "{:?}", r.term.con);
+    assert!(
+        matches!(r.term.con, Con::Done | Con::Off),
+        "{:?}",
+        r.term.con
+    );
 }
 
 /// TERM-38 (decision 151): a user build (no `bench` feature) knows the bench commands by name and refuses each,
@@ -2317,22 +3557,71 @@ fn debug_no_answer_and_stop() {
 #[test]
 fn user_build_refuses_bench_commands() {
     let mut r = Rig::main();
-    for c in ["mem 20000000 16", "mem32 40010808", "gpio", "bk 0 30", "bk 1 47 6142", "bk 0 dump", "bk settle 2", "si 10 00", "bt AT+VERS?", "rx both", "rx", "mic", "af", "meter", "meter on", "synthfsk cal 1000 0 0", "pin pa15 0", "pin pc9 u", "txtest suite", "txtest", "TXTEST 4fsk", "gps query 1", "gps nmea off", "gps standby 60 quiet", "lcd bl 30", "bk rxaf 700", "fsk", "fsk rx 2400", "fsk tx ffsk1800 5", "crash fault", "crash hang", "acars feed 3", "dac 1000"] {
+    for c in [
+        "mem 20000000 16",
+        "mem32 40010808",
+        "gpio",
+        "bk 0 30",
+        "bk 1 47 6142",
+        "bk 0 dump",
+        "bk settle 2",
+        "si 10 00",
+        "bt AT+VERS?",
+        "rx both",
+        "rx",
+        "mic",
+        "af",
+        "meter",
+        "meter on",
+        "synthfsk cal 1000 0 0",
+        "pin pa15 0",
+        "pin pc9 u",
+        "txtest suite",
+        "txtest",
+        "TXTEST 4fsk",
+        "gps query 1",
+        "gps nmea off",
+        "gps standby 60 quiet",
+        "lcd bl 30",
+        "bk rxaf 700",
+        "fsk",
+        "fsk rx 2400",
+        "fsk tx ffsk1800 5",
+        "crash fault",
+        "crash hang",
+        "acars feed 3",
+        "dac 1000",
+    ] {
         r.cmd(c);
-        assert!(r.bottom().contains("not in this build: a bench build has it"), "{c}: {}", r.bottom());
+        assert!(
+            r.bottom()
+                .contains("not in this build: a bench build has it"),
+            "{c}: {}",
+            r.bottom()
+        );
         assert_eq!(r.term.debug_req(), None, "{c}: nothing sent");
     }
     assert_eq!(super::cmd::BENCH_ONLY.len(), 18);
     r.cmd("gps");
-    assert_eq!(r.serve(4, regs), vec![DebugReq::Gga], "gps alone is every build's");
+    assert_eq!(
+        r.serve(4, regs),
+        vec![DebugReq::Gga],
+        "gps alone is every build's"
+    );
     r.send(b"\r");
     r.cmd("help");
     for _ in 0..4 {
         r.poll();
     }
     let raw = r.raw();
-    assert!(raw.contains("not in this build; a bench build (bring-up, tx-bench) has them"), "{raw}");
-    assert!(!raw.contains("txtest suite           every transmit test"), "{raw}");
+    assert!(
+        raw.contains("not in this build; a bench build (bring-up, tx-bench) has them"),
+        "{raw}"
+    );
+    assert!(
+        !raw.contains("txtest suite           every transmit test"),
+        "{raw}"
+    );
 }
 
 /// TERM-38: a bench build's help lists the bench commands.
@@ -2345,7 +3634,12 @@ fn bench_build_lists_bench_commands() {
         r.poll();
     }
     let raw = r.raw();
-    assert!(raw.contains("Bench builds only") && raw.contains("txtest suite") && raw.contains("bk settle 2 1"), "{raw}");
+    assert!(
+        raw.contains("Bench builds only")
+            && raw.contains("txtest suite")
+            && raw.contains("bk settle 2 1"),
+        "{raw}"
+    );
     assert!(!raw.contains("not in this build"), "{raw}");
 }
 
@@ -2373,7 +3667,9 @@ impl Rig<Sample> {
     }
 
     fn nums(&self) -> Vec<u16> {
-        (0..crate::chan::MAX_CHANNELS).filter(|&n| self.store.get(n).is_some()).collect()
+        (0..crate::chan::MAX_CHANNELS)
+            .filter(|&n| self.store.get(n).is_some())
+            .collect()
     }
 }
 
@@ -2384,21 +3680,55 @@ fn list_sorts_by_column() {
     assert!(r.vt.has("sort: number"), "{}", r.vt.text());
     r.send(b"s");
     assert!(r.vt.has("sort: name"), "{}", r.vt.text());
-    let mut names: Vec<Vec<u8>> = r.nums().iter().map(|&n| r.store.get(n).unwrap().name().to_ascii_lowercase()).collect();
+    let mut names: Vec<Vec<u8>> = r
+        .nums()
+        .iter()
+        .map(|&n| r.store.get(n).unwrap().name().to_ascii_lowercase())
+        .collect();
     names.sort();
     let first = r.term.selected(&r.store).unwrap();
-    assert_eq!(first.name().to_ascii_lowercase(), names[0], "the first row is the first name");
+    assert_eq!(
+        first.name().to_ascii_lowercase(),
+        names[0],
+        "the first row is the first name"
+    );
     // Down then End then Home move through the sorted list.
     r.send(b"\x1b[B");
-    assert_eq!(r.term.selected(&r.store).unwrap().name().to_ascii_lowercase(), names[1]);
+    assert_eq!(
+        r.term
+            .selected(&r.store)
+            .unwrap()
+            .name()
+            .to_ascii_lowercase(),
+        names[1]
+    );
     r.send(b"\x1b[F");
-    assert_eq!(r.term.selected(&r.store).unwrap().name().to_ascii_lowercase(), *names.last().unwrap());
+    assert_eq!(
+        r.term
+            .selected(&r.store)
+            .unwrap()
+            .name()
+            .to_ascii_lowercase(),
+        *names.last().unwrap()
+    );
     r.send(b"\x1b[H");
-    assert_eq!(r.term.selected(&r.store).unwrap().name().to_ascii_lowercase(), names[0]);
+    assert_eq!(
+        r.term
+            .selected(&r.store)
+            .unwrap()
+            .name()
+            .to_ascii_lowercase(),
+        names[0]
+    );
     // RX: by frequency.
     r.send(b"s");
     assert!(r.vt.has("sort: RX"));
-    let low = r.nums().iter().map(|&n| r.store.get(n).unwrap().rx).min().unwrap();
+    let low = r
+        .nums()
+        .iter()
+        .map(|&n| r.store.get(n).unwrap().rx)
+        .min()
+        .unwrap();
     assert_eq!(r.term.selected(&r.store).unwrap().rx, low);
 }
 
@@ -2408,21 +3738,36 @@ fn list_sorts_by_column() {
 fn list_finds() {
     let mut r = Rig::list();
     let target = r.store.get(*r.nums().last().unwrap()).unwrap();
-    let part = std::str::from_utf8(&target.name()[..3]).unwrap().to_lowercase();
+    let part = std::str::from_utf8(&target.name()[..3])
+        .unwrap()
+        .to_lowercase();
     r.send(b"/");
     assert!(r.vt.has("Find (name or MHz"), "{}", r.vt.text());
     r.send(part.as_bytes());
     r.send(b"\r");
-    assert!(r.term.selected(&r.store).unwrap().name().to_ascii_lowercase().windows(3).any(|w| w == part.as_bytes()));
+    assert!(r
+        .term
+        .selected(&r.store)
+        .unwrap()
+        .name()
+        .to_ascii_lowercase()
+        .windows(3)
+        .any(|w| w == part.as_bytes()));
     r.send(b"/");
     r.send(b"zzqq\r");
-    assert!(r.bottom().contains("No channel here matches \"zzqq\""), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("No channel here matches \"zzqq\""),
+        "{}",
+        r.bottom()
+    );
     // A frequency's start.
     let f = mhz5(target.rx);
     r.send(b"/");
     r.send(&f.as_bytes()[..7]);
     r.send(b"\r");
-    assert!(mhz5(r.term.selected(&r.store).unwrap().rx).as_bytes().starts_with(&f.as_bytes()[..7]));
+    assert!(mhz5(r.term.selected(&r.store).unwrap().rx)
+        .as_bytes()
+        .starts_with(&f.as_bytes()[..7]));
 }
 
 /// TERM-14: Space marks (and moves down), the header counts them; D asks with the count, n keeps, y deletes
@@ -2434,16 +3779,28 @@ fn list_marks_and_deletes() {
     r.send(b"  ");
     assert!(r.vt.has("2 marked"), "{}", r.vt.text());
     assert!(r.term.marked(before[0]) && r.term.marked(before[1]));
-    assert_eq!(r.term.selected(&r.store).unwrap().num, before[2], "Space moves down");
+    assert_eq!(
+        r.term.selected(&r.store).unwrap().num,
+        before[2],
+        "Space moves down"
+    );
     r.send(b"d");
-    assert!(r.vt.has("Delete 2 marked channels? y deletes"), "{}", r.vt.text());
+    assert!(
+        r.vt.has("Delete 2 marked channels? y deletes"),
+        "{}",
+        r.vt.text()
+    );
     r.send(b"n");
     assert!(r.bottom().contains("Nothing deleted"));
     assert_eq!(r.nums(), before);
     r.send(b"d");
     r.send(b"y");
     r.settle();
-    assert_eq!(r.nums(), before[2..].to_vec(), "the two marked ones are gone");
+    assert_eq!(
+        r.nums(),
+        before[2..].to_vec(),
+        "the two marked ones are gone"
+    );
     assert!(r.bottom().contains("2 channels deleted"), "{}", r.bottom());
     assert_eq!(r.term.marks_n(), 0);
 }
@@ -2484,7 +3841,12 @@ fn list_renumbers() {
     r.send(b" ");
     r.send(b"r");
     r.send(std::format!("{}\r", before[2] + 1).as_bytes());
-    assert!(r.bottom().contains("is taken by a channel that isn't moving"), "{}", r.bottom());
+    assert!(
+        r.bottom()
+            .contains("is taken by a channel that isn't moving"),
+        "{}",
+        r.bottom()
+    );
     // Both, to the first free numbers after the last channel.
     r.send(b" ");
     let to = before.last().unwrap() + 1;
@@ -2516,7 +3878,11 @@ fn list_new_channel() {
     assert_eq!(r.term.page(), Page::Edit);
     assert_eq!(r.store.count(), n + 1);
     assert_eq!(r.term.edit().unwrap().num, free);
-    assert!(r.bottom().contains("New channel") || r.vt.has("New channel"), "{}", r.vt.text());
+    assert!(
+        r.bottom().contains("New channel") || r.vt.has("New channel"),
+        "{}",
+        r.vt.text()
+    );
 }
 
 /// TERM-17: a channel open in the radio's editor isn't changed from the terminal (the editor, `ch`, a bulk
@@ -2525,7 +3891,14 @@ fn list_new_channel() {
 fn radio_editor_wins() {
     let mut r = Rig::list();
     let c = r.term.selected(&r.store).unwrap();
-    let (z, pos) = (0..r.store.zones()).chain([NO_ZONE]).find_map(|z| (0..r.store.zone_len(z)).find(|&i| r.store.zone_at(z, i).unwrap().num == c.num).map(|i| (z, i))).unwrap();
+    let (z, pos) = (0..r.store.zones())
+        .chain([NO_ZONE])
+        .find_map(|z| {
+            (0..r.store.zone_len(z))
+                .find(|&i| r.store.zone_at(z, i).unwrap().num == c.num)
+                .map(|i| (z, i))
+        })
+        .unwrap();
     r.app.set_channel(r.app.active, z, pos, &r.store);
     r.app.screen = crate::Screen::ChEdit(crate::screens::chedit::ChEdit { cell: 0 });
     r.send(b"\r");
@@ -2537,15 +3910,31 @@ fn radio_editor_wins() {
     assert!(r.vt.has("Open in the radio's editor"), "{}", r.vt.text());
     r.send(b"\x1b");
     r.cmd(&std::format!("ch {} power high", c.num + 1));
-    assert!(r.bottom().contains("open in the radio's editor"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("open in the radio's editor"),
+        "{}",
+        r.bottom()
+    );
     r.send(b"d");
     r.send(b"y");
-    assert!(r.bottom().contains("open in the radio's editor"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("open in the radio's editor"),
+        "{}",
+        r.bottom()
+    );
     assert!(r.store.get(c.num).is_some());
     // A setting: 0 7 1 highlighted in the radio's menu.
-    r.app.screen = crate::Screen::Group(crate::screens::groups::Group { g: 7, sub: 0, row: 0 });
+    r.app.screen = crate::Screen::Group(crate::screens::groups::Group {
+        g: 7,
+        sub: 0,
+        row: 0,
+    });
     r.cmd("set 0 7 1 Daylight");
-    assert!(r.bottom().contains("open on the radio's menu"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("open on the radio's menu"),
+        "{}",
+        r.bottom()
+    );
 }
 
 /// TERM-18: colour is off by default (reverse video and bold only); 0 9 9 3 turns it on.
@@ -2557,7 +3946,10 @@ fn colour_is_optional() {
     assert!(r.app.set.term_colour);
     r.send(b"\x0c");
     r.poll();
-    assert!(r.raw().contains("\x1b[0;97;44m"), "the top line in white on blue");
+    assert!(
+        r.raw().contains("\x1b[0;97;44m"),
+        "the top line in white on blue"
+    );
     assert!(r.raw().contains("\x1b[1;36m"), "headings in cyan");
 }
 
@@ -2619,10 +4011,21 @@ fn settings_golden() {
         for p in &paths {
             let mut b = Buf::<24>::new();
             let w = groups::wired(app, dev, p, &mut b);
-            let _ = writeln!(out, "wired {:?}: {:?} {}", p, w, String::from_utf8_lossy(b.as_bytes()));
+            let _ = writeln!(
+                out,
+                "wired {:?}: {:?} {}",
+                p,
+                w,
+                String::from_utf8_lossy(b.as_bytes())
+            );
         }
     };
-    let ptxt = |p: &[u8]| p.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" ");
+    let ptxt = |p: &[u8]| {
+        p.iter()
+            .map(|x| x.to_string())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
 
     for pass in 0..3 {
         let mut r = Rig::main();
@@ -2648,13 +4051,39 @@ fn settings_golden() {
                 // Out-of-range stored values (a record from elsewhere): every u8 setting the menu shows.
                 let s = &mut r.app.set;
                 for v in [
-                    &mut s.tone_level, &mut s.beep_vol, &mut s.vox_level, &mut s.vox_tail, &mut s.dtmf_ms,
-                    &mut s.dtmf_delay, &mut s.scan_resume, &mut s.scan_prio, &mut s.fm_step,
-                    &mut s.fm_sleep, &mut s.scope_bars, &mut s.scope_step, &mut s.scope_dwell, &mut s.scope_trig,
-                    &mut s.backlight, &mut s.wake_on, &mut s.keypad_light, &mut s.leds, &mut s.auto_off,
-                    &mut s.auto_lock, &mut s.tail_mode, &mut s.tail_phase, &mut s.end_tone, &mut s.cw_id,
-                    &mut s.gps_rxtx, &mut s.coord_fmt, &mut s.units, &mut s.theme, &mut s.layout, &mut s.pon,
-                    &mut s.cable_port, &mut s.kiss_port, &mut s.tz,
+                    &mut s.tone_level,
+                    &mut s.beep_vol,
+                    &mut s.vox_level,
+                    &mut s.vox_tail,
+                    &mut s.dtmf_ms,
+                    &mut s.dtmf_delay,
+                    &mut s.scan_resume,
+                    &mut s.scan_prio,
+                    &mut s.fm_step,
+                    &mut s.fm_sleep,
+                    &mut s.scope_bars,
+                    &mut s.scope_step,
+                    &mut s.scope_dwell,
+                    &mut s.scope_trig,
+                    &mut s.backlight,
+                    &mut s.wake_on,
+                    &mut s.keypad_light,
+                    &mut s.leds,
+                    &mut s.auto_off,
+                    &mut s.auto_lock,
+                    &mut s.tail_mode,
+                    &mut s.tail_phase,
+                    &mut s.end_tone,
+                    &mut s.cw_id,
+                    &mut s.gps_rxtx,
+                    &mut s.coord_fmt,
+                    &mut s.units,
+                    &mut s.theme,
+                    &mut s.layout,
+                    &mut s.pon,
+                    &mut s.cable_port,
+                    &mut s.kiss_port,
+                    &mut s.tz,
                 ] {
                     *v = 250;
                 }
@@ -2676,7 +4105,15 @@ fn settings_golden() {
         let _ = writeln!(out, "-- changed");
         let mut i = 0;
         let mut l = cmd::Line::new();
-        while cmd::list_line(&r.app, &r.store, &r.dev, &ferrite_core::msg::LiveAll::default(), cmd::List::Changed, i, &mut l) {
+        while cmd::list_line(
+            &r.app,
+            &r.store,
+            &r.dev,
+            &ferrite_core::msg::LiveAll::default(),
+            cmd::List::Changed,
+            i,
+            &mut l,
+        ) {
             let _ = writeln!(out, "{}", String::from_utf8_lossy(l.as_bytes()));
             i += 1;
         }
@@ -2695,7 +4132,15 @@ fn settings_golden() {
                 }
                 let mut b = Buf::<24>::new();
                 let w = groups::wired(&r.app, &r.dev, p, &mut b);
-                let _ = writeln!(out, "change {:?} {d}: {ok} {:?} {} {:?} {:?}", p, w, String::from_utf8_lossy(b.as_bytes()), cmds, r.app.screen());
+                let _ = writeln!(
+                    out,
+                    "change {:?} {d}: {ok} {:?} {} {:?} {:?}",
+                    p,
+                    w,
+                    String::from_utf8_lossy(b.as_bytes()),
+                    cmds,
+                    r.app.screen()
+                );
             }
             groups::reset(&mut r.app, p);
             let mut cmds = Vec::new();
@@ -2725,8 +4170,17 @@ fn settings_golden() {
         let _ = std::fs::create_dir_all(&dir);
         let new = dir.join("settings.golden.new");
         std::fs::write(&new, &out).unwrap();
-        let line = want.lines().zip(out.lines()).position(|(a, b)| a != b).unwrap_or(0);
-        panic!("settings differ from {} at line {} (written: {})", path.display(), line + 1, new.display());
+        let line = want
+            .lines()
+            .zip(out.lines())
+            .position(|(a, b)| a != b)
+            .unwrap_or(0);
+        panic!(
+            "settings differ from {} at line {} (written: {})",
+            path.display(),
+            line + 1,
+            new.display()
+        );
     }
 }
 
@@ -2737,24 +4191,56 @@ fn channel_position_over_the_terminal() {
     use crate::data::Pos;
     let mut r = Rig::main();
     r.cmd("ch 12 pos=45.5,-75.25");
-    assert_eq!(r.store.position(11), Some(Pos { lat: 455_000_000, lon: -752_500_000 }), "{}", r.bottom());
+    assert_eq!(
+        r.store.position(11),
+        Some(Pos {
+            lat: 455_000_000,
+            lon: -752_500_000
+        }),
+        "{}",
+        r.bottom()
+    );
     r.send(b"\r");
     r.cmd("ch 12");
     assert!(r.raw().contains("zone=2 pos=45.5,-75.25"), "{}", r.raw());
     r.send(b"\r");
     r.cmd("ch 12 pos=-33.8688197,151.2092955");
-    assert_eq!(r.store.position(11), Some(Pos { lat: -338_688_197, lon: 1_512_092_955 }), "seven decimals, south and east");
+    assert_eq!(
+        r.store.position(11),
+        Some(Pos {
+            lat: -338_688_197,
+            lon: 1_512_092_955
+        }),
+        "seven decimals, south and east"
+    );
     r.cmd("ch 12 pos none");
     assert_eq!(r.store.position(11), None, "{}", r.bottom());
     r.cmd("ch 300 \"Hill\" 146.94 offset=-0.6 pos=FN25dk");
-    assert_eq!(r.store.position(299), crate::screens::lists::grid_pos(b"FN25dk"), "{}", r.bottom());
+    assert_eq!(
+        r.store.position(299),
+        crate::screens::lists::grid_pos(b"FN25dk"),
+        "{}",
+        r.bottom()
+    );
     r.cmd("ch 300 \"Hill\" 146.94 offset=-0.6 power=mid");
-    assert!(r.store.position(299).is_some(), "a whole line without pos= keeps the position");
-    for bad in ["ch 300 pos=91,0", "ch 300 pos=45,181", "ch 300 pos=45.12345678,1", "ch 300 pos=north", "ch 300 pos"] {
+    assert!(
+        r.store.position(299).is_some(),
+        "a whole line without pos= keeps the position"
+    );
+    for bad in [
+        "ch 300 pos=91,0",
+        "ch 300 pos=45,181",
+        "ch 300 pos=45.12345678,1",
+        "ch 300 pos=north",
+        "ch 300 pos",
+    ] {
         r.cmd(bad);
         assert!(r.bottom().contains("pos"), "{bad}: {}", r.bottom());
     }
-    assert!(r.store.position(299).is_some(), "refused lines change nothing");
+    assert!(
+        r.store.position(299).is_some(),
+        "refused lines change nothing"
+    );
 }
 
 /// GPS-3, GPS-21, TERM-12: `set 0 6 9` types the fixed position (degrees or a grid square), `none` clears it.
@@ -2764,14 +4250,32 @@ fn fixed_position_over_the_terminal() {
     let mut r = Rig::main();
     r.cmd("set 0 6 9 45.4215,-75.6972");
     assert!(r.app.set.fixed_on, "{}", r.bottom());
-    assert_eq!(r.app.set.fixed, Pos { lat: 454_215_000, lon: -756_972_000 });
-    assert!(r.bottom().contains("0 6 9 Fixed position: 45.4215,-75.6972"), "{}", r.bottom());
+    assert_eq!(
+        r.app.set.fixed,
+        Pos {
+            lat: 454_215_000,
+            lon: -756_972_000
+        }
+    );
+    assert!(
+        r.bottom()
+            .contains("0 6 9 Fixed position: 45.4215,-75.6972"),
+        "{}",
+        r.bottom()
+    );
     r.cmd("get 0 6 9");
     assert!(r.bottom().contains("FN25"), "{}", r.bottom());
     r.cmd("set 0 6 9 FN31");
-    assert_eq!(Some(r.app.set.fixed), crate::screens::lists::grid_pos(b"FN31"));
+    assert_eq!(
+        Some(r.app.set.fixed),
+        crate::screens::lists::grid_pos(b"FN31")
+    );
     r.cmd("set 0 6 9 here");
-    assert!(r.bottom().contains("a grid square, or none"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("a grid square, or none"),
+        "{}",
+        r.bottom()
+    );
     r.cmd("set 0 6 9 None");
     assert!(!r.app.set.fixed_on, "{}", r.bottom());
 }
@@ -2781,13 +4285,29 @@ fn fixed_position_over_the_terminal() {
 fn set_frequency_settings() {
     let mut r = Rig::main();
     r.cmd("set 0 5 4 145.495");
-    assert!(r.bottom().contains("0 5 4 Frequency: 145.495"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("0 5 4 Frequency: 145.495"),
+        "{}",
+        r.bottom()
+    );
     assert_eq!(r.app.aprs_freq(), ferrite_core::freq::mhz(145) + 49_500);
     r.cmd("set 0 5 4 446.000");
-    assert!(r.bottom().contains("APRS takes 64-300 or 430-440 MHz"), "{}", r.bottom()); // APRS-15.4
-    assert_eq!(r.app.aprs_freq(), ferrite_core::freq::mhz(145) + 49_500, "a refusal changes nothing");
+    assert!(
+        r.bottom().contains("APRS takes 64-300 or 430-440 MHz"),
+        "{}",
+        r.bottom()
+    ); // APRS-15.4
+    assert_eq!(
+        r.app.aprs_freq(),
+        ferrite_core::freq::mhz(145) + 49_500,
+        "a refusal changes nothing"
+    );
     r.cmd("set 0 4 2 3 439.9875");
-    assert!(r.bottom().contains("0 4 2 3 Frequency: 439.987"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("0 4 2 3 Frequency: 439.987"),
+        "{}",
+        r.bottom()
+    );
     assert_eq!(r.app.set.pocsag_freq, ferrite_core::freq::mhz(439) + 98_750);
     r.cmd("set 0 4 2 3 439.987"); // as `get` and `dump` show it: kept, not cut to 439.98700
     assert_eq!(r.app.set.pocsag_freq, ferrite_core::freq::mhz(439) + 98_750);
@@ -2819,12 +4339,12 @@ fn mic_e_by_name() {
     assert_eq!(r.app.aprs_cfg().mic_e, 0);
 }
 
-/// Keys and pages: escape sequences, the PIN prompt, the lists' movement keys, help per page.
-mod nav;
-/// The channel list at its edges (TERM-14).
-mod list_more;
 /// The command line's refusals and rare answers (TERM-12).
 mod cmd_more;
+/// The channel list at its edges (TERM-14).
+mod list_more;
+/// Keys and pages: escape sequences, the PIN prompt, the lists' movement keys, help per page.
+mod nav;
 /// Every page's bytes for a key script (TERM-11, TERM-16; decision 342).
 mod pages_golden;
 /// The pages that match the radio's own screens (TERM-48 to TERM-52).
@@ -2839,8 +4359,17 @@ fn usage_texts_fit_the_answer() {
     let cap = full.len();
     for src in [include_str!("cmd.rs"), include_str!("debug.rs")] {
         for l in src.lines().filter(|l| l.contains("const USAGE: &str = \"")) {
-            let text = l.split("= \"").nth(1).and_then(|t| t.rsplit_once("\";")).map(|t| t.0).unwrap();
-            assert!(text.len() <= cap, "{} characters, over {cap}: {text}", text.len());
+            let text = l
+                .split("= \"")
+                .nth(1)
+                .and_then(|t| t.rsplit_once("\";"))
+                .map(|t| t.0)
+                .unwrap();
+            assert!(
+                text.len() <= cap,
+                "{} characters, over {cap}: {text}",
+                text.len()
+            );
         }
     }
 }
@@ -2853,9 +4382,19 @@ fn quick_messages_in_the_terminal() {
     use crate::data::Data;
     let mut r = Rig::main();
     r.cmd("quick 1");
-    assert_eq!(r.bottom().trim(), std::format!("quick 1 \"{}\" factory", std::str::from_utf8(crate::words::quick(0)).unwrap()));
+    assert_eq!(
+        r.bottom().trim(),
+        std::format!(
+            "quick 1 \"{}\" factory",
+            std::str::from_utf8(crate::words::quick(0)).unwrap()
+        )
+    );
     r.cmd("quick 3 \"Meet at \\\"the\\\" club\"");
-    assert!(r.bottom().contains("Quick message 3 saved"), "{}", r.bottom());
+    assert!(
+        r.bottom().contains("Quick message 3 saved"),
+        "{}",
+        r.bottom()
+    );
     assert_eq!(r.store.quick(2), Some(Buf::from(b"Meet at \"the\" club")));
     r.cmd("quick 3");
     assert_eq!(r.bottom().trim(), "quick 3 \"Meet at \\\"the\\\" club\"");
@@ -2863,7 +4402,12 @@ fn quick_messages_in_the_terminal() {
     assert!(r.bottom().contains("unchanged"), "{}", r.bottom());
     for bad in ["quick 3 \"a|b\"", "quick 10 \"x\"", "quick 3 maybe"] {
         r.cmd(bad);
-        assert_eq!(r.store.quick(2), Some(Buf::from(b"Meet at \"the\" club")), "{bad}: {}", r.bottom());
+        assert_eq!(
+            r.store.quick(2),
+            Some(Buf::from(b"Meet at \"the\" club")),
+            "{bad}: {}",
+            r.bottom()
+        );
     }
     r.cmd(&std::format!("quick 3 \"{}\"", "x".repeat(68)));
     assert!(r.bottom().contains("67 characters"), "{}", r.bottom());
@@ -2878,44 +4422,229 @@ fn quick_messages_in_the_terminal() {
 #[test]
 fn command_answers_golden() {
     const LINES: &[&str] = &[
-        "", "# a note", "\"quoted\"", "frob", "help", "?", "HELP", "Get 0 7 1",
-        "get", "get 0 7 1", "get 0 5 1", "get 0 4 2 4", "get 0 5 4", "get 0 6 9", "get 9 9 9", "get x", "get 0", "get 0 7 1 1 1",
-        "set 0 7 1 Daylight", "set 0 7 1 night", "set 0 7 1 purple", "set 0 7 1", "set 7 1 Dark", "set 0 9 4 EU",
-        "set 0 9 3 1 Off", "set 0 8 8 5 off", "set 0 8 8 5 on", "set 0 4 2 4 1234", "set 0 4 2 4 99999999",
-        "set 0 4 2 4 none", "set 0 5 5 3 Hello there", "set 0 5 5 3 none", "set 0 5 4 144.390", "set 0 5 4 abc",
-        "set 0 4 2 3 439.9875", "set 0 5 9 2 wide1-1,wide2-1", "set 0 5 9 2 bad,,bad,,", "set 0 5 9 2 none",
-        "set 0 6 9 FN25", "set 0 6 9 45.5 -75.6", "set 0 6 9 north", "set 0 6 9 none", "set 0 7 7 1", "set 0 7 7 x",
-        "set 0 7 2 10", "set 0 1 1 Off", "set", "set x",
-        "ch", "ch 12", "ch 999", "ch 4001", "ch x", "ch 12 power high", "ch 12 power ultra", "ch 12 tone 100.0",
-        "ch 12 tone 300.0", "ch 12 tone D023I", "ch 12 tone D028N", "ch 12 tone=D023N", "ch 12 rx 700", "ch 12 rx 7", "ch 12 rx 63", "ch 12 rx 27.185", "ch 12 rx 443.475",
-        "ch 12 mode usb", "ch 12 mode am", "ch 12 zone 9", "ch 12 zone 1", "ch 12 \"Name", "ch 12 name \"New one\"",
-        "ch 12 name \"Club \\\"north\\\"\"", "ch 12 offset +0.6", "ch 12 offset x", "ch 12 offset off", "ch 12 tx 147.0",
-        "ch 12 step 12.5", "ch 12 step 7", "ch 12 squelch 6", "ch 12 squelch 99", "ch 12 squelch global",
-        "ch 12 busy on", "ch 12 reverse on", "ch 12 skip on", "ch 12 aprs on", "ch 12 rxonly on", "ch 12 hidden on",
-        "ch 12 priority on", "ch 12 bw narrow", "ch 12 bw x", "ch 12 rxtone 88.5", "ch 12 txtone off",
-        "ch 12 rxtone dcs-n 023", "ch 12 frob 1", "ch 12 busy maybe", "ch 12", "ch 12 end beep", "ch 12 tail on",
-        "ch 300 \"Test\" 146.6 offset=-0.6 tone=100.0 power=mid zone=1 skip squelch=6", "ch 300",
-        "ch 301 \"Two20\" 223.5 power=high", "ch 301 power mid", "ch 302 \"Bad\" 146.6 frob=1", "ch 303 \"Bad\"",
-        "ch 300 delete", "ch 300 delete", "ch 12 split 146.0", "ch 12 rx 146.52 tx 146.0",
-        "zone", "zone 1", "zone 9 \"Far\"", "zone 7 \"Next\"", "zone 7", "zone 1 scan=on", "zone 1 frob=1", "zone x",
-        "zone 1 resume=5 dwell=3", "zone 1 pri1=12", "zone 1 distance=10",
-        "preset", "preset 1", "preset 1 \"2 m\" 144 148", "preset 1 step=5", "preset 99", "preset 1 \"x\" 148 144",
-        "home", "home 12", "home none", "home 999", "home x",
-        "quick", "quick 3", "quick 3 \"On my way\"", "quick 3", "quick 3 factory", "quick 99", "quick 3 \"",
-        "slot", "slot A", "slot B", "slot C", "slot D", "slot A 146.52 nfm high tone 100.0", "slot A vfo",
-        "slot B active", "slot A offset -0.6", "slot A offset off", "slot A split 446.0", "slot A 9999", "slot A frob",
-        "slot A rxtone ctcss 88.5", "slot A txtone dcs-i 023", "slot A am", "slot A low", "slot",
-        "ui", "ui keys", "ui status", "ui frob",
-        "key", "key MENU", "key EXIT long", "key FROB", "key MENU sideways", "key EXIT", "key EXIT up",
-        "knob", "knob +3", "knob -2", "knob 30", "knob x", "knob +0",
-        "xb", "xb start", "xb stop", "xb stop", "xb frob",
-        "dump", "load", "gps", "gps query", "gps nmea off", "gps frob",
-        "sat", "sat add", "sat del 1", "sat del x", "sat frob",
-        "clear", "clear frob", "clear channels 3", "clear channels",
-        "mem 20000000 4", "mem32 40010808 1", "gpio", "bk 0 30", "bk settle", "bk save", "si 10 00", "bt AT",
-        "rx both", "mic", "af", "txtest sweep", "lcd", "fsk", "meter", "synthfsk", "pin",
+        "",
+        "# a note",
+        "\"quoted\"",
+        "frob",
+        "help",
+        "?",
+        "HELP",
+        "Get 0 7 1",
+        "get",
+        "get 0 7 1",
+        "get 0 5 1",
+        "get 0 4 2 4",
+        "get 0 5 4",
+        "get 0 6 9",
+        "get 9 9 9",
+        "get x",
+        "get 0",
+        "get 0 7 1 1 1",
+        "set 0 7 1 Daylight",
+        "set 0 7 1 night",
+        "set 0 7 1 purple",
+        "set 0 7 1",
+        "set 7 1 Dark",
+        "set 0 9 4 EU",
+        "set 0 9 3 1 Off",
+        "set 0 8 8 5 off",
+        "set 0 8 8 5 on",
+        "set 0 4 2 4 1234",
+        "set 0 4 2 4 99999999",
+        "set 0 4 2 4 none",
+        "set 0 5 5 3 Hello there",
+        "set 0 5 5 3 none",
+        "set 0 5 4 144.390",
+        "set 0 5 4 abc",
+        "set 0 4 2 3 439.9875",
+        "set 0 5 9 2 wide1-1,wide2-1",
+        "set 0 5 9 2 bad,,bad,,",
+        "set 0 5 9 2 none",
+        "set 0 6 9 FN25",
+        "set 0 6 9 45.5 -75.6",
+        "set 0 6 9 north",
+        "set 0 6 9 none",
+        "set 0 7 7 1",
+        "set 0 7 7 x",
+        "set 0 7 2 10",
+        "set 0 1 1 Off",
+        "set",
+        "set x",
+        "ch",
+        "ch 12",
+        "ch 999",
+        "ch 4001",
+        "ch x",
+        "ch 12 power high",
+        "ch 12 power ultra",
+        "ch 12 tone 100.0",
+        "ch 12 tone 300.0",
+        "ch 12 tone D023I",
+        "ch 12 tone D028N",
+        "ch 12 tone=D023N",
+        "ch 12 rx 700",
+        "ch 12 rx 7",
+        "ch 12 rx 63",
+        "ch 12 rx 27.185",
+        "ch 12 rx 443.475",
+        "ch 12 mode usb",
+        "ch 12 mode am",
+        "ch 12 zone 9",
+        "ch 12 zone 1",
+        "ch 12 \"Name",
+        "ch 12 name \"New one\"",
+        "ch 12 name \"Club \\\"north\\\"\"",
+        "ch 12 offset +0.6",
+        "ch 12 offset x",
+        "ch 12 offset off",
+        "ch 12 tx 147.0",
+        "ch 12 step 12.5",
+        "ch 12 step 7",
+        "ch 12 squelch 6",
+        "ch 12 squelch 99",
+        "ch 12 squelch global",
+        "ch 12 busy on",
+        "ch 12 reverse on",
+        "ch 12 skip on",
+        "ch 12 aprs on",
+        "ch 12 rxonly on",
+        "ch 12 hidden on",
+        "ch 12 priority on",
+        "ch 12 bw narrow",
+        "ch 12 bw x",
+        "ch 12 rxtone 88.5",
+        "ch 12 txtone off",
+        "ch 12 rxtone dcs-n 023",
+        "ch 12 frob 1",
+        "ch 12 busy maybe",
+        "ch 12",
+        "ch 12 end beep",
+        "ch 12 tail on",
+        "ch 300 \"Test\" 146.6 offset=-0.6 tone=100.0 power=mid zone=1 skip squelch=6",
+        "ch 300",
+        "ch 301 \"Two20\" 223.5 power=high",
+        "ch 301 power mid",
+        "ch 302 \"Bad\" 146.6 frob=1",
+        "ch 303 \"Bad\"",
+        "ch 300 delete",
+        "ch 300 delete",
+        "ch 12 split 146.0",
+        "ch 12 rx 146.52 tx 146.0",
+        "zone",
+        "zone 1",
+        "zone 9 \"Far\"",
+        "zone 7 \"Next\"",
+        "zone 7",
+        "zone 1 scan=on",
+        "zone 1 frob=1",
+        "zone x",
+        "zone 1 resume=5 dwell=3",
+        "zone 1 pri1=12",
+        "zone 1 distance=10",
+        "preset",
+        "preset 1",
+        "preset 1 \"2 m\" 144 148",
+        "preset 1 step=5",
+        "preset 99",
+        "preset 1 \"x\" 148 144",
+        "home",
+        "home 12",
+        "home none",
+        "home 999",
+        "home x",
+        "quick",
+        "quick 3",
+        "quick 3 \"On my way\"",
+        "quick 3",
+        "quick 3 factory",
+        "quick 99",
+        "quick 3 \"",
+        "slot",
+        "slot A",
+        "slot B",
+        "slot C",
+        "slot D",
+        "slot A 146.52 nfm high tone 100.0",
+        "slot A vfo",
+        "slot B active",
+        "slot A offset -0.6",
+        "slot A offset off",
+        "slot A split 446.0",
+        "slot A 9999",
+        "slot A frob",
+        "slot A rxtone ctcss 88.5",
+        "slot A txtone dcs-i 023",
+        "slot A am",
+        "slot A low",
+        "slot",
+        "ui",
+        "ui keys",
+        "ui status",
+        "ui frob",
+        "key",
+        "key MENU",
+        "key EXIT long",
+        "key FROB",
+        "key MENU sideways",
+        "key EXIT",
+        "key EXIT up",
+        "knob",
+        "knob +3",
+        "knob -2",
+        "knob 30",
+        "knob x",
+        "knob +0",
+        "xb",
+        "xb start",
+        "xb stop",
+        "xb stop",
+        "xb frob",
+        "dump",
+        "load",
+        "gps",
+        "gps query",
+        "gps nmea off",
+        "gps frob",
+        "sat",
+        "sat add",
+        "sat del 1",
+        "sat del x",
+        "sat frob",
+        "clear",
+        "clear frob",
+        "clear channels 3",
+        "clear channels",
+        "mem 20000000 4",
+        "mem32 40010808 1",
+        "gpio",
+        "bk 0 30",
+        "bk settle",
+        "bk save",
+        "si 10 00",
+        "bt AT",
+        "rx both",
+        "mic",
+        "af",
+        "txtest sweep",
+        "lcd",
+        "fsk",
+        "meter",
+        "synthfsk",
+        "pin",
     ];
-    const LOADING: &[&str] = &["set 0 7 1 Dark", "ch 12 power low", "zone 1", "preset 1", "home 12", "quick 3", "get", "slot", "dump", "sat", "frob"];
+    const LOADING: &[&str] = &[
+        "set 0 7 1 Dark",
+        "ch 12 power low",
+        "zone 1",
+        "preset 1",
+        "home 12",
+        "quick 3",
+        "get",
+        "slot",
+        "dump",
+        "sat",
+        "frob",
+    ];
     let mut r = Rig::new();
     let mut out = String::new();
     let run = |r: &mut Rig, l: &str, loading: bool, out: &mut String| {
@@ -2970,16 +4699,31 @@ fn command_answers_golden() {
     let n = r.store.count();
     run(&mut r, &std::format!("clear channels {n}"), false, &mut out);
     run(&mut r, "dump", false, &mut out);
-    let name = if cfg!(feature = "bench") { "cmds-bench.txt" } else { "cmds.txt" };
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/term/golden").join(name);
+    let name = if cfg!(feature = "bench") {
+        "cmds-bench.txt"
+    } else {
+        "cmds.txt"
+    };
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src/term/golden")
+        .join(name);
     if std::env::var_os("UPDATE_GOLDEN").is_some() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, &out).unwrap();
     }
     let want = std::fs::read_to_string(&path).expect("the golden file (UPDATE_GOLDEN=1 writes it)");
     if want != out {
-        let at = want.lines().zip(out.lines()).position(|(a, b)| a != b).unwrap_or(0);
-        panic!("line {}: want {:?}, got {:?}", at + 1, want.lines().nth(at), out.lines().nth(at));
+        let at = want
+            .lines()
+            .zip(out.lines())
+            .position(|(a, b)| a != b)
+            .unwrap_or(0);
+        panic!(
+            "line {}: want {:?}, got {:?}",
+            at + 1,
+            want.lines().nth(at),
+            out.lines().nth(at)
+        );
     }
 }
 
@@ -2991,11 +4735,19 @@ fn acars_tune_overrides_the_frequency() {
     let mut r = Rig::main();
     let own = r.app.acars_freq();
     r.cmd("acars tune 446.475");
-    assert!(r.raw().contains("the screen listens on 446475 kHz (bench)"), "{}", r.raw());
+    assert!(
+        r.raw().contains("the screen listens on 446475 kHz (bench)"),
+        "{}",
+        r.raw()
+    );
     assert_eq!(r.app.acars_freq(), 44_647_500);
     r.send(b"\r");
     r.cmd("acars tune off");
-    assert!(r.raw().contains("back on the screen's frequency"), "{}", r.raw());
+    assert!(
+        r.raw().contains("back on the screen's frequency"),
+        "{}",
+        r.raw()
+    );
     assert_eq!(r.app.acars_freq(), own);
     r.send(b"\r");
     r.cmd("acars tune");

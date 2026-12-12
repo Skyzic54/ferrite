@@ -39,7 +39,11 @@ impl Rng {
 
     /// 0 to n - 1 (0 when n is 0).
     pub fn below(&mut self, n: usize) -> usize {
-        if n == 0 { 0 } else { (self.u64() % n as u64) as usize }
+        if n == 0 {
+            0
+        } else {
+            (self.u64() % n as u64) as usize
+        }
     }
 
     /// lo to hi, both included.
@@ -86,7 +90,11 @@ impl Rng {
     /// A boundary value for a field of `bytes` bytes (1, 2 or 4): 0, 1, the top, the sign edges and their
     /// neighbours, or a power of two.
     pub fn edge(&mut self, bytes: usize) -> u32 {
-        let top: u32 = if bytes >= 4 { u32::MAX } else { (1u32 << (bytes * 8)) - 1 };
+        let top: u32 = if bytes >= 4 {
+            u32::MAX
+        } else {
+            (1u32 << (bytes * 8)) - 1
+        };
         let half = top / 2;
         let v = match self.below(9) {
             0 => 0,
@@ -133,7 +141,11 @@ impl Rng {
 
 /// How many times the cases (`FERRITE_FUZZ_SCALE`, default 1).
 pub fn scale() -> usize {
-    std::env::var("FERRITE_FUZZ_SCALE").ok().and_then(|s| s.trim().parse().ok()).unwrap_or(1).max(1)
+    std::env::var("FERRITE_FUZZ_SCALE")
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+        .unwrap_or(1)
+        .max(1)
 }
 
 /// A mutation of `data`: one to four of flips, stores, boundary values, length fields that lie, cuts, extensions,
@@ -152,7 +164,9 @@ pub fn mutate(r: &mut Rng, data: &mut Vec<u8>, max: usize, corpus: &[Vec<u8>]) {
             }
             3 if n > 0 => {
                 let i = r.below(n);
-                data[i] = *r.pick(&[0, 1, 0x7F, 0x80, 0xFF, 0xC0, 0xDB, 0x7E, 0x0D, 0x0A, b'$', b'*', b',', b' ']);
+                data[i] = *r.pick(&[
+                    0, 1, 0x7F, 0x80, 0xFF, 0xC0, 0xDB, 0x7E, 0x0D, 0x0A, b'$', b'*', b',', b' ',
+                ]);
             }
             4 if n > 1 => {
                 // a 16-bit length or index field lying: a boundary, or the data's own length give or take one
@@ -210,7 +224,11 @@ pub fn mutate(r: &mut Rng, data: &mut Vec<u8>, max: usize, corpus: &[Vec<u8>]) {
             }
             _ if n > 0 => {
                 let i = r.below(n);
-                data[i] = if r.one_in(2) { data[i].wrapping_add(1) } else { data[i].wrapping_sub(1) };
+                data[i] = if r.one_in(2) {
+                    data[i].wrapping_add(1)
+                } else {
+                    data[i].wrapping_sub(1)
+                };
             }
             _ => data.push(r.byte()),
         }
@@ -229,9 +247,21 @@ pub struct Fuzz {
 
 impl Fuzz {
     pub fn new(name: &str, seed: u64, cases: usize) -> Self {
-        let mix = std::env::var("FERRITE_FUZZ_SEED").ok().and_then(|s| s.trim().parse::<u64>().ok()).unwrap_or(0);
-        let seed = if mix == 0 { seed } else { Rng::new(seed ^ mix.rotate_left(32)).u64() };
-        Fuzz { name: name.into(), seed, cases: cases * scale(), slow: Duration::from_secs(2) }
+        let mix = std::env::var("FERRITE_FUZZ_SEED")
+            .ok()
+            .and_then(|s| s.trim().parse::<u64>().ok())
+            .unwrap_or(0);
+        let seed = if mix == 0 {
+            seed
+        } else {
+            Rng::new(seed ^ mix.rotate_left(32)).u64()
+        };
+        Fuzz {
+            name: name.into(),
+            seed,
+            cases: cases * scale(),
+            slow: Duration::from_secs(2),
+        }
     }
 
     /// A case taking longer than this fails as a hang (default 2 s; the tests run at opt-level 1).
@@ -249,13 +279,20 @@ impl Fuzz {
         for (file, input) in regressions(&self.name) {
             dog.case(0, &input);
             if let Err(why) = self.one(&input, &mut check) {
-                eprintln!("fuzz {}: regression {} fails again: {why}\n  input ({} bytes): {}", self.name, file, input.len(), hex(&input));
+                eprintln!(
+                    "fuzz {}: regression {} fails again: {why}\n  input ({} bytes): {}",
+                    self.name,
+                    file,
+                    input.len(),
+                    hex(&input)
+                );
                 failed.push(file);
             }
         }
         let only: Option<u64> = std::env::var("FERRITE_FUZZ_CASE").ok().and_then(|s| {
             let s = s.trim();
-            s.strip_prefix("0x").map_or_else(|| s.parse().ok(), |h| u64::from_str_radix(h, 16).ok())
+            s.strip_prefix("0x")
+                .map_or_else(|| s.parse().ok(), |h| u64::from_str_radix(h, 16).ok())
         });
         let mut base = Rng::new(self.seed);
         for i in 0..self.cases {
@@ -284,8 +321,18 @@ impl Fuzz {
             }
         }
         dog.stop();
-        eprintln!("fuzz {}: {} cases in {} ms", self.name, self.cases, started.elapsed().as_millis());
-        assert!(failed.is_empty(), "fuzz {}: {} failed: {failed:?} (inputs above)", self.name, failed.len());
+        eprintln!(
+            "fuzz {}: {} cases in {} ms",
+            self.name,
+            self.cases,
+            started.elapsed().as_millis()
+        );
+        assert!(
+            failed.is_empty(),
+            "fuzz {}: {} failed: {failed:?} (inputs above)",
+            self.name,
+            failed.len()
+        );
     }
 
     fn one(&self, input: &[u8], check: &mut impl FnMut(&[u8])) -> Result<(), String> {
@@ -298,7 +345,11 @@ impl Fuzz {
                 .map(|s| s.to_string())
                 .or_else(|| e.downcast_ref::<String>().cloned())
                 .unwrap_or_else(|| "panic".into())),
-            Ok(()) if took > self.slow => Err(format!("took {} ms (limit {} ms)", took.as_millis(), self.slow.as_millis())),
+            Ok(()) if took > self.slow => Err(format!(
+                "took {} ms (limit {} ms)",
+                took.as_millis(),
+                self.slow.as_millis()
+            )),
             Ok(()) => Ok(()),
         }
     }
@@ -341,7 +392,8 @@ impl Watchdog {
     }
 
     fn case(&self, case: u64, input: &[u8]) {
-        *self.now.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), case, input.to_vec()));
+        *self.now.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some((Instant::now(), case, input.to_vec()));
     }
 
     fn stop(&self) {
@@ -371,13 +423,20 @@ pub fn testdata_dir() -> PathBuf {
         return root().join(p);
     }
     let private = root().join("../testdata-private");
-    if private.is_dir() { private } else { root().join("../testdata") }
+    if private.is_dir() {
+        private
+    } else {
+        root().join("../testdata")
+    }
 }
 
 /// A file or folder of the public test data (in FerriteFW/testdata, or fetched by its `fetch/all.sh`), when present.
 /// When it isn't, one line on stderr names it and how to get it, and the caller skips.
 pub fn testdata_file(rel: &str) -> Option<PathBuf> {
-    present(rel, "clone FerriteFW/testdata beside ferrite and run its fetch/all.sh, or set TESTDATA")
+    present(
+        rel,
+        "clone FerriteFW/testdata beside ferrite and run its fetch/all.sh, or set TESTDATA",
+    )
 }
 
 /// A file or folder only the private test data has (FerriteFW/testdata-private, maintainers only), when present;
@@ -407,13 +466,22 @@ pub fn testdata() -> Option<PathBuf> {
 
 fn regressions(name: &str) -> Vec<(String, Vec<u8>)> {
     let dir = root().join("fuzz/regress").join(name);
-    let mut files: Vec<_> = std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "hex")).collect();
+    let mut files: Vec<_> = std::fs::read_dir(&dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "hex"))
+        .collect();
     files.sort();
     files
         .into_iter()
         .map(|p| {
             let text = std::fs::read_to_string(&p).unwrap_or_default();
-            let body: String = text.lines().filter(|l| !l.trim_start().starts_with('#')).collect();
+            let body: String = text
+                .lines()
+                .filter(|l| !l.trim_start().starts_with('#'))
+                .collect();
             let input = unhex(&body).unwrap_or_else(|| panic!("{}: not hex", p.display()));
             (p.file_name().unwrap().to_string_lossy().into_owned(), input)
         })
@@ -421,11 +489,16 @@ fn regressions(name: &str) -> Vec<(String, Vec<u8>)> {
 }
 
 fn save(name: &str, case: u64, input: &[u8]) -> Option<PathBuf> {
-    let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root().join("target"), PathBuf::from);
+    let target =
+        std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root().join("target"), PathBuf::from);
     let dir = target.join("fuzz-found").join(name);
     std::fs::create_dir_all(&dir).ok()?;
     let p = dir.join(format!("{case:016x}.hex"));
-    std::fs::write(&p, format!("# fuzz {name}, case {case:#x}\n{}\n", hex(input))).ok()?;
+    std::fs::write(
+        &p,
+        format!("# fuzz {name}, case {case:#x}\n{}\n", hex(input)),
+    )
+    .ok()?;
     Some(p)
 }
 
@@ -439,12 +512,21 @@ pub fn unhex(s: &str) -> Option<Vec<u8>> {
     if !s.len().is_multiple_of(2) {
         return None;
     }
-    s.chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok()).collect()
+    s.chunks(2)
+        .map(|c| u8::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok())
+        .collect()
 }
 
 /// One hex-encoded line a line (`#` comments and blank lines skipped), as the testdata's `.hex` files.
 pub fn hex_lines(path: &Path) -> Vec<Vec<u8>> {
-    std::fs::read_to_string(path).map(|t| t.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#')).filter_map(unhex).collect()).unwrap_or_default()
+    std::fs::read_to_string(path)
+        .map(|t| {
+            t.lines()
+                .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+                .filter_map(unhex)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// A 16-bit PCM WAV file's samples (the first channel) and rate.
@@ -460,7 +542,12 @@ pub fn read_wav(path: &Path) -> Option<(Vec<i16>, u32)> {
                 chans = u16::from_le_bytes([body[2], body[3]]).max(1) as usize;
                 rate = u32::from_le_bytes(body[4..8].try_into().ok()?);
             }
-            b"data" => data = body.chunks_exact(2 * chans).map(|c| i16::from_le_bytes([c[0], c[1]])).collect(),
+            b"data" => {
+                data = body
+                    .chunks_exact(2 * chans)
+                    .map(|c| i16::from_le_bytes([c[0], c[1]]))
+                    .collect()
+            }
             _ => {}
         }
         i += 8 + len + (len & 1);
@@ -474,7 +561,11 @@ pub fn samples_to_bytes(s: &[i16]) -> Vec<u8> {
 }
 
 pub fn bytes_to_samples(b: &[u8]) -> Vec<i16> {
-    b.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect()
+    b.as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| i16::from_le_bytes(*c))
+        .collect()
 }
 
 #[cfg(test)]
@@ -486,7 +577,10 @@ mod tests {
         let mut a = Rng::new(7);
         let mut b = Rng::new(7);
         assert!((0..100).all(|_| a.u64() == b.u64()));
-        assert_eq!(unhex(&hex(&[0, 1, 0xAB, 0xFF])), Some(vec![0, 1, 0xAB, 0xFF]));
+        assert_eq!(
+            unhex(&hex(&[0, 1, 0xAB, 0xFF])),
+            Some(vec![0, 1, 0xAB, 0xFF])
+        );
     }
 
     #[test]
@@ -503,10 +597,17 @@ mod tests {
 
     #[test]
     fn a_failure_is_reported() {
-        let r = catch_unwind(|| Fuzz::new("fuzzkit_self", 1, 20).run(|r| r.bytes(4), |b| assert!(b[0] != 0 || b[1] != 0 || b[2] < 255)));
+        let r = catch_unwind(|| {
+            Fuzz::new("fuzzkit_self", 1, 20).run(
+                |r| r.bytes(4),
+                |b| assert!(b[0] != 0 || b[1] != 0 || b[2] < 255),
+            )
+        });
         // 1 in 65536 cases fails at most; with 20 the run passes: the point is that a panic is caught, not fatal
         assert!(r.is_ok());
-        let r = catch_unwind(|| Fuzz::new("fuzzkit_self", 1, 5).run(|r| r.bytes(1), |_| panic!("always")));
+        let r = catch_unwind(|| {
+            Fuzz::new("fuzzkit_self", 1, 5).run(|r| r.bytes(1), |_| panic!("always"))
+        });
         assert!(r.is_err());
     }
 }

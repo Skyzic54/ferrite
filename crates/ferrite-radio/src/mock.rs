@@ -57,7 +57,14 @@ pub struct RecHw {
 
 impl RecHw {
     pub fn new() -> Self {
-        RecHw { t: 0, log: Vec::new(), relay: false, si_used: false, key_ok: true, pa_level: 200 }
+        RecHw {
+            t: 0,
+            log: Vec::new(),
+            relay: false,
+            si_used: false,
+            key_ok: true,
+            pa_level: 200,
+        }
     }
 
     fn rec(&mut self, e: Ev) {
@@ -91,32 +98,64 @@ impl RecHw {
             match e {
                 Ev::Pin(Pin::Sel(sel), on) => {
                     if on {
-                        assert!(!sel.is_tx() || s.pa == 0, "{}", at("TX select with PA drive"));
+                        assert!(
+                            !sel.is_tx() || s.pa == 0,
+                            "{}",
+                            at("TX select with PA drive")
+                        );
                     }
                     s.sel[sel as usize] = on;
                     let n = s.sel.iter().filter(|&&x| x).count();
-                    let on_sels: Vec<Sel> = Sel::ALL.iter().copied().filter(|x| s.sel[*x as usize]).collect();
-                    let ok = n <= 1 || (n == 2 && on_sels[0].is_tx() != on_sels[1].is_tx() && on_sels[0].chip() != on_sels[1].chip());
+                    let on_sels: Vec<Sel> = Sel::ALL
+                        .iter()
+                        .copied()
+                        .filter(|x| s.sel[*x as usize])
+                        .collect();
+                    let ok = n <= 1
+                        || (n == 2
+                            && on_sels[0].is_tx() != on_sels[1].is_tx()
+                            && on_sels[0].chip() != on_sels[1].chip());
                     assert!(ok, "{}", at("selects on together"));
                 }
                 Ev::Pin(Pin::Relay, r) => {
                     if r != s.relay {
-                        assert!(s.sel.iter().all(|&x| !x), "{}", at("relay with a select on"));
-                        assert!(s.pa == 0 && s.keyed.is_none(), "{}", at("relay with RF present"));
+                        assert!(
+                            s.sel.iter().all(|&x| !x),
+                            "{}",
+                            at("relay with a select on")
+                        );
+                        assert!(
+                            s.pa == 0 && s.keyed.is_none(),
+                            "{}",
+                            at("relay with RF present")
+                        );
                     }
                     s.relay = r;
                 }
                 Ev::Pin(Pin::RepeatAudio, high) => {
                     if !high {
-                        assert!(s.keyed.is_some() && s.pa > 0, "{}", at("repeat audio unkeyed"));
+                        assert!(
+                            s.keyed.is_some() && s.pa > 0,
+                            "{}",
+                            at("repeat audio unkeyed")
+                        );
                     }
                     s.repeat = !high;
                 }
                 Ev::Pa(v) => {
                     if v > 0 {
-                        let tx: Vec<Sel> = Sel::ALL.iter().copied().filter(|x| x.is_tx() && s.sel[*x as usize]).collect();
+                        let tx: Vec<Sel> = Sel::ALL
+                            .iter()
+                            .copied()
+                            .filter(|x| x.is_tx() && s.sel[*x as usize])
+                            .collect();
                         assert!(tx.len() == 1, "{}", at("PA up without one TX select"));
-                        assert_eq!(s.keyed, Some(tx[0].chip()), "{}", at("PA up before its chip keys"));
+                        assert_eq!(
+                            s.keyed,
+                            Some(tx[0].chip()),
+                            "{}",
+                            at("PA up before its chip keys")
+                        );
                     }
                     s.pa = v;
                 }
@@ -125,7 +164,11 @@ impl RecHw {
                     assert_eq!(s.pa, 0, "{}", at("chip unkeyed with PA drive"));
                     assert!(!s.repeat, "{}", at("chip unkeyed with the repeat audio on"));
                     // The safe state after a failed read-back unkeys a chip that never counted as keyed.
-                    assert!(s.keyed.is_none_or(|k| k == n), "{}", at("unkey of another chip"));
+                    assert!(
+                        s.keyed.is_none_or(|k| k == n),
+                        "{}",
+                        at("unkey of another chip")
+                    );
                     s.keyed = None;
                 }
                 _ => {}
@@ -213,7 +256,11 @@ pub struct RecBus {
 
 impl RecBus {
     pub fn new() -> Self {
-        RecBus { regs: [0; 128], writes: Vec::new(), stuck: None }
+        RecBus {
+            regs: [0; 128],
+            writes: Vec::new(),
+            stuck: None,
+        }
     }
 
     /// The last value written to `reg`.

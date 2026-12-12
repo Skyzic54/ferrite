@@ -43,27 +43,62 @@ fn quick_messages_over_the_link() {
     let q = all(&mut pc, what::QUICK);
     assert_eq!(q.len(), crate::words::QUICK);
     for (i, r) in &q {
-        assert_eq!(r, &quick_rec(false, crate::words::quick(*i as usize)), "quick {i}: the factory text");
+        assert_eq!(
+            r,
+            &quick_rec(false, crate::words::quick(*i as usize)),
+            "quick {i}: the factory text"
+        );
     }
-    assert_eq!(pc.write_many(what::QUICK, &[(2, quick_rec(true, b"At the club")), (4, quick_rec(true, b""))]), (0, std::vec![2]));
+    assert_eq!(
+        pc.write_many(
+            what::QUICK,
+            &[
+                (2, quick_rec(true, b"At the club")),
+                (4, quick_rec(true, b""))
+            ]
+        ),
+        (0, std::vec![2])
+    );
     assert_eq!(pc.st.quick(2), Some(Buf::from(b"At the club")));
-    assert_eq!(pc.st.quick(4), Some(Buf::new()), "left empty, it stays empty");
+    assert_eq!(
+        pc.st.quick(4),
+        Some(Buf::new()),
+        "left empty, it stays empty"
+    );
     let q = all(&mut pc, what::QUICK);
-    assert_eq!((&q[2].1, &q[4].1), (&quick_rec(true, b"At the club"), &quick_rec(true, b"")));
+    assert_eq!(
+        (&q[2].1, &q[4].1),
+        (&quick_rec(true, b"At the club"), &quick_rec(true, b""))
+    );
     // the factory text back (the text sent with it is ignored)
-    assert_eq!(pc.write_many(what::QUICK, &[(2, quick_rec(false, b"whatever"))]).0, 0);
+    assert_eq!(
+        pc.write_many(what::QUICK, &[(2, quick_rec(false, b"whatever"))])
+            .0,
+        0
+    );
     assert_eq!(pc.st.quick(2), None);
     // refused: | ~ {, 68 characters, a tenth one; nothing changed
     let ver = pc.st.version();
     for t in [&b"a|b"[..], b"a~b", b"a{b", &[b'x'; 68]] {
         let (s, a) = pc.write_many(what::QUICK, &[(0, quick_rec(true, t))]);
         assert_eq!(s, Status::Invalid as u8, "{t:?}");
-        assert!(std::str::from_utf8(&a[1..]).unwrap().contains("67 printable"));
+        assert!(std::str::from_utf8(&a[1..])
+            .unwrap()
+            .contains("67 printable"));
     }
-    assert_eq!(pc.write_many(what::QUICK, &[(9, quick_rec(true, b"x"))]).0, Status::NotFound as u8);
-    assert_eq!(pc.write_many(what::QUICK, &[(0, Vec::new())]).0, Status::BadArg as u8);
+    assert_eq!(
+        pc.write_many(what::QUICK, &[(9, quick_rec(true, b"x"))]).0,
+        Status::NotFound as u8
+    );
+    assert_eq!(
+        pc.write_many(what::QUICK, &[(0, Vec::new())]).0,
+        Status::BadArg as u8
+    );
     // unchanged: nothing written
-    assert_eq!(pc.write_many(what::QUICK, &[(4, quick_rec(true, b""))]).0, 0);
+    assert_eq!(
+        pc.write_many(what::QUICK, &[(4, quick_rec(true, b""))]).0,
+        0
+    );
     assert_eq!(pc.st.version(), ver, "nothing written");
     assert_eq!(pc.ask(msg::USED, &[what::QUICK]).0, Status::BadArg as u8);
 }
@@ -89,16 +124,50 @@ fn waypoints_over_the_link() {
     assert_eq!(w.len(), n as usize);
     for (i, r) in &w {
         let p = pc.st.waypoint(*i).unwrap();
-        assert_eq!(r, &wp_rec(p.name.as_bytes(), p.pos.lat, p.pos.lon, p.src as u8), "waypoint {i}");
+        assert_eq!(
+            r,
+            &wp_rec(p.name.as_bytes(), p.pos.lat, p.pos.lon, p.src as u8),
+            "waypoint {i}"
+        );
     }
     // replaced in its place
-    assert_eq!(pc.write_many(what::WAYPOINT, &[(1, wp_rec(b"Summit", 455_000_000, -760_000_000, 2))]), (0, std::vec![1]));
-    assert_eq!(pc.st.waypoint(1), Some(Waypoint { name: Buf::from(b"Summit"), pos: Pos { lat: 455_000_000, lon: -760_000_000 }, src: WpSrc::Link }));
+    assert_eq!(
+        pc.write_many(
+            what::WAYPOINT,
+            &[(1, wp_rec(b"Summit", 455_000_000, -760_000_000, 2))]
+        ),
+        (0, std::vec![1])
+    );
+    assert_eq!(
+        pc.st.waypoint(1),
+        Some(Waypoint {
+            name: Buf::from(b"Summit"),
+            pos: Pos {
+                lat: 455_000_000,
+                lon: -760_000_000
+            },
+            src: WpSrc::Link
+        })
+    );
     assert_eq!(pc.st.waypoints(), n);
     // added as the newest
-    assert_eq!(pc.write_many(what::WAYPOINT, &[(ADD, wp_rec(b"Camp 2", 456_000_000, -761_000_000, 2))]).0, 0);
-    assert_eq!((pc.st.waypoints(), pc.st.waypoint(0).map(|w| w.name)), (n + 1, Some(Buf::from(b"Camp 2"))));
-    assert_eq!(pc.st.waypoint(2).map(|w| w.name), Some(Buf::from(b"Summit")), "the others one further on");
+    assert_eq!(
+        pc.write_many(
+            what::WAYPOINT,
+            &[(ADD, wp_rec(b"Camp 2", 456_000_000, -761_000_000, 2))]
+        )
+        .0,
+        0
+    );
+    assert_eq!(
+        (pc.st.waypoints(), pc.st.waypoint(0).map(|w| w.name)),
+        (n + 1, Some(Buf::from(b"Camp 2")))
+    );
+    assert_eq!(
+        pc.st.waypoint(2).map(|w| w.name),
+        Some(Buf::from(b"Summit")),
+        "the others one further on"
+    );
     // deleted
     let gone = pc.st.waypoint(3).unwrap();
     assert_eq!(pc.write_many(what::WAYPOINT, &[(3, Vec::new())]).0, 0);
@@ -117,9 +186,20 @@ fn waypoints_over_the_link() {
         assert_eq!(s, Status::Invalid as u8, "{why}");
         assert!(std::str::from_utf8(&a[1..]).unwrap().contains(why), "{a:?}");
     }
-    assert_eq!(pc.write_many(what::WAYPOINT, &[(0, std::vec![1; 24])]).0, Status::BadArg as u8);
-    assert_eq!(pc.write_many(what::WAYPOINT, &[(ADD, Vec::new())]).0, Status::BadArg as u8, "nothing to delete at ADD");
-    assert_eq!(pc.write_many(what::WAYPOINT, &[(n, wp_rec(b"Far", 0, 0, 2))]).0, Status::NotFound as u8);
+    assert_eq!(
+        pc.write_many(what::WAYPOINT, &[(0, std::vec![1; 24])]).0,
+        Status::BadArg as u8
+    );
+    assert_eq!(
+        pc.write_many(what::WAYPOINT, &[(ADD, Vec::new())]).0,
+        Status::BadArg as u8,
+        "nothing to delete at ADD"
+    );
+    assert_eq!(
+        pc.write_many(what::WAYPOINT, &[(n, wp_rec(b"Far", 0, 0, 2))])
+            .0,
+        Status::NotFound as u8
+    );
     assert_eq!(pc.st.waypoints(), n, "nothing changed");
 }
 
@@ -141,16 +221,43 @@ fn dtmf_memories_over_the_link() {
     for (i, r) in &d {
         let mut t = Buf::<16>::new();
         pc.st.dtmf(*i as u8).unwrap().text(&mut t);
-        assert_eq!(r, &dtmf_rec(t.as_bytes(), pc.st.dtmf_name(*i as u8).as_bytes()));
+        assert_eq!(
+            r,
+            &dtmf_rec(t.as_bytes(), pc.st.dtmf_name(*i as u8).as_bytes())
+        );
     }
     let free = (0..16u8).find(|&i| pc.st.dtmf(i).is_none()).unwrap();
-    assert_eq!(pc.write_many(what::DTMF, &[(free as u16, dtmf_rec(b"*79#a", b"Link on"))]), (0, std::vec![1]));
-    assert_eq!((pc.st.dtmf(free), pc.st.dtmf_name(free)), (Dtmf::parse(b"*79#A"), Buf::from(b"Link on")));
+    assert_eq!(
+        pc.write_many(what::DTMF, &[(free as u16, dtmf_rec(b"*79#a", b"Link on"))]),
+        (0, std::vec![1])
+    );
+    assert_eq!(
+        (pc.st.dtmf(free), pc.st.dtmf_name(free)),
+        (Dtmf::parse(b"*79#A"), Buf::from(b"Link on"))
+    );
     // renamed only
-    assert_eq!(pc.write_many(what::DTMF, &[(free as u16, dtmf_rec(b"*79#A", b"IRLP 3500"))]).0, 0);
-    assert_eq!((pc.st.dtmf(free), pc.st.dtmf_name(free)), (Dtmf::parse(b"*79#A"), Buf::from(b"IRLP 3500")));
-    let rec = all(&mut pc, what::DTMF).into_iter().find(|x| x.0 == free as u16).unwrap().1;
-    assert_eq!(rec, dtmf_rec(b"*79#A", b"IRLP 3500"), "read back, the symbols in capitals");
+    assert_eq!(
+        pc.write_many(
+            what::DTMF,
+            &[(free as u16, dtmf_rec(b"*79#A", b"IRLP 3500"))]
+        )
+        .0,
+        0
+    );
+    assert_eq!(
+        (pc.st.dtmf(free), pc.st.dtmf_name(free)),
+        (Dtmf::parse(b"*79#A"), Buf::from(b"IRLP 3500"))
+    );
+    let rec = all(&mut pc, what::DTMF)
+        .into_iter()
+        .find(|x| x.0 == free as u16)
+        .unwrap()
+        .1;
+    assert_eq!(
+        rec,
+        dtmf_rec(b"*79#A", b"IRLP 3500"),
+        "read back, the symbols in capitals"
+    );
     // refused
     for (r, why) in [
         (dtmf_rec(b"", b"x"), "symbols"),
@@ -162,11 +269,21 @@ fn dtmf_memories_over_the_link() {
         assert_eq!(s, Status::Invalid as u8, "{why}");
         assert!(std::str::from_utf8(&a[1..]).unwrap().contains(why));
     }
-    assert_eq!(pc.write_many(what::DTMF, &[(free as u16, std::vec![5, b'1'])]).0, Status::BadArg as u8);
-    assert_eq!(pc.write_many(what::DTMF, &[(16, dtmf_rec(b"1", b""))]).0, Status::NotFound as u8);
+    assert_eq!(
+        pc.write_many(what::DTMF, &[(free as u16, std::vec![5, b'1'])])
+            .0,
+        Status::BadArg as u8
+    );
+    assert_eq!(
+        pc.write_many(what::DTMF, &[(16, dtmf_rec(b"1", b""))]).0,
+        Status::NotFound as u8
+    );
     // cleared, its name with it
     assert_eq!(pc.write_many(what::DTMF, &[(free as u16, Vec::new())]).0, 0);
-    assert_eq!((pc.st.dtmf(free), pc.st.dtmf_name(free)), (None, Buf::new()));
+    assert_eq!(
+        (pc.st.dtmf(free), pc.st.dtmf_name(free)),
+        (None, Buf::new())
+    );
 }
 
 fn pager_rec(cap: u32, name: &[u8]) -> Vec<u8> {
@@ -185,11 +302,42 @@ fn link_75_pager_names_over_the_link() {
     use crate::pager::NAMES;
     let mut pc = Pc::new(true);
     assert!(all(&mut pc, what::PAGER_NAME).is_empty(), "none at first");
-    assert_eq!(pc.write_many(what::PAGER_NAME, &[(0, pager_rec(1_234_567, b"Fire hall 3")), (5, pager_rec(2_097_151, b"ABCDEFGHIJKL"))]), (0, std::vec![2]));
-    assert_eq!(all(&mut pc, what::PAGER_NAME), std::vec![(0, pager_rec(1_234_567, b"Fire hall 3")), (5, pager_rec(2_097_151, b"ABCDEFGHIJKL"))]);
-    assert_eq!(pc.st.pager_name_of(1_234_567).unwrap().as_bytes(), b"Fire hall 3");
-    assert_eq!(pc.write_many(what::PAGER_NAME, &[(0, pager_rec(1_234_567, b"Fire hall 3"))]).0, 0, "the same again");
-    assert_eq!(pc.write_many(what::PAGER_NAME, &[(0, pager_rec(1_234_567, b"Station 3"))]).0, 0, "renamed");
+    assert_eq!(
+        pc.write_many(
+            what::PAGER_NAME,
+            &[
+                (0, pager_rec(1_234_567, b"Fire hall 3")),
+                (5, pager_rec(2_097_151, b"ABCDEFGHIJKL"))
+            ]
+        ),
+        (0, std::vec![2])
+    );
+    assert_eq!(
+        all(&mut pc, what::PAGER_NAME),
+        std::vec![
+            (0, pager_rec(1_234_567, b"Fire hall 3")),
+            (5, pager_rec(2_097_151, b"ABCDEFGHIJKL"))
+        ]
+    );
+    assert_eq!(
+        pc.st.pager_name_of(1_234_567).unwrap().as_bytes(),
+        b"Fire hall 3"
+    );
+    assert_eq!(
+        pc.write_many(
+            what::PAGER_NAME,
+            &[(0, pager_rec(1_234_567, b"Fire hall 3"))]
+        )
+        .0,
+        0,
+        "the same again"
+    );
+    assert_eq!(
+        pc.write_many(what::PAGER_NAME, &[(0, pager_rec(1_234_567, b"Station 3"))])
+            .0,
+        0,
+        "renamed"
+    );
     assert_eq!(pc.st.pager_name(0).unwrap().name.as_bytes(), b"Station 3");
     for (r, why) in [
         (pager_rec(0, b"x"), "capcode: 1 to 2097151"),
@@ -200,14 +348,40 @@ fn link_75_pager_names_over_the_link() {
     ] {
         let (s, a) = pc.write_many(what::PAGER_NAME, &[(1, r)]);
         assert_eq!(s, Status::Invalid as u8, "{why}");
-        assert!(std::str::from_utf8(&a[1..]).unwrap().contains(why), "{why}: {a:?}");
+        assert!(
+            std::str::from_utf8(&a[1..]).unwrap().contains(why),
+            "{why}: {a:?}"
+        );
     }
-    assert!(pc.st.pager_name(1).is_none(), "nothing written by a refusal");
-    assert_eq!(pc.write_many(what::PAGER_NAME, &[(1, std::vec![1, 2, 3])]).0, Status::BadArg as u8);
-    assert_eq!(pc.write_many(what::PAGER_NAME, &[(NAMES as u16, pager_rec(9, b"x"))]).0, Status::NotFound as u8);
+    assert!(
+        pc.st.pager_name(1).is_none(),
+        "nothing written by a refusal"
+    );
+    assert_eq!(
+        pc.write_many(what::PAGER_NAME, &[(1, std::vec![1, 2, 3])])
+            .0,
+        Status::BadArg as u8
+    );
+    assert_eq!(
+        pc.write_many(what::PAGER_NAME, &[(NAMES as u16, pager_rec(9, b"x"))])
+            .0,
+        Status::NotFound as u8
+    );
     // cleared; the capcode can then go to another index
-    assert_eq!(pc.write_many(what::PAGER_NAME, &[(5, Vec::new()), (1, pager_rec(2_097_151, b"Moved"))]), (0, std::vec![2]));
-    assert_eq!(all(&mut pc, what::PAGER_NAME).iter().map(|x| x.0).collect::<Vec<_>>(), [0, 1]);
+    assert_eq!(
+        pc.write_many(
+            what::PAGER_NAME,
+            &[(5, Vec::new()), (1, pager_rec(2_097_151, b"Moved"))]
+        ),
+        (0, std::vec![2])
+    );
+    assert_eq!(
+        all(&mut pc, what::PAGER_NAME)
+            .iter()
+            .map(|x| x.0)
+            .collect::<Vec<_>>(),
+        [0, 1]
+    );
 }
 
 /// LINK-35.2: a radio says `LISTS` (128); `WRITE_MANY` and `READ_MANY` of quick messages, waypoints and DTMF memories
@@ -216,7 +390,10 @@ fn link_75_pager_names_over_the_link() {
 fn lists_go_by_many_only() {
     let mut pc = Pc::new(true);
     for w in [what::QUICK, what::WAYPOINT, what::DTMF] {
-        assert_eq!(pc.ask(msg::READ, &[w, 0, 0, 0, 0, 100]).0, Status::BadArg as u8);
+        assert_eq!(
+            pc.ask(msg::READ, &[w, 0, 0, 0, 0, 100]).0,
+            Status::BadArg as u8
+        );
         assert_eq!(pc.write_parts(w, 0, &[1, 2], 200).0, Status::Refused as u8);
     }
 }
@@ -232,43 +409,101 @@ fn skips_rec(f: &[u32]) -> Vec<u8> {
 #[test]
 fn preset_skips_over_the_link() {
     let mut pc = Pc::new(true);
-    let have: Vec<u16> = (0..pc.st.presets() as u16).filter(|&i| pc.st.preset(i as u8).unwrap().skips > 0).collect();
+    let have: Vec<u16> = (0..pc.st.presets() as u16)
+        .filter(|&i| pc.st.preset(i as u8).unwrap().skips > 0)
+        .collect();
     let got = all(&mut pc, what::PRESET_SKIPS);
     assert_eq!(got.iter().map(|g| g.0).collect::<Vec<_>>(), have);
     for (i, r) in &got {
         let n = pc.st.preset(*i as u8).unwrap().skips;
-        assert_eq!(r, &skips_rec(&(0..n).map(|j| pc.st.preset_skip(*i as u8, j).unwrap()).collect::<Vec<_>>()));
+        assert_eq!(
+            r,
+            &skips_rec(
+                &(0..n)
+                    .map(|j| pc.st.preset_skip(*i as u8, j).unwrap())
+                    .collect::<Vec<_>>()
+            )
+        );
     }
     let p = pc.st.preset(1).unwrap(); // 70 cm
     let list: Vec<u32> = (0..20).map(|j| p.start + 2_500 * (j + 1)).collect();
-    assert_eq!(pc.write_many(what::PRESET_SKIPS, &[(1, skips_rec(&list))]), (0, std::vec![1]));
+    assert_eq!(
+        pc.write_many(what::PRESET_SKIPS, &[(1, skips_rec(&list))]),
+        (0, std::vec![1])
+    );
     assert_eq!(pc.st.preset(1).unwrap().skips, 20);
-    assert_eq!((0..20).map(|j| pc.st.preset_skip(1, j).unwrap()).collect::<Vec<_>>(), list);
-    assert_eq!(all(&mut pc, what::PRESET_SKIPS).into_iter().find(|g| g.0 == 1).unwrap().1, skips_rec(&list), "read back");
-    assert!(pc.st.preset(1).map(|q| RangePreset { skips: p.skips, ..q }) == Some(p), "the preset itself as it was");
+    assert_eq!(
+        (0..20)
+            .map(|j| pc.st.preset_skip(1, j).unwrap())
+            .collect::<Vec<_>>(),
+        list
+    );
+    assert_eq!(
+        all(&mut pc, what::PRESET_SKIPS)
+            .into_iter()
+            .find(|g| g.0 == 1)
+            .unwrap()
+            .1,
+        skips_rec(&list),
+        "read back"
+    );
+    assert!(
+        pc.st.preset(1).map(|q| RangePreset {
+            skips: p.skips,
+            ..q
+        }) == Some(p),
+        "the preset itself as it was"
+    );
     // refused, with the reasons
     let ver = pc.st.version();
     for (r, why) in [
         (skips_rec(&[p.end + 1]), "within the range"),
         (skips_rec(&[p.start, p.start]), "once"),
-        (skips_rec(&(0..49).map(|j| p.start + j).collect::<Vec<_>>()), "48"),
+        (
+            skips_rec(&(0..49).map(|j| p.start + j).collect::<Vec<_>>()),
+            "48",
+        ),
     ] {
         let (s, a) = pc.write_many(what::PRESET_SKIPS, &[(1, r)]);
         assert_eq!(s, Status::Invalid as u8, "{why}");
         assert!(std::str::from_utf8(&a[1..]).unwrap().contains(why), "{a:?}");
     }
-    assert_eq!(pc.write_many(what::PRESET_SKIPS, &[(1, std::vec![1, 2, 3])]).0, Status::BadArg as u8);
-    assert_eq!(pc.write_many(what::PRESET_SKIPS, &[(pc.st.presets() as u16, Vec::new())]).0, Status::NotFound as u8);
-    assert_eq!(pc.write_many(what::PRESET_SKIPS, &[(1, skips_rec(&list))]).0, 0);
+    assert_eq!(
+        pc.write_many(what::PRESET_SKIPS, &[(1, std::vec![1, 2, 3])])
+            .0,
+        Status::BadArg as u8
+    );
+    assert_eq!(
+        pc.write_many(what::PRESET_SKIPS, &[(pc.st.presets() as u16, Vec::new())])
+            .0,
+        Status::NotFound as u8
+    );
+    assert_eq!(
+        pc.write_many(what::PRESET_SKIPS, &[(1, skips_rec(&list))])
+            .0,
+        0
+    );
     assert_eq!(pc.st.version(), ver, "as stored: nothing written");
     // the preset before it deleted: the list goes with its preset, now index 0
     assert_eq!(pc.ask(msg::DELETE, &[what::PRESET, 0, 0]).0, 0);
     assert_eq!(pc.st.preset(0).map(|q| q.name), Some(p.name));
-    assert_eq!((0..20).map(|j| pc.st.preset_skip(0, j).unwrap()).collect::<Vec<_>>(), list, "with its preset");
+    assert_eq!(
+        (0..20)
+            .map(|j| pc.st.preset_skip(0, j).unwrap())
+            .collect::<Vec<_>>(),
+        list,
+        "with its preset"
+    );
     // cleared
     assert_eq!(pc.write_many(what::PRESET_SKIPS, &[(0, Vec::new())]).0, 0);
-    assert_eq!((pc.st.preset(0).unwrap().skips, pc.st.preset_skip(0, 0)), (0, None));
-    assert_eq!(pc.ask(msg::USED, &[what::PRESET_SKIPS]).0, Status::BadArg as u8);
+    assert_eq!(
+        (pc.st.preset(0).unwrap().skips, pc.st.preset_skip(0, 0)),
+        (0, None)
+    );
+    assert_eq!(
+        pc.ask(msg::USED, &[what::PRESET_SKIPS]).0,
+        Status::BadArg as u8
+    );
 }
 
 /// LINK-58.1: blank skip entries (erased flash's 0xFFFFFFFF, or 0) are left out of a `what` 11 record; a preset whose
@@ -281,15 +516,41 @@ fn preset_skips_leave_blank_entries_out() {
     let (a, b) = (p.start + 2_500, p.start + 5_000);
     let mut f = [0u32; SKIP_CHUNK];
     f[..4].copy_from_slice(&[a, u32::MAX, 0, b]);
-    assert!(pc.st.request(Op::PresetSkips { preset: 0, at: 0, count: 4, f }));
-    assert_eq!(pc.st.preset(0).unwrap().skips, 4, "four slots in use, two blank");
+    assert!(pc.st.request(Op::PresetSkips {
+        preset: 0,
+        at: 0,
+        count: 4,
+        f
+    }));
+    assert_eq!(
+        pc.st.preset(0).unwrap().skips,
+        4,
+        "four slots in use, two blank"
+    );
     let got = all(&mut pc, what::PRESET_SKIPS);
-    assert_eq!(got.iter().find(|g| g.0 == 0).unwrap().1, skips_rec(&[a, b]), "the blanks left out");
-    assert!(got.iter().flat_map(|g| g.1.chunks(4)).all(|c| c != [0xFF; 4] && c != [0; 4]), "no blank anywhere");
+    assert_eq!(
+        got.iter().find(|g| g.0 == 0).unwrap().1,
+        skips_rec(&[a, b]),
+        "the blanks left out"
+    );
+    assert!(
+        got.iter()
+            .flat_map(|g| g.1.chunks(4))
+            .all(|c| c != [0xFF; 4] && c != [0; 4]),
+        "no blank anywhere"
+    );
     // all blank: not listed
     let f = [u32::MAX; SKIP_CHUNK];
-    assert!(pc.st.request(Op::PresetSkips { preset: 0, at: 0, count: 3, f }));
-    assert!(all(&mut pc, what::PRESET_SKIPS).iter().all(|g| g.0 != 0), "nothing to send for it");
+    assert!(pc.st.request(Op::PresetSkips {
+        preset: 0,
+        at: 0,
+        count: 3,
+        f
+    }));
+    assert!(
+        all(&mut pc, what::PRESET_SKIPS).iter().all(|g| g.0 != 0),
+        "nothing to send for it"
+    );
 }
 
 /// LINK-63, LINK-64: satellite records over `WRITE_MANY`, checked before the store: all deleted with an empty record
@@ -301,19 +562,55 @@ fn satellite_records_checked() {
     use ferrite_core::link::{SATS_MAX, SAT_INFO_LEN, SAT_LEN};
     use ferrite_core::sat::wire;
     let mut pc = Pc::new(true);
-    assert_eq!(pc.write_many(what::SAT, &[(ADD, Vec::new())]).0, 0, "all deleted: none there");
-    assert_eq!(pc.write_many(what::SAT, &[(0, Vec::new())]).0, 0, "one deleted: none there");
-    assert_eq!(pc.write_many(what::SAT, &[(0, std::vec![0; 7])]).0, Status::BadArg as u8, "the wrong length");
+    assert_eq!(
+        pc.write_many(what::SAT, &[(ADD, Vec::new())]).0,
+        0,
+        "all deleted: none there"
+    );
+    assert_eq!(
+        pc.write_many(what::SAT, &[(0, Vec::new())]).0,
+        0,
+        "one deleted: none there"
+    );
+    assert_eq!(
+        pc.write_many(what::SAT, &[(0, std::vec![0; 7])]).0,
+        Status::BadArg as u8,
+        "the wrong length"
+    );
     let (s, why) = pc.write_many(what::SAT, &[(0, std::vec![0xFF; SAT_LEN])]);
     assert_eq!(s, Status::Invalid as u8, "doesn't decode");
     assert!(!why.is_empty(), "says why");
     let good = wire::encode(&crate::sat::sample().into_iter().next().unwrap());
-    assert_eq!(pc.write_many(what::SAT, &[(SATS_MAX, good.to_vec())]).0, Status::NotFound as u8, "past the last place");
-    assert_eq!(pc.write_many(what::SAT, &[(0, good.to_vec())]).0, Status::Busy as u8, "to the store (none here)");
-    assert_eq!(pc.write_many(what::SAT_INFO, &[(0, Vec::new())]).0, 0, "cleared: nothing there");
-    assert_eq!(pc.write_many(what::SAT_INFO, &[(0, std::vec![0; 3])]).0, Status::BadArg as u8);
-    let mut bad = wire::Info { decl: Some(0), stamp: 1, written: 2 }.encode();
+    assert_eq!(
+        pc.write_many(what::SAT, &[(SATS_MAX, good.to_vec())]).0,
+        Status::NotFound as u8,
+        "past the last place"
+    );
+    assert_eq!(
+        pc.write_many(what::SAT, &[(0, good.to_vec())]).0,
+        Status::Busy as u8,
+        "to the store (none here)"
+    );
+    assert_eq!(
+        pc.write_many(what::SAT_INFO, &[(0, Vec::new())]).0,
+        0,
+        "cleared: nothing there"
+    );
+    assert_eq!(
+        pc.write_many(what::SAT_INFO, &[(0, std::vec![0; 3])]).0,
+        Status::BadArg as u8
+    );
+    let mut bad = wire::Info {
+        decl: Some(0),
+        stamp: 1,
+        written: 2,
+    }
+    .encode();
     bad[..2].copy_from_slice(&5_000i16.to_le_bytes());
-    assert_eq!(pc.write_many(what::SAT_INFO, &[(0, bad.to_vec())]).0, Status::Invalid as u8, "declination past 180°");
+    assert_eq!(
+        pc.write_many(what::SAT_INFO, &[(0, bad.to_vec())]).0,
+        Status::Invalid as u8,
+        "declination past 180°"
+    );
     assert_eq!(bad.len(), SAT_INFO_LEN);
 }

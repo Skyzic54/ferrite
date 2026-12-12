@@ -14,7 +14,10 @@ impl Regs {
         let mut regs = vec![0u16; 128];
         regs[0] = 0x4829;
         regs[0x40] = 0x34D0; // reset value
-        Regs { regs, writes: Vec::new() }
+        Regs {
+            regs,
+            writes: Vec::new(),
+        }
     }
 }
 
@@ -35,13 +38,51 @@ impl Bus for Regs {
 /// Stock's start-up (function 0x08009D44 in the stock image), REG_40's read-modify-write resolved against its reset
 /// value 0x34D0: (0x34D0 & 0xF000) | 0x4D2.
 const STOCK_INIT: &[(u8, u16)] = &[
-    (0x00, 0x8000), (0x00, 0x0000), (0x37, 0x9D1F), (0x13, 0x03DF), (0x12, 0x03DB), (0x11, 0x033A), (0x10, 0x0318),
-    (0x14, 0x0210), (0x49, 0x2AB2), (0x7B, 0x73DC), (0x1C, 0x07C0), (0x1D, 0xE555), (0x1E, 0x4C58), (0x1F, 0x865A),
-    (0x3E, 0x94C6), (0x3F, 0x07FE), (0x25, 0xC1BA), (0x3A, 0x9A7C), (0x19, 0x1041), (0x28, 0x0B40), (0x29, 0xAA00),
-    (0x2A, 0x6600), (0x2C, 0x0022), (0x2F, 0x9890), (0x53, 0x2028), (0x7E, 0x303E), (0x46, 0x6050), (0x4A, 0x5430),
-    (0x48, 0xB3BF), (0x49, 0x2AB2), (0x4A, 0x5430), (0x4D, 0xA004), (0x4E, 0x3815), (0x4F, 0x3F3B), (0x77, 0xCCEF),
-    (0x7E, 0x303E), (0x40, 0x34D2), (0x7D, 0xE912), (0x48, 0xB3FF), (0x74, 0xDF22), (0x44, 0x91C1), (0x45, 0x3040),
-    (0x75, 0xE61C), (0x54, 0x91C1), (0x55, 0x3040),
+    (0x00, 0x8000),
+    (0x00, 0x0000),
+    (0x37, 0x9D1F),
+    (0x13, 0x03DF),
+    (0x12, 0x03DB),
+    (0x11, 0x033A),
+    (0x10, 0x0318),
+    (0x14, 0x0210),
+    (0x49, 0x2AB2),
+    (0x7B, 0x73DC),
+    (0x1C, 0x07C0),
+    (0x1D, 0xE555),
+    (0x1E, 0x4C58),
+    (0x1F, 0x865A),
+    (0x3E, 0x94C6),
+    (0x3F, 0x07FE),
+    (0x25, 0xC1BA),
+    (0x3A, 0x9A7C),
+    (0x19, 0x1041),
+    (0x28, 0x0B40),
+    (0x29, 0xAA00),
+    (0x2A, 0x6600),
+    (0x2C, 0x0022),
+    (0x2F, 0x9890),
+    (0x53, 0x2028),
+    (0x7E, 0x303E),
+    (0x46, 0x6050),
+    (0x4A, 0x5430),
+    (0x48, 0xB3BF),
+    (0x49, 0x2AB2),
+    (0x4A, 0x5430),
+    (0x4D, 0xA004),
+    (0x4E, 0x3815),
+    (0x4F, 0x3F3B),
+    (0x77, 0xCCEF),
+    (0x7E, 0x303E),
+    (0x40, 0x34D2),
+    (0x7D, 0xE912),
+    (0x48, 0xB3FF),
+    (0x74, 0xDF22),
+    (0x44, 0x91C1),
+    (0x45, 0x3040),
+    (0x75, 0xE61C),
+    (0x54, 0x91C1),
+    (0x55, 0x3040),
 ];
 
 #[test]
@@ -66,7 +107,11 @@ fn tune_and_receive() {
     let w = &r.writes;
     // 145.5 MHz / 10 Hz = 14,550,000 = 0x00DE_03F0.
     assert_eq!(w[..2], [(0x38, 0x03F0), (0x39, 0x00DE)]);
-    assert_eq!(w[2..5], [(0x30, 0x0200), (0xFF, 50), (0x30, 0xBFF1)], "stock's receive sequence, its 50 us between");
+    assert_eq!(
+        w[2..5],
+        [(0x30, 0x0200), (0xFF, 50), (0x30, 0xBFF1)],
+        "stock's receive sequence, its 50 us between"
+    );
     assert_eq!(w[5], (0x43, 0x4008));
     assert_eq!(r.regs[0x47] >> 8 & 15, 1);
     assert_eq!(r.regs[0x48] & 0x3FF, 0x3B << 4 | 15);
@@ -81,12 +126,22 @@ fn squelch_and_meters() {
     r.regs[0x67] = 2 * (160 - 100); // -100 dBm
     r.regs[0x0C] = 0b0000_0100_0000_0011;
     let mut bk = Bk4829::new(&mut r);
-    bk.squelch(&Squelch { rssi_open: 0x48, rssi_close: 0x46, noise_open: 0x2E, noise_close: 0x2F, glitch_open: 8, glitch_close: 0x20 });
+    bk.squelch(&Squelch {
+        rssi_open: 0x48,
+        rssi_close: 0x46,
+        noise_open: 0x2E,
+        noise_close: 0x2F,
+        glitch_open: 8,
+        glitch_close: 0x20,
+    });
     assert_eq!(bk.rssi_dbm(), -100);
     let s = bk.status();
     assert!(s.squelch_open && s.ctcss && s.interrupt && !s.cdcss_pos && !s.cdcss_neg && !s.vox);
     assert_eq!(r.regs[0x78], 0x4846);
-    assert_eq!(r.regs[0x4F], 0x2F2E, "the table's reset value for the same thresholds");
+    assert_eq!(
+        r.regs[0x4F], 0x2F2E,
+        "the table's reset value for the same thresholds"
+    );
     assert_eq!(r.regs[0x4D], 0xA020, "delays kept");
     assert_eq!(r.regs[0x4E], 0x3808);
     // SQL-17, SQL-17.1: the open delay alone changes, bits 15:12 (scan steps 0, ordinary receive stock's 3); the
@@ -119,8 +174,21 @@ fn subtones() {
     bk.dcs_rx(0o23, false);
     bk.tail_detect();
     let w = &r.writes;
-    assert_eq!(w[..3], [(0x51, 0x104A), (0x07, 1827), (0x52, 0x0292)], "88.5 Hz x 20.64888 = 1827");
-    assert_eq!(w[3..7], [(0x51, 0xA000 | 51), (0x07, 0x0AD7), (0x08, 0x0813), (0x08, 0x8763)], "stock's CDCSS sequence");
+    assert_eq!(
+        w[..3],
+        [(0x51, 0x104A), (0x07, 1827), (0x52, 0x0292)],
+        "88.5 Hz x 20.64888 = 1827"
+    );
+    assert_eq!(
+        w[3..7],
+        [
+            (0x51, 0xA000 | 51),
+            (0x07, 0x0AD7),
+            (0x08, 0x0813),
+            (0x08, 0x8763)
+        ],
+        "stock's CDCSS sequence"
+    );
     assert_eq!(w[7], (0x07, 0x21CD), "stock's 55 Hz tail word");
 }
 
@@ -132,10 +200,18 @@ fn dcs_rx_matches_stock() {
         let mut r = Regs::new();
         let mut bk = Bk4829::new(&mut r);
         bk.dcs_rx(0o23, inverted);
-        assert_eq!(r.writes[..4], [(0x51, r51), (0x07, 0x0AD7), (0x08, 0x0813), (0x08, 0x8763)], "inverted {inverted}");
+        assert_eq!(
+            r.writes[..4],
+            [(0x51, r51), (0x07, 0x0AD7), (0x08, 0x0813), (0x08, 0x8763)],
+            "inverted {inverted}"
+        );
     }
     let mut r = Regs::new();
-    for (v, pos, neg) in [(1u16 << 14, true, false), (1 << 15, false, true), (0, false, false)] {
+    for (v, pos, neg) in [
+        (1u16 << 14, true, false),
+        (1 << 15, false, true),
+        (0, false, false),
+    ] {
         r.regs[0x0C] = v;
         let s = Bk4829::new(&mut r).status();
         assert_eq!((s.cdcss_pos, s.cdcss_neg), (pos, neg), "REG_0C {v:#06x}");
@@ -152,7 +228,10 @@ fn interrupts_and_dtmf() {
     assert_eq!(r.writes.len(), 19);
     assert_eq!(r.writes[0], (0x09, 0x006F));
     assert_eq!(r.writes[15], (0x09, 0xF09F));
-    assert_eq!(r.writes[16..], [(0x24, 0x87FF), (0x70, 0xC5C5), (0x3F, int::DTMF)]);
+    assert_eq!(
+        r.writes[16..],
+        [(0x24, 0x87FF), (0x70, 0xC5C5), (0x3F, int::DTMF)]
+    );
     r.regs[0x0B] = 14 << 8;
     r.regs[0x0C] = 1;
     let mut bk = Bk4829::new(&mut r);
@@ -196,8 +275,16 @@ fn fsk_receive_matches_stock() {
     assert_eq!(get(0x5B), 0x4099);
     assert_eq!(get(0x5C), 0xA730);
     let n = r.writes.len();
-    assert_eq!(r.writes[n - 3..n - 1], [(0x59, 0x6028), (0x59, 0x3028)], "stock's clear-then-receive");
-    assert_eq!(bk4829::tone_word(1200), 0x3065, "1200 Hz x 10.32444: stock's tone 2 word");
+    assert_eq!(
+        r.writes[n - 3..n - 1],
+        [(0x59, 0x6028), (0x59, 0x3028)],
+        "stock's clear-then-receive"
+    );
+    assert_eq!(
+        bk4829::tone_word(1200),
+        0x3065,
+        "1200 Hz x 10.32444: stock's tone 2 word"
+    );
 }
 
 #[test]
@@ -210,7 +297,17 @@ fn sleep_and_wake_are_stocks() {
     bk.wake();
     bk.rx_on();
     // Stock waits about 50 us between the two REG_30 writes (the TX audit, Oct 13, 2026).
-    assert_eq!(r.writes, [(0x30, 0), (0x37, 0x1D00), (0x37, 0x9D1F), (0x30, 0x0200), (0xFF, 50), (0x30, 0xBFF1)]);
+    assert_eq!(
+        r.writes,
+        [
+            (0x30, 0),
+            (0x37, 0x1D00),
+            (0x37, 0x9D1F),
+            (0x30, 0x0200),
+            (0xFF, 50),
+            (0x30, 0xBFF1)
+        ]
+    );
 }
 
 /// The sleep in two halves, for a caller that waits between them: the same writes as [`Bk4829::sleep`].
@@ -238,7 +335,14 @@ fn receive_never_keys() {
     bk.af_out(AfOut::Tone);
     bk.af_gain(63, 15);
     bk.rx_filters(true, true, true);
-    bk.squelch(&Squelch { rssi_open: 1, rssi_close: 1, noise_open: 1, noise_close: 1, glitch_open: 1, glitch_close: 1 });
+    bk.squelch(&Squelch {
+        rssi_open: 1,
+        rssi_close: 1,
+        noise_open: 1,
+        noise_close: 1,
+        glitch_open: 1,
+        glitch_close: 1,
+    });
     bk.ctcss_rx(1000);
     bk.dcs_rx(0o754, true);
     bk.tail_detect();
@@ -278,10 +382,16 @@ fn demod_matches_stock() {
     r.regs[0x31] = 0x0002;
     let mut bk = Bk4829::new(&mut r);
     bk.demod(Demod::Am);
-    assert_eq!((r.regs[0x31], r.regs[0x42], r.regs[0x2A], r.regs[0x2B]), (0x0003, 0x6F5C, 0x7434, 0x0500));
+    assert_eq!(
+        (r.regs[0x31], r.regs[0x42], r.regs[0x2A], r.regs[0x2B]),
+        (0x0003, 0x6F5C, 0x7434, 0x0500)
+    );
     let mut bk = Bk4829::new(&mut r);
     bk.demod(Demod::Fm);
-    assert_eq!((r.regs[0x31], r.regs[0x42], r.regs[0x2A], r.regs[0x2B]), (0x0002, 0x6B5A, 0x7400, 0));
+    assert_eq!(
+        (r.regs[0x31], r.regs[0x42], r.regs[0x2A], r.regs[0x2B]),
+        (0x0002, 0x6B5A, 0x7400, 0)
+    );
 }
 
 /// Stock's counter: REG_32 0x8245 on, 0x8244 off; the reading from REG_0D/0E in 10 Hz, none while REG_0D bit 15.
@@ -316,10 +426,22 @@ mod tx {
         bk.tx_off();
         bk.tx_on(Source::Tones, false);
         assert_eq!(r.writes[0], (0x36, 0x80BF));
-        assert_eq!(r.writes[1..4], [(0x30, 0x0200), (0xFF, 50), (0x30, 0xC1FE)], "stock's voice transmit, wide");
+        assert_eq!(
+            r.writes[1..4],
+            [(0x30, 0x0200), (0xFF, 50), (0x30, 0xC1FE)],
+            "stock's voice transmit, wide"
+        );
         assert_eq!(r.writes[4], (0x36, 0x803F), "PA output off first");
-        assert_eq!(r.writes[5..6], [(0x30, 0)], "out of transmit, not into receive");
-        assert_eq!(r.writes[6..9], [(0x30, 0), (0xFF, 50), (0x30, 0xC3FA)], "stock's tone transmit, narrow");
+        assert_eq!(
+            r.writes[5..6],
+            [(0x30, 0)],
+            "out of transmit, not into receive"
+        );
+        assert_eq!(
+            r.writes[6..9],
+            [(0x30, 0), (0xFF, 50), (0x30, 0xC3FA)],
+            "stock's tone transmit, narrow"
+        );
     }
 
     /// ferrite#354 (TX-46): the source switched on a keyed chip is one REG_30 write each way, never through
@@ -345,7 +467,11 @@ mod tx {
         bk.tx_deviation();
         bk.ctcss_tx(885);
         bk.subtone_gain(0x46);
-        assert_eq!((r.regs[0x7D], r.regs[0x40], r.regs[0x51]), (0xE924, 0x350A, 0x9046), "stock's 0xE924, 0x350A");
+        assert_eq!(
+            (r.regs[0x7D], r.regs[0x40], r.regs[0x51]),
+            (0xE924, 0x350A, 0x9046),
+            "stock's 0xE924, 0x350A"
+        );
         let mut bk = Bk4829::new(&mut r);
         bk.mic_gain(0x1C);
         assert_eq!(r.regs[0x7D], 0xE91C, "bit 5 is the field's top bit");
@@ -376,7 +502,15 @@ mod tx {
             let mut bk = Bk4829::new(&mut r);
             bk.dcs_tx(0o23, inverted);
             bk.subtone_gain(0x34);
-            assert_eq!(r.writes[..4], [(0x51, if inverted { 0x8000 } else { 0xA000 } | 51), (0x07, 0x0AD7), (0x08, 0x0813), (0x08, 0x8763)]);
+            assert_eq!(
+                r.writes[..4],
+                [
+                    (0x51, if inverted { 0x8000 } else { 0xA000 } | 51),
+                    (0x07, 0x0AD7),
+                    (0x08, 0x0813),
+                    (0x08, 0x8763)
+                ]
+            );
             assert_eq!(r.regs[0x51], r51, "inverted {inverted}");
         }
     }
@@ -402,7 +536,11 @@ mod tx {
         r.regs[0x52] = 0x0292;
         let mut bk = Bk4829::new(&mut r);
         bk.tail_tx(Some(Tail::Tone55 { dev: 0x46 }));
-        assert_eq!((r.regs[0x51], r.regs[0x07], r.regs[0x52]), (0x9046, 0x0471, 0x0292), "stock's 55 Hz");
+        assert_eq!(
+            (r.regs[0x51], r.regs[0x07], r.regs[0x52]),
+            (0x9046, 0x0471, 0x0292),
+            "stock's 55 Hz"
+        );
         let mut bk = Bk4829::new(&mut r);
         bk.tail_tx(Some(Tail::Shift { phase: 2 }));
         assert_eq!(r.regs[0x52], 0x8000 | 2 << 13 | 0x0292, "180 degrees");
@@ -425,7 +563,10 @@ mod tx {
         let mut bk = Bk4829::new(&mut r);
         assert!(bk.dtmf_tx('D'));
         assert_eq!(r.regs[0x70], 0xC5C5);
-        assert_eq!((r.regs[0x71], r.regs[0x72]), (bk4829::tone_word(941), bk4829::tone_word(1633)));
+        assert_eq!(
+            (r.regs[0x71], r.regs[0x72]),
+            (bk4829::tone_word(941), bk4829::tone_word(1633))
+        );
         let mut bk = Bk4829::new(&mut r);
         assert!(!bk.dtmf_tx('x'));
         bk.sidetone(true);
@@ -444,7 +585,17 @@ mod tx {
         bk.fsk_tx_end(&ffsk());
         assert_eq!(
             r.writes,
-            [(0x3F, 0x8000), (0x59, 0xA028), (0x59, 0x2028), (0x5F, 0x1234), (0x5F, 0x5678), (0x59, 0x2828), (0x02, 0), (0x3F, 0), (0x59, 0x2028)]
+            [
+                (0x3F, 0x8000),
+                (0x59, 0xA028),
+                (0x59, 0x2028),
+                (0x5F, 0x1234),
+                (0x5F, 0x5678),
+                (0x59, 0x2828),
+                (0x02, 0),
+                (0x3F, 0),
+                (0x59, 0x2028)
+            ]
         );
     }
 }
@@ -477,11 +628,18 @@ fn interrupt_bits_are_shared() {
     let mut bk = Bk4829::new(&mut r);
     bk.fsk_rx(&ffsk());
     bk.release();
-    assert_eq!(r.regs[0x3F] & int::DTMF, int::DTMF, "the modem keeps DTMF's bit");
+    assert_eq!(
+        r.regs[0x3F] & int::DTMF,
+        int::DTMF,
+        "the modem keeps DTMF's bit"
+    );
     let mut bk = Bk4829::new(&mut r);
     bk.dtmf_rx(false);
     bk.release();
-    assert_eq!(r.regs[0x3F], 0x07FE & !int::FSK_ALL | int::FSK_RX_DONE | int::FSK_FIFO_FULL | int::FSK_SYNC);
+    assert_eq!(
+        r.regs[0x3F],
+        0x07FE & !int::FSK_ALL | int::FSK_RX_DONE | int::FSK_FIFO_FULL | int::FSK_SYNC
+    );
 }
 
 /// Stock's receive audio level and the AF routes: REG_48 0xB2BF; REG_47 0x6042 with the route in bits 11:8 (a raw
@@ -494,7 +652,15 @@ fn af_level_and_raw_route() {
     bk.af_out(AfOut::Raw(0x13));
     bk.af_out(AfOut::Tone);
     bk.af_out(AfOut::Mute);
-    assert_eq!(r.writes, [(0x48, 0xB2BF), (0x47, 0x6342), (0x47, 0x6242), (0x47, 0x6042)]);
+    assert_eq!(
+        r.writes,
+        [
+            (0x48, 0xB2BF),
+            (0x47, 0x6342),
+            (0x47, 0x6242),
+            (0x47, 0x6042)
+        ]
+    );
 }
 
 /// The meters read only their fields: noise REG_65 bits 6:0, glitches REG_63's low byte, RSSI REG_67 bits 8:0; the
@@ -507,7 +673,10 @@ fn meters_mask_their_fields() {
     r.regs[0x67] = 0xFE00 | (2 * 160); // 0 dBm, junk above bit 8
     r.regs[0x5F] = 0xBEEF;
     let mut bk = Bk4829::new(&mut r);
-    assert_eq!((bk.noise(), bk.glitch(), bk.rssi(), bk.rssi_dbm()), (5, 0x34, 320, 0));
+    assert_eq!(
+        (bk.noise(), bk.glitch(), bk.rssi(), bk.rssi_dbm()),
+        (5, 0x34, 320, 0)
+    );
     assert_eq!(bk.fsk_read(), 0xBEEF);
     // The packet's CRC result is REG_0B bit 4 (the DTMF code in bits 11:8 shares the register).
     assert!(!bk.fsk_crc_ok());
@@ -535,7 +704,10 @@ fn subtone_scan_on_and_readings() {
     assert_eq!(Bk4829::new(&mut r).subtone_scan(), (None, None));
     r.regs[0x68] = 1803;
     r.regs[0x69] = 0x0813;
-    assert_eq!(Bk4829::new(&mut r).subtone_scan(), (Some(885), Some(0x813_763)));
+    assert_eq!(
+        Bk4829::new(&mut r).subtone_scan(),
+        (Some(885), Some(0x813_763))
+    );
 }
 
 /// A bus with no wait of its own: receive on still writes stock's two REG_30 values, back to back.
@@ -564,7 +736,10 @@ fn tx_start_and_sidetone_off() {
     bk.tx_start();
     bk.sidetone(true);
     bk.sidetone(false);
-    assert_eq!(r.writes, [(0x30, 0), (0xFF, 50), (0x47, 0x6342), (0x47, 0x6042)]);
+    assert_eq!(
+        r.writes,
+        [(0x30, 0), (0xFF, 50), (0x47, 0x6342), (0x47, 0x6042)]
+    );
 }
 
 /// The frequency read back from registers holding any bits saturates instead of overflowing (found by fuzzing).

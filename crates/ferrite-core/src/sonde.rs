@@ -28,9 +28,12 @@ const BLOCKS: usize = 57;
 
 /// The whitening mask (the frame's byte i is XORed with `MASK[i % 64]`).
 pub static MASK: [u8; 64] = [
-    0x96, 0x83, 0x3E, 0x51, 0xB1, 0x49, 0x08, 0x98, 0x32, 0x05, 0x59, 0x0E, 0xF9, 0x44, 0xC6, 0x26, //
-    0x21, 0x60, 0xC2, 0xEA, 0x79, 0x5D, 0x6D, 0xA1, 0x54, 0x69, 0x47, 0x0C, 0xDC, 0xE8, 0x5C, 0xF1, //
-    0xF7, 0x76, 0x82, 0x7F, 0x07, 0x99, 0xA2, 0x2C, 0x93, 0x7C, 0x30, 0x63, 0xF5, 0x10, 0x2E, 0x61, //
+    0x96, 0x83, 0x3E, 0x51, 0xB1, 0x49, 0x08, 0x98, 0x32, 0x05, 0x59, 0x0E, 0xF9, 0x44, 0xC6,
+    0x26, //
+    0x21, 0x60, 0xC2, 0xEA, 0x79, 0x5D, 0x6D, 0xA1, 0x54, 0x69, 0x47, 0x0C, 0xDC, 0xE8, 0x5C,
+    0xF1, //
+    0xF7, 0x76, 0x82, 0x7F, 0x07, 0x99, 0xA2, 0x2C, 0x93, 0x7C, 0x30, 0x63, 0xF5, 0x10, 0x2E,
+    0x61, //
     0xD0, 0xBC, 0xB4, 0xB6, 0x06, 0xAA, 0xF4, 0x23, 0x78, 0x6E, 0x3B, 0xAE, 0xBF, 0x7B, 0x4C, 0xC1,
 ];
 
@@ -98,7 +101,11 @@ pub struct Calib {
 
 impl Default for Calib {
     fn default() -> Self {
-        Calib { serial: [0; 8], bytes: [0; 64], have: 0 }
+        Calib {
+            serial: [0; 8],
+            bytes: [0; 64],
+            have: 0,
+        }
     }
 }
 
@@ -110,7 +117,10 @@ impl Calib {
     /// A frame's piece kept (a new sonde starts again).
     pub fn take(&mut self, f: &Fix) {
         if f.serial != self.serial {
-            *self = Calib { serial: f.serial, ..Default::default() };
+            *self = Calib {
+                serial: f.serial,
+                ..Default::default()
+            };
         }
         if let Some((k, b)) = f.cal {
             if (Self::FIRST..Self::FIRST + Self::PIECES).contains(&k) {
@@ -129,7 +139,12 @@ impl Calib {
     /// The calibration's float at byte `at` (counted over all 51 pieces), little-endian.
     fn float(&self, at: usize) -> f32 {
         let i = at - Self::FIRST as usize * 16;
-        f32::from_le_bytes([self.bytes[i], self.bytes[i + 1], self.bytes[i + 2], self.bytes[i + 3]])
+        f32::from_le_bytes([
+            self.bytes[i],
+            self.bytes[i + 1],
+            self.bytes[i + 2],
+            self.bytes[i + 3],
+        ])
     }
 
     /// The air temperature, degrees C, from the sensor's counts: the reference resistors (750 and 1100 ohm, their
@@ -160,7 +175,11 @@ pub fn crc16(data: &[u8]) -> u16 {
     for &b in data {
         c ^= (b as u16) << 8;
         for _ in 0..8 {
-            c = if c & 0x8000 != 0 { c << 1 ^ 0x1021 } else { c << 1 };
+            c = if c & 0x8000 != 0 {
+                c << 1 ^ 0x1021
+            } else {
+                c << 1
+            };
         }
     }
     c
@@ -223,7 +242,8 @@ pub fn frame_as(raw: &[u8; LEN], inverted: bool, lsb: bool) -> Option<Fix> {
                     }
                 }
                 0x7A if len >= 9 => {
-                    let u3 = |k: usize| d[k] as u32 | (d[k + 1] as u32) << 8 | (d[k + 2] as u32) << 16;
+                    let u3 =
+                        |k: usize| d[k] as u32 | (d[k + 1] as u32) << 8 | (d[k + 2] as u32) << 16;
                     fix.meas = Some([u3(0), u3(3), u3(6)]);
                 }
                 0x7C if len >= 6 => {
@@ -255,7 +275,11 @@ fn place(fix: &mut Fix, p: [i32; 3], v: [i16; 3]) -> bool {
     const B: f32 = 6_356_752.3;
     let e2 = 1.0 - (B * B) / (A * A);
     let ep2 = (A * A) / (B * B) - 1.0;
-    let (x, y, z) = (p[0] as f32 / 100.0, p[1] as f32 / 100.0, p[2] as f32 / 100.0);
+    let (x, y, z) = (
+        p[0] as f32 / 100.0,
+        p[1] as f32 / 100.0,
+        p[2] as f32 / 100.0,
+    );
     let r = sqrt(x * x + y * y);
     if !(6.0e6..7.0e6).contains(&sqrt(r * r + z * z)) {
         return false;
@@ -334,7 +358,13 @@ impl Undo {
         let wa = 2.0 * core::f32::consts::PI * from_hz;
         let wb = 2.0 * core::f32::consts::PI * UNDO_TO_HZ;
         let d = k + wb;
-        Undo { b0: (k + wa) / d, b1: (wa - k) / d, a1: (wb - k) / d, x1: 0.0, y1: 0.0 }
+        Undo {
+            b0: (k + wa) / d,
+            b1: (wa - k) / d,
+            a1: (wb - k) / d,
+            x1: 0.0,
+            y1: 0.0,
+        }
     }
 
     fn step(&mut self, x: f32) -> f32 {
@@ -375,7 +405,22 @@ impl Lane {
     const fn new(rate_hz: u32, fb_hz: f32) -> Self {
         // one pole at fb_hz: 1 - exp(-2 pi f / rate), close enough as 2 pi f / rate this far below the rate
         let kb = 2.0 * core::f32::consts::PI * fb_hz / rate_hz as f32;
-        Lane { spb: rate_hz as f32 / BAUD as f32, dc: 0.0, base: 0.0, kb, amp: 1000.0, phase: 0.0, last: false, sr: 0, taking: false, inv: false, n: 0, acc: 0, k: 0, buf: [0; LEN] }
+        Lane {
+            spb: rate_hz as f32 / BAUD as f32,
+            dc: 0.0,
+            base: 0.0,
+            kb,
+            amp: 1000.0,
+            phase: 0.0,
+            last: false,
+            sr: 0,
+            taking: false,
+            inv: false,
+            n: 0,
+            acc: 0,
+            k: 0,
+            buf: [0; LEN],
+        }
     }
 
     /// One low-passed sample; a whole frame read: Some(whether its sync came inverted).
@@ -395,7 +440,11 @@ impl Lane {
         let half = self.spb / 2.0;
         if bit != self.last {
             // a crossing: the bit edge belongs at phase 0
-            let err = if self.phase > half { self.phase - self.spb } else { self.phase };
+            let err = if self.phase > half {
+                self.phase - self.spb
+            } else {
+                self.phase
+            };
             self.phase -= err * 0.3;
             self.last = bit;
         }
@@ -407,7 +456,8 @@ impl Lane {
                 self.sr = self.sr << 1 | b as u32;
                 let sync = u32::from_be_bytes(SYNC);
                 if self.sr == sync || self.sr == !sync {
-                    (self.taking, self.inv, self.n, self.k, self.acc) = (true, self.sr != sync, 0, 0, 0);
+                    (self.taking, self.inv, self.n, self.k, self.acc) =
+                        (true, self.sr != sync, 0, 0, 0);
                 }
             } else {
                 self.acc = self.acc << 1 | b;
@@ -432,7 +482,10 @@ impl Lane {
 impl Audio {
     pub const fn new(rate_hz: u32) -> Self {
         Audio {
-            undo: [Undo::new(rate_hz, BOARD_HP_HZ[0] * UNDO_SHARE), Undo::new(rate_hz, BOARD_HP_HZ[1] * UNDO_SHARE)],
+            undo: [
+                Undo::new(rate_hz, BOARD_HP_HZ[0] * UNDO_SHARE),
+                Undo::new(rate_hz, BOARD_HP_HZ[1] * UNDO_SHARE),
+            ],
             lp: [0.0; 2],
             lanes: [
                 Lane::new(rate_hz, FEEDBACK_HZ[0]),
@@ -454,13 +507,15 @@ impl Audio {
         self.lp[0] += (raw - self.lp[0]) * 0.7;
         self.lp[1] += (und - self.lp[1]) * 0.7;
         for i in 0..LANES {
-            let Some(inv) = self.lanes[i].push(self.lp[LANE_INPUT[i]]) else { continue };
-            let buf = self.lanes[i].buf;
-            match frame(&buf, inv) {
+            let Some(inv) = self.lanes[i].push(self.lp[LANE_INPUT[i]]) else {
+                continue;
+            };
+            let buf = &self.lanes[i].buf;
+            match frame(buf, inv) {
                 Some(f) if self.last == Some(f.frame) => {} // another lane handed this one over
                 Some(f) => {
                     self.last = Some(f.frame);
-                    out(&buf, inv);
+                    out(buf, inv);
                 }
                 None if i == 0 => out(&buf, inv), // the undone plain lane's misses: the page counts them
                 None => {}
@@ -522,7 +577,11 @@ mod tests {
         for (k, c) in [x, y, z].iter().enumerate() {
             p[k * 4..k * 4 + 4].copy_from_slice(&((c * 100.0) as i32).to_le_bytes());
         }
-        let v = [up * lat.cos() * lon.cos(), up * lat.cos() * lon.sin(), up * lat.sin()];
+        let v = [
+            up * lat.cos() * lon.cos(),
+            up * lat.cos() * lon.sin(),
+            up * lat.sin(),
+        ];
         for (k, c) in v.iter().enumerate() {
             p[12 + k * 2..14 + k * 2].copy_from_slice(&(*c as i16).to_le_bytes());
         }
@@ -536,7 +595,10 @@ mod tests {
         for inv in [false, true] {
             let r = if inv { raw.map(|b| !b) } else { raw };
             let fx = frame(&r, inv).expect("reads");
-            assert_eq!((&fx.serial, fx.frame, fx.week, fx.tow_ms, fx.sats), (b"T1234567", 1234, 2400, 3_600_000, 9));
+            assert_eq!(
+                (&fx.serial, fx.frame, fx.week, fx.tow_ms, fx.sats),
+                (b"T1234567", 1234, 2400, 3_600_000, 9)
+            );
             assert!(fx.pos);
             assert!((fx.lat_e7 - 488_500_000).abs() < 2_000, "{}", fx.lat_e7);
             assert!((fx.lon_e7 - 23_500_000).abs() < 2_000, "{}", fx.lon_e7);
@@ -544,7 +606,10 @@ mod tests {
             assert!((fx.climb_cms - 500).abs() < 5, "{}", fx.climb_cms);
         }
         raw[100] ^= 0xFF;
-        assert!(frame(&raw, false).is_some_and(|f| !f.pos || f.serial == *b"T1234567"), "a damaged block alone");
+        assert!(
+            frame(&raw, false).is_some_and(|f| !f.pos || f.serial == *b"T1234567"),
+            "a damaged block alone"
+        );
     }
 
     /// SONDE-7: a frame sent as audio (preamble, header, the frame; NRZ at 4800 baud, low-passed under 3 kHz, noise,
@@ -562,7 +627,11 @@ mod tests {
         f[58] = 40;
         f[59..99].copy_from_slice(&st);
         f[99..101].copy_from_slice(&crc16(&st).to_le_bytes());
-        let air: std::vec::Vec<u8> = f.iter().enumerate().map(|(i, &b)| b ^ MASK[i % 64]).collect();
+        let air: std::vec::Vec<u8> = f
+            .iter()
+            .enumerate()
+            .map(|(i, &b)| b ^ MASK[i % 64])
+            .collect();
         let mut bits = std::vec::Vec::new();
         for _ in 0..40 {
             bits.extend_from_slice(&[0u8, 1]);
@@ -658,5 +727,4 @@ mod tests {
             assert_eq!(got, Some((*b"S7654321", 4321)), "sign {sign}");
         }
     }
-
 }

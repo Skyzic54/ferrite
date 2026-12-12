@@ -16,7 +16,10 @@ pub struct Buf<const N: usize> {
 
 impl<const N: usize> Buf<N> {
     pub const fn new() -> Self {
-        Buf { b: [MaybeUninit::uninit(); N], n: 0 }
+        Buf {
+            b: [MaybeUninit::uninit(); N],
+            n: 0,
+        }
     }
 
     pub fn clear(&mut self) {
@@ -53,7 +56,9 @@ fn push(b: &mut [MaybeUninit<u8>], n: &mut usize, s: &[u8]) {
     let take = s.len().min(b.len() - at);
     // SAFETY: at + take <= b.len() and take <= s.len(); u8 and MaybeUninit<u8> share a layout; s cannot overlap b
     // (s is shared, b is borrowed mutably).
-    unsafe { core::ptr::copy_nonoverlapping(s.as_ptr(), b.as_mut_ptr().add(at).cast::<u8>(), take) };
+    unsafe {
+        core::ptr::copy_nonoverlapping(s.as_ptr(), b.as_mut_ptr().add(at).cast::<u8>(), take)
+    };
     *n = at + take;
 }
 
@@ -180,7 +185,11 @@ pub struct Bytes<'a>(pub &'a [u8]);
 impl uDisplay for Bytes<'_> {
     fn fmt<W: uWrite + ?Sized>(&self, f: &mut Formatter<'_, W>) -> Result<(), W::Error> {
         for &c in self.0 {
-            f.write_char(if (0x20..0x7F).contains(&c) { c as char } else { '?' })?;
+            f.write_char(if (0x20..0x7F).contains(&c) {
+                c as char
+            } else {
+                '?'
+            })?;
         }
         Ok(())
     }
@@ -220,8 +229,14 @@ mod tests {
     #[test]
     fn conversions() {
         let mut b = Buf::<63>::new();
-        assert_eq!(v!(b, "key {} {} {}", Wide(7, 2), "matrix", "down"), b"key  7 matrix down");
-        assert_eq!(v!(b, "{}:{}:{}", Zero(0, 2), Zero(4, 2), Zero(9, 2)), b"00:04:09");
+        assert_eq!(
+            v!(b, "key {} {} {}", Wide(7, 2), "matrix", "down"),
+            b"key  7 matrix down"
+        );
+        assert_eq!(
+            v!(b, "{}:{}:{}", Zero(0, 2), Zero(4, 2), Zero(9, 2)),
+            b"00:04:09"
+        );
         // SBAR-2.1: the clock, 24 h and 12 h; 12 h never longer than 24 h's five characters plus one.
         assert_eq!(v!(b, "{}", Clock(14 * 60 + 32, false)), b"14:32");
         assert_eq!(v!(b, "{}", Clock(14 * 60 + 32, true)), b"2:32p");
@@ -229,10 +244,19 @@ mod tests {
         assert_eq!(v!(b, "{}", Clock(12 * 60, true)), b"12:00p");
         assert_eq!(v!(b, "{}", Clock(9 * 60 + 7, true)), b"9:07a");
         assert_eq!(v!(b, "{}", Clock(5, false)), b"00:05");
-        assert_eq!(v!(b, "{} {} {}", Plus(12), Plus(-12), Plus(0)), b"+12 -12 +0");
+        assert_eq!(
+            v!(b, "{} {} {}", Plus(12), Plus(-12), Plus(0)),
+            b"+12 -12 +0"
+        );
         assert_eq!(v!(b, "{}", i32::MIN), b"-2147483648");
-        assert_eq!(v!(b, "{:x} {:04x} {:06X}", 255u32, 255u32, 0xEF4015u32), b"ff 00ff EF4015");
-        assert_eq!(v!(b, "{}|{}|", Left("ab", 4), Right("ab", 4)), b"ab  |  ab|");
+        assert_eq!(
+            v!(b, "{:x} {:04x} {:06X}", 255u32, 255u32, 0xEF4015u32),
+            b"ff 00ff EF4015"
+        );
+        assert_eq!(
+            v!(b, "{}|{}|", Left("ab", 4), Right("ab", 4)),
+            b"ab  |  ab|"
+        );
         assert_eq!(v!(b, "{:08X}", 0x1234_ABCDu32), b"1234ABCD");
         assert_eq!(v!(b, "{}{}", Bytes(b"P\xFFx"), Ch(b'C')), b"P?xC");
         let mut small = Buf::<4>::new();
@@ -264,7 +288,14 @@ mod tests {
     #[test]
     fn debug_and_hash() {
         use core::hash::{Hash, Hasher};
-        assert_eq!(std::format!("{:?} {:?}", Buf::<8>::from(b"VA7FER"), Buf::<4>::from(b"\xFFa")), "VA7FER ?");
+        assert_eq!(
+            std::format!(
+                "{:?} {:?}",
+                Buf::<8>::from(b"VA7FER"),
+                Buf::<4>::from(b"\xFFa")
+            ),
+            "VA7FER ?"
+        );
         let h = |b: &Buf<8>| {
             let mut s = std::collections::hash_map::DefaultHasher::new();
             b.hash(&mut s);

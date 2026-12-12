@@ -20,7 +20,10 @@ pub const WIND: usize = 1;
 /// two masks.
 #[cfg(not(target_os = "none"))]
 fn builtin() -> [&'static [u8]; 2] {
-    [crate::assets::LOGO112_RING.bits, crate::assets::LOGO112_WIND.bits]
+    [
+        crate::assets::LOGO112_RING.bits,
+        crate::assets::LOGO112_WIND.bits,
+    ]
 }
 
 /// The part's body (host builds: the packer writes it).
@@ -75,8 +78,15 @@ impl Rows {
         }
         let mut h = [0u8; 4];
         if part::read_body(&part::LOGO, 0, &mut h) {
-            let (lr, lw) = (u16::from_le_bytes([h[0], h[1]]) as u32, u16::from_le_bytes([h[2], h[3]]) as u32);
-            (r.start, r.end) = if which == RING { (4, 4 + lr) } else { (4 + lr, 4 + lr + lw) };
+            let (lr, lw) = (
+                u16::from_le_bytes([h[0], h[1]]) as u32,
+                u16::from_le_bytes([h[2], h[3]]) as u32,
+            );
+            (r.start, r.end) = if which == RING {
+                (4, 4 + lr)
+            } else {
+                (4 + lr, 4 + lr + lw)
+            };
         }
         r
     }

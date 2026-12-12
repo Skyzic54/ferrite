@@ -35,7 +35,10 @@
 //! A run starts with one number on the stack (the row, or the key) and ends at its last RET. Nothing in a bad pack
 //! can panic or hang the radio: the stacks wrap, a read past the code is RET, and a run stops after `FUEL` steps.
 
-use super::{blocked, cmd, cmd_trim, digits, list_len, mhz5, radio_channel, radio_setting, version, zone_name, Cx, Term, W, ALL, FIELDS};
+use super::{
+    blocked, cmd, cmd_trim, digits, list_len, mhz5, radio_channel, radio_setting, version,
+    zone_name, Cx, Term, ALL, FIELDS, W,
+};
 use crate::chan::{Channel, ChannelStore, ZoneId, MAX_CHANNELS, NO_ZONE};
 use crate::chfield::{any_room, check_edit, Ctx, Op};
 use crate::screens::advanced::GROUPS;
@@ -66,15 +69,33 @@ pub(super) const VIS: usize = 56;
 pub(super) const MARK_BYTES: usize = MAX_CHANNELS as usize / 8;
 
 // The program's names for the firmware's values.
-const _: () = assert!(C_ALL == ALL as i16 as i32 && C_NOZONE == NO_ZONE as i16 as i32 && NL <= 8 && C_MAXCH == MAX_CHANNELS as i32 && C_VIS == VIS as i32);
+const _: () = assert!(
+    C_ALL == ALL as i16 as i32
+        && C_NOZONE == NO_ZONE as i16 as i32
+        && NL <= 8
+        && C_MAXCH == MAX_CHANNELS as i32
+        && C_VIS == VIS as i32
+);
 const _: () = {
     use crate::chan::*;
-    assert!(C_FLAG_SKIP == FLAG_SKIP as i32 && C_FLAG_APRS == FLAG_APRS as i32 && C_FLAG_RX_ONLY == FLAG_RX_ONLY as i32);
+    assert!(
+        C_FLAG_SKIP == FLAG_SKIP as i32
+            && C_FLAG_APRS == FLAG_APRS as i32
+            && C_FLAG_RX_ONLY == FLAG_RX_ONLY as i32
+    );
     assert!(C_FLAG_HIDDEN == FLAG_HIDDEN as i32 && C_FLAG_PRIORITY == FLAG_PRIORITY as i32);
 };
 
 /// What C holds with no channel.
-const BLANK: Channel = Channel { num: 0, zone: NO_ZONE, rx: 0, name: [0; 16], cfg: crate::slot::DEFAULT_CFG, flags: 0, tones: 0 };
+const BLANK: Channel = Channel {
+    num: 0,
+    zone: NO_ZONE,
+    rx: 0,
+    name: [0; 16],
+    cfg: crate::slot::DEFAULT_CFG,
+    flags: 0,
+    tones: 0,
+};
 
 /// The pages' state: the program's variables (which page, selections, the change in progress), the sorted
 /// page, the marks, the channel being edited (the terminal's own copy, written through the App on every change),
@@ -93,7 +114,16 @@ pub(crate) struct Pages {
 
 impl Pages {
     pub(super) const fn new() -> Self {
-        Pages { v: [0; NV], vis: [0; VIS], marks: [0; MARK_BYTES], edit: None, line: Buf::new(), typing: false, lmax: 0, find: Buf::new() }
+        Pages {
+            v: [0; NV],
+            vis: [0; VIS],
+            marks: [0; MARK_BYTES],
+            edit: None,
+            line: Buf::new(),
+            typing: false,
+            lmax: 0,
+            find: Buf::new(),
+        }
     }
 }
 
@@ -106,7 +136,8 @@ pub fn body() -> &'static [u8] {
 
 /// Whether the template part is there (TERM-47, UPD-21: without it the terminal is the plain command line).
 pub(super) fn present() -> bool {
-    (cfg!(not(target_os = "none")) && !ferrite_core::part::has_reader()) || ferrite_core::part::ok(&ferrite_core::part::TERM)
+    (cfg!(not(target_os = "none")) && !ferrite_core::part::has_reader())
+        || ferrite_core::part::ok(&ferrite_core::part::TERM)
 }
 
 fn read(off: usize, b: &mut [u8]) -> bool {
@@ -208,7 +239,9 @@ impl Code {
     /// Line `t` read into the least recently used place: the lib's bytes, then the segment's.
     #[inline(never)]
     fn fill(&mut self, t: u16) -> usize {
-        let i = (0..LINES).max_by_key(|&j| self.clock.wrapping_sub(self.used[j])).unwrap_or(0);
+        let i = (0..LINES)
+            .max_by_key(|&j| self.clock.wrapping_sub(self.used[j]))
+            .unwrap_or(0);
         #[cfg(test)]
         FILLS.with(|f| f.set(f.get() + 1));
         let ((lib, lib_at), (so, sl)) = (self.lib, self.seg);
@@ -289,11 +322,24 @@ pub(super) fn order(col: i32, a: &Channel, b: &Channel) -> Ordering {
 #[inline(never)]
 fn seek<S: ChannelStore>(st: &S, from: i32, zone: i32, col: i32, after: bool) -> i32 {
     let a = if from < 0 { None } else { st.get(from as u16) };
-    let want = if after { Ordering::Greater } else { Ordering::Less };
+    let want = if after {
+        Ordering::Greater
+    } else {
+        Ordering::Less
+    };
     let mut best: Option<Channel> = None;
     for n in 0..MAX_CHANNELS {
-        let Some(c) = st.get(n).filter(|c| zone as ZoneId == ALL || c.zone == zone as ZoneId) else { continue };
-        if a.as_ref().is_none_or(|a| order(col, &c, a) == want) && best.as_ref().is_none_or(|b| order(col, &c, b) == want.reverse()) {
+        let Some(c) = st
+            .get(n)
+            .filter(|c| zone as ZoneId == ALL || c.zone == zone as ZoneId)
+        else {
+            continue;
+        };
+        if a.as_ref().is_none_or(|a| order(col, &c, a) == want)
+            && best
+                .as_ref()
+                .is_none_or(|b| order(col, &c, b) == want.reverse())
+        {
             best = Some(c);
         }
     }
@@ -303,12 +349,19 @@ fn seek<S: ChannelStore>(st: &S, from: i32, zone: i32, col: i32, after: bool) ->
 /// A setting's path after MENU 0: item `row` of group `g` (or of its third-level list `sub`).
 fn path(g: i32, sub: i32, row: i32) -> ([u8; 3], usize) {
     let (g, sub, r) = (g as u8, sub as u8, row as u8 + 1);
-    if sub == 0 { ([g, r, 0], 2) } else { ([g, sub, r], 3) }
+    if sub == 0 {
+        ([g, r, 0], 2)
+    } else {
+        ([g, sub, r], 3)
+    }
 }
 
 impl Term {
     pub(super) fn marked(&self, num: u16) -> bool {
-        self.pg.marks.get(num as usize / 8).is_some_and(|b| b >> (num % 8) & 1 != 0)
+        self.pg
+            .marks
+            .get(num as usize / 8)
+            .is_some_and(|b| b >> (num % 8) & 1 != 0)
     }
 
     pub(super) fn marks_n(&self) -> u16 {
@@ -317,7 +370,14 @@ impl Term {
 
     /// Runs the code from `pc` with `arg` on the stack, until its last return.
     #[inline(never)]
-    pub(super) fn vm<S: ChannelStore>(&mut self, code: &mut Code, mut pc: usize, arg: i32, cx: &mut Cx<S>, w: &mut W) {
+    pub(super) fn vm<S: ChannelStore>(
+        &mut self,
+        code: &mut Code,
+        mut pc: usize,
+        arg: i32,
+        cx: &mut Cx<S>,
+        w: &mut W,
+    ) {
         #[cfg(test)]
         TOUCH.with(|x| *x.borrow_mut() = [0; 32]);
         #[cfg(test)]
@@ -353,7 +413,11 @@ impl Term {
                 OP_CALL | OP_PCALL => {
                     rs[rp & 15] = (pc + if op == OP_CALL { 2 } else { 1 }) as u16;
                     rp += 1;
-                    pc = if op == OP_CALL { a16 } else { code.lib.0 + 3 * a as usize };
+                    pc = if op == OP_CALL {
+                        a16
+                    } else {
+                        code.lib.0 + 3 * a as usize
+                    };
                 }
                 OP_DUP | OP_DROP | OP_NOT | OP_AGET | OP_AT | OP_NUM => {
                     let x = k.pop();
@@ -405,7 +469,11 @@ impl Term {
                 }
                 OP_GET => {
                     let a = a as usize;
-                    k.push(if a < NV { self.pg.v[a] as i32 } else { loc[a & 7] });
+                    k.push(if a < NV {
+                        self.pg.v[a] as i32
+                    } else {
+                        loc[a & 7]
+                    });
                     pc += 1;
                 }
                 OP_SET => {
@@ -467,7 +535,14 @@ impl Term {
     /// The natives: what the program asks of the firmware. `x` holds what it takes from the stack (the deepest
     /// first); what it gives back is returned (`NAT_IO` says whether there is any).
     #[inline(never)]
-    fn nat<S: ChannelStore>(&mut self, id: u8, x: [i32; 4], c: &mut Channel, cx: &mut Cx<S>, w: &mut W) -> i32 {
+    fn nat<S: ChannelStore>(
+        &mut self,
+        id: u8,
+        x: [i32; 4],
+        c: &mut Channel,
+        cx: &mut Cx<S>,
+        w: &mut W,
+    ) -> i32 {
         let st = cx.store;
         let dev = cx.dev;
         let mut v = Buf::<16>::new();
@@ -490,7 +565,11 @@ impl Term {
             N_LNUM => {
                 let s = cmd_trim(self.pg.line.as_bytes());
                 let ok = !s.is_empty() && s.len() <= 4 && s.iter().all(u8::is_ascii_digit);
-                return if ok { s.iter().fold(0, |n, &d| n * 10 + (d - b'0') as i32) } else { -1 };
+                return if ok {
+                    s.iter().fold(0, |n, &d| n * 10 + (d - b'0') as i32)
+                } else {
+                    -1
+                };
             }
             N_HASCALL => return cx.app.set.boot_callsign().is_some() as i32,
             N_SSB => return dev.selftest.ssb_patch as i32,
@@ -507,7 +586,13 @@ impl Term {
                     _ => 0,
                 }
             }
-            N_GPSS => return if let GpsPhase::Standby(s) = dev.gps_phase { s as i32 } else { 0 },
+            N_GPSS => {
+                return if let GpsPhase::Standby(s) = dev.gps_phase {
+                    s as i32
+                } else {
+                    0
+                }
+            }
             N_BTDEV => return dev.bt as i32,
             N_BSAVE => return cx.app.bsave as i32,
             N_COUNT => return st.count() as i32,
@@ -574,10 +659,17 @@ impl Term {
                 match id {
                     N_CMODE => mode_chip(&c.cfg, &mut v),
                     N_CTONE => tone_text(c.cfg.tx_tone, &mut v),
-                    N_CITEM => (if a == 0 { Item::Offset } else { Item::Power }).text(&c.cfg, false, &mut v),
-                    _ => FIELDS[a as usize % FIELDS.len()].text(c, cx.app.set.home_ch, true, &mut v),
+                    N_CITEM => (if a == 0 { Item::Offset } else { Item::Power })
+                        .text(&c.cfg, false, &mut v),
+                    _ => {
+                        FIELDS[a as usize % FIELDS.len()].text(c, cx.app.set.home_ch, true, &mut v)
+                    }
                 }
-                if v.is_empty() && id == N_CTONE { b"-" } else { v.as_bytes() }
+                if v.is_empty() && id == N_CTONE {
+                    b"-"
+                } else {
+                    v.as_bytes()
+                }
             }
             N_CPUT => {
                 cx.app.put_channel(*c);
@@ -630,7 +722,14 @@ impl Term {
             N_CAPCMP => {
                 // 0: the typed line, any case; 1: holds the text found, any case; 2: starts with it
                 let m = w.cap(false);
-                let (m, t) = (m.as_bytes(), if a == 0 { cmd_trim(self.pg.line.as_bytes()) } else { self.pg.find.as_bytes() });
+                let (m, t) = (
+                    m.as_bytes(),
+                    if a == 0 {
+                        cmd_trim(self.pg.line.as_bytes())
+                    } else {
+                        self.pg.find.as_bytes()
+                    },
+                );
                 return match a {
                     0 => m.eq_ignore_ascii_case(t),
                     1 => t.is_empty() || m.windows(t.len()).any(|x| x.eq_ignore_ascii_case(t)),
@@ -652,9 +751,22 @@ impl Term {
             }
             N_NEWCH => return self.new_channel(cx, z),
             N_MARK => return self.marked(a as u16) as i32,
-            N_NEXTMARK => return (a.max(0) as u16..MAX_CHANNELS).find(|&n| self.marked(n)).map_or(-1, |n| n as i32),
-            N_PREVMARK => return (0..a.clamp(0, MAX_CHANNELS as i32) as u16).rev().find(|&n| self.marked(n)).map_or(-1, |n| n as i32),
-            N_MARKBELOW => return (0..a.clamp(0, MAX_CHANNELS as i32) as u16).filter(|&n| self.marked(n)).count() as i32,
+            N_NEXTMARK => {
+                return (a.max(0) as u16..MAX_CHANNELS)
+                    .find(|&n| self.marked(n))
+                    .map_or(-1, |n| n as i32)
+            }
+            N_PREVMARK => {
+                return (0..a.clamp(0, MAX_CHANNELS as i32) as u16)
+                    .rev()
+                    .find(|&n| self.marked(n))
+                    .map_or(-1, |n| n as i32)
+            }
+            N_MARKBELOW => {
+                return (0..a.clamp(0, MAX_CHANNELS as i32) as u16)
+                    .filter(|&n| self.marked(n))
+                    .count() as i32
+            }
             N_CSET => {
                 if x[1] == 0 {
                     c.num = a as u16;
@@ -672,7 +784,9 @@ impl Term {
             }
             N_EVAGO => return st.data().event(a as u16).map_or(0, |e| e.ago_s as i32),
             N_EV => {
-                let Some(e) = st.data().event(a as u16) else { return 0 };
+                let Some(e) = st.data().event(a as u16) else {
+                    return 0;
+                };
                 match x[1] {
                     1 => w.s(e.src.name().as_bytes()),
                     2 => w.s(e.name.as_bytes()),
@@ -685,8 +799,11 @@ impl Term {
             N_ISUB => return SUBS.iter().any(|(q, _)| *q == (a as u8, x[1] as u8)) as i32,
             N_FCHG => return self.fchg(cx, a as usize % FIELDS.len(), x[1], x[2]),
             N_SEEK => return seek(st, a, x[1], x[2], x[3] != 0),
-            N_NITEMS | N_INAME | N_IHELP | N_IVAL | N_SCHG | N_SRESET => return self.setting(cx, w, id, x),
-            N_LMHZ | N_SCAN | N_SAPPLY | N_QUICK | N_NLIST | N_LITEM | N_APRSDO | N_GPSL | N_DEVV => return self.more(id, x, cx, w),
+            N_NITEMS | N_INAME | N_IHELP | N_IVAL | N_SCHG | N_SRESET => {
+                return self.setting(cx, w, id, x)
+            }
+            N_LMHZ | N_SCAN | N_SAPPLY | N_QUICK | N_NLIST | N_LITEM | N_APRSDO | N_GPSL
+            | N_DEVV => return self.more(id, x, cx, w),
             _ => {
                 // a slot's state (A, B, C)
                 let i = (a as usize).min(SLOTS - 1);
@@ -694,7 +811,13 @@ impl Term {
                 match id {
                     N_SLOTCH => return ld(s.ch.filter(|_| s.on_channel())),
                     N_APRS => return cx.app.aprs_slot(i as u8) as i32,
-                    N_SLOTF => return if l.scanning { l.freq } else { cx.app.tuned_freq(i as u8) } as i32,
+                    N_SLOTF => {
+                        return if l.scanning {
+                            l.freq
+                        } else {
+                            cx.app.tuned_freq(i as u8)
+                        } as i32
+                    }
                     N_SLOTOFF => return cx.app.slot_off(i as u8) as i32,
                     N_SQ => return l.squelch_open as i32,
                     N_SCANNING => return l.scanning as i32,
@@ -727,7 +850,11 @@ impl Term {
         match id {
             N_NITEMS => return items.len() as i32,
             N_INAME => w.s(e.map_or("", |e| e.name()).as_bytes()),
-            N_IHELP => w.s(e.and_then(|e| e.help()).map(crate::text::load).as_ref().map_or(&b""[..], |t| t.as_bytes())),
+            N_IHELP => w.s(e
+                .and_then(|e| e.help())
+                .map(crate::text::load)
+                .as_ref()
+                .map_or(&b""[..], |t| t.as_bytes())),
             N_IVAL => {
                 let mut v = Buf::<24>::new();
                 let dot = match groups::wired(cx.app, cx.dev, p, &mut v) {
@@ -783,7 +910,16 @@ impl Term {
             _ => (Op::Typed(line.as_bytes()), 0, &any_room),
         };
         let (mut n, mut home) = (c, app.set.home_ch);
-        if let Err(r) = FIELDS[i].change(&mut n, &mut home, o, Ctx { zones, region: app.set.region(), room }) {
+        if let Err(r) = FIELDS[i].change(
+            &mut n,
+            &mut home,
+            o,
+            Ctx {
+                zones,
+                region: app.set.region(),
+                room,
+            },
+        ) {
             let mut m = cmd::Msg::new();
             r.line(&mut m);
             (self.note, self.warn, self.bnote) = (m, true, false);
@@ -808,10 +944,20 @@ impl Term {
     /// edited: its number, -1 with every number used, -2 when the slot's settings don't fit a channel (said).
     #[inline(never)]
     fn new_channel<S: ChannelStore>(&mut self, cx: &mut Cx<S>, zone: ZoneId) -> i32 {
-        let Some(num) = cx.store.free_num(0) else { return -1 };
+        let Some(num) = cx.store.free_num(0) else {
+            return -1;
+        };
         let s = &cx.app.slots[cx.app.active as usize];
         let rx = s.freq().clamp(crate::screens::hf::CHIP1_FROM, mhz(1300)); // CHAN-22, CHAN-26.4
-        let c = Channel { num, zone, rx, name: [0; 16], cfg: *s.cfg(), flags: 0, tones: 0 };
+        let c = Channel {
+            num,
+            zone,
+            rx,
+            name: [0; 16],
+            cfg: *s.cfg(),
+            flags: 0,
+            tones: 0,
+        };
         if let Err(r) = check_edit(&c) {
             let mut m = cmd::Msg::new();
             r.line(&mut m);

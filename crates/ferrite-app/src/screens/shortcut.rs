@@ -56,8 +56,12 @@ impl View for Shortcut {
     fn key(self, app: &mut App, e: KeyEvent, store: &impl ChannelStore) {
         match (e.key, e.press) {
             (Key::Exit, Press::Short) => app.back(),
-            (Key::Up | Key::Down, Press::Short | Press::Repeat) => self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store),
-            (Key::Digit(d), Press::Short) => app.screen = crate::Screen::Shortcut(Shortcut { sel: d }),
+            (Key::Up | Key::Down, Press::Short | Press::Repeat) => {
+                self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store)
+            }
+            (Key::Digit(d), Press::Short) => {
+                app.screen = crate::Screen::Shortcut(Shortcut { sel: d })
+            }
             // KEY-21: OK runs it from home, as holding the digit there would
             (Key::Menu, Press::Short) => {
                 app.go_home();
@@ -74,7 +78,16 @@ impl View for Shortcut {
 
     fn render(self, app: &mut App, lcd: &mut impl Panel, _: &Cx<impl ChannelStore>) {
         if app.dirty(R_TOP, 1) {
-            w::field(lcd, 8, 224, 22, 40, 36, b"Hold a digit on home", const { &w::st(&UI_12B, TEXT, BG, Align::Left) });
+            w::field(
+                lcd,
+                8,
+                224,
+                22,
+                40,
+                36,
+                b"Hold a digit on home",
+                const { &w::st(&UI_12B, TEXT, BG, Align::Left) },
+            );
             lcd.fill(0, 41, 240, 1, LINE);
         }
         for (d, name) in SHORTCUTS.iter().enumerate() {
@@ -102,12 +115,23 @@ impl View for Shortcut {
                 8 => app.item_text(Item::Offset, true, &mut v),
                 // KEY-23; decision 372: the direction in the value, the name short ("Copy VFO/channel" + "to
                 // channel" no longer fit at 14 px)
-                9 => v.set(if app.slot(app.active()).on_channel() { b"channel to VFO" } else { b"VFO to channel" }),
+                9 => v.set(if app.slot(app.active()).on_channel() {
+                    b"channel to VFO"
+                } else {
+                    b"VFO to channel"
+                }),
                 _ => {}
             }
             let grey = d == 6 && app.greyed(Item::Step).is_some(); // VFO-8: step is VFO only
             let name = if d == 9 { "Copy" } else { name };
-            let r = Row { num: Some(d as u8), name: name.as_bytes(), value: v.as_bytes(), dot: false, selected: d == self.sel as usize, grey };
+            let r = Row {
+                num: Some(d as u8),
+                name: name.as_bytes(),
+                value: v.as_bytes(),
+                dot: false,
+                selected: d == self.sel as usize,
+                grey,
+            };
             app.menu_row(lcd, d, 44 + 22 * d as i32, 22, &r); // ten rows: 22 px, the menus' text
         }
         let mut path = Buf::<16>::new();

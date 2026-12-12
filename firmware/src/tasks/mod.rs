@@ -39,7 +39,6 @@ pub static SI_REV: [AtomicU8; 5] = [const { AtomicU8::new(0) }; 5];
 /// Each check's state, for the boot screen and the self-test (decision 519: the only record of it).
 pub static CHECK_STATE: [AtomicU8; CHECKS] = [const { AtomicU8::new(PENDING) }; CHECKS];
 
-
 /// A boot check result, kept for the boot screen ([`CHECK_STATE`]).
 pub fn check(index: u8, ok: bool) {
     CHECK_STATE[index as usize].store(if ok { PASSED } else { FAILED }, Relaxed);

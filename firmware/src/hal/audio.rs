@@ -125,13 +125,26 @@ pub fn capture_start() {
     wr(c + CH_PADDR, ADC_ODT);
     wr(c + CH_MADDR, ADC_BUF.as_ptr() as u32);
     wr(c + CH_DTCNT, ADC_BUF.len() as u32);
-    wr(c + CH_CTRL, DMA_MINCM | DMA_LM | DMA_PWIDTH_16 | DMA_MWIDTH_16 | DMA_CHPL_HIGH | DMA_HDTIEN | DMA_FDTIEN);
+    wr(
+        c + CH_CTRL,
+        DMA_MINCM
+            | DMA_LM
+            | DMA_PWIDTH_16
+            | DMA_MWIDTH_16
+            | DMA_CHPL_HIGH
+            | DMA_HDTIEN
+            | DMA_FDTIEN,
+    );
     modify(c + CH_CTRL, 0, DMA_EN);
     // ADC1: channel 2 alone in the ordinary group, short sample time, each conversion on TMR4 CH4, to DMA.
     modify(ADC_SPT2, SPT2_CH2_MASK, SPT2_CH2_28);
     wr(ADC_OSQ1, 0);
     wr(ADC_OSQ3, 2);
-    modify(ADC_CTRL2, ADC_CTRL2_OCTESEL_MASK, ADC_CTRL2_OCTESEL_TMR4CH4 | ADC_CTRL2_OCTEN | ADC_CTRL2_DMAEN);
+    modify(
+        ADC_CTRL2,
+        ADC_CTRL2_OCTESEL_MASK,
+        ADC_CTRL2_OCTESEL_TMR4CH4 | ADC_CTRL2_OCTEN | ADC_CTRL2_DMAEN,
+    );
     // TMR4 CH4: PWM at the ADC rate, its compare edge the trigger (channel enabled as stock's TMR2 CH2 was; PB9
     // is a GPIO output, `board::BT_PWR`, so nothing reaches the pin).
     let pr = reload(ADC_HZ);
@@ -152,7 +165,11 @@ pub fn capture_stop() {
     wr(TMR4 + TMR_CTRL1, 0);
     irq::disable(IRQ_ADC_DMA);
     modify(ch(DMA1, 1) + CH_CTRL, DMA_EN, 0);
-    modify(ADC_CTRL2, ADC_CTRL2_OCTESEL_MASK | ADC_CTRL2_DMAEN, super::regs::ADC_CTRL2_OCTESEL_SW);
+    modify(
+        ADC_CTRL2,
+        ADC_CTRL2_OCTESEL_MASK | ADC_CTRL2_DMAEN,
+        super::regs::ADC_CTRL2_OCTESEL_SW,
+    );
     // PWR-23: the capture's timer and DMA unclocked until the next start (DMA1 serves only the capture).
     modify(CRM_APB1EN, CRM_APB1_TMR4, 0);
     critical_section::with(|_| modify(CRM_AHBEN, CRM_AHB_DMA1, 0));
@@ -202,10 +219,24 @@ pub fn play_start() {
     wr(c + CH_PADDR, DAC_DHR12R1);
     wr(c + CH_MADDR, DAC_BUF.as_ptr() as u32);
     wr(c + CH_DTCNT, DAC_BUF.len() as u32);
-    wr(c + CH_CTRL, DMA_DTD_M2P | DMA_MINCM | DMA_LM | DMA_PWIDTH_16 | DMA_MWIDTH_16 | DMA_CHPL_HIGH | DMA_HDTIEN | DMA_FDTIEN);
+    wr(
+        c + CH_CTRL,
+        DMA_DTD_M2P
+            | DMA_MINCM
+            | DMA_LM
+            | DMA_PWIDTH_16
+            | DMA_MWIDTH_16
+            | DMA_CHPL_HIGH
+            | DMA_HDTIEN
+            | DMA_FDTIEN,
+    );
     modify(c + CH_CTRL, 0, DMA_EN);
     // DAC1: channel 2 (the PA drive, `hal::pa`) left exactly as it is.
-    modify(DAC_CTRL, !DAC_CTRL_CH2_MASK, DAC_CTRL_EN1 | DAC_CTRL_TEN1 | DAC_CTRL_TSEL1_TMR6 | DAC_CTRL_D1OBDIS | DAC_CTRL_D1DMAEN);
+    modify(
+        DAC_CTRL,
+        !DAC_CTRL_CH2_MASK,
+        DAC_CTRL_EN1 | DAC_CTRL_TEN1 | DAC_CTRL_TSEL1_TMR6 | DAC_CTRL_D1OBDIS | DAC_CTRL_D1DMAEN,
+    );
     wr(TMR6 + TMR_CTRL1, 0);
     wr(TMR6 + TMR_DIV, 0);
     wr(TMR6 + TMR_PR, reload(DAC_HZ) - 1);
@@ -258,7 +289,8 @@ pub fn read_preempted(chan: u32) -> u16 {
 /// are off). A beep on TMR6 is `super::tone`'s to re-time.
 /// PWR-26.4: the capture (TMR4) or the playback or a beep (TMR6) is running: no speed switch now.
 pub fn busy() -> bool {
-    let on = |en: u32, tmr: u32| rd(CRM_APB1EN) & en != 0 && rd(tmr + TMR_CTRL1) & TMR_CTRL1_CNTEN != 0;
+    let on =
+        |en: u32, tmr: u32| rd(CRM_APB1EN) & en != 0 && rd(tmr + TMR_CTRL1) & TMR_CTRL1_CNTEN != 0;
     on(CRM_APB1_TMR4, TMR4) || on(CRM_APB1_TMR6, TMR6) || super::tone::playing()
 }
 
@@ -268,7 +300,10 @@ pub(super) fn retime(t: ferrite_core::clocktree::Tree) {
         wr(TMR4 + TMR_PR, pr - 1);
         wr(TMR4 + TMR_C4DT, pr / 2);
     }
-    if !super::tone::playing() && rd(CRM_APB1EN) & CRM_APB1_TMR6 != 0 && rd(TMR6 + TMR_CTRL1) & TMR_CTRL1_CNTEN != 0 {
+    if !super::tone::playing()
+        && rd(CRM_APB1EN) & CRM_APB1_TMR6 != 0
+        && rd(TMR6 + TMR_CTRL1) & TMR_CTRL1_CNTEN != 0
+    {
         wr(TMR6 + TMR_PR, t.reload(DAC_HZ) - 1);
     }
 }

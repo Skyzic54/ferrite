@@ -15,13 +15,20 @@ impl Radio {
             return self.fsk_tick();
         }
         let tuned = self.tuned;
-        let wx = |n: u8| tuned[n as usize].filter(|&(s, f)| (s as usize) < SLOTS && WX.contains(&f));
-        let chip = if self.same_on { (0..2u8).find(|&n| self.has(n) && wx(n).is_some()) } else { None };
+        let wx =
+            |n: u8| tuned[n as usize].filter(|&(s, f)| (s as usize) < SLOTS && WX.contains(&f));
+        let chip = if self.same_on {
+            (0..2u8).find(|&n| self.has(n) && wx(n).is_some())
+        } else {
+            None
+        };
         let at = chip.and_then(wx);
         (self.same.chip, self.same.at) = (chip, at);
         // TX-49.2: the chip let go of (its modem off) or claimed
         let acts = self.own_step(Use::Same, [chip == Some(0), chip == Some(1)]);
-        let (Some(n), Some((slot, freq))) = (chip, at) else { return };
+        let (Some(n), Some((slot, freq))) = (chip, at) else {
+            return;
+        };
         match acts[n as usize] {
             Act::SetUp(_) => return radio_chip::same_arm(&mut self.chip(n)),
             Act::Keep => {}

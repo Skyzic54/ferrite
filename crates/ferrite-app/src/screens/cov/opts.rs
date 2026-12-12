@@ -47,7 +47,10 @@ fn delete_all_messages() {
     t.app.inbox = 2;
     options(&mut t, Of::Messages);
     run(&mut t, 5);
-    assert!(matches!(t.screen(), Screen::Options(Options { confirm: true, .. })));
+    assert!(matches!(
+        t.screen(),
+        Screen::Options(Options { confirm: true, .. })
+    ));
     let row = match t.screen() {
         Screen::Options(o) => o.row,
         _ => unreachable!(),

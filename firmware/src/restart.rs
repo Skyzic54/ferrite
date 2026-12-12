@@ -69,7 +69,9 @@ pub fn mark_radio(step: u8) {
 #[inline(always)]
 pub fn mark_irq(e: u8) -> u8 {
     // SAFETY: as in `mark`.
-    let was = unsafe { read_volatile((addr_of!(HERE) as *const u8).add(4 + ferrite_core::hangmark::IRQ)) };
+    let was = unsafe {
+        read_volatile((addr_of!(HERE) as *const u8).add(4 + ferrite_core::hangmark::IRQ))
+    };
     mark(ferrite_core::hangmark::IRQ, e);
     was
 }
@@ -87,7 +89,12 @@ fn read() -> Option<(u32, u32)> {
 
 fn write(pc: u32, n: u32) {
     // SAFETY: as in `read`.
-    unsafe { write_volatile(addr_of_mut!(REC) as *mut [u32; 4], [MAGIC, pc, n, check(pc, n)]) }
+    unsafe {
+        write_volatile(
+            addr_of_mut!(REC) as *mut [u32; 4],
+            [MAGIC, pc, n, check(pc, n)],
+        )
+    }
 }
 
 /// SAFE-8.4: where this start's hang was, if it was one and the record survived.

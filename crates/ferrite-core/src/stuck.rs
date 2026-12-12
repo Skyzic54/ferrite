@@ -20,7 +20,11 @@ pub const fn latch(prev: u8, now: u8) -> u8 {
 /// The inputs and their names (the text in the table itself, padded, and its length). A named `static`: the Radio
 /// task reads it, and only named statics stay in the firmware's fast flash (firmware/memory.x); short literals
 /// land among the slow part's tables, which `slowcheck` can't tell from a table read from interrupt context.
-static NAMES: [(u8, [u8; 8], u8); 3] = [(PTT_A, *b"PTT A   ", 5), (PTT_B, *b"PTT B   ", 5), (PTT_EXT, *b"side PTT", 8)];
+static NAMES: [(u8, [u8; 8], u8); 3] = [
+    (PTT_A, *b"PTT A   ", 5),
+    (PTT_B, *b"PTT B   ", 5),
+    (PTT_EXT, *b"side PTT", 8),
+];
 /// Between two names; a named `static` for the same reason.
 static SEP: [u8; 3] = *b" + ";
 
@@ -60,7 +64,11 @@ mod tests {
         let n = names(v >> EVER_SHIFT, &mut b);
         assert_eq!(&b[..n], b"PTT A + side PTT");
         let mut short = [0u8; 8];
-        assert_eq!(names(v >> EVER_SHIFT, &mut short), 8, "cut at the room given");
+        assert_eq!(
+            names(v >> EVER_SHIFT, &mut short),
+            8,
+            "cut at the room given"
+        );
         assert_eq!(&short, b"PTT A + ");
         assert_eq!(names(0, &mut b), 0);
     }

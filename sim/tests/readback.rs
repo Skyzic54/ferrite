@@ -9,13 +9,20 @@ use common::Radio;
 #[track_caller]
 fn line(r: &Radio, kind: &str) -> String {
     let rb = r.sim.readback();
-    rb.lines().find(|l| l.starts_with(&format!("{kind} "))).map(str::to_owned).unwrap_or_else(|| panic!("no {kind} line in:\n{rb}"))
+    rb.lines()
+        .find(|l| l.starts_with(&format!("{kind} ")))
+        .map(str::to_owned)
+        .unwrap_or_else(|| panic!("no {kind} line in:\n{rb}"))
 }
 
 /// A `key="value"` (or `key=value`) field of a readback line.
 #[track_caller]
 fn field(l: &str, key: &str) -> String {
-    let at = l.find(&format!(" {key}=")).unwrap_or_else(|| panic!("no {key}= in {l}")) + key.len() + 2;
+    let at = l
+        .find(&format!(" {key}="))
+        .unwrap_or_else(|| panic!("no {key}= in {l}"))
+        + key.len()
+        + 2;
     let rest = &l[at..];
     if let Some(q) = rest.strip_prefix('"') {
         q[..q.find('"').unwrap()].to_owned()
@@ -27,7 +34,11 @@ fn field(l: &str, key: &str) -> String {
 #[track_caller]
 fn drawn(r: &mut Radio, s: &str) {
     let t = r.text();
-    assert!(t.replace('\n', " ").contains(s), "{s:?} isn't drawn; the screen:\n{t}\nthe readback:\n{}", r.sim.readback());
+    assert!(
+        t.replace('\n', " ").contains(s),
+        "{s:?} isn't drawn; the screen:\n{t}\nthe readback:\n{}",
+        r.sim.readback()
+    );
 }
 
 /// HF-15, HF-3: HF mode's readback: `hf loading=N` while the patch streams in, then the frequency, band,
@@ -36,11 +47,20 @@ fn drawn(r: &mut Radio, s: &str) {
 fn hf_mode_readback() {
     let mut r = Radio::new();
     r.menu("0 3 3").wait(200);
-    assert!(line(&r, "hf").contains("loading="), "the patch loading first");
+    assert!(
+        line(&r, "hf").contains("loading="),
+        "the patch loading first"
+    );
     r.wait(4000);
     let l = line(&r, "hf");
     assert_eq!(field(&l, "freq"), "9.58000", "{l}");
-    for (k, v) in [("band", "31 m"), ("rx", "SI4732"), ("mode", "AM"), ("step", "5 kHz"), ("bw", "6 kHz")] {
+    for (k, v) in [
+        ("band", "31 m"),
+        ("rx", "SI4732"),
+        ("mode", "AM"),
+        ("step", "5 kHz"),
+        ("bw", "6 kHz"),
+    ] {
         assert_eq!(field(&l, k), v, "{l}");
         drawn(&mut r, v);
     }
@@ -61,7 +81,13 @@ fn hf_mode_readback() {
 fn broadcast_card_readback() {
     let mut r = Radio::new();
     r.type_("98.1").press(common::key("OK")).wait(3000);
-    let card = r.sim.readback().lines().find(|l| l.starts_with("card A")).unwrap().to_owned();
+    let card = r
+        .sim
+        .readback()
+        .lines()
+        .find(|l| l.starts_with("card A"))
+        .unwrap()
+        .to_owned();
     assert_eq!(field(&card, "kind"), "broadcast", "{card}");
     let card = line(&r, "bcast");
     assert!(card.starts_with("bcast A \""), "{card}");
@@ -82,7 +108,11 @@ fn scope_readback_counts_blank_bars() {
     r.hold(common::key("1")).wait(3000);
     let l = line(&r, "scope");
     assert_eq!(field(&l, "centre"), "63.90000", "{l}");
-    assert_eq!(field(&l, "blank"), "26", "64.025 to 64.650 MHz need the other relay state: {l}");
+    assert_eq!(
+        field(&l, "blank"),
+        "26",
+        "64.025 to 64.650 MHz need the other relay state: {l}"
+    );
 }
 
 /// XB-2, XB-18, SAFE-12.3: crossband's start page readback: the sides, the grid and the pre-flight checks, as
@@ -107,12 +137,19 @@ fn crossband_start_readback() {
 fn setup_summary_readback() {
     let mut r = Radio::new();
     r.menu("0 9 7 1").wait(300);
-    assert!(line(&r, "setup").contains("page=1 of=8"), "{}", r.sim.readback());
+    assert!(
+        line(&r, "setup").contains("page=1 of=8"),
+        "{}",
+        r.sim.readback()
+    );
     r.press(common::key("HASH")).wait(300);
     let rb = r.sim.readback();
     assert!(line(&r, "setup").contains("page=8"), "{rb}");
     assert!(rb.contains("row 0 \"Channels\""), "{rb}");
-    let help = rb.lines().find(|l| l.starts_with("help \"summary\"")).unwrap_or_else(|| panic!("{rb}"));
+    let help = rb
+        .lines()
+        .find(|l| l.starts_with("help \"summary\""))
+        .unwrap_or_else(|| panic!("{rb}"));
     assert!(help.contains("Add channels"), "{help}");
     drawn(&mut r, "Region");
 }
@@ -146,7 +183,10 @@ fn gps_position_readback() {
     let parts: Vec<&str> = pos.split('"').collect();
     drawn(&mut r, parts[1]);
     for name in ["Grid", "Altitude", "Speed", "Course", "Local time", "UTC"] {
-        let row = rb.lines().find(|l| l.starts_with(&format!("row 0 \"{name}\""))).unwrap_or_else(|| panic!("{rb}"));
+        let row = rb
+            .lines()
+            .find(|l| l.starts_with(&format!("row 0 \"{name}\"")))
+            .unwrap_or_else(|| panic!("{rb}"));
         let v = row.split('"').nth(3).unwrap();
         drawn(&mut r, v);
     }
@@ -164,7 +204,10 @@ fn squelch_readback() {
     let l = line(&r, "squelch");
     let level = field(&l, "level");
     drawn(&mut r, &level);
-    assert!(field(&l, "s").starts_with('S'), "the live signal (it moves: not compared with the last drawing): {l}");
+    assert!(
+        field(&l, "s").starts_with('S'),
+        "the live signal (it moves: not compared with the last drawing): {l}"
+    );
     let floor = field(&l, "floor");
     assert!(floor.starts_with("Noise floor"), "{l}");
     drawn(&mut r, &floor);

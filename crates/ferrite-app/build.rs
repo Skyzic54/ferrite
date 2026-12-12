@@ -39,8 +39,9 @@ fn main() {
 
 /// The opcodes (`term/tpl.rs` matches on these names).
 const OPS: [&str; 34] = [
-    "RET", "LIT8", "LIT16", "JMP", "JZ", "CALL", "DUP", "DROP", "SWAP", "OVER", "ADD", "SUB", "MUL", "DIV", "MOD", "EQ", "LT", "GT",
-    "AND", "OR", "NOT", "MIN", "MAX", "GET", "SET", "AGET", "ASET", "STR", "RAW", "AT", "NUM", "NUMW", "PCALL", "NAT",
+    "RET", "LIT8", "LIT16", "JMP", "JZ", "CALL", "DUP", "DROP", "SWAP", "OVER", "ADD", "SUB",
+    "MUL", "DIV", "MOD", "EQ", "LT", "GT", "AND", "OR", "NOT", "MIN", "MAX", "GET", "SET", "AGET",
+    "ASET", "STR", "RAW", "AT", "NUM", "NUMW", "PCALL", "NAT",
 ];
 
 fn op(name: &str) -> u8 {
@@ -49,9 +50,28 @@ fn op(name: &str) -> u8 {
 
 /// The words that are one opcode.
 const SIMPLE: [(&str, &str); 22] = [
-    ("exit", "RET"), ("dup", "DUP"), ("drop", "DROP"), ("swap", "SWAP"), ("over", "OVER"), ("+", "ADD"), ("-", "SUB"), ("*", "MUL"),
-    ("/", "DIV"), ("mod", "MOD"), ("=", "EQ"), ("<", "LT"), (">", "GT"), ("and", "AND"), ("or", "OR"), ("not", "NOT"), ("min", "MIN"),
-    ("max", "MAX"), ("aget", "AGET"), ("aset", "ASET"), ("at", "AT"), (".", "NUM"),
+    ("exit", "RET"),
+    ("dup", "DUP"),
+    ("drop", "DROP"),
+    ("swap", "SWAP"),
+    ("over", "OVER"),
+    ("+", "ADD"),
+    ("-", "SUB"),
+    ("*", "MUL"),
+    ("/", "DIV"),
+    ("mod", "MOD"),
+    ("=", "EQ"),
+    ("<", "LT"),
+    (">", "GT"),
+    ("and", "AND"),
+    ("or", "OR"),
+    ("not", "NOT"),
+    ("min", "MIN"),
+    ("max", "MAX"),
+    ("aget", "AGET"),
+    ("aset", "ASET"),
+    ("at", "AT"),
+    (".", "NUM"),
 ];
 /// A page's entries, in its jump table (PCALL's byte), and what the lib calls them.
 const PAGE_ENTRIES: [&str; 6] = ["draw", "key", "hints", "help", "prep", "poll"];
@@ -59,8 +79,19 @@ const PAGE_ENTRIES: [&str; 6] = ["draw", "key", "hints", "help", "prep", "poll"]
 const LIB_ENTRIES: [&str; 4] = ["frame", "key", "prep", "poll"];
 
 const KEYS: [(&str, i32); 13] = [
-    ("up", 0x80), ("down", 0x81), ("left", 0x82), ("right", 0x83), ("pgup", 0x84), ("pgdn", 0x85), ("home", 0x86), ("end", 0x87),
-    ("enter", 0x88), ("esc", 0x89), ("bs", 0x8B), ("line", 0xA0), ("lesc", 0xA1),
+    ("up", 0x80),
+    ("down", 0x81),
+    ("left", 0x82),
+    ("right", 0x83),
+    ("pgup", 0x84),
+    ("pgdn", 0x85),
+    ("home", 0x86),
+    ("end", 0x87),
+    ("enter", 0x88),
+    ("esc", 0x89),
+    ("bs", 0x8B),
+    ("line", 0xA0),
+    ("lesc", 0xA1),
 ];
 
 /// Words, strings kept whole (their escapes undone).
@@ -94,7 +125,8 @@ fn tokens(line: &str) -> Result<Vec<T>, String> {
                                 b'"' => s.push(b'"'),
                                 b'\\' => s.push(b'\\'),
                                 b'x' => {
-                                    let h = std::str::from_utf8(&b[i..i + 2]).map_err(|e| e.to_string())?;
+                                    let h = std::str::from_utf8(&b[i..i + 2])
+                                        .map_err(|e| e.to_string())?;
                                     s.push(u8::from_str_radix(h, 16).map_err(|e| e.to_string())?);
                                     i += 2;
                                 }
@@ -185,7 +217,8 @@ impl Seg {
             }
         }
         self.op(o);
-        self.code.push(u8::try_from(v.len()).map_err(|_| "a string over 255 bytes")?);
+        self.code
+            .push(u8::try_from(v.len()).map_err(|_| "a string over 255 bytes")?);
         self.code.extend(v);
         Ok(())
     }
@@ -241,11 +274,23 @@ fn code(n: &Names, s: &mut Seg, t: &[T]) -> Result<(), String> {
         };
         if let Some((_, o)) = SIMPLE.iter().find(|(k, _)| *k == w) {
             s.op(o);
-        } else if let Some(k) = w.strip_prefix("page_").and_then(|e| PAGE_ENTRIES.iter().position(|x| *x == e)) {
+        } else if let Some(k) = w
+            .strip_prefix("page_")
+            .and_then(|e| PAGE_ENTRIES.iter().position(|x| *x == e))
+        {
             s.op("PCALL");
             s.code.push(k as u8);
-        } else if let Some(v) = w.strip_prefix('@').or_else(|| w.strip_prefix('!')).filter(|v| !v.is_empty()) {
-            let k = n.vars.iter().chain(&n.locals).position(|x| x == v).ok_or_else(|| format!("no variable {v}"))?;
+        } else if let Some(v) = w
+            .strip_prefix('@')
+            .or_else(|| w.strip_prefix('!'))
+            .filter(|v| !v.is_empty())
+        {
+            let k = n
+                .vars
+                .iter()
+                .chain(&n.locals)
+                .position(|x| x == v)
+                .ok_or_else(|| format!("no variable {v}"))?;
             s.op(if w.starts_with('@') { "GET" } else { "SET" });
             s.code.push(k as u8);
         } else if let Some(k) = n.nats.iter().position(|x| x == w) {
@@ -267,7 +312,13 @@ fn code(n: &Names, s: &mut Seg, t: &[T]) -> Result<(), String> {
                     let ps: Vec<&[u8]> = x.split(|c| *c == b'|').collect();
                     let mut v = Vec::new();
                     for (k, p) in ps.iter().enumerate() {
-                        v.extend([crate::w("dup"), crate::w(&k.to_string()), crate::w("="), crate::w("if"), crate::w("drop")]);
+                        v.extend([
+                            crate::w("dup"),
+                            crate::w(&k.to_string()),
+                            crate::w("="),
+                            crate::w("if"),
+                            crate::w("drop"),
+                        ]);
                         if !p.is_empty() {
                             v.push(T::Str(p.to_vec()));
                         }
@@ -289,14 +340,18 @@ fn code(n: &Names, s: &mut Seg, t: &[T]) -> Result<(), String> {
                     s.ctl.push(('i', s.here() - 2));
                 }
                 "else" => {
-                    let Some(('i', at)) = s.ctl.pop() else { return Err("else without if".into()) };
+                    let Some(('i', at)) = s.ctl.pop() else {
+                        return Err("else without if".into());
+                    };
                     s.op_a("JMP", 0);
                     s.ctl.push(('i', s.here() - 2));
                     let h = s.here();
                     s.patch(at, h);
                 }
                 "then" => {
-                    let Some(('i', at)) = s.ctl.pop() else { return Err("then without if".into()) };
+                    let Some(('i', at)) = s.ctl.pop() else {
+                        return Err("then without if".into());
+                    };
                     let h = s.here();
                     s.patch(at, h);
                 }
@@ -306,14 +361,20 @@ fn code(n: &Names, s: &mut Seg, t: &[T]) -> Result<(), String> {
                     s.ctl.push(('w', s.here() - 2));
                 }
                 "repeat" => {
-                    let Some(('w', at)) = s.ctl.pop() else { return Err("repeat without while".into()) };
-                    let Some(('b', to)) = s.ctl.pop() else { return Err("repeat without begin".into()) };
+                    let Some(('w', at)) = s.ctl.pop() else {
+                        return Err("repeat without while".into());
+                    };
+                    let Some(('b', to)) = s.ctl.pop() else {
+                        return Err("repeat without begin".into());
+                    };
                     s.op_a("JMP", to);
                     let h = s.here();
                     s.patch(at, h);
                 }
                 "until" => {
-                    let Some(('b', to)) = s.ctl.pop() else { return Err("until without begin".into()) };
+                    let Some(('b', to)) = s.ctl.pop() else {
+                        return Err("until without begin".into());
+                    };
                     s.op_a("JZ", to);
                 }
                 _ => s.call(w),
@@ -373,9 +434,31 @@ fn hints_code(h: &[u8]) -> Vec<T> {
 
 /// The help (lines cut at \n) as a word drawing body row `b`: the heading on row 1, the lines from row 3.
 fn help_code(h: &[u8]) -> Vec<T> {
-    let mut v = vec![w("dup"), w("1"), w("="), w("if"), w("drop"), T::Str(b" ".into()), w("bold"), T::Str(b"Help".into()), w("exit"), w("then"), w("3"), w("-")];
+    let mut v = vec![
+        w("dup"),
+        w("1"),
+        w("="),
+        w("if"),
+        w("drop"),
+        T::Str(b" ".into()),
+        w("bold"),
+        T::Str(b"Help".into()),
+        w("exit"),
+        w("then"),
+        w("3"),
+        w("-"),
+    ];
     for (k, l) in h.split(|c| *c == b'\n').enumerate() {
-        v.extend([w("dup"), w(&k.to_string()), w("="), w("if"), w("drop"), T::Str([&b"  "[..], l].concat()), w("exit"), w("then")]);
+        v.extend([
+            w("dup"),
+            w(&k.to_string()),
+            w("="),
+            w("if"),
+            w("drop"),
+            T::Str([&b"  "[..], l].concat()),
+            w("exit"),
+            w("then"),
+        ]);
     }
     v.push(w("drop"));
     v
@@ -395,7 +478,25 @@ fn draw_code(p: &PageSrc, out: &mut Vec<(String, Vec<T>)>) -> Vec<T> {
             "tail" => vec![w("@b"), w("@end"), w(&xs), w("+"), w("=")],
             _ => {
                 v.extend([w(&xs), count.clone().unwrap(), w("+"), w("!end")]);
-                vec![w("@b"), w(&xs), w("<"), w("not"), w("@b"), w("@end"), w("<"), w("and"), w("if"), w("@b"), w(&xs), w("-"), w("!i"), w("1"), w("else"), w("0"), w("then")]
+                vec![
+                    w("@b"),
+                    w(&xs),
+                    w("<"),
+                    w("not"),
+                    w("@b"),
+                    w("@end"),
+                    w("<"),
+                    w("and"),
+                    w("if"),
+                    w("@b"),
+                    w(&xs),
+                    w("-"),
+                    w("!i"),
+                    w("1"),
+                    w("else"),
+                    w("0"),
+                    w("then"),
+                ]
             }
         };
         v.extend(test);
@@ -423,7 +524,18 @@ fn key_code(p: &PageSrc, out: &mut Vec<(String, Vec<T>)>) -> Result<Vec<T>, Stri
             continue;
         }
         if k == "digit" {
-            v.extend([w("dup"), w("'1'"), w("<"), w("not"), w("over"), w("'9'"), w(">"), w("not"), w("and"), w("if")]);
+            v.extend([
+                w("dup"),
+                w("'1'"),
+                w("<"),
+                w("not"),
+                w("over"),
+                w("'9'"),
+                w(">"),
+                w("not"),
+                w("and"),
+                w("if"),
+            ]);
         } else {
             let c = match KEYS.iter().find(|(n, _)| n == k) {
                 Some((_, c)) => *c,
@@ -441,15 +553,29 @@ fn key_code(p: &PageSrc, out: &mut Vec<(String, Vec<T>)>) -> Result<Vec<T>, Stri
 }
 
 /// Places `defs` in `s` (a jump table for `entries` first), resolving calls against `known` and themselves.
-fn assemble(n: &Names, s: &mut Seg, entries: &[&str], defs: &[(String, Vec<T>)], known: &HashMap<String, usize>) -> Result<HashMap<String, usize>, String> {
+fn assemble(
+    n: &Names,
+    s: &mut Seg,
+    entries: &[&str],
+    defs: &[(String, Vec<T>)],
+    known: &HashMap<String, usize>,
+) -> Result<HashMap<String, usize>, String> {
     let table = s.code.len();
     for _ in entries {
         s.op_a("JMP", 0);
     }
     let mut mine = HashMap::new();
     for (name, body) in defs {
-        let builtin = SIMPLE.iter().any(|(k, _)| k == name) || n.nats.contains(name) || n.consts.contains_key(name);
-        if builtin || ["if", "else", "then", "begin", "while", "repeat", "until", "pick", "raw", "bold", ".r", ".z"].contains(&name.as_str()) {
+        let builtin = SIMPLE.iter().any(|(k, _)| k == name)
+            || n.nats.contains(name)
+            || n.consts.contains_key(name);
+        if builtin
+            || [
+                "if", "else", "then", "begin", "while", "repeat", "until", "pick", "raw", "bold",
+                ".r", ".z",
+            ]
+            .contains(&name.as_str())
+        {
             return Err(format!("{name} is already a word of the language"));
         }
         if mine.insert(name.clone(), s.here()).is_some() {
@@ -467,7 +593,10 @@ fn assemble(n: &Names, s: &mut Seg, entries: &[&str], defs: &[(String, Vec<T>)],
         s.patch(at, a);
     }
     for (at, name) in std::mem::take(&mut s.calls) {
-        let a = mine.get(&name).or_else(|| known.get(&name)).ok_or_else(|| format!("no word {name}"))?;
+        let a = mine
+            .get(&name)
+            .or_else(|| known.get(&name))
+            .ok_or_else(|| format!("no word {name}"))?;
         let at = s.base + at;
         s.patch(at, *a);
     }
@@ -478,7 +607,13 @@ fn assemble(n: &Names, s: &mut Seg, entries: &[&str], defs: &[(String, Vec<T>)],
 type Compiled = (Vec<u8>, Vec<(String, &'static str, String)>);
 
 fn compile(src: &str) -> Result<Compiled, String> {
-    let mut n = Names { vars: Vec::new(), locals: Vec::new(), nats: Vec::new(), nat_io: Vec::new(), consts: HashMap::new() };
+    let mut n = Names {
+        vars: Vec::new(),
+        locals: Vec::new(),
+        nats: Vec::new(),
+        nat_io: Vec::new(),
+        consts: HashMap::new(),
+    };
     for (k, c) in KEYS {
         n.consts.insert(format!("K_{}", k.to_uppercase()), c);
     }
@@ -520,10 +655,24 @@ fn compile(src: &str) -> Result<Compiled, String> {
         }
         let head = word(&t, 0).map_err(at)?;
         let rest = || t[1..].to_vec();
-        let page = |pages: &mut Vec<PageSrc>| -> Result<usize, String> { pages.len().checked_sub(1).ok_or_else(|| at("outside a page".into())) };
+        let page = |pages: &mut Vec<PageSrc>| -> Result<usize, String> {
+            pages
+                .len()
+                .checked_sub(1)
+                .ok_or_else(|| at("outside a page".into()))
+        };
         match head {
             "vars" | "locals" | "natives" | "export" => {
-                let names: Result<Vec<String>, String> = t[1..].iter().map(|x| if let T::W(s) = x { Ok(s.clone()) } else { Err(at("names only".into())) }).collect();
+                let names: Result<Vec<String>, String> = t[1..]
+                    .iter()
+                    .map(|x| {
+                        if let T::W(s) = x {
+                            Ok(s.clone())
+                        } else {
+                            Err(at("names only".into()))
+                        }
+                    })
+                    .collect();
                 match head {
                     "vars" => {
                         if !n.locals.is_empty() {
@@ -542,13 +691,21 @@ fn compile(src: &str) -> Result<Compiled, String> {
                 }
             }
             "const" => {
-                n.consts.insert(word(&t, 1).map_err(at)?.into(), int(&t, 2).map_err(at)?);
+                n.consts
+                    .insert(word(&t, 1).map_err(at)?.into(), int(&t, 2).map_err(at)?);
             }
-            "hintsw" => lib.push((word(&t, 1).map_err(at)?.into(), hints_code(&text(&t, 2).map_err(at)?))),
+            "hintsw" => lib.push((
+                word(&t, 1).map_err(at)?.into(),
+                hints_code(&text(&t, 2).map_err(at)?),
+            )),
             "page" => {
                 let name = word(&t, 1).map_err(at)?.to_string();
-                n.consts.insert(format!("P_{}", name.to_uppercase()), pages.len() as i32);
-                pages.push(PageSrc { name, ..Default::default() });
+                n.consts
+                    .insert(format!("P_{}", name.to_uppercase()), pages.len() as i32);
+                pages.push(PageSrc {
+                    name,
+                    ..Default::default()
+                });
             }
             "hints" => {
                 let i = page(&mut pages)?;
@@ -564,11 +721,18 @@ fn compile(src: &str) -> Result<Compiled, String> {
             }
             "row" | "bot" | "tail" => {
                 let i = page(&mut pages)?;
-                pages[i].rules.push((head.into(), int(&t, 1).map_err(at)?, None, t[2..].to_vec()));
+                pages[i]
+                    .rules
+                    .push((head.into(), int(&t, 1).map_err(at)?, None, t[2..].to_vec()));
             }
             "list" => {
                 let i = page(&mut pages)?;
-                pages[i].rules.push((head.into(), int(&t, 1).map_err(at)?, Some(t[2].clone()), t[3..].to_vec()));
+                pages[i].rules.push((
+                    head.into(),
+                    int(&t, 1).map_err(at)?,
+                    Some(t[2].clone()),
+                    t[3..].to_vec(),
+                ));
             }
             "key" => {
                 let i = page(&mut pages)?;
@@ -590,7 +754,12 @@ fn compile(src: &str) -> Result<Compiled, String> {
         return Err("a definition without its ;".into());
     }
     // Layout: header, then the lib (its entries first), then each page (its entries first).
-    let mut s = Seg { code: Vec::new(), base: 0, calls: Vec::new(), ctl: Vec::new() };
+    let mut s = Seg {
+        code: Vec::new(),
+        base: 0,
+        calls: Vec::new(),
+        ctl: Vec::new(),
+    };
     let libw = assemble(&n, &mut s, &LIB_ENTRIES, &lib, &HashMap::new())?;
     let lib_code = s.code;
     let mut segs = Vec::new();
@@ -602,7 +771,10 @@ fn compile(src: &str) -> Result<Compiled, String> {
             defs.push(("draw".into(), draw_code(p, &mut bodies)));
         }
         if !have(&defs, "key") {
-            defs.push(("key".into(), key_code(p, &mut bodies).map_err(|e| format!("page {}: {e}", p.name))?));
+            defs.push((
+                "key".into(),
+                key_code(p, &mut bodies).map_err(|e| format!("page {}: {e}", p.name))?,
+            ));
         }
         defs.push(("hints".into(), hints_code(&p.hints)));
         for e in ["help", "prep", "poll"] {
@@ -611,11 +783,21 @@ fn compile(src: &str) -> Result<Compiled, String> {
             }
         }
         defs.extend(bodies);
-        let mut s = Seg { code: Vec::new(), base: lib_code.len(), calls: Vec::new(), ctl: Vec::new() };
-        let pw = assemble(&n, &mut s, &PAGE_ENTRIES, &defs, &libw).map_err(|e| format!("page {}: {e}", p.name))?;
+        let mut s = Seg {
+            code: Vec::new(),
+            base: lib_code.len(),
+            calls: Vec::new(),
+            ctl: Vec::new(),
+        };
+        let pw = assemble(&n, &mut s, &PAGE_ENTRIES, &defs, &libw)
+            .map_err(|e| format!("page {}: {e}", p.name))?;
         for x in &exports {
             if let Some(a) = pw.get(x) {
-                ids.push((format!("W_{}_{}", p.name.to_uppercase(), x.to_uppercase()), "usize", a.to_string()));
+                ids.push((
+                    format!("W_{}_{}", p.name.to_uppercase(), x.to_uppercase()),
+                    "usize",
+                    a.to_string(),
+                ));
             }
         }
         s.code.extend([0, 0]); // the interpreter reads an opcode's two bytes after it
@@ -624,10 +806,19 @@ fn compile(src: &str) -> Result<Compiled, String> {
     // Each page's help in a segment of its own, read instead of the page while the help shows (its other
     // entries do nothing).
     for p in &pages {
-        let mut defs: Vec<(String, Vec<T>)> = PAGE_ENTRIES.iter().map(|e| (e.to_string(), Vec::new())).collect();
+        let mut defs: Vec<(String, Vec<T>)> = PAGE_ENTRIES
+            .iter()
+            .map(|e| (e.to_string(), Vec::new()))
+            .collect();
         defs[3].1 = help_code(&p.help);
-        let mut s = Seg { code: Vec::new(), base: lib_code.len(), calls: Vec::new(), ctl: Vec::new() };
-        assemble(&n, &mut s, &PAGE_ENTRIES, &defs, &libw).map_err(|e| format!("page {} help: {e}", p.name))?;
+        let mut s = Seg {
+            code: Vec::new(),
+            base: lib_code.len(),
+            calls: Vec::new(),
+            ctl: Vec::new(),
+        };
+        assemble(&n, &mut s, &PAGE_ENTRIES, &defs, &libw)
+            .map_err(|e| format!("page {} help: {e}", p.name))?;
         s.code.extend([0, 0]);
         segs.push(s.code);
     }
@@ -649,7 +840,9 @@ fn compile(src: &str) -> Result<Compiled, String> {
     }
     let most = segs.iter().map(|s| s.len()).max().unwrap_or(0) + lib_code.len();
     if most > 0xFFFF {
-        return Err(format!("the lib and a page take {most} bytes: code addresses are 16-bit"));
+        return Err(format!(
+            "the lib and a page take {most} bytes: code addresses are 16-bit"
+        ));
     }
     ids.push(("NPAGES".into(), "i16", pages.len().to_string()));
     for (k, o) in OPS.iter().enumerate() {
@@ -669,7 +862,11 @@ fn compile(src: &str) -> Result<Compiled, String> {
         ids.push((format!("C_{}", k.to_uppercase()), "i32", v.to_string()));
     }
     for (k, e) in LIB_ENTRIES.iter().enumerate() {
-        ids.push((format!("E_{}", e.to_uppercase()), "usize", (3 * k).to_string()));
+        ids.push((
+            format!("E_{}", e.to_uppercase()),
+            "usize",
+            (3 * k).to_string(),
+        ));
     }
     for x in &exports {
         if let Some(a) = libw.get(x) {
@@ -701,13 +898,20 @@ fn literal(b: &[u8], i: usize) -> Result<(Lit, usize), String> {
                 b'0' => v.push(0),
                 b'\\' | b'"' | b'\'' => v.push(b[j]),
                 b'x' => {
-                    v.push(u8::from_str_radix(std::str::from_utf8(&b[j + 1..j + 3]).unwrap(), 16).map_err(|e| e.to_string())?);
+                    v.push(
+                        u8::from_str_radix(std::str::from_utf8(&b[j + 1..j + 3]).unwrap(), 16)
+                            .map_err(|e| e.to_string())?,
+                    );
                     j += 2;
                 }
                 b'u' => {
-                    let end = j + b[j..].iter().position(|&c| c == b'}').ok_or("no } in \\u{}")?;
+                    let end = j + b[j..]
+                        .iter()
+                        .position(|&c| c == b'}')
+                        .ok_or("no } in \\u{}")?;
                     let h = std::str::from_utf8(&b[j + 2..end]).unwrap();
-                    let c = char::from_u32(u32::from_str_radix(h, 16).map_err(|e| e.to_string())?).ok_or("bad \\u")?;
+                    let c = char::from_u32(u32::from_str_radix(h, 16).map_err(|e| e.to_string())?)
+                        .ok_or("bad \\u")?;
                     let mut t = [0u8; 4];
                     v.extend_from_slice(c.encode_utf8(&mut t).as_bytes());
                     j = end;
@@ -728,11 +932,20 @@ fn literal(b: &[u8], i: usize) -> Result<(Lit, usize), String> {
     if j >= b.len() {
         return Err("no closing quote".into());
     }
-    Ok((Lit { raw: String::from_utf8(b[i + 1..j].to_vec()).unwrap(), value: v }, j + 1))
+    Ok((
+        Lit {
+            raw: String::from_utf8(b[i + 1..j].to_vec()).unwrap(),
+            value: v,
+        },
+        j + 1,
+    ))
 }
 
 fn rs_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
-    let mut v: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
+    let mut v: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
     v.sort();
     for p in v {
         if p.is_dir() {
@@ -759,17 +972,26 @@ fn texts() {
             let at = k + p;
             k = at + 4;
             let line_start = src[..at].rfind('\n').map_or(0, |n| n + 1);
-            if src[line_start..at].contains("//") || at > 0 && (b[at - 1].is_ascii_alphanumeric() || b[at - 1] == b'_') {
+            if src[line_start..at].contains("//")
+                || at > 0 && (b[at - 1].is_ascii_alphanumeric() || b[at - 1] == b'_')
+            {
                 continue;
             }
             // the first argument (an expression without quotes), a comma, then the literal
-            let Some(q) = src[k..].find(['"', ')', ';']) else { continue };
+            let Some(q) = src[k..].find(['"', ')', ';']) else {
+                continue;
+            };
             if b[k + q] != b'"' || !src[k..k + q].contains(',') {
                 continue;
             }
             let (lit, _) = literal(b, k + q).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
             if lit.value.len() > 255 {
-                panic!("{}: a text of {} bytes (255 at most: split it): {}", f.display(), lit.value.len(), lit.raw);
+                panic!(
+                    "{}: a text of {} bytes (255 at most: split it): {}",
+                    f.display(),
+                    lit.value.len(),
+                    lit.raw
+                );
             }
             if !lits.iter().any(|l| l.raw == lit.raw) {
                 lits.push(lit);
@@ -788,7 +1010,9 @@ fn texts() {
             };
             // not in a comment, nor part of a longer name
             let line_start = src[..at].rfind('\n').map_or(0, |n| n + 1);
-            if src[line_start..at].contains("//") || at > 0 && (b[at - 1].is_ascii_alphanumeric() || b[at - 1] == b'_') {
+            if src[line_start..at].contains("//")
+                || at > 0 && (b[at - 1].is_ascii_alphanumeric() || b[at - 1] == b'_')
+            {
                 continue;
             }
             let mut j = at + skip;
@@ -800,7 +1024,12 @@ fn texts() {
             }
             let (lit, end) = literal(b, j).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
             if lit.value.len() > 255 {
-                panic!("{}: a text of {} bytes (255 at most: split it): {}", f.display(), lit.value.len(), lit.raw);
+                panic!(
+                    "{}: a text of {} bytes (255 at most: split it): {}",
+                    f.display(),
+                    lit.value.len(),
+                    lit.raw
+                );
             }
             if !lits.iter().any(|l| l.raw == lit.raw) {
                 lits.push(lit);
@@ -808,7 +1037,10 @@ fn texts() {
             i = end;
         }
     }
-    assert!(lits.len() < 31 << 6, "too many texts for txtc!'s two characters");
+    assert!(
+        lits.len() < 31 << 6,
+        "too many texts for txtc!'s two characters"
+    );
     // The body: count u16, 0 u16, an entry per text (offset from the body's start, length in the top 8 bits), texts.
     let n = lits.len();
     let mut body = Vec::new();
@@ -822,7 +1054,9 @@ fn texts() {
     for l in &lits {
         body.extend_from_slice(&l.value);
     }
-    let mut rs = String::from("// Generated by build.rs from the txt!/txtc! literals in src/ (the text pack).\n");
+    let mut rs = String::from(
+        "// Generated by build.rs from the txt!/txtc! literals in src/ (the text pack).\n",
+    );
     rs.push_str("/// A text in the text pack, by its literal: its number (UPD-22).\n#[allow(unused_macros)]\nmacro_rules! txt {\n");
     for (k, l) in lits.iter().enumerate() {
         writeln!(rs, "    (\"{}\") => {{ $crate::text::Txt({k}) }};", l.raw).unwrap();
@@ -831,7 +1065,14 @@ fn texts() {
     rs.push_str("}\n/// A text's number as two characters, for a table string (`concat!`): `text::code`.\n#[allow(unused_macros)]\nmacro_rules! txtc {\n");
     for (k, l) in lits.iter().enumerate() {
         // a control character, then one of 0x20-0x5F: never a `|`, so a table string's fields still split
-        writeln!(rs, "    (\"{}\") => {{ \"\\u{{{:x}}}\\u{{{:x}}}\" }};", l.raw, 1 + (k >> 6), 0x20 + (k & 0x3F)).unwrap();
+        writeln!(
+            rs,
+            "    (\"{}\") => {{ \"\\u{{{:x}}}\\u{{{:x}}}\" }};",
+            l.raw,
+            1 + (k >> 6),
+            0x20 + (k & 0x3F)
+        )
+        .unwrap();
     }
     rs.push_str("    ($t:tt) => { compile_error!(\"txtc!: a string literal\") };\n}\n");
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());

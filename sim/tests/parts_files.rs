@@ -45,15 +45,31 @@ fn parts_from_files_are_used_and_checked() {
         }
     };
     for k in &part::KINDS {
-        assert_eq!(part::check(k, ferrite_core::BUILD, &mut read_from(&chip)), None, "{}: another build's", k.file);
+        assert_eq!(
+            part::check(k, ferrite_core::BUILD, &mut read_from(&chip)),
+            None,
+            "{}: another build's",
+            k.file
+        );
     }
     ferrite_sim::parts::write_all(&dir, ferrite_core::BUILD);
-    let mut chip: Vec<(u32, Vec<u8>)> = part::KINDS.iter().map(|k| (k.slot.start, std::fs::read(dir.join(k.file)).unwrap())).collect();
+    let mut chip: Vec<(u32, Vec<u8>)> = part::KINDS
+        .iter()
+        .map(|k| (k.slot.start, std::fs::read(dir.join(k.file)).unwrap()))
+        .collect();
     for k in &part::KINDS {
-        assert!(part::check(k, ferrite_core::BUILD, &mut read_from(&chip)).is_some(), "{}", k.file);
+        assert!(
+            part::check(k, ferrite_core::BUILD, &mut read_from(&chip)).is_some(),
+            "{}",
+            k.file
+        );
     }
     chip[0].1[100] ^= 0x40;
-    assert_eq!(part::check(&part::TEXT, ferrite_core::BUILD, &mut read_from(&chip)), None, "a damaged text pack");
+    assert_eq!(
+        part::check(&part::TEXT, ferrite_core::BUILD, &mut read_from(&chip)),
+        None,
+        "a damaged text pack"
+    );
 
     // The simulator with the files: every part good.
     assert_eq!(ferrite_sim::parts::load(&dir), 0b1111);
@@ -61,9 +77,14 @@ fn parts_from_files_are_used_and_checked() {
     // Predictive text's words from their part (decision 345).
     assert!(ferrite_app::words::present() && ferrite_app::words::count(b"43") > 0);
     let mut r = Radio::new();
-    r.menu("0").expect_text("Watch, resume, priority, ranges, skips.");
-    r.menu("0 1").expect_text("Which slots are heard besides the active one.");
-    r.menu("0 9").type_("8").press(ferrite_core::keys::Key::Left).expect_text("4 of 4");
+    r.menu("0")
+        .expect_text("Watch, resume, priority, ranges, skips.");
+    r.menu("0 1")
+        .expect_text("Which slots are heard besides the active one.");
+    r.menu("0 9")
+        .type_("8")
+        .press(ferrite_core::keys::Key::Left)
+        .expect_text("4 of 4");
     // The terminal: its pages (the template part), and `help` from the text pack.
     r.sim.term_size(80, 24);
     r.sim.term_feed(b"\r");
@@ -71,11 +92,17 @@ fn parts_from_files_are_used_and_checked() {
     r.sim.term_feed(b"\r");
     r.wait(400);
     let menu = plain(&r.sim.term_take());
-    assert!(menu.contains("Channels") && !menu.contains("> "), "the pages: {menu}");
+    assert!(
+        menu.contains("Channels") && !menu.contains("> "),
+        "the pages: {menu}"
+    );
     r.sim.term_feed(b":help\r");
     r.wait(600);
     let help = plain(&r.sim.term_take());
-    assert!(help.contains("Commands: type : then one of these"), "{help}");
+    assert!(
+        help.contains("Commands: type : then one of these"),
+        "{help}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -83,7 +110,14 @@ fn parts_from_files_are_used_and_checked() {
 #[test]
 fn the_airline_part_is_the_shipped_list() {
     let air = ferrite_sim::parts::airlines();
-    let lines = include_str!("../../tools/airlines.csv").lines().skip(1).filter(|l| !l.trim().is_empty()).count();
-    assert_eq!(ferrite_core::airlines::check_table(&air).map(usize::from), Some(lines));
+    let lines = include_str!("../../tools/airlines.csv")
+        .lines()
+        .skip(1)
+        .filter(|l| !l.trim().is_empty())
+        .count();
+    assert_eq!(
+        ferrite_core::airlines::check_table(&air).map(usize::from),
+        Some(lines)
+    );
     assert!(air.len() <= ferrite_core::layout::AIRLINES.len());
 }

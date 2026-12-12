@@ -8,7 +8,10 @@ use crate::bus::{BusyDelay, Flash};
 use ferrite_core::chipid;
 use w25q::W25q;
 
-const _: () = assert!(!w25q::WRITES, "the reader must be built without w25q's write feature");
+const _: () = assert!(
+    !w25q::WRITES,
+    "the reader must be built without w25q's write feature"
+);
 
 pub struct ReadOnly {
     chip: Option<W25q<Flash>>,
@@ -48,7 +51,11 @@ impl ReadOnly {
 
     /// Fills `buf` from `addr`; 0xFF where the chip can't be read (no chip, past its end).
     pub fn read(&mut self, addr: u32, buf: &mut [u8]) {
-        if !self.chip.as_mut().is_some_and(|c| c.read(addr, buf).is_ok()) {
+        if !self
+            .chip
+            .as_mut()
+            .is_some_and(|c| c.read(addr, buf).is_ok())
+        {
             buf.fill(0xFF);
         }
     }

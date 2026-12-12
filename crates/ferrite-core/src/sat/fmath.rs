@@ -15,7 +15,9 @@ pub fn sqrt(x: f32) -> f32 {
     {
         let r: f32;
         // SAFETY: vsqrt.f32 reads one single-precision register and writes another; nothing else.
-        unsafe { core::arch::asm!("vsqrt.f32 {r}, {x}", r = out(sreg) r, x = in(sreg) x, options(pure, nomem, nostack)) };
+        unsafe {
+            core::arch::asm!("vsqrt.f32 {r}, {x}", r = out(sreg) r, x = in(sreg) x, options(pure, nomem, nostack))
+        };
         r
     }
     #[cfg(not(all(target_arch = "arm", target_feature = "vfp2")))]
@@ -37,21 +39,35 @@ fn round(x: f32) -> f32 {
 #[inline]
 pub fn floor(x: f32) -> f32 {
     let t = x as i32 as f32;
-    if t > x { t - 1.0 } else { t }
+    if t > x {
+        t - 1.0
+    } else {
+        t
+    }
 }
 
 /// x reduced to [0, 2π).
 #[inline]
 pub fn wrap_tau(x: f32) -> f32 {
     let r = x - floor(x * (1.0 / TAU)) * TAU;
-    if r >= TAU { r - TAU } else if r < 0.0 { r + TAU } else { r }
+    if r >= TAU {
+        r - TAU
+    } else if r < 0.0 {
+        r + TAU
+    } else {
+        r
+    }
 }
 
 /// x reduced to (-π, π].
 #[inline]
 pub fn wrap_pi(x: f32) -> f32 {
     let r = wrap_tau(x);
-    if r > PI { r - TAU } else { r }
+    if r > PI {
+        r - TAU
+    } else {
+        r
+    }
 }
 
 /// Sine and cosine together (one reduction).
@@ -92,15 +108,29 @@ pub fn atan2(y: f32, x: f32) -> f32 {
     }
     let (ax, ay) = (x.abs(), y.abs());
     // atan of the smaller over the larger, in [0, 1], then the octant
-    let (n, d, swap) = if ay > ax { (ax, ay, true) } else { (ay, ax, false) };
+    let (n, d, swap) = if ay > ax {
+        (ax, ay, true)
+    } else {
+        (ay, ax, false)
+    };
     let t = n / d;
     // Cephes atanf: below tan(π/8) the polynomial, above it shift by π/4
-    let (t, base) = if t > 0.414_213_57 { ((t - 1.0) / (t + 1.0), FRAC_PI_4) } else { (t, 0.0) };
+    let (t, base) = if t > 0.414_213_57 {
+        ((t - 1.0) / (t + 1.0), FRAC_PI_4)
+    } else {
+        (t, 0.0)
+    };
     let z = t * t;
-    let a = base + t + t * z * (((8.053_745e-2 * z - 1.387_768_5e-1) * z + 1.997_771_1e-1) * z - 3.333_295e-1);
+    let a = base
+        + t
+        + t * z * (((8.053_745e-2 * z - 1.387_768_5e-1) * z + 1.997_771_1e-1) * z - 3.333_295e-1);
     let a = if swap { FRAC_PI_2 - a } else { a };
     let a = if x < 0.0 { PI - a } else { a };
-    if y < 0.0 { -a } else { a }
+    if y < 0.0 {
+        -a
+    } else {
+        a
+    }
 }
 
 /// The cube root of a positive x (the semi-major axis from the mean motion, once per element set).
@@ -139,7 +169,9 @@ mod tests {
         while x < 1500.0 {
             let (s, c) = sin_cos(x);
             let xd = x as f64;
-            worst = worst.max((s as f64 - xd.sin()).abs()).max((c as f64 - xd.cos()).abs());
+            worst = worst
+                .max((s as f64 - xd.sin()).abs())
+                .max((c as f64 - xd.cos()).abs());
             x += 0.0137;
         }
         assert!(worst < 2e-7, "sin/cos worst {worst}");
@@ -148,7 +180,11 @@ mod tests {
             for j in -200..=200 {
                 let (y, x) = (i as f32 * 0.37, j as f32 * 0.29);
                 let e = (atan2(y, x) as f64 - (y as f64).atan2(x as f64)).abs();
-                worst = worst.max(if e > 6.0 { (e - core::f64::consts::TAU).abs() } else { e });
+                worst = worst.max(if e > 6.0 {
+                    (e - core::f64::consts::TAU).abs()
+                } else {
+                    e
+                });
             }
         }
         assert!(worst < 3e-7, "atan2 worst {worst}");
@@ -157,11 +193,20 @@ mod tests {
     #[test]
     fn roots() {
         for x in [1e-6f32, 0.01, 0.5, 1.0, 2.0, 1234.5, 6.7e6] {
-            assert!(((sqrt(x) as f64) - (x as f64).sqrt()).abs() / (x as f64).sqrt() < 2e-7, "sqrt {x}");
-            assert!(((cbrt(x) as f64) - (x as f64).cbrt()).abs() / (x as f64).cbrt() < 3e-7, "cbrt {x}");
+            assert!(
+                ((sqrt(x) as f64) - (x as f64).sqrt()).abs() / (x as f64).sqrt() < 2e-7,
+                "sqrt {x}"
+            );
+            assert!(
+                ((cbrt(x) as f64) - (x as f64).cbrt()).abs() / (x as f64).cbrt() < 3e-7,
+                "cbrt {x}"
+            );
         }
         assert_eq!(sqrt(-1.0), 0.0);
-        assert!((wrap_tau(-0.5) - (TAU - 0.5)).abs() < 1e-6 && (wrap_pi(4.0) - (4.0 - TAU)).abs() < 1e-6);
+        assert!(
+            (wrap_tau(-0.5) - (TAU - 0.5)).abs() < 1e-6
+                && (wrap_pi(4.0) - (4.0 - TAU)).abs() < 1e-6
+        );
         assert_eq!(floor(-0.5), -1.0);
         assert_eq!(floor(2.0), 2.0);
     }

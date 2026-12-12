@@ -97,8 +97,8 @@ pub fn region_row(region: u8) -> u8 {
 
 /// Time zones (0 6 5), in quarter hours: UTC-12 to +14 with the 30 and 45 minute offsets in use.
 pub const TIME_ZONES: [i8; 38] = [
-    -48, -44, -40, -38, -36, -32, -28, -24, -20, -16, -14, -12, -8, -4, 0, 4, 8, 12, 14, 16, 18, 20, 22, 23, 24,
-    26, 28, 32, 35, 36, 38, 40, 42, 44, 48, 51, 52, 56,
+    -48, -44, -40, -38, -36, -32, -28, -24, -20, -16, -14, -12, -8, -4, 0, 4, 8, 12, 14, 16, 18,
+    20, 22, 23, 24, 26, 28, 32, 35, 36, 38, 40, 42, 44, 48, 51, 52, 56,
 ];
 /// UTC until you set it (decided Oct 7, 2026): GPS gives UTC only, so no zone is guessed.
 pub const TZ_DEFAULT: u8 = 14;
@@ -111,7 +111,12 @@ pub const AGC_MAX: u8 = 10;
 /// 0 1 3's choices: Off, then every 1 to 5 s (the priority check's period, SCAN).
 pub const SCAN_PRIOS: u8 = 6;
 pub const UNITS: [&str; 3] = ["Metric", "Imperial", "Nautical"];
-pub const LAYOUTS: [&str; 4] = ["Watch", "Single + scope", "Watch + activity", "Single + meter"];
+pub const LAYOUTS: [&str; 4] = [
+    "Watch",
+    "Single + scope",
+    "Watch + activity",
+    "Single + meter",
+];
 
 pub const TX_VIEWS: [&str; 3] = ["Full", "Mic", "Classic"];
 
@@ -130,7 +135,7 @@ pub const METER_STYLES: [&str; 12] = [
     "CB LED",
 ];
 
-pub const THEMES: [&str; 13] = [
+pub const THEMES: [&str; 14] = [
     "Dark",
     "Daylight",
     "Marine",
@@ -143,11 +148,23 @@ pub const THEMES: [&str; 13] = [
     "Orange LCD",
     "Sky LCD",
     "Graphite",
-    "Emerald"
+    "Emerald",
+    "Colour",
 ];
 const _: () = assert!(THEMES.len() as u8 == ferrite_ui::theme::COLOR + 1);
 /// 0 7 1 2's choices (DISP-18.2): the Colour theme's colours, in [`ferrite_ui::theme::COLORS`]' order.
-pub const COLORS: [&str; 10] = ["Phosphor", "Amber", "Aurora", "Ice", "Plasma", "Neon", "Xenon", "Sodium", "Radium", "Ultraviolet"];
+pub const COLORS: [&str; 10] = [
+    "Phosphor",
+    "Amber",
+    "Aurora",
+    "Ice",
+    "Plasma",
+    "Neon",
+    "Xenon",
+    "Sodium",
+    "Radium",
+    "Ultraviolet",
+];
 const _: () = assert!(COLORS.len() == ferrite_ui::theme::COLORS.len());
 pub const PIN_MODES: [&str; 3] = ["Off", "At power on", "Power on + unlock"];
 pub const ON_OFF: [&str; 2] = ["Off", "On"];
@@ -395,13 +412,13 @@ pub struct Settings {
     /// VOX-15.1 (decision 436): the record was written by 0.9.6 or later. False after loading an older one, whose
     /// Mic gain at the old default (5) then goes to the new one (8): those radios were the quiet ones.
     pub mic_v2: bool,
-pub smeter_mix: bool,
-pub iss_auto: bool,
-pub popup_s: u8,
-pub auto_sat: u32,
-pub auto_sstv: bool,
-pub meter_style: u8,
-pub tx_view: u8,
+    pub smeter_mix: bool,
+    pub iss_auto: bool,
+    pub popup_s: u8,
+    pub auto_sat: u32,
+    pub auto_sstv: bool,
+    pub meter_style: u8,
+    pub tx_view: u8,
     /// ACARS-3 (on trial): the ACARS frequency, an index into [`crate::acars::FREQS`] (◀▶ on the ACARS screen), or
     /// [`crate::acars::SLOT`] for the active slot's frequency (ACARS-3.1), or one of your own (ACARS-3.2: from
     /// [`crate::acars::OWN_BASE`], the store's list). Stored at the record's end: an older record reads the default,
@@ -469,7 +486,7 @@ pub tx_view: u8,
     pub rx_hpf: bool,
     pub deemph: bool,
     pub page_ttl: u8,
-pub pager_name: bool,
+    pub pager_name: bool,
 }
 
 /// 0 9 1 4 (KEY-7.7): what PTT B does. Only these two for now; a tool or quick setting may join them later.
@@ -500,7 +517,14 @@ pub const TAIL_MODES: [&str; 4] = ["Off", "Receive", "Transmit", "Both"];
 /// 0 8 8 3's values (TONE-5).
 pub const TAIL_PHASES: [&str; 4] = ["55 Hz", "120\u{b0}", "180\u{b0}", "240\u{b0}"];
 /// 0 8 4's values (TONE-10), as `tonegen::END_TONES`.
-pub const END_TONE_NAMES: [&str; 6] = ["Off", "Beep", "Two-tone up", "Two-tone down", "Chirp", "Quindar"];
+pub const END_TONE_NAMES: [&str; 6] = [
+    "Off",
+    "Beep",
+    "Two-tone up",
+    "Two-tone down",
+    "Chirp",
+    "Quindar",
+];
 /// 0 8 6 2's values (VOX-12).
 pub const CW_ID_MODES: [&str; 3] = ["Off", "Every 10 min", "On unkey"];
 
@@ -561,7 +585,6 @@ impl Lock {
         LOCK_MODES[self as usize]
     }
 }
-
 
 /// 0 3 1 1's values (SCOPE-9).
 pub const SCOPE_BAR_COUNTS: [u8; 4] = [30, 60, 120, 240];
@@ -672,7 +695,7 @@ impl Settings {
         fixed_alt: 0,
         same_codes: [0; SAME_CODES],
         scope_bars: 1,
-        scope_step: 11, // 25 kHz
+        scope_step: 11,   // 25 kHz
         scope_dwell: 100, // 10 ms a point, stock's (V0.27 0x08023808: one 10 ms tick between tune and RSSI)
         scope_trig: 0,
         scope_line: 0,
@@ -721,12 +744,12 @@ impl Settings {
         sq_soft: false,
         mic_v2: true,
         smeter_mix: false,
-iss_auto: false,
-popup_s: 5,
-auto_sat: 25544,
-auto_sstv: false,
-meter_style: 0,
-tx_view: 0,
+        iss_auto: false,
+        popup_s: 5,
+        auto_sat: 25544,
+        auto_sstv: false,
+        meter_style: 0,
+        tx_view: 0,
         acars_freq: 0,
         acars_text: false,
         pocsag_named: false,
@@ -741,7 +764,7 @@ tx_view: 0,
         kiss_via: 2,
         resume_tool: 0,
         page_ttl: 4,
-pager_name: true,
+        pager_name: true,
         theme_color: 0,
         air_freq: false,
         email_more: Text::EMPTY,
@@ -774,7 +797,7 @@ pager_name: true,
 
     pub fn sanitize(&mut self) {
         self.fixed = self.fixed.on_globe(); // GPS-3.2: a damaged or remote record's position kept on the globe
-        // Decision 386: 0 9 2 3's KISS (3) did what 0 5 8 on Cable does: a radio saved with it keeps KISS on the cable
+                                            // Decision 386: 0 9 2 3's KISS (3) did what 0 5 8 on Cable does: a radio saved with it keeps KISS on the cable
         if self.cable_port == 3 {
             (self.cable_port, self.kiss_port) = (0, 1);
         }
@@ -801,6 +824,9 @@ pager_name: true,
         if !(1..=20).contains(&self.tx_timeout) {
             self.tx_timeout = Self::DEFAULT.tx_timeout;
         }
+        if !(3..=8).contains(&self.popup_s) {
+    self.popup_s = Self::DEFAULT.popup_s;
+}
         if self.lpm as usize >= LPM_MODES.len() {
             self.lpm = 0;
         }
@@ -845,7 +871,12 @@ pager_name: true,
 
     /// SND-15 (0 8 8 6 to 0 8 8 9): the BK4829's voice filters as the Radio task takes them.
     pub fn audio_filters(&self) -> ferrite_core::msg::AudioFilters {
-        ferrite_core::msg::AudioFilters { tx_hpf: self.tx_hpf, preemph: self.preemph, rx_hpf: self.rx_hpf, deemph: self.deemph }
+        ferrite_core::msg::AudioFilters {
+            tx_hpf: self.tx_hpf,
+            preemph: self.preemph,
+            rx_hpf: self.rx_hpf,
+            deemph: self.deemph,
+        }
     }
 
     /// TX-30: 0 8 1's timeout in seconds, 30-600.
@@ -876,12 +907,21 @@ pager_name: true,
     }
 
     pub fn brightness(&self) -> u8 {
-        (if self.theme == NIGHT_RED { self.brightness_night } else { self.brightness }).clamp(1, 10)
+        (if self.theme == NIGHT_RED {
+            self.brightness_night
+        } else {
+            self.brightness
+        })
+        .clamp(1, 10)
     }
 
     /// 0 7 4 2 for the theme in use.
     pub fn brightness_mut(&mut self) -> &mut u8 {
-        if self.theme == NIGHT_RED { &mut self.brightness_night } else { &mut self.brightness }
+        if self.theme == NIGHT_RED {
+            &mut self.brightness_night
+        } else {
+            &mut self.brightness
+        }
     }
 
     /// The region's name, or "Not set".
@@ -894,7 +934,9 @@ pager_name: true,
 
     /// The region, None until setup (or 0 9 4) sets it.
     pub fn region(&self) -> Option<Region> {
-        Region::ALL.get((self.region as usize).wrapping_sub(1)).copied()
+        Region::ALL
+            .get((self.region as usize).wrapping_sub(1))
+            .copied()
     }
 
     /// The region for the transmit plan: until one is set, the ITU common plan ("Other").
@@ -903,7 +945,9 @@ pager_name: true,
     }
 
     pub fn set_region(&mut self, r: Option<Region>) {
-        self.region = r.and_then(|r| Region::ALL.iter().position(|&x| x == r)).map_or(0, |i| i as u8 + 1);
+        self.region = r
+            .and_then(|r| Region::ALL.iter().position(|&x| x == r))
+            .map_or(0, |i| i as u8 + 1);
     }
 
     /// Weather radio and SAME exist only in the US and Canada (WX-3).
@@ -955,7 +999,11 @@ pager_name: true,
 
     /// The e-mail's part past `owner[2]`: empty unless that is full.
     fn email_more_bytes(&self) -> &[u8] {
-        if self.owner[2].len() == OWNER_MAX[0] { self.email_more.as_bytes() } else { b"" }
+        if self.owner[2].len() == OWNER_MAX[0] {
+            self.email_more.as_bytes()
+        } else {
+            b""
+        }
     }
 
     /// Owner card line `i` (0 name, 1 phone, 2 e-mail) whole (SETUP-11).

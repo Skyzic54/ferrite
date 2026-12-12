@@ -13,7 +13,9 @@ use ferrite_core::msg::{DebugReq, DEBUG_MEM};
 /// Answers a `mem` or `mem32` request, or says why not. A bench build's (TERM-38).
 #[cfg(feature = "bench")]
 pub fn mem(r: DebugReq) -> DebugAns {
-    let DebugReq::Mem { addr, n, words } = r else { return DebugAns::Refused("not a memory request") };
+    let DebugReq::Mem { addr, n, words } = r else {
+        return DebugAns::Refused("not a memory request");
+    };
     let n = (n as usize).min(DEBUG_MEM);
     // TERM-22: only what `memmap` lists (the reference manual's map), checked again here whatever the terminal did.
     if let Err(why) = memmap::check(addr, n as u32, words) {
@@ -32,7 +34,11 @@ pub fn mem(r: DebugReq) -> DebugAns {
             *b = unsafe { core::ptr::read_volatile((addr + i as u32) as *const u8) };
         }
     }
-    DebugAns::Mem { addr, data, n: n as u8 }
+    DebugAns::Mem {
+        addr,
+        data,
+        n: n as u8,
+    }
 }
 
 /// TERM-30: the GPS module's last GGA sentence (kept by the GPS task) and its age.
@@ -41,6 +47,10 @@ pub fn gga() -> DebugAns {
     let now = embassy_time::Instant::now().as_millis() as u32;
     crate::chan::GGA.lock(|g| {
         let g = g.borrow();
-        DebugAns::Gga { data: g.data, n: g.n, age_s: now.wrapping_sub(g.at_ms) / 1000 }
+        DebugAns::Gga {
+            data: g.data,
+            n: g.n,
+            age_s: now.wrapping_sub(g.at_ms) / 1000,
+        }
     })
 }

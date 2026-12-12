@@ -26,7 +26,7 @@ pub const DAYLIGHT: u8 = 1;
 pub const MARINE: u8 = 2;
 pub const NIGHT_RED: u8 = 31;
 pub const CYBERPUNK: u8 = 3;
-pub const COLOR: u8 = 12;
+pub const COLOR: u8 = 13;
 pub const YAESU: u8 = 4;
 pub const KENWOOD: u8 = 5;
 pub const YELLOW: u8 = 6;
@@ -94,7 +94,11 @@ std::thread_local! {
 
 /// The Colour theme's colour every following draw uses, an index into [`COLORS`] (out of range: Phosphor).
 pub fn set_color(i: u8) {
-    let i = if (i as usize) < COLORS.len() { i } else { TERMINAL_GREEN };
+    let i = if (i as usize) < COLORS.len() {
+        i
+    } else {
+        TERMINAL_GREEN
+    };
     #[cfg(not(any(test, feature = "std")))]
     HUE.store(i, core::sync::atomic::Ordering::Relaxed);
     #[cfg(any(test, feature = "std"))]
@@ -139,7 +143,8 @@ pub fn map(c: u16) -> u16 {
         LCD_ORANGE => lcd_orange(c),
         LCD_SKY => lcd_sky(c),
         GRAPHITE => graphite(c),
-        EMERALD => emerald(c),
+                EMERALD => emerald(c),
+        COLOR => mono_in(color(), base(c)),
         _ => base(c),
     }
 }
@@ -452,7 +457,11 @@ pub fn is_token(c: u16) -> bool {
 pub fn raw(c: u16) -> u16 {
     if is_token(c) {
         let d = c ^ 0x0020;
-        if is_token(d) { c ^ 0x0040 } else { d }
+        if is_token(d) {
+            c ^ 0x0040
+        } else {
+            d
+        }
     } else {
         c
     }
@@ -465,29 +474,52 @@ pub fn light() -> bool {
 
 /// THM-2: the frequency in Kenwood's amber; the other role tokens as their base token.
 fn base_kenwood(c: u16) -> u16 {
-    if c == FREQ { AMBER } else { base(c) }
+    if c == FREQ {
+        AMBER
+    } else {
+        base(c)
+    }
 }
 
 /// THM-3 (Mix, 0 7 3 4): the S-meter's lit segment `i` in green to S6, yellow to S9, red above (colours that
 /// aren't tokens, so no theme but night red maps them). None with the theme's colour, and in night red (DISP-18:
 /// red and black only).
 pub fn tricolour(i: u8) -> Option<u16> {
-    if get() == NIGHT_RED {
-        return None;
-    }
+    if !mix() || get() == NIGHT_RED {
+    return None;
+}
     // THM-5 (the owner, Nov 25, 2026): a smooth run segment by segment, green to S6, yellow to S9, then orange to
     // red, instead of three flat blocks (and a softer red); on an LCD's light screen, the same run darker.
     let (lo, mid, hi, top): ((u8, u8, u8), (u8, u8, u8), (u8, u8, u8), (u8, u8, u8)) = if light() {
-        ((0x0A, 0x6A, 0x1A), (0x5A, 0x7A, 0x00), (0x9A, 0x4A, 0x00), (0x9A, 0x0A, 0x0A))
+        (
+            (0x0A, 0x6A, 0x1A),
+            (0x5A, 0x7A, 0x00),
+            (0x9A, 0x4A, 0x00),
+            (0x9A, 0x0A, 0x0A),
+        )
     } else {
-        ((0x2E, 0xD0, 0x5A), (0xE8, 0xE0, 0x30), (0xFF, 0x9A, 0x2E), (0xFF, 0x4A, 0x3C))
+        (
+            (0x2E, 0xD0, 0x5A),
+            (0xE8, 0xE0, 0x30),
+            (0xFF, 0x9A, 0x2E),
+            (0xFF, 0x4A, 0x3C),
+        )
     };
     let mixc = |a: (u8, u8, u8), b: (u8, u8, u8), t: u32, n: u32| {
         let m = |x: u8, y: u8| (x as u32 * (n - t) + y as u32 * t).div_ceil(n.max(1)) as u8;
         rgb565(m(a.0, b.0), m(a.1, b.1), m(a.2, b.2))
     };
     Some(match i {
-        0..=10 => mixc(lo, (lo.0 / 2 + mid.0 / 2, lo.1 / 2 + mid.1 / 2, lo.2 / 2 + mid.2 / 2), i as u32, 20),
+        0..=10 => mixc(
+            lo,
+            (
+                lo.0 / 2 + mid.0 / 2,
+                lo.1 / 2 + mid.1 / 2,
+                lo.2 / 2 + mid.2 / 2,
+            ),
+            i as u32,
+            20,
+        ),
         11..=16 => mixc(mid, hi, (i - 11) as u32, 10),
         _ => mixc(hi, top, (i - 17).min(3) as u32, 3),
     })
@@ -568,7 +600,8 @@ pub fn day(c: u16) -> u16 {
 pub fn night(c: u16) -> u16 {
     match c {
         BG | SURFACE | TOAST | BLUE_FG | BLACK | ALERT_BG | PASS_FILL => BLACK,
-        LINE | TEXT | SUB | DIM | BLUE | GREEN | AMBER | RED | VIOLET | FOCUS | WHITE | ALERT_TONE => NIGHT_INK,
+        LINE | TEXT | SUB | DIM | BLUE | GREEN | AMBER | RED | VIOLET | FOCUS | WHITE
+        | ALERT_TONE => NIGHT_INK,
         _ => graded(c),
     }
 }
@@ -580,7 +613,11 @@ pub const fn tint(i: u8, v: u8) -> u16 {
     const fn k(c: u8, v: u8) -> u8 {
         (c as u16 * v as u16 / 0xFF) as u8
     }
-    if v < 8 { BLACK } else { rgb565(k(r, v), k(g, v), k(b, v)) }
+    if v < 8 {
+        BLACK
+    } else {
+        rgb565(k(r, v), k(g, v), k(b, v))
+    }
 }
 
 /// The Colour theme's level for each token: the ground and the cards black (as night red's), lines dim, secondary
@@ -611,7 +648,11 @@ const SUB_FLOOR: [u8; 7] = [0, 0, 0, 0xC0, 0xE0, 0xE0, 0];
 /// The Colour theme in colour `i` of [`COLORS`]: that colour on black only, each token at its own level.
 pub fn mono_in(i: u8, c: u16) -> u16 {
     let v = mono(c);
-    let v = if matches!(c, SUB | AMBER) { v.max(SUB_FLOOR[i as usize % SUB_FLOOR.len()]) } else { v };
+    let v = if matches!(c, SUB | AMBER) {
+        v.max(SUB_FLOOR[i as usize % SUB_FLOOR.len()])
+    } else {
+        v
+    };
     tint(i, v)
 }
 
@@ -641,14 +682,23 @@ mod tests {
         for c in [BG, SURFACE, TOAST, BLUE_FG, BLACK, ALERT_BG, PASS_FILL] {
             assert_eq!(night(c), BLACK, "{c:04x}: a ground is black");
         }
-        for c in [LINE, DIM, SUB, TEXT, BLUE, GREEN, AMBER, RED, VIOLET, FOCUS, WHITE, ALERT_TONE] {
+        for c in [
+            LINE, DIM, SUB, TEXT, BLUE, GREEN, AMBER, RED, VIOLET, FOCUS, WHITE, ALERT_TONE,
+        ] {
             assert_eq!(night(c), NIGHT_INK, "{c:04x}: full red");
         }
         let wf = rgb565(0x1A, 0x55, 0x80); // a waterfall level
         assert_eq!(night(wf) & 0x07FF, 0, "green and blue off");
-        assert!(night(wf) > 0 && night(wf) < NIGHT_INK, "the scope's gradient keeps a level");
+        assert!(
+            night(wf) > 0 && night(wf) < NIGHT_INK,
+            "the scope's gradient keeps a level"
+        );
         set(NIGHT_RED);
-        assert_eq!(ink_on(night(TEXT), night(FOCUS)), BLACK, "text on a filled highlight is black");
+        assert_eq!(
+            ink_on(night(TEXT), night(FOCUS)),
+            BLACK,
+            "text on a filled highlight is black"
+        );
         assert_eq!(ink_on(night(TEXT), night(SURFACE)), NIGHT_INK);
         assert!(outlined(LINE) && outlined(DIM) && !outlined(SUB));
         assert_eq!(map_bg(LINE), BLACK);
@@ -657,7 +707,10 @@ mod tests {
         assert_eq!(ink_on(TEXT, NIGHT_INK), TEXT, "only night red blacks it");
     }
 
-    const ALL: [u16; 19] = [BG, SURFACE, LINE, TEXT, SUB, DIM, BLUE, BLUE_FG, GREEN, AMBER, RED, VIOLET, FOCUS, TOAST, WHITE, BLACK, ALERT_BG, ALERT_TONE, PASS_FILL];
+    const ALL: [u16; 19] = [
+        BG, SURFACE, LINE, TEXT, SUB, DIM, BLUE, BLUE_FG, GREEN, AMBER, RED, VIOLET, FOCUS, TOAST,
+        WHITE, BLACK, ALERT_BG, ALERT_TONE, PASS_FILL,
+    ];
 
     /// Whether `c` is colour `i` of [`COLORS`] at some level (or black): each channel in the colour's proportion,
     /// give or take RGB565's rounding.
@@ -667,8 +720,15 @@ mod tests {
         }
         let (r, g, b) = COLORS[i as usize];
         let v = peak(c) as i32;
-        let got = [((c >> 11) & 31) as i32 * 255 / 31, ((c >> 5) & 63) as i32 * 255 / 63, (c & 31) as i32 * 255 / 31];
-        [r, g, b].iter().zip(got).all(|(&want, got)| (want as i32 * v / 255 - got).abs() <= 12)
+        let got = [
+            ((c >> 11) & 31) as i32 * 255 / 31,
+            ((c >> 5) & 63) as i32 * 255 / 63,
+            (c & 31) as i32 * 255 / 31,
+        ];
+        [r, g, b]
+            .iter()
+            .zip(got)
+            .all(|(&want, got)| (want as i32 * v / 255 - got).abs() <= 12)
     }
 
     /// DISP-18.2: the Colour theme in every colour is that colour or black only. Every token, every colour that
@@ -679,19 +739,47 @@ mod tests {
     fn color_is_its_colour_or_black() {
         for i in 0..COLORS.len() as u8 {
             for c in ALL {
-                assert!(in_hue(i, mono_in(i, c)), "colour {i}: {c:04x} is {:04x}", mono_in(i, c));
+                assert!(
+                    in_hue(i, mono_in(i, c)),
+                    "colour {i}: {c:04x} is {:04x}",
+                    mono_in(i, c)
+                );
             }
             let (r, g, b) = COLORS[i as usize];
-            assert_eq!((mono_in(i, BG), mono_in(i, SURFACE), mono_in(i, TEXT)), (BLACK, BLACK, rgb565(r, g, b)), "colour {i}");
+            assert_eq!(
+                (mono_in(i, BG), mono_in(i, SURFACE), mono_in(i, TEXT)),
+                (BLACK, BLACK, rgb565(r, g, b)),
+                "colour {i}"
+            );
             let wf = rgb565(0x1A, 0x55, 0x80); // a waterfall level
-            assert!(in_hue(i, mono_in(i, wf)) && mono_in(i, wf) != BLACK && mono_in(i, wf) != mono_in(i, TEXT), "colour {i}: the gradient keeps a level");
-            assert!(in_hue(i, blend(mono_in(i, BG), mono_in(i, TEXT), 7)), "colour {i}: anti-aliasing stays in the colour");
+            assert!(
+                in_hue(i, mono_in(i, wf))
+                    && mono_in(i, wf) != BLACK
+                    && mono_in(i, wf) != mono_in(i, TEXT),
+                "colour {i}: the gradient keeps a level"
+            );
+            assert!(
+                in_hue(i, blend(mono_in(i, BG), mono_in(i, TEXT), 7)),
+                "colour {i}: anti-aliasing stays in the colour"
+            );
             set(COLOR);
             set_color(i);
             assert_eq!(map(BG), BLACK);
-            assert_eq!(map(TEXT), mono_in(i, TEXT), "colour {i}: map follows the colour picked");
-            assert_eq!(ink_on(map(WHITE), map(RED)), BLACK, "colour {i}: text on a bright fill is black (the transmit banner)");
-            assert_eq!(ink_on(map(TEXT), map(SURFACE)), map(TEXT), "colour {i}: on a dark ground it stays bright");
+            assert_eq!(
+                map(TEXT),
+                mono_in(i, TEXT),
+                "colour {i}: map follows the colour picked"
+            );
+            assert_eq!(
+                ink_on(map(WHITE), map(RED)),
+                BLACK,
+                "colour {i}: text on a bright fill is black (the transmit banner)"
+            );
+            assert_eq!(
+                ink_on(map(TEXT), map(SURFACE)),
+                map(TEXT),
+                "colour {i}: on a dark ground it stays bright"
+            );
             assert_eq!(ink_on(map(TEXT), map(FOCUS)), map(TEXT), "colour {i}");
         }
         set_color(COLORS.len() as u8);
@@ -704,9 +792,17 @@ mod tests {
     #[test]
     fn terminal_and_amber() {
         for c in ALL {
-            assert_eq!(mono_in(TERMINAL_GREEN, c) & 0xF81F, 0, "{c:04x}: green only");
+            assert_eq!(
+                mono_in(TERMINAL_GREEN, c) & 0xF81F,
+                0,
+                "{c:04x}: green only"
+            );
             assert_eq!(mono_in(AMBER_CRT, c) & 0x1F, 0, "{c:04x}: no blue");
-            assert_eq!(mono_in(AMBER_CRT, c) == BLACK, mono_in(TERMINAL_GREEN, c) == BLACK, "{c:04x}: black where terminal is");
+            assert_eq!(
+                mono_in(AMBER_CRT, c) == BLACK,
+                mono_in(TERMINAL_GREEN, c) == BLACK,
+                "{c:04x}: black where terminal is"
+            );
         }
         assert_eq!(mono_in(TERMINAL_GREEN, TEXT), rgb565(0, 0xFF, 0));
         assert_eq!(mono_in(AMBER_CRT, TEXT), rgb565(0xFF, 0xB0, 0x00));
@@ -725,14 +821,26 @@ mod tests {
     /// The role tokens are distinct from every token and draw as their base token outside cyberpunk.
     #[test]
     fn role_tokens() {
-        let all = [BG, SURFACE, LINE, TEXT, SUB, BLUE, BLUE_FG, GREEN, AMBER, RED, VIOLET, FOCUS, TOAST, DIM, WHITE, BLACK, ALERT_BG, ALERT_TONE, PASS_FILL];
+        let all = [
+            BG, SURFACE, LINE, TEXT, SUB, BLUE, BLUE_FG, GREEN, AMBER, RED, VIOLET, FOCUS, TOAST,
+            DIM, WHITE, BLACK, ALERT_BG, ALERT_TONE, PASS_FILL,
+        ];
         for r in [FREQ, KEYS, RULE, BATT] {
             assert!(!all.contains(&r), "{r:04x} is a token's value");
         }
         let term = |c| mono_in(TERMINAL_GREEN, c);
-        for (t, f) in [(DARK, (|c| c) as fn(u16) -> u16), (DAYLIGHT, day), (NIGHT_RED, night), (COLOR, term)] {
+        for (t, f) in [
+            (DARK, (|c| c) as fn(u16) -> u16),
+            (DAYLIGHT, day),
+            (NIGHT_RED, night),
+            (COLOR, term),
+        ] {
             set(t);
-            assert_eq!((map(FREQ), map(KEYS), map(RULE), map(BATT)), (f(TEXT), f(TEXT), f(LINE), f(GREEN)), "theme {t}");
+            assert_eq!(
+                (map(FREQ), map(KEYS), map(RULE), map(BATT)),
+                (f(TEXT), f(TEXT), f(LINE), f(GREEN)),
+                "theme {t}"
+            );
         }
         set(CYBERPUNK);
         assert_eq!(map(FREQ), rgb565(0x00, 0xF0, 0xFF));
@@ -757,9 +865,15 @@ mod tests {
     fn contrast(a: u16, b: u16) -> f32 {
         let lin = |v: u16, bits: u32| {
             let c = v as f32 / ((1u32 << bits) - 1) as f32;
-            if c <= 0.039_28 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+            if c <= 0.039_28 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
         };
-        let lum = |c: u16| 0.2126 * lin(c >> 11, 5) + 0.7152 * lin((c >> 5) & 0x3F, 6) + 0.0722 * lin(c & 0x1F, 5);
+        let lum = |c: u16| {
+            0.2126 * lin(c >> 11, 5) + 0.7152 * lin((c >> 5) & 0x3F, 6) + 0.0722 * lin(c & 0x1F, 5)
+        };
         let (x, y) = (lum(a), lum(b));
         (x.max(y) + 0.05) / (x.min(y) + 0.05)
     }
@@ -769,21 +883,60 @@ mod tests {
     /// red on black. Greyed text (DIM, a setting that doesn't apply) is an inactive control, outside the rule.
     #[test]
     fn text_contrast() {
-        let pairs = [(TEXT, BG), (SUB, BG), (BLUE, BG), (GREEN, BG), (AMBER, BG), (RED, BG), (TEXT, SURFACE), (TEXT, TOAST), (BLUE_FG, BLUE)];
+        let pairs = [
+            (TEXT, BG),
+            (SUB, BG),
+            (BLUE, BG),
+            (GREEN, BG),
+            (AMBER, BG),
+            (RED, BG),
+            (TEXT, SURFACE),
+            (TEXT, TOAST),
+            (BLUE_FG, BLUE),
+        ];
         for (f, g) in pairs {
-            assert!(contrast(f, g) >= 4.5, "dark: {f:04x} on {g:04x} is {:.2}", contrast(f, g));
-            assert!(contrast(day(f), day(g)) >= 4.5, "daylight: {f:04x} on {g:04x} is {:.2}", contrast(day(f), day(g)));
+            assert!(
+                contrast(f, g) >= 4.5,
+                "dark: {f:04x} on {g:04x} is {:.2}",
+                contrast(f, g)
+            );
+            assert!(
+                contrast(day(f), day(g)) >= 4.5,
+                "daylight: {f:04x} on {g:04x} is {:.2}",
+                contrast(day(f), day(g))
+            );
             for i in 0..COLORS.len() as u8 {
                 let (a, b) = (mono_in(i, f), mono_in(i, g));
-                assert!(contrast(a, b) >= 4.5, "colour {i}: {f:04x} on {g:04x} is {:.2}", contrast(a, b));
+                assert!(
+                    contrast(a, b) >= 4.5,
+                    "colour {i}: {f:04x} on {g:04x} is {:.2}",
+                    contrast(a, b)
+                );
             }
-            assert!(contrast(cyber(f), cyber(g)) >= 4.5, "cyberpunk: {f:04x} on {g:04x} is {:.2}", contrast(cyber(f), cyber(g)));
+            assert!(
+                contrast(cyber(f), cyber(g)) >= 4.5,
+                "cyberpunk: {f:04x} on {g:04x} is {:.2}",
+                contrast(cyber(f), cyber(g))
+            );
         }
-        for (f, g) in [(FREQ, SURFACE), (KEYS, BG), (VIOLET, SURFACE), (TEXT, FOCUS)] {
-            assert!(contrast(cyber(f), cyber(g)) >= 4.5, "cyberpunk: {f:04x} on {g:04x} is {:.2}", contrast(cyber(f), cyber(g)));
+        for (f, g) in [
+            (FREQ, SURFACE),
+            (KEYS, BG),
+            (VIOLET, SURFACE),
+            (TEXT, FOCUS),
+        ] {
+            assert!(
+                contrast(cyber(f), cyber(g)) >= 4.5,
+                "cyberpunk: {f:04x} on {g:04x} is {:.2}",
+                contrast(cyber(f), cyber(g))
+            );
         }
         assert_eq!(night(TEXT), NIGHT_INK, "night red: text at full red");
-        assert_eq!((night(SUB), night(DIM)), (NIGHT_INK, NIGHT_INK), "night red: secondary text too (DISP-18)");
+        assert_eq!(
+            (night(SUB), night(DIM)),
+            (NIGHT_INK, NIGHT_INK),
+            "night red: secondary text too (DISP-18)"
+        );
     }
 
     /// DISP-8 on the screens' own tints: text on the alert screen's ground and on the crossband "passing" card,
@@ -792,22 +945,45 @@ mod tests {
     #[test]
     fn the_screens_tints_in_every_theme() {
         const HUES: [fn(u16) -> u16; 7] = [
-            |c| mono_in(0, c), |c| mono_in(1, c), |c| mono_in(2, c), |c| mono_in(3, c),
-            |c| mono_in(4, c), |c| mono_in(5, c), |c| mono_in(6, c),
+            |c| mono_in(0, c),
+            |c| mono_in(1, c),
+            |c| mono_in(2, c),
+            |c| mono_in(3, c),
+            |c| mono_in(4, c),
+            |c| mono_in(5, c),
+            |c| mono_in(6, c),
         ];
         type Palette = (&'static str, fn(u16) -> u16);
-        let mut all: std::vec::Vec<Palette> = std::vec![("dark", |c| c), ("daylight", day), ("cyberpunk", cyber)];
+        let mut all: std::vec::Vec<Palette> =
+            std::vec![("dark", |c| c), ("daylight", day), ("cyberpunk", cyber)];
         all.extend(HUES.iter().map(|&f| ("color", f)));
         for (name, f) in all {
-            for (fg, g) in [(TEXT, ALERT_BG), (TEXT, PASS_FILL), (TEXT, FOCUS), (SUB, SURFACE)] {
-                assert!(contrast(f(fg), f(g)) >= 4.5, "{name}: {fg:04x} on {g:04x} is {:.2}", contrast(f(fg), f(g)));
+            for (fg, g) in [
+                (TEXT, ALERT_BG),
+                (TEXT, PASS_FILL),
+                (TEXT, FOCUS),
+                (SUB, SURFACE),
+            ] {
+                assert!(
+                    contrast(f(fg), f(g)) >= 4.5,
+                    "{name}: {fg:04x} on {g:04x} is {:.2}",
+                    contrast(f(fg), f(g))
+                );
             }
-            assert!(contrast(f(ALERT_TONE), f(ALERT_BG)) >= 3.0, "{name}: the alert's tone");
+            assert!(
+                contrast(f(ALERT_TONE), f(ALERT_BG)) >= 3.0,
+                "{name}: the alert's tone"
+            );
         }
         // Phosphor and Amber too; another colour's dim level can round onto one of dark's tints in RGB565 (Neon's
         // alert ground is dark's), and `color_is_its_colour_or_black` already holds each to its own colour
         for f in [day as fn(u16) -> u16, cyber, HUES[0], HUES[1]] {
-            assert!([ALERT_BG, ALERT_TONE, PASS_FILL, DIM, LINE, TOAST].iter().all(|&c| f(c) != c), "a colour of its own");
+            assert!(
+                [ALERT_BG, ALERT_TONE, PASS_FILL, DIM, LINE, TOAST]
+                    .iter()
+                    .all(|&c| f(c) != c),
+                "a colour of its own"
+            );
         }
         let other = rgb565(0x0F, 0x2A, 0x45);
         assert_eq!(cyber(other), other);
@@ -816,12 +992,22 @@ mod tests {
     /// THM-3: Mix's meter goes green, yellow, red in every theme but night red, with colours no theme maps.
     #[test]
     fn mix_meter() {
-        let all = [BG, SURFACE, LINE, TEXT, SUB, BLUE, BLUE_FG, GREEN, AMBER, RED, VIOLET, FOCUS, TOAST, DIM, WHITE, BLACK, ALERT_BG, ALERT_TONE, PASS_FILL, FREQ, KEYS, RULE, BATT];
+        let all = [
+            BG, SURFACE, LINE, TEXT, SUB, BLUE, BLUE_FG, GREEN, AMBER, RED, VIOLET, FOCUS, TOAST,
+            DIM, WHITE, BLACK, ALERT_BG, ALERT_TONE, PASS_FILL, FREQ, KEYS, RULE, BATT,
+        ];
         set_mix(true);
         for t in [DARK, DAYLIGHT, CYBERPUNK, YAESU, KENWOOD, MARINE] {
             set(t);
-            let (g, y, r) = (tricolour(0).unwrap(), tricolour(12).unwrap(), tricolour(19).unwrap());
-            assert!(g != y && y != r && [g, y, r].iter().all(|c| !all.contains(c) && map(*c) == *c), "theme {t}");
+            let (g, y, r) = (
+                tricolour(0).unwrap(),
+                tricolour(12).unwrap(),
+                tricolour(19).unwrap(),
+            );
+            assert!(
+                g != y && y != r && [g, y, r].iter().all(|c| !all.contains(c) && map(*c) == *c),
+                "theme {t}"
+            );
         }
         set(NIGHT_RED);
         assert_eq!(tricolour(0), None, "night red stays red");

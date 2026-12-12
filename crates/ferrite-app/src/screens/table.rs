@@ -61,22 +61,48 @@ const TABLE_END: i32 = 298;
 impl App {
     /// Label + value row `i` (region R_ROW + i) from y, drawn when what it shows changed. Returns where the next
     /// row starts.
-    pub(crate) fn kv(&mut self, lcd: &mut impl Panel, i: usize, y: i32, h: i32, st: &KvStyle, label: &[u8], value: &[u8], c: u16, sel: bool) -> i32 {
+    pub(crate) fn kv(
+        &mut self,
+        lcd: &mut impl Panel,
+        i: usize,
+        y: i32,
+        h: i32,
+        st: &KvStyle,
+        label: &[u8],
+        value: &[u8],
+        c: u16,
+        sel: bool,
+    ) -> i32 {
         let h = w::kv_h(st, value, h);
-        if self.dirty(R_ROW + i, Mix::new().h(&label).h(&value).h(&c).h(&sel).h(&y).get()) {
+        if self.dirty(
+            R_ROW + i,
+            Mix::new().h(&label).h(&value).h(&c).h(&sel).h(&y).get(),
+        ) {
             w::kv(lcd, y, h, st, label, value, c, sel, self.cue());
         }
         y + h
     }
 
     /// Draws a table's rows, row `sel` selected; returns where the next row would start.
-    pub(crate) fn table<C>(&mut self, lcd: &mut impl Panel, t: &Table<C>, live: &LiveAll, dev: &Device, x: &C, sel: Option<u8>) -> i32 {
+    pub(crate) fn table<C>(
+        &mut self,
+        lcd: &mut impl Panel,
+        t: &Table<C>,
+        live: &LiveAll,
+        dev: &Device,
+        x: &C,
+        sel: Option<u8>,
+    ) -> i32 {
         let mut b = Buf::<40>::new();
         let mut y = t.y as i32;
         // A table with a selection scrolls to keep it in view when its rows don't all fit above the hint bar.
         let n = t.rows.len();
         // (h 0: rows size themselves, and such a table doesn't scroll)
-        let fit = if t.h == 0 { n } else { ((TABLE_END - t.y as i32) / t.h as i32).max(1) as usize };
+        let fit = if t.h == 0 {
+            n
+        } else {
+            ((TABLE_END - t.y as i32) / t.h as i32).max(1) as usize
+        };
         let top = match sel {
             Some(s) if n > fit => (s as usize + 1).saturating_sub(fit).min(n - fit),
             _ => 0,
@@ -84,8 +110,26 @@ impl App {
         let shown = if sel.is_some() { fit.min(n) } else { n };
         for (i, (label, f)) in t.rows.iter().enumerate().skip(top).take(shown) {
             b.clear();
-            let c = f(&Ctx { app: self, live, dev, x }, &mut b);
-            y = self.kv(lcd, i - top, y, t.h as i32, &t.style, label.as_bytes(), b.as_bytes(), c, sel == Some(i as u8));
+            let c = f(
+                &Ctx {
+                    app: self,
+                    live,
+                    dev,
+                    x,
+                },
+                &mut b,
+            );
+            y = self.kv(
+                lcd,
+                i - top,
+                y,
+                t.h as i32,
+                &t.style,
+                label.as_bytes(),
+                b.as_bytes(),
+                c,
+                sel == Some(i as u8),
+            );
         }
         // DISP-31: rows that end higher than last time (shorter values, another station) clear what the old ones left
         // below; only on the same screen (a new screen's regions are all forgotten, R_SCROLL among them).
@@ -97,7 +141,16 @@ impl App {
         // DISP-24: rows above or below the page. Each row draws its own part of the cue (w::kv), so a row's
         // change doesn't send the whole cue again: no rows for the cue's hash.
         let more = shown < n;
-        self.scroll_cue(lcd, (0, 0), t.y as i32, y - t.y as i32, more, top as u32, shown as u32, n as u32);
+        self.scroll_cue(
+            lcd,
+            (0, 0),
+            t.y as i32,
+            y - t.y as i32,
+            more,
+            top as u32,
+            shown as u32,
+            n as u32,
+        );
         y
     }
 }
@@ -126,7 +179,11 @@ pub(crate) fn key<C>(app: &mut App, t: &Table<C>, row: u8, e: KeyEvent) -> Act {
                     app.push_back(); // BACK returns to the table
                     app.screen = Screen::Quick(super::quick::Quick { row });
                 }
-                Go::Later => app.show_toast(t.rows[row as usize].0.as_bytes(), b"setting comes next", false),
+                Go::Later => app.show_toast(
+                    t.rows[row as usize].0.as_bytes(),
+                    b"setting comes next",
+                    false,
+                ),
             }
             Act::Opened
         }

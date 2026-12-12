@@ -29,19 +29,37 @@ fn transmitted_bits_start_with_a_tag() {
     for check in [16u8, 32, 64] {
         let mut enc = None;
         let bits: Vec<u8> = tx_bits(&f, check, &cfg, &mut enc).collect();
-        assert!(bits[..pre].chunks(8).all(|b| b == [0, 1, 1, 1, 1, 1, 1, 0]), "flags first");
-        let tag = bits[pre..pre + 64].iter().enumerate().fold(0u64, |t, (i, &b)| t | (b as u64) << i);
-        let mode = MODES.iter().find(|m| m.tag == tag).expect("an FX.25 tag after the flags");
+        assert!(
+            bits[..pre].chunks(8).all(|b| b == [0, 1, 1, 1, 1, 1, 1, 0]),
+            "flags first"
+        );
+        let tag = bits[pre..pre + 64]
+            .iter()
+            .enumerate()
+            .fold(0u64, |t, (i, &b)| t | (b as u64) << i);
+        let mode = MODES
+            .iter()
+            .find(|m| m.tag == tag)
+            .expect("an FX.25 tag after the flags");
         assert_eq!(mode.check(), check as usize);
         let mut rx = Receiver::new();
-        let got: Vec<Vec<u8>> = bits.iter().filter_map(|&b| rx.push(b).map(|d| d.frame.to_vec())).collect();
+        let got: Vec<Vec<u8>> = bits
+            .iter()
+            .filter_map(|&b| rx.push(b).map(|d| d.frame.to_vec()))
+            .collect();
         assert_eq!(got, std::slice::from_ref(&f), "{check}");
     }
     let mut enc = None;
     assert!(matches!(tx_bits(&f, 0, &cfg, &mut enc), TxBits::Plain(_)));
     let long = [f.as_slice(), &[b'x'; 130]].concat(); // fits 239 information bytes, not 191
-    assert!(matches!(tx_bits(&long, 16, &cfg, &mut enc), TxBits::Fx25(_)));
-    assert!(matches!(tx_bits(&long, 64, &cfg, &mut enc), TxBits::Plain(_)), "too long for 64: plain");
+    assert!(matches!(
+        tx_bits(&long, 16, &cfg, &mut enc),
+        TxBits::Fx25(_)
+    ));
+    assert!(
+        matches!(tx_bits(&long, 64, &cfg, &mut enc), TxBits::Plain(_)),
+        "too long for 64: plain"
+    );
 }
 
 /// APRS-44: an FX.25 transmission with 8 wrong bytes in its block (16 check bytes) through the decoder slot: no
@@ -53,9 +71,15 @@ fn receive_corrects_a_damaged_block() {
     for e in 0..8 {
         enc.block_mut()[3 + e * 9] ^= 0xA5; // inside the AX.25 frame: the plain copy is lost
     }
-    let cfg = uafsk::TxConfig { rate_hz: RATE_HZ, ..afsk_tx(300) };
+    let cfg = uafsk::TxConfig {
+        rate_hz: RATE_HZ,
+        ..afsk_tx(300)
+    };
     let mut audio = vec![0i16; 1200];
-    audio.extend(uafsk::Modulator::from_bits(enc.bits(cfg.preamble, cfg.postamble), cfg));
+    audio.extend(uafsk::Modulator::from_bits(
+        enc.bits(cfg.preamble, cfg.postamble),
+        cfg,
+    ));
     audio.extend([0i16; 2400]);
     let mut slot = Decoder::afsk();
     let (mut plain, mut fixed) = (0, Vec::new());
@@ -89,7 +113,10 @@ fn write_wav_for_dire_wolf() {
     for check in [16u8, 32, 64, 0] {
         s.extend(std::iter::repeat_n(0, DAC_HZ as usize / 2));
         let mut enc = None;
-        s.extend(uafsk::Modulator::from_bits(tx_bits(&f, check, &cfg, &mut enc), cfg));
+        s.extend(uafsk::Modulator::from_bits(
+            tx_bits(&f, check, &cfg, &mut enc),
+            cfg,
+        ));
     }
     s.extend(std::iter::repeat_n(0, DAC_HZ as usize / 2));
     let n = (s.len() * 2) as u32;
@@ -105,5 +132,9 @@ fn write_wav_for_dire_wolf() {
     d.extend_from_slice(b"data");
     d.extend_from_slice(&n.to_le_bytes());
     s.iter().for_each(|x| d.extend_from_slice(&x.to_le_bytes()));
-    std::fs::write(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/fx25_ferrite.wav"), d).unwrap();
+    std::fs::write(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/fx25_ferrite.wav"),
+        d,
+    )
+    .unwrap();
 }

@@ -18,7 +18,10 @@ fn menu_timeout_follows_its_setting() {
     t.app.set.menu_timeout = 0; // Off
     t.tap(Key::Menu);
     t.wait(70_000);
-    assert!(matches!(t.app.screen(), Screen::Quick(_)), "Off: the menu stays");
+    assert!(
+        matches!(t.app.screen(), Screen::Quick(_)),
+        "Off: the menu stays"
+    );
 }
 
 /// WATCH-6: # pauses watch for 0 1 6 1's time.
@@ -26,7 +29,12 @@ fn menu_timeout_follows_its_setting() {
 fn pause_time_follows_its_setting() {
     let mut t = T::new();
     t.app.set.pause_time = 2; // 5 min
-    t.live.slots[1] = SlotLive { squelch_open: true, carrier: true, rssi: -90, ..Default::default() };
+    t.live.slots[1] = SlotLive {
+        squelch_open: true,
+        carrier: true,
+        rssi: -90,
+        ..Default::default()
+    };
     t.wait(100);
     t.tap(Key::Hash);
     assert!(t.cmds().contains(&RadioCmd::PauseWatch(300)));
@@ -49,11 +57,23 @@ fn lock_in(t: &mut T, m: Lock) {
 fn lock_mode_chosen_at_the_lock() {
     let mut t = T::new();
     t.hold(Key::Hash);
-    assert_eq!(t.app.lock_mode(), Some(Lock::Keypad), "locked at once, the keypad");
+    assert_eq!(
+        t.app.lock_mode(),
+        Some(Lock::Keypad),
+        "locked at once, the keypad"
+    );
     let p = t.app.toast.expect("the lock's popup");
-    assert!(p.center && p.head.as_bytes() == b"Keypad locked" && p.body.as_bytes() == crate::LOCK_ASK);
-    assert!(ferrite_ui::widgets::popup_fits(b"Keypad locked", crate::LOCK_ASK), "the popup's lines fit");
-    for (head, body) in [(&b"All keys locked"[..], &b"PTT works"[..]), (b"All keys locked", b"PTT too")] {
+    assert!(
+        p.center && p.head.as_bytes() == b"Keypad locked" && p.body.as_bytes() == crate::LOCK_ASK
+    );
+    assert!(
+        ferrite_ui::widgets::popup_fits(b"Keypad locked", crate::LOCK_ASK),
+        "the popup's lines fit"
+    );
+    for (head, body) in [
+        (&b"All keys locked"[..], &b"PTT works"[..]),
+        (b"All keys locked", b"PTT too"),
+    ] {
         assert!(ferrite_ui::widgets::popup_fits(head, body));
     }
     // releasing # and doing nothing leaves Keypad: the popup goes, * is then a locked key
@@ -62,7 +82,10 @@ fn lock_mode_chosen_at_the_lock() {
     t.cmds();
     t.tap(Key::Star);
     assert_eq!(t.app.lock_mode(), Some(Lock::Keypad));
-    assert!(t.app.toast.is_some_and(|x| x.head.as_bytes() == b"Locked:"), "KEY-14.4");
+    assert!(
+        t.app.toast.is_some_and(|x| x.head.as_bytes() == b"Locked:"),
+        "KEY-14.4"
+    );
     t.hold(Key::Hash);
     assert!(!t.app.locked());
     // * within the 3 s: All, confirmed; the key does nothing else (no mute, HOME-15)
@@ -71,11 +94,21 @@ fn lock_mode_chosen_at_the_lock() {
     t.cmds();
     t.tap(Key::Star);
     assert_eq!(t.app.lock_mode(), Some(Lock::All));
-    assert!(t.app.toast.is_some_and(|x| x.head.as_bytes() == b"All keys locked" && x.body.as_bytes() == b"PTT too"));
+    assert!(t.app.toast.is_some_and(
+        |x| x.head.as_bytes() == b"All keys locked" && x.body.as_bytes() == b"PTT too"
+    ));
     let c = t.cmds();
-    assert!(c.iter().all(|c| matches!(c, RadioCmd::Activity | RadioCmd::Beep { .. })), "* consumed: {c:?}");
+    assert!(
+        c.iter()
+            .all(|c| matches!(c, RadioCmd::Activity | RadioCmd::Beep { .. })),
+        "* consumed: {c:?}"
+    );
     t.tap(Key::Digit(0));
-    assert_eq!(t.app.lock_mode(), Some(Lock::All), "chosen once: 0 is a locked key now");
+    assert_eq!(
+        t.app.lock_mode(),
+        Some(Lock::All),
+        "chosen once: 0 is a locked key now"
+    );
     assert!(t.app.toast.is_some_and(|x| x.head.as_bytes() == b"Locked:"));
     // hold # unlocks from any mode; 0 within the time: All but PTT
     t.hold(Key::Hash);
@@ -83,8 +116,15 @@ fn lock_mode_chosen_at_the_lock() {
     t.hold(Key::Hash);
     t.tap(Key::Digit(0));
     assert_eq!(t.app.lock_mode(), Some(Lock::AllButPtt));
-    assert!(t.app.toast.is_some_and(|x| x.body.as_bytes() == b"PTT works"));
-    assert_eq!(t.app.screen(), Screen::Home, "0 consumed (no home channel, HOME-8)");
+    assert!(t
+        .app
+        .toast
+        .is_some_and(|x| x.body.as_bytes() == b"PTT works"));
+    assert_eq!(
+        t.app.screen(),
+        Screen::Home,
+        "0 consumed (no home channel, HOME-8)"
+    );
     assert_eq!(t.app.set, T::new().app.set, "KEY-14.5: no setting changed");
 }
 
@@ -94,19 +134,38 @@ fn lock_mode_chosen_at_the_lock() {
 fn lock_covers_ptt() {
     let mut t = T::new();
     t.app.radio.tx_built = true;
-    t.app.set_region(Some(ferrite_core::txplan::Region::Us), false);
+    t.app
+        .set_region(Some(ferrite_core::txplan::Region::Us), false);
     let s = store();
-    for (m, keys) in [(Lock::Keypad, true), (Lock::AllButPtt, true), (Lock::All, false)] {
+    for (m, keys) in [
+        (Lock::Keypad, true),
+        (Lock::AllButPtt, true),
+        (Lock::All, false),
+    ] {
         lock_in(&mut t, m);
         t.wait(3_100);
         let at = t.t;
         t.app.key_down(Key::PTT, at, &s);
-        assert_eq!(matches!(t.app.screen(), Screen::Transmit(_)), keys, "{}", m.name());
-        assert_eq!(t.app.toast.is_some_and(|x| x.head.as_bytes() == b"Locked:"), !keys);
+        assert_eq!(
+            matches!(t.app.screen(), Screen::Transmit(_)),
+            keys,
+            "{}",
+            m.name()
+        );
+        assert_eq!(
+            t.app.toast.is_some_and(|x| x.head.as_bytes() == b"Locked:"),
+            !keys
+        );
         t.app.key_up(Key::PTT, at + 300, &s);
         t.t = at + 400;
-        let bar = t.app.status_bar(&t.live, &ferrite_core::msg::Device::default());
-        assert_eq!((bar.locked, bar.lock_ptt), (true, !keys), "KEY-14.3: the padlock red when PTT is locked too");
+        let bar = t
+            .app
+            .status_bar(&t.live, &ferrite_core::msg::Device::default());
+        assert_eq!(
+            (bar.locked, bar.lock_ptt),
+            (true, !keys),
+            "KEY-14.3: the padlock red when PTT is locked too"
+        );
         t.wait(500);
         t.hold(Key::Hash);
         assert!(!t.app.locked());
@@ -122,7 +181,10 @@ fn lock_modes_and_the_side_keys() {
     lock_in(&mut t, Lock::Keypad);
     t.cmds();
     t.tap(Key::Side(2));
-    assert!(t.cmds().contains(&RadioCmd::Scan { slot: 0, on: true }), "keypad lock: SIDE2 scans");
+    assert!(
+        t.cmds().contains(&RadioCmd::Scan { slot: 0, on: true }),
+        "keypad lock: SIDE2 scans"
+    );
     t.tap(Key::Side(2));
     t.cmds();
     // SIDE2 + ▲ (a big tuning step) stays locked, and SIDE2's release then does nothing
@@ -131,10 +193,15 @@ fn lock_modes_and_the_side_keys() {
     t.tap(Key::Up);
     t.app.key_up(Key::Side(2), t.t + 100, &s);
     assert_eq!(t.freq(), f);
-    assert!(!t.cmds().iter().any(|c| matches!(c, RadioCmd::Scan { .. })), "KEY-14.4: no scan at the release");
+    assert!(
+        !t.cmds().iter().any(|c| matches!(c, RadioCmd::Scan { .. })),
+        "KEY-14.4: no scan at the release"
+    );
     t.hold(Key::Hash);
     lock_in(&mut t, Lock::AllButPtt);
-    assert!(t.app.toast.is_some_and(|x| x.head.as_bytes() == b"All keys locked" && x.body.as_bytes() == b"PTT works"));
+    assert!(t.app.toast.is_some_and(
+        |x| x.head.as_bytes() == b"All keys locked" && x.body.as_bytes() == b"PTT works"
+    ));
     t.cmds();
     t.tap(Key::Side(2));
     t.tap(Key::Side(1));
@@ -143,7 +210,11 @@ fn lock_modes_and_the_side_keys() {
     t.knob(1);
     t.app.key_up(Key::Side(1), t.t + 100, &s);
     let c = t.cmds();
-    assert!(!c.iter().any(|c| matches!(c, RadioCmd::Scan { .. } | RadioCmd::Monitor { .. })), "side keys locked: {c:?}");
+    assert!(
+        !c.iter()
+            .any(|c| matches!(c, RadioCmd::Scan { .. } | RadioCmd::Monitor { .. })),
+        "side keys locked: {c:?}"
+    );
     assert_eq!(t.app.slot(0).cfg().squelch, sq, "no SIDE1 squelch");
     assert!(t.app.toast_up());
 }
@@ -188,7 +259,10 @@ fn channel_display() {
     let n = t.app.card_name(0, &t.live, &s);
     assert!(n.as_bytes().starts_with(b"CH "), "{:?}", n.as_bytes());
     t.app.set.ch_display = 2;
-    assert!(t.app.card_name(0, &t.live, &s).is_empty(), "the frequency in its place");
+    assert!(
+        t.app.card_name(0, &t.live, &s).is_empty(),
+        "the frequency in its place"
+    );
 }
 
 /// SCAN-26, SCAN-6: Direction "Down" (0 1 6 2) starts the scan going down; Return to "Last hit" (0 1 6 4) leaves
@@ -203,10 +277,21 @@ fn scan_direction_and_return() {
     t.app.set.scan_down = true;
     t.cmds();
     t.tap(Key::Side(2));
-    assert!(t.cmds().contains(&RadioCmd::ScanDir { slot: 0, up: false, resume: false }));
+    assert!(t.cmds().contains(&RadioCmd::ScanDir {
+        slot: 0,
+        up: false,
+        resume: false
+    }));
     // a hit, held, then SIDE2
     let hit = start + 2_500;
-    t.live.slots[0] = SlotLive { scanning: true, held: true, freq: hit, squelch_open: true, carrier: true, ..Default::default() };
+    t.live.slots[0] = SlotLive {
+        scanning: true,
+        held: true,
+        freq: hit,
+        squelch_open: true,
+        carrier: true,
+        ..Default::default()
+    };
     t.wait(200);
     t.app.set.scan_return_hit = true;
     t.tap(Key::Side(2));
@@ -217,7 +302,14 @@ fn scan_direction_and_return() {
     t.app.set.scan_return_hit = false;
     let here = t.freq();
     t.tap(Key::Side(2));
-    t.live.slots[0] = SlotLive { scanning: true, held: true, freq: here + 5_000, squelch_open: true, carrier: true, ..Default::default() };
+    t.live.slots[0] = SlotLive {
+        scanning: true,
+        held: true,
+        freq: here + 5_000,
+        squelch_open: true,
+        carrier: true,
+        ..Default::default()
+    };
     t.wait(200);
     t.tap(Key::Side(2));
     assert_eq!(t.freq(), here, "start");
@@ -236,15 +328,28 @@ fn scan_stop_retunes_the_start() {
         t.app.set.scan_return_hit = round % 2 == 1;
         let start = t.freq();
         t.tap(Key::Side(2));
-        t.live.slots[0] = SlotLive { scanning: true, freq: start + 7_500, ..Default::default() };
+        t.live.slots[0] = SlotLive {
+            scanning: true,
+            freq: start + 7_500,
+            ..Default::default()
+        };
         t.wait(200);
         t.cmds();
         t.tap(Key::Side(2));
-        t.live.slots[0] = SlotLive { freq: start + 7_500, ..Default::default() };
+        t.live.slots[0] = SlotLive {
+            freq: start + 7_500,
+            ..Default::default()
+        };
         t.wait(200);
         assert_eq!(t.freq(), start, "round {round}: shows the start");
         let c = t.cmds();
-        assert!(c.contains(&RadioCmd::TuneSlot { slot: 0, freq: start }), "round {round}: retuned to {start}: {c:?}");
+        assert!(
+            c.contains(&RadioCmd::TuneSlot {
+                slot: 0,
+                freq: start
+            }),
+            "round {round}: retuned to {start}: {c:?}"
+        );
     }
 }
 
@@ -255,11 +360,19 @@ fn aprs_symbol_delay_and_level() {
     use crate::aprs::{SYMBOLS, TXDELAY_DEFAULT};
     let mut t = T::new();
     assert_eq!(SYMBOLS[t.app.aprs_cfg().symbol as usize].0, "Person");
-    assert_eq!(t.app.aprs_cfg().symbol_chars(), (b'/', b'['), "what beacons always sent");
+    assert_eq!(
+        t.app.aprs_cfg().symbol_chars(),
+        (b'/', b'['),
+        "what beacons always sent"
+    );
     change(&mut t.app, &[5, 5, 2], 1);
     assert_eq!(t.app.aprs_cfg().symbol_chars(), (b'/', b'>'), "Car");
     change(&mut t.app, &[5, 9, 3], 2);
-    assert_eq!(t.app.aprs_cfg().txdelay_10ms(), TXDELAY_DEFAULT + 10, "50 ms a step");
+    assert_eq!(
+        t.app.aprs_cfg().txdelay_10ms(),
+        TXDELAY_DEFAULT + 10,
+        "50 ms a step"
+    );
     change(&mut t.app, &[5, 9, 3], -100);
     assert_eq!(t.app.aprs_cfg().txdelay_10ms(), 10, "100 ms at least");
     change(&mut t.app, &[5, 9, 4], 1);
@@ -268,7 +381,10 @@ fn aprs_symbol_delay_and_level() {
     assert_eq!(t.app.aprs_cfg().tx_level, 1);
     let a = ferrite_core::audio::AFSK_AMPS;
     assert!(a[0] < a[1] && a[1] == ferrite_core::audio::AFSK_AMP && a[1] < a[2]);
-    assert_eq!(ferrite_core::audio::afsk_tx(300).amp, ferrite_core::audio::afsk_tx_at(300, 1).amp);
+    assert_eq!(
+        ferrite_core::audio::afsk_tx(300).amp,
+        ferrite_core::audio::afsk_tx_at(300, 1).amp
+    );
 }
 
 /// SQL-9.3: SIDE1 is the monitor key on every screen that doesn't give it a job of its own (it worked on home
@@ -278,7 +394,15 @@ fn aprs_symbol_delay_and_level() {
 #[test]
 fn side1_monitors_on_every_screen() {
     use crate::screens::nav::Dest;
-    let mon = |c: &[RadioCmd]| c.iter().find_map(|c| if let RadioCmd::Monitor { slot, on } = c { Some((*slot, *on)) } else { None });
+    let mon = |c: &[RadioCmd]| {
+        c.iter().find_map(|c| {
+            if let RadioCmd::Monitor { slot, on } = c {
+                Some((*slot, *on))
+            } else {
+                None
+            }
+        })
+    };
     for dest in [Dest::Scan, Dest::About] {
         let mut t = T::new();
         t.open(dest);
@@ -288,11 +412,19 @@ fn side1_monitors_on_every_screen() {
         assert_eq!(mon(&t.cmds()), Some((0, true)), "{dest:?}: tap latches");
         assert_eq!(t.app.screen(), at, "{dest:?}: the screen stays");
         t.tap(Key::Side(1));
-        assert_eq!(mon(&t.cmds()), Some((0, false)), "{dest:?}: tap again ends it");
+        assert_eq!(
+            mon(&t.cmds()),
+            Some((0, false)),
+            "{dest:?}: tap again ends it"
+        );
         // SQL-9.1: held, open while held and closed at the release
         t.hold(Key::Side(1));
         let c = t.cmds();
-        assert!(c.contains(&RadioCmd::Monitor { slot: 0, on: true }) && c.contains(&RadioCmd::Monitor { slot: 0, on: false }), "{dest:?}: held: {c:?}");
+        assert!(
+            c.contains(&RadioCmd::Monitor { slot: 0, on: true })
+                && c.contains(&RadioCmd::Monitor { slot: 0, on: false }),
+            "{dest:?}: held: {c:?}"
+        );
     }
     // The quick settings menu (MENU) too
     let mut t = T::new();
@@ -300,7 +432,10 @@ fn side1_monitors_on_every_screen() {
     t.cmds();
     t.tap(Key::Side(1));
     assert_eq!(mon(&t.cmds()), Some((0, true)), "the menu");
-    assert!(matches!(t.app.screen(), Screen::Quick(_)), "the menu stays open");
+    assert!(
+        matches!(t.app.screen(), Screen::Quick(_)),
+        "the menu stays open"
+    );
     // The key test keeps SIDE1 as a key under test, the scope listens with it; the counter has no audio
     for dest in [Dest::KeyTest, Dest::Counter, Dest::BandScope] {
         let mut t = T::new();
@@ -334,7 +469,10 @@ fn side2_does_nothing_in_satellite_mode() {
     t.tap(Key::Side(2));
     t.hold(Key::Side(2));
     let c = t.cmds();
-    assert!(!c.iter().any(|c| matches!(c, RadioCmd::Scan { .. })), "no scan: {c:?}");
+    assert!(
+        !c.iter().any(|c| matches!(c, RadioCmd::Scan { .. })),
+        "no scan: {c:?}"
+    );
     assert_eq!(t.app.screen(), at);
 }
 
@@ -345,11 +483,21 @@ fn hash_pauses_the_watch_while_the_strip_is_paused() {
     let mut t = T::new();
     t.app.set_layout(1);
     t.app.strip_paused = true;
-    t.live.slots[1] = SlotLive { squelch_open: true, carrier: true, rssi: -90, ..Default::default() };
+    t.live.slots[1] = SlotLive {
+        squelch_open: true,
+        carrier: true,
+        rssi: -90,
+        ..Default::default()
+    };
     t.wait(100);
     assert!(t.app.strip_pausable() && t.app.watched_rx());
     let _ = t.cmds();
     t.tap(Key::Hash);
-    assert!(t.cmds().iter().any(|c| matches!(c, RadioCmd::PauseWatch(p) if *p > 0)), "the watch paused");
+    assert!(
+        t.cmds()
+            .iter()
+            .any(|c| matches!(c, RadioCmd::PauseWatch(p) if *p > 0)),
+        "the watch paused"
+    );
     assert!(t.app.strip_paused, "the strip stays paused");
 }

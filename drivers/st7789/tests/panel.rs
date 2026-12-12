@@ -1,8 +1,8 @@
 //! The driver against a recording bus.
 
 use st7789::{
-    Bus8080, St7789, Step, CASET, DISPOFF, DISPON, IDMOFF, IDMON, INVOFF, INVON, NORON, PTLAR, PTLON, RAMWR, RASET, SLPIN, SLPOUT, MODES, STARTUP,
-    VSCRDEF, VSCSAD,
+    Bus8080, St7789, Step, CASET, DISPOFF, DISPON, IDMOFF, IDMON, INVOFF, INVON, MODES, NORON,
+    PTLAR, PTLON, RAMWR, RASET, SLPIN, SLPOUT, STARTUP, VSCRDEF, VSCSAD,
 };
 use uradio_bus::mock::MockDelay;
 
@@ -40,14 +40,32 @@ fn startup_matches_stock_order_and_waits() {
     p.init(&mut d, 0x0000);
     let ev = p.release().0;
     // Reset pulse, then SWRESET, SLPOUT, COLMOD 0x55, MADCTL 0xC0, INVON, NORON.
-    assert_eq!(&ev[..3], &[Ev::Reset(false), Ev::Reset(true), Ev::Reset(false)]);
-    assert_eq!(ev[3..11], [Ev::Cmd(0x01), Ev::Cmd(0x11), Ev::Cmd(0x3A), Ev::Data(vec![0x55]), Ev::Cmd(0x36), Ev::Data(vec![0xC0]), Ev::Cmd(0x21), Ev::Cmd(0x13)]);
+    assert_eq!(
+        &ev[..3],
+        &[Ev::Reset(false), Ev::Reset(true), Ev::Reset(false)]
+    );
+    assert_eq!(
+        ev[3..11],
+        [
+            Ev::Cmd(0x01),
+            Ev::Cmd(0x11),
+            Ev::Cmd(0x3A),
+            Ev::Data(vec![0x55]),
+            Ev::Cmd(0x36),
+            Ev::Data(vec![0xC0]),
+            Ev::Cmd(0x21),
+            Ev::Cmd(0x13)
+        ]
+    );
     // Waits: 1 + 10 + 120 + 150 + 120 ms.
     assert_eq!(d.total_us, 401_000);
     // Cleared (a full-screen window, 240 x 320 x 2 bytes) before the display goes on.
     assert_eq!(ev[ev.len() - 1], Ev::Cmd(DISPON));
     assert_eq!(ev[ev.len() - 2], Ev::Data(vec![0; 240 * 320 * 2]));
-    let waits: u32 = STARTUP.iter().map(|s| if let Step::Wait(ms) = s { *ms } else { 0 }).sum();
+    let waits: u32 = STARTUP
+        .iter()
+        .map(|s| if let Step::Wait(ms) = s { *ms } else { 0 })
+        .sum();
     assert_eq!(waits, 401);
 }
 
@@ -58,7 +76,16 @@ fn windows_clip_and_count() {
     assert_eq!(p.window(240, 0, 1, 1), 0); // off the panel: nothing sent
     assert_eq!(p.window(0, 0, 0, 5), 0);
     let ev = p.release().0;
-    assert_eq!(ev, vec![Ev::Cmd(CASET), Ev::Data(vec![0, 230, 0, 239]), Ev::Cmd(RASET), Ev::Data(vec![1, 54, 1, 63]), Ev::Cmd(RAMWR)]);
+    assert_eq!(
+        ev,
+        vec![
+            Ev::Cmd(CASET),
+            Ev::Data(vec![0, 230, 0, 239]),
+            Ev::Cmd(RASET),
+            Ev::Data(vec![1, 54, 1, 63]),
+            Ev::Cmd(RAMWR)
+        ]
+    );
 }
 
 #[test]
@@ -77,7 +104,15 @@ fn scrolling() {
     p.scroll_area(20, 20); // status and hint bars fixed, 280 lines scroll
     p.scroll_to(100);
     let ev = p.release().0;
-    assert_eq!(ev, vec![Ev::Cmd(VSCRDEF), Ev::Data(vec![0, 20, 1, 24, 0, 20]), Ev::Cmd(VSCSAD), Ev::Data(vec![0, 100])]);
+    assert_eq!(
+        ev,
+        vec![
+            Ev::Cmd(VSCRDEF),
+            Ev::Data(vec![0, 20, 1, 24, 0, 20]),
+            Ev::Cmd(VSCSAD),
+            Ev::Data(vec![0, 100])
+        ]
+    );
 }
 
 #[test]
@@ -102,9 +137,15 @@ fn mode_switches_are_single_commands() {
     p.idle(true);
     p.idle(false);
     let ev = p.release().0;
-    let want: Vec<Ev> = [DISPON, DISPOFF, INVON, INVOFF, SLPIN, SLPOUT, IDMON, IDMOFF].iter().map(|&c| Ev::Cmd(c)).collect();
+    let want: Vec<Ev> = [DISPON, DISPOFF, INVON, INVOFF, SLPIN, SLPOUT, IDMON, IDMOFF]
+        .iter()
+        .map(|&c| Ev::Cmd(c))
+        .collect();
     assert_eq!(ev, want);
-    assert_eq!([DISPON, DISPOFF, INVON, INVOFF, SLPIN, SLPOUT, IDMON, IDMOFF], [0x29, 0x28, 0x21, 0x20, 0x10, 0x11, 0x39, 0x38]);
+    assert_eq!(
+        [DISPON, DISPOFF, INVON, INVOFF, SLPIN, SLPOUT, IDMON, IDMOFF],
+        [0x29, 0x28, 0x21, 0x20, 0x10, 0x11, 0x39, 0x38]
+    );
 }
 
 /// Partial mode: PTLAR (30h) with start and end rows high byte first, then PTLON (12h); back with NORON (13h).
@@ -114,7 +155,15 @@ fn partial_mode_and_back() {
     p.partial(Some((10, 300)));
     p.partial(None);
     let ev = p.release().0;
-    assert_eq!(ev, vec![Ev::Cmd(PTLAR), Ev::Data(vec![0, 10, 1, 44]), Ev::Cmd(PTLON), Ev::Cmd(NORON)]);
+    assert_eq!(
+        ev,
+        vec![
+            Ev::Cmd(PTLAR),
+            Ev::Data(vec![0, 10, 1, 44]),
+            Ev::Cmd(PTLON),
+            Ev::Cmd(NORON)
+        ]
+    );
     assert_eq!((PTLAR, PTLON, NORON), (0x30, 0x12, 0x13));
 }
 
@@ -127,7 +176,15 @@ fn steps_return_their_waits() {
     // A command with no data sends no data phase.
     assert_eq!(p.step(Step::Command(0x01, &[])), None);
     let ev = p.release().0;
-    assert_eq!(ev, vec![Ev::Reset(true), Ev::Cmd(0x3A), Ev::Data(vec![0x55]), Ev::Cmd(0x01)]);
+    assert_eq!(
+        ev,
+        vec![
+            Ev::Reset(true),
+            Ev::Cmd(0x3A),
+            Ev::Data(vec![0x55]),
+            Ev::Cmd(0x01)
+        ]
+    );
 }
 
 #[test]
@@ -154,7 +211,16 @@ fn off_panel_fill_and_short_blit() {
     p.blit(0, 0, 4, 1, &[0xAAAA, 0xBBBB]); // fewer pixels than the window: only those sent
     p.blit(0, 0, 1, 1, &[0x1111, 0x2222]); // more: the rest ignored
     let ev = p.release().0;
-    assert_eq!(ev[..5], [Ev::Cmd(CASET), Ev::Data(vec![0, 0, 0, 3]), Ev::Cmd(RASET), Ev::Data(vec![0, 0, 0, 0]), Ev::Cmd(RAMWR)]);
+    assert_eq!(
+        ev[..5],
+        [
+            Ev::Cmd(CASET),
+            Ev::Data(vec![0, 0, 0, 3]),
+            Ev::Cmd(RASET),
+            Ev::Data(vec![0, 0, 0, 0]),
+            Ev::Cmd(RAMWR)
+        ]
+    );
     assert_eq!(ev[5], Ev::Data(vec![0xAA, 0xAA, 0xBB, 0xBB]));
     assert_eq!(ev[11], Ev::Data(vec![0x11, 0x11]));
     assert_eq!(ev.len(), 12);
@@ -165,7 +231,10 @@ fn scroll_area_saturates_when_the_fixed_bars_cover_the_panel() {
     let mut p = St7789::new(Rec::default(), 240, 320);
     p.scroll_area(200, 200);
     let ev = p.release().0;
-    assert_eq!(ev, vec![Ev::Cmd(VSCRDEF), Ev::Data(vec![0, 200, 0, 0, 0, 200])]);
+    assert_eq!(
+        ev,
+        vec![Ev::Cmd(VSCRDEF), Ev::Data(vec![0, 200, 0, 0, 0, 200])]
+    );
 }
 
 /// DISP-32: `modes` sends the start-up's mode registers again (COLMOD 0x55, MADCTL 0xC0, INVON), in the start-up's
@@ -175,7 +244,16 @@ fn modes_resend_the_startup_mode_registers() {
     let mut p = St7789::new(Rec::default(), 240, 320);
     p.modes();
     let ev = p.release().0;
-    assert_eq!(ev, [Ev::Cmd(0x3A), Ev::Data(vec![0x55]), Ev::Cmd(0x36), Ev::Data(vec![0xC0]), Ev::Cmd(INVON)]);
+    assert_eq!(
+        ev,
+        [
+            Ev::Cmd(0x3A),
+            Ev::Data(vec![0x55]),
+            Ev::Cmd(0x36),
+            Ev::Data(vec![0xC0]),
+            Ev::Cmd(INVON)
+        ]
+    );
     // The same steps as in STARTUP, in the same order.
     let at = STARTUP.iter().position(|s| *s == MODES[0]).unwrap();
     assert_eq!(&STARTUP[at..at + MODES.len()], MODES);

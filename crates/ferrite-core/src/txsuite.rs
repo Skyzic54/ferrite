@@ -44,7 +44,8 @@ pub const TAIL_MS: u16 = 300;
 pub const SWEEP_TONE_MS: u32 = 250;
 pub const SWEEP_GAP_MS: u32 = 50;
 /// The sweep step: one pass and 60 ms more of silence.
-pub const SWEEP_STEP_MS: u16 = (crate::txtest::SWEEP_HZ.len() as u32 * (SWEEP_TONE_MS + SWEEP_GAP_MS) + 60) as u16;
+pub const SWEEP_STEP_MS: u16 =
+    (crate::txtest::SWEEP_HZ.len() as u32 * (SWEEP_TONE_MS + SWEEP_GAP_MS) + 60) as u16;
 /// The CTCSS tones of section 6, 0.1 Hz, and its DCS code (octal digits' value: 023, normal).
 pub const CTCSS_DHZ: [u16; 4] = [670, 1000, 1514, 2503];
 pub const DCS_CODE: u16 = 0o23;
@@ -130,7 +131,12 @@ pub struct Step {
 }
 
 const fn st(ms: u16, src: Src, filters: Filters, reg40: u16) -> Step {
-    Step { ms, src, filters, reg40 }
+    Step {
+        ms,
+        src,
+        filters,
+        reg40,
+    }
 }
 
 /// A DAC1 step at stock's REG_40.
@@ -275,7 +281,10 @@ pub const SECTION_NAMES: [&str; 7] = [
 
 /// The section (1 to 7) step `i` belongs to; 0 the lead-in.
 pub fn section(i: usize) -> u8 {
-    SECTION_START.iter().rposition(|&s| i >= s as usize).map_or(0, |k| k as u8 + 1)
+    SECTION_START
+        .iter()
+        .rposition(|&s| i >= s as usize)
+        .map_or(0, |k| k as u8 + 1)
 }
 
 /// The TX timeout (TX-30, s) the suite needs to finish: its length with the hold's first seconds and the UI's
@@ -300,8 +309,16 @@ mod tests {
         assert_eq!(STEPS[0], dac(LEAD_MS, Dac::Silence, Filters::Data));
         for n in 1..=7u8 {
             let s = SECTION_START[n as usize - 1] as usize;
-            assert_eq!(STEPS[s], dac(300, Dac::Silence, Filters::Data), "section {n}");
-            assert_eq!(STEPS[s + 1], dac(150, Dac::Tone(marker_hz(n)), Filters::Data), "section {n}");
+            assert_eq!(
+                STEPS[s],
+                dac(300, Dac::Silence, Filters::Data),
+                "section {n}"
+            );
+            assert_eq!(
+                STEPS[s + 1],
+                dac(150, Dac::Tone(marker_hz(n)), Filters::Data),
+                "section {n}"
+            );
             assert_eq!(section(s), n);
             assert_eq!(section(s - 1), n - 1);
         }
@@ -311,7 +328,10 @@ mod tests {
         let starts: Vec<usize> = SECTION_START.iter().map(|&s| s as usize + 1).collect();
         for (i, s) in STEPS[..LEN].iter().enumerate() {
             if let Src::Dac(Dac::Tone(hz)) = s.src {
-                assert!(starts.contains(&i), "step {i}: a DAC tone {hz} Hz that is no marker");
+                assert!(
+                    starts.contains(&i),
+                    "step {i}: a DAC tone {hz} Hz that is no marker"
+                );
             }
             if let Src::BkTone(hz) = s.src {
                 assert!(!(400..=700).contains(&hz) || s.ms < 120, "step {i}");
@@ -322,26 +342,92 @@ mod tests {
         // Section by section, the contents.
         let sec = |n: u8| -> Vec<Step> {
             let a = SECTION_START[n as usize - 1] as usize + 2;
-            let b = if n == 7 { LEN } else { SECTION_START[n as usize] as usize };
+            let b = if n == 7 {
+                LEN
+            } else {
+                SECTION_START[n as usize] as usize
+            };
             STEPS[a..b].to_vec()
         };
         assert_eq!(sec(1), [dac(6960, Dac::Sweep, Filters::Data)]);
         assert_eq!(sec(2), [dac(6960, Dac::Sweep, Filters::Voice)]);
-        assert_eq!(sec(3).iter().map(|s| (s.ms, s.src)).collect::<Vec<_>>(), [(3000, Src::Dac(Dac::Afsk(100))), (200, Src::Dac(Dac::Silence)), (2000, Src::Dac(Dac::Afsk(50)))]);
+        assert_eq!(
+            sec(3).iter().map(|s| (s.ms, s.src)).collect::<Vec<_>>(),
+            [
+                (3000, Src::Dac(Dac::Afsk(100))),
+                (200, Src::Dac(Dac::Silence)),
+                (2000, Src::Dac(Dac::Afsk(50)))
+            ]
+        );
         let s4 = sec(4);
         assert_eq!(s4.len(), 16);
-        let bursts: Vec<(u16, Filters)> = s4.iter().filter(|s| s.src == Src::BkFlags).map(|s| (s.reg40, s.filters)).collect();
-        assert_eq!(bursts, [(0x300, V), (0x387, V), (0x3E0, V), (0x43C, V), (0x4A0, V), (0x50A, V), (0x43C, D), (0x43C, Filters::Flat)]);
-        assert!(s4.chunks(2).all(|c| c[0].ms == 2000 && c[1] == quiet(c[0].reg40, c[0].filters)));
-        let tones: Vec<(u16, u16)> = sec(5).iter().filter_map(|s| if let Src::BkTone(hz) = s.src { Some((hz, s.ms)) } else { None }).collect();
-        assert_eq!(tones, [(1000, 1000), (1000, 150), (800, 100), (1200, 100), (1200, 100), (800, 100), (1000, 60), (1250, 60), (1500, 60), (2475, 250)]);
-        assert!(sec(5).iter().all(|s| s.reg40 == REG40_STOCK && s.filters == V && s.src.tones()));
-        let subs: Vec<u16> = sec(6).iter().map(|s| s.src.subtone()).filter(|&t| t != 0).collect();
+        let bursts: Vec<(u16, Filters)> = s4
+            .iter()
+            .filter(|s| s.src == Src::BkFlags)
+            .map(|s| (s.reg40, s.filters))
+            .collect();
+        assert_eq!(
+            bursts,
+            [
+                (0x300, V),
+                (0x387, V),
+                (0x3E0, V),
+                (0x43C, V),
+                (0x4A0, V),
+                (0x50A, V),
+                (0x43C, D),
+                (0x43C, Filters::Flat)
+            ]
+        );
+        assert!(s4
+            .chunks(2)
+            .all(|c| c[0].ms == 2000 && c[1] == quiet(c[0].reg40, c[0].filters)));
+        let tones: Vec<(u16, u16)> = sec(5)
+            .iter()
+            .filter_map(|s| {
+                if let Src::BkTone(hz) = s.src {
+                    Some((hz, s.ms))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert_eq!(
+            tones,
+            [
+                (1000, 1000),
+                (1000, 150),
+                (800, 100),
+                (1200, 100),
+                (1200, 100),
+                (800, 100),
+                (1000, 60),
+                (1250, 60),
+                (1500, 60),
+                (2475, 250)
+            ]
+        );
+        assert!(sec(5)
+            .iter()
+            .all(|s| s.reg40 == REG40_STOCK && s.filters == V && s.src.tones()));
+        let subs: Vec<u16> = sec(6)
+            .iter()
+            .map(|s| s.src.subtone())
+            .filter(|&t| t != 0)
+            .collect();
         assert_eq!(subs, [670, 1000, 1514, 2503, 0x8013]);
-        assert!(sec(6).iter().all(|s| s.filters == V && !s.src.tones() && s.src.dac() == Dac::Silence));
-        assert_eq!(sec(7), [dac(3000, Dac::Fsk4(60), D), dac(TAIL_MS, Dac::Silence, D)]);
+        assert!(sec(6)
+            .iter()
+            .all(|s| s.filters == V && !s.src.tones() && s.src.dac() == Dac::Silence));
+        assert_eq!(
+            sec(7),
+            [dac(3000, Dac::Fsk4(60), D), dac(TAIL_MS, Dac::Silence, D)]
+        );
         // Every step not in section 4 at stock's REG_40, so the field is back before the next marker.
-        assert!(STEPS[..LEN].iter().enumerate().all(|(i, s)| section(i) == 4 || s.reg40 == REG40_STOCK));
+        assert!(STEPS[..LEN]
+            .iter()
+            .enumerate()
+            .all(|(i, s)| section(i) == 4 || s.reg40 == REG40_STOCK));
         assert_eq!(HOLD.src, Src::Dac(Dac::Tone(1000)));
         assert_eq!(REG40_STOCK, 0x50A);
         // The 1 kHz hold and the markers' and silences' generators.
@@ -367,7 +453,10 @@ mod tests {
         let mut g = Dac::Sweep.gen();
         let n = (SWEEP_STEP_MS as usize + 500) * 48;
         let x: Vec<i16> = (0..n).map(|_| g.sample()).collect();
-        assert!(x[48 * 6900..].iter().all(|&v| v == 0), "silent after the pass");
+        assert!(
+            x[48 * 6900..].iter().all(|&v| v == 0),
+            "silent after the pass"
+        );
         // The 1 kHz tone (index 13): 250 cycles, the first starting at sample 0 (249 crossings inside).
         let t = &x[48 * 300 * 13..48 * (300 * 13 + 250)];
         assert_eq!(t.windows(2).filter(|w| w[0] < 0 && w[1] >= 0).count(), 249);

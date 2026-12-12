@@ -33,7 +33,12 @@ impl Address {
         if call.is_empty() || call.len() > 6 || ssid > 15 {
             return None;
         }
-        let mut a = Address { call: [b' '; 6], len: call.len() as u8, ssid: ssid as u8, repeated };
+        let mut a = Address {
+            call: [b' '; 6],
+            len: call.len() as u8,
+            ssid: ssid as u8,
+            repeated,
+        };
         for (d, &c) in a.call.iter_mut().zip(call) {
             *d = c.to_ascii_uppercase();
             if !d.is_ascii_alphanumeric() {
@@ -46,7 +51,12 @@ impl Address {
     /// From 7 address-field bytes. Returns the address and whether the extension bit marks it as the last.
     pub fn from_field(b: &[u8]) -> Option<(Self, bool)> {
         let b: &[u8; 7] = b.get(..7)?.try_into().ok()?;
-        let mut a = Address { call: [b' '; 6], len: 0, ssid: (b[6] >> 1) & 15, repeated: b[6] & 0x80 != 0 };
+        let mut a = Address {
+            call: [b' '; 6],
+            len: 0,
+            ssid: (b[6] >> 1) & 15,
+            repeated: b[6] & 0x80 != 0,
+        };
         for i in 0..6 {
             if b[i] & 1 != 0 {
                 return None; // the extension bit is only set in the SSID byte
@@ -147,7 +157,13 @@ impl<'a> Frame<'a> {
             return None;
         }
         let (src, mut last) = Address::from_field(&b[7..])?;
-        let mut f = Frame { dest, src, digis: [dest; MAX_DIGIS], ndigis: 0, info: &[] };
+        let mut f = Frame {
+            dest,
+            src,
+            digis: [dest; MAX_DIGIS],
+            ndigis: 0,
+            info: &[],
+        };
         let mut at = 14;
         while !last {
             if f.ndigis as usize == MAX_DIGIS {
@@ -173,7 +189,13 @@ impl<'a> Frame<'a> {
         if path.len() > MAX_DIGIS {
             return None;
         }
-        let mut f = Frame { dest, src, digis: [dest; MAX_DIGIS], ndigis: path.len() as u8, info };
+        let mut f = Frame {
+            dest,
+            src,
+            digis: [dest; MAX_DIGIS],
+            ndigis: path.len() as u8,
+            info,
+        };
         f.digis[..path.len()].copy_from_slice(path);
         Some(f)
     }
@@ -229,7 +251,14 @@ impl Frame<'_> {
                 out(c);
             } else {
                 const HEX: &[u8; 16] = b"0123456789abcdef";
-                for x in [b'<', b'0', b'x', HEX[(c >> 4) as usize], HEX[(c & 15) as usize], b'>'] {
+                for x in [
+                    b'<',
+                    b'0',
+                    b'x',
+                    HEX[(c >> 4) as usize],
+                    HEX[(c & 15) as usize],
+                    b'>',
+                ] {
                     out(x);
                 }
             }
@@ -282,6 +311,11 @@ impl<'a> Tnc2<'a> {
         if src.is_empty() || dest.is_empty() {
             return None;
         }
-        Some(Tnc2 { src, dest, path, info })
+        Some(Tnc2 {
+            src,
+            dest,
+            path,
+            info,
+        })
     }
 }

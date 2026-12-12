@@ -3,9 +3,9 @@
 //! full bulk write take minutes on the radio (black, Nov 19, 2026: the link silent meanwhile, as the store worked).
 use ferrite_app::chan::{channel, ChanWrite};
 use ferrite_app::data::{NoData, ZoneCfg};
-use ferrite_app::slot::DEFAULT_CFG;
-use ferrite_app::settings::Settings;
 use ferrite_app::screens::alert::AlertInfo;
+use ferrite_app::settings::Settings;
+use ferrite_app::slot::DEFAULT_CFG;
 use ferrite_app::App;
 use ferrite_store::sim::SimFlash;
 use ferrite_store::FlashStore;
@@ -31,21 +31,38 @@ fn the_store_at_its_limits_stays_quick() {
     s.set_deferred(true);
     for z in 0..500u16 {
         let _ = z;
-        assert!(s.add_zone(b"Z", &ZoneCfg { shown: true, ..ZoneCfg::default() }));
+        assert!(s.add_zone(
+            b"Z",
+            &ZoneCfg {
+                shown: true,
+                ..ZoneCfg::default()
+            }
+        ));
         drain(&s);
     }
     let (r0, b0) = rd(&s);
     println!("500 zones: {r0} reads, {b0} B");
-    assert!(r0 < 50_000, "500 new zones: {r0} reads (a pass each would be 2 million)");
+    assert!(
+        r0 < 50_000,
+        "500 new zones: {r0} reads (a pass each would be 2 million)"
+    );
     let mut last = rd(&s);
     for n in 0..4000u16 {
-        while !s.apply(ChanWrite::Put { ch: channel(n, n / 8, 43_000_000 + n as u32 * 250, "LIM", DEFAULT_CFG), from: None }) {
+        while !s.apply(ChanWrite::Put {
+            ch: channel(n, n / 8, 43_000_000 + n as u32 * 250, "LIM", DEFAULT_CFG),
+            from: None,
+        }) {
             drain(&s);
         }
         drain(&s);
         if n % 500 == 499 {
             let now = rd(&s);
-            assert!(now.0 - last.0 <= 500 * 8, "channels to {}: {} reads for 500", n + 1, now.0 - last.0);
+            assert!(
+                now.0 - last.0 <= 500 * 8,
+                "channels to {}: {} reads for 500",
+                n + 1,
+                now.0 - last.0
+            );
             last = now;
         }
     }
@@ -58,6 +75,14 @@ fn the_store_at_its_limits_stays_quick() {
         drain(&s);
     }
     let after = rd(&s);
-    println!("counts: {} reads, {} B", after.0 - before.0, after.1 - before.1);
-    assert!(after.0 - before.0 < 400_000, "500 zone counts: {} reads (a pass each would be 2 million)", after.0 - before.0);
+    println!(
+        "counts: {} reads, {} B",
+        after.0 - before.0,
+        after.1 - before.1
+    );
+    assert!(
+        after.0 - before.0 < 400_000,
+        "500 zone counts: {} reads (a pass each would be 2 million)",
+        after.0 - before.0
+    );
 }

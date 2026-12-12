@@ -31,8 +31,8 @@ pub const STEPS: usize = 32;
 /// The dither (DISP-23.1): 32 evenly spaced offsets from -127 to 127 (-1 to 1 of the depth), summing to 0 so the
 /// mean period is the nominal one, in a fixed shuffled order (seeded 472). One turn is about 1 ms.
 pub static DITHER: [i8; STEPS] = [
-    12, 111, -20, -37, -45, -111, -127, -70, 94, 53, 4, 78, 70, -4, 20, 61, 86, 127, 29, 102, -94, -61, -29, -102,
-    -86, 45, -119, -12, 37, -78, 119, -53,
+    12, 111, -20, -37, -45, -111, -127, -70, 94, 53, 4, 78, 70, -4, 20, 61, 86, 127, 29, 102, -94,
+    -61, -29, -102, -86, 45, -119, -12, 37, -78, 119, -53,
 ];
 
 /// The nominal period in timer counts for `hz` from a timer clock of `tmr_hz` (rounded): 3787 at 120 MHz, 757 at
@@ -45,7 +45,11 @@ pub const fn counts(tmr_hz: u32, hz: u32) -> u32 {
 pub const fn step(nominal: u32, tenths: u16, v: i8) -> u32 {
     let num = nominal as i64 * tenths as i64 * v as i64;
     let den = 127 * 1000;
-    let off = if num >= 0 { (num + den / 2) / den } else { -((-num + den / 2) / den) };
+    let off = if num >= 0 {
+        (num + den / 2) / den
+    } else {
+        -((-num + den / 2) / den)
+    };
     (nominal as i64 + off) as u32
 }
 
@@ -88,7 +92,11 @@ pub const fn act(running: bool, permille: u16, tenths: u16) -> Act {
 /// DMA2's users after `user` (a bit) starts (`on`) or stops using it: `hal::audio::dma2_use` clocks DMA2 while
 /// the result isn't 0 (the playback and the screen light's dither, DISP-23.1, PWR-23).
 pub const fn dma2_users(users: u8, user: u8, on: bool) -> u8 {
-    if on { users | user } else { users & !user }
+    if on {
+        users | user
+    } else {
+        users & !user
+    }
 }
 
 #[cfg(test)]
@@ -132,7 +140,12 @@ mod tests {
                     }
                     // Harmonic k is k * tmr / p hertz; on a grid g (in Hz * 3) when 3 * k * tmr is a multiple of p * g.
                     for g3 in [15_000u64, 18_750, 25_000, 37_500, 75_000] {
-                        assert_ne!((3 * k * tmr) % (p * g3), 0, "harmonic {k} of {tmr}/{p} on the {} Hz grid", g3 / 3);
+                        assert_ne!(
+                            (3 * k * tmr) % (p * g3),
+                            0,
+                            "harmonic {k} of {tmr}/{p} on the {} Hz grid",
+                            g3 / 3
+                        );
                     }
                     k += 1;
                 }
@@ -146,7 +159,15 @@ mod tests {
     #[test]
     fn not_commensurate() {
         let f = 120_000_000.0 / 3787.0;
-        for g in [5_000.0, 6_250.0, 25_000.0 / 3.0, 12_500.0, 25_000.0, 9_000.0, 10_000.0] {
+        for g in [
+            5_000.0,
+            6_250.0,
+            25_000.0 / 3.0,
+            12_500.0,
+            25_000.0,
+            9_000.0,
+            10_000.0,
+        ] {
             for q in 1..=24 {
                 let x = q as f64 * f / g;
                 assert!((x - x.round()).abs() > 0.01, "{q} x {f} against {g}");
@@ -229,7 +250,10 @@ mod tests {
                 }
             }
         }
-        let mut hw = Hw { depth: DITHER_TENTHS, ..Default::default() };
+        let mut hw = Hw {
+            depth: DITHER_TENTHS,
+            ..Default::default()
+        };
         let mut x = 472u32;
         let levels = [0u16, 45, 90, 355, 999, 1000];
         for _ in 0..20_000 {

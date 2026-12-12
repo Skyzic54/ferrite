@@ -11,10 +11,10 @@ use super::lists::grid;
 use super::shared::ARROWS_UD;
 use super::{Cx, Hints, View};
 use crate::chan::ChannelStore;
-use crate::keys::{KeyEvent, Press};
-use crate::settings::COORD_FORMATS;
 use crate::data::Fix;
 use crate::gpsdata::FIXED_AGE;
+use crate::keys::{KeyEvent, Press};
+use crate::settings::COORD_FORMATS;
 use crate::{App, Screen, MENU_TIMEOUT_MS};
 use ferrite_core::keys::Key;
 use ferrite_ui::panel::Panel;
@@ -36,14 +36,27 @@ pub struct PosEntry {
 const ROWS: [&str; 3] = ["Latitude", "Longitude", "Altitude"];
 /// Templates per format (Decimal, DDM, DMS; Grid types as DDM): # is a digit, the rest shown as is, with the
 /// GPS page's symbols (GPS-15.5).
-const LAT: [&[u8]; 3] = ["##.#####\u{b0}".as_bytes(), "##\u{b0}##.###'".as_bytes(), "##\u{b0}##'##.#\"".as_bytes()];
-const LON: [&[u8]; 3] = ["###.#####\u{b0}".as_bytes(), "###\u{b0}##.###'".as_bytes(), "###\u{b0}##'##.#\"".as_bytes()];
+const LAT: [&[u8]; 3] = [
+    "##.#####\u{b0}".as_bytes(),
+    "##\u{b0}##.###'".as_bytes(),
+    "##\u{b0}##'##.#\"".as_bytes(),
+];
+const LON: [&[u8]; 3] = [
+    "###.#####\u{b0}".as_bytes(),
+    "###\u{b0}##.###'".as_bytes(),
+    "###\u{b0}##'##.#\"".as_bytes(),
+];
 /// Altitude: up to 5 digits of metres.
 const ALT_DIGITS: u8 = 5;
 
 impl PosEntry {
     pub fn new() -> Self {
-        PosEntry { row: 0, buf: [0; 5], n: 0, neg: false }
+        PosEntry {
+            row: 0,
+            buf: [0; 5],
+            n: 0,
+            neg: false,
+        }
     }
 
     fn digit(self, i: u8) -> u8 {
@@ -73,7 +86,11 @@ fn fmt(app: &App) -> usize {
 }
 
 fn template(f: usize, row: u8) -> &'static [u8] {
-    if row == 0 { LAT[f] } else { LON[f] }
+    if row == 0 {
+        LAT[f]
+    } else {
+        LON[f]
+    }
 }
 
 fn digits(t: &[u8]) -> u8 {
@@ -100,7 +117,10 @@ fn parse(f: usize, v: u32, max_deg: u32) -> Option<u32> {
             if mm >= 60 || ss >= 600 {
                 return None;
             }
-            (v / p10(5), (mm as u64 * 600 + ss as u64) * 10_000_000 / 36_000)
+            (
+                v / p10(5),
+                (mm as u64 * 600 + ss as u64) * 10_000_000 / 36_000,
+            )
         }
     };
     let a = deg as u64 * 10_000_000 + frac;
@@ -125,7 +145,11 @@ fn fill(t: &[u8], v: u32, n: u8, total: u8, b: &mut Buf<24>) {
     let mut k = 0u8;
     for &c in t {
         if c == b'#' {
-            let d = if k < n { b'0' + (v / 10u32.pow((total - 1 - k) as u32) % 10) as u8 } else { b'_' };
+            let d = if k < n {
+                b'0' + (v / 10u32.pow((total - 1 - k) as u32) % 10) as u8
+            } else {
+                b'_'
+            };
             b.push(&[d]);
             k += 1;
         } else {
@@ -156,7 +180,13 @@ fn row_text(app: &App, s: PosEntry, row: u8, b: &mut Buf<24>) {
     let v = if row == 0 { p.lat } else { p.lon };
     if typing {
         // the typed digits shift in from the left: pad the number on the right
-        fill(t, s.value() * 10u32.pow((total - s.n) as u32), s.n, total, b);
+        fill(
+            t,
+            s.value() * 10u32.pow((total - s.n) as u32),
+            s.n,
+            total,
+            b,
+        );
     } else if app.set.fixed_on {
         fill(t, unparse(f, v.unsigned_abs()), total, total, b);
     } else {
@@ -164,7 +194,14 @@ fn row_text(app: &App, s: PosEntry, row: u8, b: &mut Buf<24>) {
         return;
     }
     let (pos, neg) = if row == 0 { (" N", " S") } else { (" E", " W") };
-    b.push(if (v < 0) != (typing && s.neg) { neg } else { pos }.as_bytes());
+    b.push(
+        if (v < 0) != (typing && s.neg) {
+            neg
+        } else {
+            pos
+        }
+        .as_bytes(),
+    );
 }
 
 /// The receiver's own fix now, not the fixed position standing in for one (GPS-35).
@@ -195,7 +232,11 @@ fn keep(app: &mut App, s: PosEntry) -> bool {
         Some(a) => {
             let p = &mut app.set.fixed;
             let v = if s.row == 0 { &mut p.lat } else { &mut p.lon };
-            *v = if (*v < 0) != s.neg { -(a as i32) } else { a as i32 };
+            *v = if (*v < 0) != s.neg {
+                -(a as i32)
+            } else {
+                a as i32
+            };
             app.set.fixed_on = true;
             true
         }
@@ -228,7 +269,11 @@ impl View for PosEntry {
                 (Key::Menu, Short) => match gps_fix(store) {
                     Some(f) => {
                         let set = &mut app.set;
-                        (set.fixed, set.fixed_alt, set.fixed_on) = (f.pos, f.alt_m.clamp(i16::MIN as i32, i16::MAX as i32) as i16, true);
+                        (set.fixed, set.fixed_alt, set.fixed_on) = (
+                            f.pos,
+                            f.alt_m.clamp(i16::MIN as i32, i16::MAX as i32) as i16,
+                            true,
+                        );
                         app.show_toast(b"Fixed position", &grid(f.pos), false);
                     }
                     None => app.show_toast(b"No GPS fix", b"wait for a lock", false),
@@ -245,7 +290,9 @@ impl View for PosEntry {
         if s.row == 3 {
             // GPS-21: the grid row types a square in text entry
             match (e.key, e.press) {
-                (Key::Menu, Short) => return super::text::open(app, super::text::TextFor::GridFixed, store),
+                (Key::Menu, Short) => {
+                    return super::text::open(app, super::text::TextFor::GridFixed, store)
+                }
                 (Key::Up | Key::Down, Short | Repeat) => {
                     s.row = if e.key == Key::Up { 2 } else { 4 };
                     app.screen = Screen::PosEntry(s);
@@ -259,7 +306,11 @@ impl View for PosEntry {
             }
             return;
         }
-        let max = if s.row == 2 { ALT_DIGITS } else { digits(template(fmt(app), s.row)) };
+        let max = if s.row == 2 {
+            ALT_DIGITS
+        } else {
+            digits(template(fmt(app), s.row))
+        };
         match (e.key, e.press) {
             (Key::Digit(d), Short) if s.n < max => s = s.typed(d),
             (Key::Star, Short) if s.n > 0 => s.neg = !s.neg, // the typed value's sign
@@ -277,7 +328,10 @@ impl View for PosEntry {
                     return;
                 }
                 let d = if e.key == Key::Up { 4 } else { 1 };
-                s = PosEntry { row: (s.row + d) % 5, ..PosEntry::new() };
+                s = PosEntry {
+                    row: (s.row + d) % 5,
+                    ..PosEntry::new()
+                };
             }
             (Key::Menu, Short) => {
                 if keep(app, s) {
@@ -302,11 +356,23 @@ impl View for PosEntry {
 
     fn render(self, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         app.page(lcd, 0u8);
-        app.list_head(lcd, b"Fixed position", COORD_FORMATS[app.set.coord_fmt as usize % COORD_FORMATS.len()].as_bytes());
+        app.list_head(
+            lcd,
+            b"Fixed position",
+            COORD_FORMATS[app.set.coord_fmt as usize % COORD_FORMATS.len()].as_bytes(),
+        );
         for (i, label) in ROWS.iter().enumerate() {
             let mut v = Buf::<24>::new();
             row_text(app, self, i as u8, &mut v);
-            app.row1(lcd, i, label.as_bytes(), v.as_bytes(), false, i as u8 == self.row, false);
+            app.row1(
+                lcd,
+                i,
+                label.as_bytes(),
+                v.as_bytes(),
+                false,
+                i as u8 == self.row,
+                false,
+            );
         }
         let mut g = Buf::<24>::new();
         if app.set.fixed_on {
@@ -314,7 +380,15 @@ impl View for PosEntry {
         } else {
             g.set(b"-");
         }
-        app.row1(lcd, 3, b"Grid square", g.as_bytes(), false, self.row == 3, false);
+        app.row1(
+            lcd,
+            3,
+            b"Grid square",
+            g.as_bytes(),
+            false,
+            self.row == 3,
+            false,
+        );
         let mut f = Buf::<24>::new();
         match gps_fix(cx.store) {
             Some(x) => {
@@ -322,7 +396,15 @@ impl View for PosEntry {
             }
             None => f.set(b"No fix"),
         }
-        app.row1(lcd, 4, b"From GPS", f.as_bytes(), false, self.row == 4, false);
+        app.row1(
+            lcd,
+            4,
+            b"From GPS",
+            f.as_bytes(),
+            false,
+            self.row == 4,
+            false,
+        );
         let note = if self.row == 4 {
             txt!("OK keeps the current GPS fix as the fixed position.")
         } else if self.row == 3 {

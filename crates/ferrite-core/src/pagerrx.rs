@@ -24,7 +24,11 @@ pub const BAUDS: [u16; 3] = [1200, 2400, 512];
 /// batch is 544 bits: 453 ms at 1200 baud, 1063 ms at 512), never under 1.2 s.
 pub const fn gap_ms(baud: u16) -> u32 {
     let ms = 1_440_000 / if baud == 0 { 1200 } else { baud as u32 };
-    if ms < 1200 { 1200 } else { ms }
+    if ms < 1200 {
+        1200
+    } else {
+        ms
+    }
 }
 /// The decoder's message buffer (DEC-4.5): 1688 bits, 241 seven-bit characters, so a page of [`PAGE_TEXT`] is
 /// whole and one character more shows it was longer.
@@ -60,7 +64,16 @@ impl PagerRx {
     pub const fn new(baud: u16) -> Self {
         let mut dec = Decoder::new();
         dec.baud = baud;
-        PagerRx { dec, half: None, batch: [0; 16], n: 0, sync_left: 0, sync_hi: 0, over: false, sync_neg: None }
+        PagerRx {
+            dec,
+            half: None,
+            batch: [0; 16],
+            n: 0,
+            sync_left: 0,
+            sync_hi: 0,
+            over: false,
+            sync_neg: None,
+        }
     }
 
     pub fn baud(&self) -> u16 {
@@ -88,7 +101,10 @@ impl PagerRx {
                 return;
             }
             let cw = (self.sync_hi.swap_bytes() as u32) << 16 | w.swap_bytes() as u32;
-            let (plain, inv) = ((cw ^ upocsag::SYNC).count_ones(), (!cw ^ upocsag::SYNC).count_ones());
+            let (plain, inv) = (
+                (cw ^ upocsag::SYNC).count_ones(),
+                (!cw ^ upocsag::SYNC).count_ones(),
+            );
             if plain.min(inv) > SYNC_ERRS {
                 self.over = true; // the transmission ended: what follows is noise
                 self.dec.end(|m| found(Page::from(m)));
@@ -121,12 +137,18 @@ impl PagerRx {
         let neg = match self.sync_neg {
             Some(neg) => neg,
             None => {
-                let (plain, inv) = (words.iter().filter(|&&c| idle(c)).count(), words.iter().filter(|&&c| idle(!c)).count());
+                let (plain, inv) = (
+                    words.iter().filter(|&&c| idle(c)).count(),
+                    words.iter().filter(|&&c| idle(!c)).count(),
+                );
                 if plain != inv {
                     inv > plain
                 } else {
                     // the first codeword that corrects, either way up: a message codeword (top bit set) is upside down
-                    words.iter().find_map(|&c| upocsag::bch::correct(c)).is_some_and(|(c, _)| c >> 31 == 1)
+                    words
+                        .iter()
+                        .find_map(|&c| upocsag::bch::correct(c))
+                        .is_some_and(|(c, _)| c >> 31 == 1)
                 }
             }
         };
@@ -134,7 +156,11 @@ impl PagerRx {
             let cw = if neg { !self.batch[i] } else { self.batch[i] };
             // all zeros (or ones) is what a stalled modem's FIFO reads back, and it passes the check as address 0:
             // taken as idle, never as a page
-            let cw = if cw == 0 || cw == u32::MAX { upocsag::IDLE } else { cw };
+            let cw = if cw == 0 || cw == u32::MAX {
+                upocsag::IDLE
+            } else {
+                cw
+            };
             self.dec.word(cw, |m| found(Page::from(m)));
         }
         self.n = 0;
@@ -191,7 +217,10 @@ mod tests {
     /// DEC-23.2: the end of a transmission is two and a half batches without a sync at 512 baud; 1.2 s at the others.
     #[test]
     fn gap_follows_the_speed() {
-        assert_eq!([gap_ms(1200), gap_ms(2400), gap_ms(512), gap_ms(0)], [1200, 1200, 2812, 1200]);
+        assert_eq!(
+            [gap_ms(1200), gap_ms(2400), gap_ms(512), gap_ms(0)],
+            [1200, 1200, 2812, 1200]
+        );
         assert!(gap_ms(512) > 2 * 544 * 1000 / 512, "two batches at 512");
     }
 
@@ -200,18 +229,27 @@ mod tests {
     fn batches_to_pages_either_polarity() {
         let text = b"FERRITE PAGER TEST 1200";
         let w = page(1_234_567, 3, upocsag::encode::Content::Alpha(text));
-        assert!(w.iter().filter(|&&x| x == upocsag::SYNC).count() >= 2, "the address in frame 7: two batches");
+        assert!(
+            w.iter().filter(|&&x| x == upocsag::SYNC).count() >= 2,
+            "the address in frame 7: two batches"
+        );
         for inv in [false, true] {
             for baud in BAUDS {
                 let p = run(&w, inv, baud);
                 assert_eq!(p.len(), 1, "inv {inv}");
-                assert_eq!((p[0].capcode, p[0].function, p[0].baud), (1_234_567, 3, baud));
+                assert_eq!(
+                    (p[0].capcode, p[0].function, p[0].baud),
+                    (1_234_567, 3, baud)
+                );
                 assert_eq!(&p[0].text[..p[0].len as usize], text);
             }
         }
         let n = page(42, 0, upocsag::encode::Content::Numeric(b"5551234"));
         let p = run(&n, false, 1200);
-        assert_eq!((p[0].capcode, p[0].numeric, &p[0].text[..p[0].len as usize]), (42, true, &b"5551234"[..]));
+        assert_eq!(
+            (p[0].capcode, p[0].numeric, &p[0].text[..p[0].len as usize]),
+            (42, true, &b"5551234"[..])
+        );
     }
 
     /// DEC-4.4: a busy network's transmission with no idle codeword: a run of tone-only addresses (capcodes that share
@@ -241,14 +279,21 @@ mod tests {
             cws.push(upocsag::IDLE);
             n += 1;
         }
-        assert!(!cws[1..17].contains(&upocsag::IDLE), "the first batch has no idle codeword");
+        assert!(
+            !cws[1..17].contains(&upocsag::IDLE),
+            "the first batch has no idle codeword"
+        );
         for (before, inv) in [(true, false), (false, true), (false, false), (true, true)] {
             let mut rx = PagerRx::new(1200);
             let mut out = Vec::new();
             // a frame of the other polarity first (idles only)
             rx.sync(|p| out.push(p));
             for _ in 0..16 {
-                let c = if before { !upocsag::IDLE } else { upocsag::IDLE };
+                let c = if before {
+                    !upocsag::IDLE
+                } else {
+                    upocsag::IDLE
+                };
                 rx.word(((c >> 16) as u16).swap_bytes(), |p| out.push(p));
                 rx.word((c as u16).swap_bytes(), |p| out.push(p));
             }
@@ -262,10 +307,19 @@ mod tests {
             }
             rx.end(|p| out.push(p));
             let texts: Vec<_> = out.iter().filter(|p| p.len > 0).collect();
-            assert_eq!(texts.len(), 1, "inv {inv} after {before}: one text page, no repeated codeword");
+            assert_eq!(
+                texts.len(),
+                1,
+                "inv {inv} after {before}: one text page, no repeated codeword"
+            );
             assert_eq!((texts[0].capcode, texts[0].function), (1_313_022, 2));
             assert_eq!(&texts[0].text[..texts[0].len as usize], text);
-            assert!(out.iter().filter(|p| p.len == 0).all(|p| (2_012_512..2_012_518).contains(&p.capcode)), "inv {inv}: tone pages are the addresses");
+            assert!(
+                out.iter()
+                    .filter(|p| p.len == 0)
+                    .all(|p| (2_012_512..2_012_518).contains(&p.capcode)),
+                "inv {inv}: tone pages are the addresses"
+            );
         }
     }
 
@@ -285,8 +339,15 @@ mod tests {
     /// Two bit errors in a codeword are corrected; a batch cut short ends the page with what came.
     #[test]
     fn errors_corrected() {
-        let mut w = page(1_234_567, 3, upocsag::encode::Content::Alpha(b"HELLO WORLD"));
-        let i = w.iter().position(|&x| x >> 31 == 1).expect("a message codeword");
+        let mut w = page(
+            1_234_567,
+            3,
+            upocsag::encode::Content::Alpha(b"HELLO WORLD"),
+        );
+        let i = w
+            .iter()
+            .position(|&x| x >> 31 == 1)
+            .expect("a message codeword");
         w[i] ^= 0x0000_0101;
         let p = run(&w, false, 1200);
         assert_eq!(&p[0].text[..p[0].len as usize], b"HELLO WORLD");

@@ -4,13 +4,20 @@
 //!
 //! `cargo test --release -p upocsag --test report -- --ignored --nocapture`
 
-use std::collections::HashMap;
 use ferrite_fuzzkit::testdata_file;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use upocsag::{Message, Receiver};
 
-const FILES: [&str; 7] =
-    ["commons_512", "sigid_512", "sigid_1200", "sigid_2400", "sigid_1200_variant", "sigid_148", "sigid_sound"];
+const FILES: [&str; 7] = [
+    "commons_512",
+    "sigid_512",
+    "sigid_1200",
+    "sigid_2400",
+    "sigid_1200_variant",
+    "sigid_148",
+    "sigid_sound",
+];
 
 fn read_wav(path: &Path) -> (Vec<i16>, u32) {
     let d = std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -21,7 +28,14 @@ fn read_wav(path: &Path) -> (Vec<i16>, u32) {
         let body = &d[i + 8..(i + 8 + len).min(d.len())];
         match &d[i..i + 4] {
             b"fmt " => rate = u32::from_le_bytes(body[4..8].try_into().unwrap()),
-            b"data" => data = body.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect(),
+            b"data" => {
+                data = body
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| i16::from_le_bytes(*c))
+                    .collect()
+            }
             _ => {}
         }
         i += 8 + len + (len & 1);
@@ -32,8 +46,9 @@ fn read_wav(path: &Path) -> (Vec<i16>, u32) {
 /// A message as multimon-ng prints it with `-f alpha`: control characters by name.
 fn line(m: &Message) -> String {
     const NAMES: [&str; 32] = [
-        "NUL", "SOH", "STX", "ETX", "EOT", "ENQ", "ACK", "BEL", "BS", "HT", "LF", "VT", "FF", "CR", "SO", "SI", "DLE",
-        "DC1", "DC2", "DC3", "DC4", "NAK", "SYN", "ETB", "CAN", "EM", "SUB", "ESC", "FS", "GS", "RS", "US",
+        "NUL", "SOH", "STX", "ETX", "EOT", "ENQ", "ACK", "BEL", "BS", "HT", "LF", "VT", "FF", "CR",
+        "SO", "SI", "DLE", "DC1", "DC2", "DC3", "DC4", "NAK", "SYN", "ETB", "CAN", "EM", "SUB",
+        "ESC", "FS", "GS", "RS", "US",
     ];
     let text: String = m
         .alpha()
@@ -43,7 +58,10 @@ fn line(m: &Message) -> String {
             c => (c as char).to_string(),
         })
         .collect();
-    let head = format!("POCSAG{}: Address: {:>7}  Function: {}", m.baud, m.address, m.function);
+    let head = format!(
+        "POCSAG{}: Address: {:>7}  Function: {}",
+        m.baud, m.address, m.function
+    );
     if m.bits() == 0 {
         format!("{head} ")
     } else {
@@ -68,14 +86,26 @@ fn common(a: &[String], b: &[String]) -> usize {
     for x in b {
         *cb.entry(x).or_default() += 1;
     }
-    a.iter().filter(|x| cb.get_mut(x).is_some_and(|n| *n > 0 && { *n -= 1; true })).count()
+    a.iter()
+        .filter(|x| {
+            cb.get_mut(x).is_some_and(|n| {
+                *n > 0 && {
+                    *n -= 1;
+                    true
+                }
+            })
+        })
+        .count()
 }
 
 #[test]
 #[ignore]
 fn recordings() {
     println!("\nMessages decoded (in brackets: identical to multimon-ng's)\n");
-    println!("{:<20} {:>9} {:>14} {:>14}", "recording", "multimon", "upocsag 22050", "upocsag 9600");
+    println!(
+        "{:<20} {:>9} {:>14} {:>14}",
+        "recording", "multimon", "upocsag 22050", "upocsag 9600"
+    );
     let mut lines = Vec::new();
     for name in FILES {
         // the recording at both rates and multimon-ng's decodes, or a skip note

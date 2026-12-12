@@ -5,7 +5,9 @@ use crate::screens::nav::Dest;
 use crate::{ALERT_HZ, KEY_BEEP_HZ, KEY_BEEP_MS};
 
 fn beeps(v: &[RadioCmd], hz: u16) -> usize {
-    v.iter().filter(|c| matches!(c, RadioCmd::Beep { hz: h, .. } if *h == hz)).count()
+    v.iter()
+        .filter(|c| matches!(c, RadioCmd::Beep { hz: h, .. } if *h == hz))
+        .count()
 }
 
 /// SND-4: a refused PTT beeps once (the low refusal beep, not a key beep) and shows the reason.
@@ -16,7 +18,10 @@ fn refused_ptt_beeps() {
     (t.app.slots[a].vfo, t.app.slots[a].vfo_mode) = (ferrite_core::freq::mhz(160), true);
     t.cmds();
     t.tap(Key::Ptt(0));
-    assert!(matches!(t.app.screen(), Screen::TxRefused(_)), "the reason shows");
+    assert!(
+        matches!(t.app.screen(), Screen::TxRefused(_)),
+        "the reason shows"
+    );
     assert_eq!(beeps(&t.cmds(), crate::REFUSED_HZ), 1, "one refusal beep");
 }
 
@@ -27,7 +32,10 @@ fn key_beep_and_volume() {
     let mut t = T::new();
     t.tap(Key::Up);
     let v = t.cmds();
-    assert!(v.contains(&RadioCmd::Beep { hz: KEY_BEEP_HZ, ms: KEY_BEEP_MS }));
+    assert!(v.contains(&RadioCmd::Beep {
+        hz: KEY_BEEP_HZ,
+        ms: KEY_BEEP_MS
+    }));
     t.tap(Key::PTT);
     assert_eq!(beeps(&t.cmds(), KEY_BEEP_HZ), 0, "PTT doesn't beep");
     assert!(crate::screens::groups::change(&mut t.app, &[7, 5, 1], 1));
@@ -37,7 +45,10 @@ fn key_beep_and_volume() {
     assert!(t.cmds().contains(&RadioCmd::BeepVol(3)), "Mid to High");
     crate::screens::groups::change(&mut t.app, &[7, 5, 2], 9);
     assert_eq!(t.app.set.beep_vol, 4, "Low, Mid, High, Max (SND-3.1)");
-    assert!(t.cmds().contains(&RadioCmd::BeepVol(4)), "SND-3.1: Max to the Radio task");
+    assert!(
+        t.cmds().contains(&RadioCmd::BeepVol(4)),
+        "SND-3.1: Max to the Radio task"
+    );
 }
 
 /// SND-3.1: 0 7 5 2 reads Max at its top.
@@ -80,7 +91,14 @@ fn settings_list_undo() {
     t.knob(-1);
     t.knob(-1);
     assert_eq!(t.app.set.beep_vol, 1);
-    assert!(t.app.screen().hints(&t.app).as_slice().contains(&("*", "Undo")), "the hint bar offers * Undo");
+    assert!(
+        t.app
+            .screen()
+            .hints(&t.app)
+            .as_slice()
+            .contains(&("*", "Undo")),
+        "the hint bar offers * Undo"
+    );
     t.tap(Key::Star);
     assert_eq!(t.app.set.beep_vol, 2, "back to before the run");
     // A toggle, and the offer ends after 5 s.
@@ -98,23 +116,37 @@ fn settings_list_undo() {
 fn vox_keys_the_active_slot() {
     let mut t = T::new();
     t.app.radio.tx_built = true;
-    t.app.set_region(Some(ferrite_core::txplan::Region::Us), false);
+    t.app
+        .set_region(Some(ferrite_core::txplan::Region::Us), false);
     assert!(!t.app.set.vox, "off by default");
     crate::screens::groups::change(&mut t.app, &[8, 2, 1], 1);
     crate::screens::groups::change(&mut t.app, &[8, 2, 2], 2);
     assert!(t.cmds().contains(&RadioCmd::Vox { level: 7, tail: 20 }));
     t.live.tx.voice = true;
     t.wait(200);
-    assert!(t.cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { slot: 0, on: true })), "speech keys slot A (active)");
+    assert!(
+        t.cmds()
+            .iter()
+            .any(|c| matches!(c, RadioCmd::Transmit { slot: 0, on: true })),
+        "speech keys slot A (active)"
+    );
     t.live.tx.voice = false;
     t.wait(200);
-    assert!(t.cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { on: false, .. })), "silence unkeys");
+    assert!(
+        t.cmds()
+            .iter()
+            .any(|c| matches!(c, RadioCmd::Transmit { on: false, .. })),
+        "silence unkeys"
+    );
     // Off: speech does nothing.
     crate::screens::groups::change(&mut t.app, &[8, 2, 1], 1);
     assert!(t.cmds().contains(&RadioCmd::Vox { level: 0, tail: 20 }));
     t.live.tx.voice = true;
     t.wait(200);
-    assert!(!t.cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })));
+    assert!(!t
+        .cmds()
+        .iter()
+        .any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })));
 }
 
 /// VOX-3.1, VOX-3.5 (stock's UI mode 0, 0x08025994): VOX keys only from home. A menu, the quick menu or any other
@@ -126,7 +158,8 @@ fn vox_only_from_home() {
     use crate::screens::nav::Dest;
     let mut t = T::new();
     t.app.radio.tx_built = true;
-    t.app.set_region(Some(ferrite_core::txplan::Region::Us), false);
+    t.app
+        .set_region(Some(ferrite_core::txplan::Region::Us), false);
     crate::screens::groups::change(&mut t.app, &[8, 2, 1], 1);
     t.wait(100);
     assert!(t.app.vox_screen());
@@ -137,25 +170,41 @@ fn vox_only_from_home() {
     t.wait(200);
     let c = t.cmds();
     assert!(c.contains(&RadioCmd::VoxScreen(false)), "{c:?}");
-    assert!(!c.iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })), "a menu: speech keys nothing");
+    assert!(
+        !c.iter()
+            .any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })),
+        "a menu: speech keys nothing"
+    );
     // The VOX setting itself, reached and turned off, unkeyed throughout.
     t.app.go_home();
     t.open(Dest::Group(8));
     crate::screens::groups::change(&mut t.app, &[8, 2, 1], 1);
     t.wait(200);
     let c = t.cmds();
-    assert!(c.contains(&RadioCmd::Vox { level: 0, tail: 20 }) && !c.iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })));
+    assert!(
+        c.contains(&RadioCmd::Vox { level: 0, tail: 20 })
+            && !c
+                .iter()
+                .any(|c| matches!(c, RadioCmd::Transmit { on: true, .. }))
+    );
     // On again, home: speech keys, the Transmit screen holds it, silence releases it.
     crate::screens::groups::change(&mut t.app, &[8, 2, 1], 1);
     t.app.go_home();
     t.wait(200);
     let c = t.cmds();
     assert!(c.contains(&RadioCmd::VoxScreen(true)));
-    assert!(c.iter().any(|c| matches!(c, RadioCmd::Transmit { slot: 0, on: true })), "home: speech keys");
+    assert!(
+        c.iter()
+            .any(|c| matches!(c, RadioCmd::Transmit { slot: 0, on: true })),
+        "home: speech keys"
+    );
     assert!(t.app.vox_screen(), "its own Transmit screen counts as home");
     t.live.tx.voice = false;
     t.wait(200);
-    assert!(t.cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { on: false, .. })));
+    assert!(t
+        .cmds()
+        .iter()
+        .any(|c| matches!(c, RadioCmd::Transmit { on: false, .. })));
     // The quick menu blocks it too.
     t.app.go_home();
     t.hold(Key::Star);
@@ -169,7 +218,8 @@ fn vox_only_from_home() {
 fn vox_never_on_an_emergency_frequency() {
     let mut t = T::new();
     t.app.radio.tx_built = true;
-    t.app.set_region(Some(ferrite_core::txplan::Region::Us), true);
+    t.app
+        .set_region(Some(ferrite_core::txplan::Region::Us), true);
     crate::screens::groups::change(&mut t.app, &[8, 2, 1], 1);
     let a = t.app.active as usize;
     (t.app.slots[a].vfo, t.app.slots[a].vfo_mode) = (ferrite_core::freq::mhz(406) + 2_500, true);
@@ -180,7 +230,12 @@ fn vox_never_on_an_emergency_frequency() {
         t.live.tx.voice = false;
         t.wait(200);
     }
-    assert!(!t.cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. } | RadioCmd::TxPlan { .. })));
-    assert!(!matches!(t.app.screen(), crate::Screen::Emergency(_)), "no prompt for VOX to answer");
+    assert!(!t.cmds().iter().any(|c| matches!(
+        c,
+        RadioCmd::Transmit { on: true, .. } | RadioCmd::TxPlan { .. }
+    )));
+    assert!(
+        !matches!(t.app.screen(), crate::Screen::Emergency(_)),
+        "no prompt for VOX to answer"
+    );
 }
-

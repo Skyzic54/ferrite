@@ -35,13 +35,16 @@ fn fuzz_nmea() {
                 let mut body = r.pick(&corpus).clone();
                 if r.one_in(2) {
                     // a field swapped for an edge: long digit runs, signs, dots, nothing
-                    let mut fields: Vec<Vec<u8>> = body.split(|&c| c == b',').map(|f| f.to_vec()).collect();
+                    let mut fields: Vec<Vec<u8>> =
+                        body.split(|&c| c == b',').map(|f| f.to_vec()).collect();
                     let i = r.below(fields.len());
                     let n = r.range(1, 18);
                     fields[i] = match r.below(6) {
                         0 => (0..n).map(|_| b'9').collect(),
                         1 => (0..n).map(|_| *r.pick(b"0123456789")).collect(),
-                        2 => format!("{}.{}", "9".repeat(n), "9".repeat(r.range(0, 9))).into_bytes(),
+                        2 => {
+                            format!("{}.{}", "9".repeat(n), "9".repeat(r.range(0, 9))).into_bytes()
+                        }
                         3 => b"-".to_vec(),
                         4 => format!("-{}", "9".repeat(n)).into_bytes(),
                         _ => vec![],

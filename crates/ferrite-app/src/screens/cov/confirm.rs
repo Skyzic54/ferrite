@@ -53,12 +53,21 @@ fn copy_to_vfo() {
     let mut t = T::ready();
     let a = t.app.active;
     // the zone's channel with the shortest name: its frequency fits beside it
-    let pos = (0..crate::chan::ChannelStore::zone_len(&t.s, 0)).min_by_key(|&i| crate::chan::ChannelStore::zone_at(&t.s, 0, i).unwrap().name().len()).unwrap();
+    let pos = (0..crate::chan::ChannelStore::zone_len(&t.s, 0))
+        .min_by_key(|&i| {
+            crate::chan::ChannelStore::zone_at(&t.s, 0, i)
+                .unwrap()
+                .name()
+                .len()
+        })
+        .unwrap();
     t.app.set_channel(a, 0, pos, &t.s);
     let c = t.app.slot(a).ch.unwrap();
     confirm::ask(&mut t.app, Ask::CopyToVfo);
     t.draw();
-    t.shows(&String::from_utf8_lossy(ferrite_ui::widgets::freq3(c.rx).as_bytes()));
+    t.shows(&String::from_utf8_lossy(
+        ferrite_ui::widgets::freq3(c.rx).as_bytes(),
+    ));
     t.reads("hints \"OK\" \"Copy\" \"BACK\" \"Cancel\"");
     t.tap(Key::Menu);
     assert!(t.app.slot(a).vfo_mode, "on the VFO now");
@@ -71,10 +80,24 @@ fn reset_countdown() {
     let mut t = T::new();
     t.open(Dest::Confirm);
     t.tap(Key::Menu);
-    assert!(matches!(t.screen(), Screen::Confirm(Confirm { ask: Ask::Reset { armed: true }, .. })));
+    assert!(matches!(
+        t.screen(),
+        Screen::Confirm(Confirm {
+            ask: Ask::Reset { armed: true },
+            ..
+        })
+    ));
     t.tap(Key::Menu); // armed: only hold # resets
-    assert!(matches!(t.screen(), Screen::Confirm(Confirm { ask: Ask::Reset { armed: true }, .. })));
-    let hash = (0..ferrite_core::keys::CODES as u8).find(|&c| ferrite_core::keys::key(c) == Some(Key::Hash)).unwrap();
+    assert!(matches!(
+        t.screen(),
+        Screen::Confirm(Confirm {
+            ask: Ask::Reset { armed: true },
+            ..
+        })
+    ));
+    let hash = (0..ferrite_core::keys::CODES as u8)
+        .find(|&c| ferrite_core::keys::key(c) == Some(Key::Hash))
+        .unwrap();
     t.app.raw_key(hash, true);
     t.wait(1200);
     t.shows("Resetting in 2 s");
@@ -89,11 +112,22 @@ fn reset_countdown() {
 fn ptt() {
     let mut t = T::ready();
     t.app.open(Dest::Confirm);
-    t.app.screen = Screen::Confirm(Confirm { ask: Ask::Reset { armed: false }, boot: true, since: 0 });
+    t.app.screen = Screen::Confirm(Confirm {
+        ask: Ask::Reset { armed: false },
+        boot: true,
+        since: 0,
+    });
     t.ptt(true);
-    assert!(matches!(t.screen(), Screen::Confirm(_)), "at power on PTT waits");
+    assert!(
+        matches!(t.screen(), Screen::Confirm(_)),
+        "at power on PTT waits"
+    );
     t.ptt(false);
-    t.app.screen = Screen::Confirm(Confirm { ask: Ask::Reset { armed: false }, boot: false, since: 0 });
+    t.app.screen = Screen::Confirm(Confirm {
+        ask: Ask::Reset { armed: false },
+        boot: false,
+        since: 0,
+    });
     t.ptt(true);
     assert!(matches!(t.screen(), Screen::Transmit(_)), "{}", t.name());
     t.ptt(false);

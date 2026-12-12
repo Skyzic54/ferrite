@@ -18,7 +18,11 @@ impl Goertzel {
     /// A filter for `f_mhz` millihertz at `rate_hz` samples per second.
     pub fn new(f_mhz: u32, rate_hz: u32) -> Self {
         let (c, _) = cos_sin_phase(phase_step(f_mhz as u64, rate_hz as u64 * 1000));
-        Goertzel { coeff: 2 * c, s1: 0, s2: 0 }
+        Goertzel {
+            coeff: 2 * c,
+            s1: 0,
+            s2: 0,
+        }
     }
 
     /// Feed one sample. Inputs should be scaled so a block's sum stays within i32 (block length x 32767 is fine up
@@ -79,7 +83,10 @@ mod tests {
         let mut g = Goertzel::new(697_000, 8000);
         let e = tone(&mut g, 697, n);
         let on = g.fraction(n, e);
-        assert!((on as i64 - 65536).abs() < 65536 / 20, "on-frequency share {on}");
+        assert!(
+            (on as i64 - 65536).abs() < 65536 / 20,
+            "on-frequency share {on}"
+        );
         g.reset();
         assert_eq!(g.power(), 0);
         let e = tone(&mut g, 1209, n);

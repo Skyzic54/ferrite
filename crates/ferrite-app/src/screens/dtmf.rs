@@ -41,11 +41,21 @@ pub struct DtmfPad {
 
 impl DtmfPad {
     pub fn dialer() -> Self {
-        DtmfPad { list: false, cur: NONE, digits: Dtmf::default(), one: false }
+        DtmfPad {
+            list: false,
+            cur: NONE,
+            digits: Dtmf::default(),
+            one: false,
+        }
     }
 
     pub fn memories() -> Self {
-        DtmfPad { list: true, cur: 0, digits: Dtmf::default(), one: false }
+        DtmfPad {
+            list: true,
+            cur: 0,
+            digits: Dtmf::default(),
+            one: false,
+        }
     }
 }
 
@@ -62,7 +72,11 @@ fn send(app: &mut App, d: &Dtmf) {
 /// Keeps the dialer's digits in memory `i`, or the first empty one.
 fn keep(app: &mut App, s: DtmfPad, store: &impl ChannelStore) {
     let data = store.data();
-    let at = if s.cur != NONE { Some(s.cur) } else { (0..DTMF_MEMS).find(|&i| data.dtmf(i).is_none()) };
+    let at = if s.cur != NONE {
+        Some(s.cur)
+    } else {
+        (0..DTMF_MEMS).find(|&i| data.dtmf(i).is_none())
+    };
     match at {
         Some(i) if s.digits.len > 0 && data.request(Op::Dtmf(i, Some(s.digits))) => {
             let mut b = Buf::<16>::new();
@@ -76,7 +90,11 @@ fn keep(app: &mut App, s: DtmfPad, store: &impl ChannelStore) {
 
 impl View for DtmfPad {
     fn name(self) -> &'static str {
-        if self.list { "DTMF memories" } else { "DTMF dialer" }
+        if self.list {
+            "DTMF memories"
+        } else {
+            "DTMF dialer"
+        }
     }
 
     fn title(self, _: &App, b: &mut Buf<10>) {
@@ -110,7 +128,12 @@ impl View for DtmfPad {
                 }
                 (Key::Menu, Short) => {
                     app.open(super::nav::Dest::DtmfDialer);
-                    app.screen = Screen::Dtmf(DtmfPad { list: false, cur: s.cur, digits: data.dtmf(s.cur).unwrap_or_default(), one: false });
+                    app.screen = Screen::Dtmf(DtmfPad {
+                        list: false,
+                        cur: s.cur,
+                        digits: data.dtmf(s.cur).unwrap_or_default(),
+                        one: false,
+                    });
                     return;
                 }
                 (Key::Star, Short) if data.dtmf(s.cur).is_some() => {
@@ -120,7 +143,9 @@ impl View for DtmfPad {
                 (Key::Hash, Short) if data.dtmf(s.cur).is_some() => {
                     return super::text::open(app, super::text::TextFor::DtmfName(s.cur), store);
                 }
-                (Key::Hash, Short) => return app.show_toast(b"Empty memory", b"type digits first", false),
+                (Key::Hash, Short) => {
+                    return app.show_toast(b"Empty memory", b"type digits first", false)
+                }
                 (Key::Exit, Short) => return app.back(),
                 _ => return,
             }
@@ -169,9 +194,23 @@ impl View for DtmfPad {
                     Some(m) => m.text(&mut v),
                     None => v.set(b"-"),
                 }
-                app.row1(lcd, k as usize, name.as_bytes(), v.as_bytes(), false, i == self.cur, false);
+                app.row1(
+                    lcd,
+                    k as usize,
+                    name.as_bytes(),
+                    v.as_bytes(),
+                    false,
+                    i == self.cur,
+                    false,
+                );
             }
-            app.help_txt(lcd, 300 - 38, 34, txt!("OK opens one; # names it; * clears it."), b"MENU 0 8 5 2");
+            app.help_txt(
+                lcd,
+                300 - 38,
+                34,
+                txt!("OK opens one; # names it; * clears it."),
+                b"MENU 0 8 5 2",
+            );
             return;
         }
         // Dialer: what's typed, large; the slot it goes out on; how A-D are typed.
@@ -190,19 +229,55 @@ impl View for DtmfPad {
         if app.dirty(R_NOTE, Mix::new().h(&t).get()) {
             ferrite_ui::canvas::banded(lcd, 8, 60, 224, 60, BG, |lcd| {
                 lcd.frame_r(8, 60, 224, 60, 3, if t.is_empty() { LINE } else { BLUE });
-                let s: &[u8] = if t.is_empty() { b"type the digits" } else { t.as_bytes() };
-                let (f, c) = if t.is_empty() { (&UI_12, DIM) } else { (&UI_15B, TEXT) };
-                w::field(lcd, 12, 216, 70, 110, 96, s, &w::st(f, c, BG, Align::Center));
+                let s: &[u8] = if t.is_empty() {
+                    b"type the digits"
+                } else {
+                    t.as_bytes()
+                };
+                let (f, c) = if t.is_empty() {
+                    (&UI_12, DIM)
+                } else {
+                    (&UI_15B, TEXT)
+                };
+                w::field(
+                    lcd,
+                    12,
+                    216,
+                    70,
+                    110,
+                    96,
+                    s,
+                    &w::st(f, c, BG, Align::Center),
+                );
             });
         }
         let a = app.active;
         let mut slot = Buf::<32>::new();
-        let _ = uwrite!(slot, "Sends on slot {} \u{b7} ", ["A", "B", "C"][a as usize % 3]);
+        let _ = uwrite!(
+            slot,
+            "Sends on slot {} \u{b7} ",
+            ["A", "B", "C"][a as usize % 3]
+        );
         slot.push(w::freq3(app.slot(a).freq()).as_bytes());
         if app.dirty(R_LINE, Mix::new().h(&slot).get()) {
-            w::field(lcd, 8, 224, 128, 146, 142, slot.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+            w::field(
+                lcd,
+                8,
+                224,
+                128,
+                146,
+                142,
+                slot.as_bytes(),
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
         }
-        app.help_txt(lcd, 300 - 52, 48, txt!("Hold 1-4 for A-D. Hold MENU keeps it as a memory."), b"MENU 0 8 5 1");
+        app.help_txt(
+            lcd,
+            300 - 52,
+            48,
+            txt!("Hold 1-4 for A-D. Hold MENU keeps it as a memory."),
+            b"MENU 0 8 5 1",
+        );
     }
 
     fn hints(self, _: &App) -> Hints {
@@ -225,6 +300,9 @@ mod tests {
         d.text(&mut t);
         assert_eq!(t.as_bytes(), b"*79#AB");
         assert!(Dtmf::parse(b"12x").is_none());
-        assert!(Dtmf::parse(b"12345678901234567").is_none(), "17 is one too many");
+        assert!(
+            Dtmf::parse(b"12345678901234567").is_none(),
+            "17 is one too many"
+        );
     }
 }

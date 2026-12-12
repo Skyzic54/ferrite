@@ -50,7 +50,11 @@ impl Rng {
 }
 
 fn scale() -> u32 {
-    std::env::var("FERRITE_FUZZ_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1).max(1)
+    std::env::var("FERRITE_FUZZ_SCALE")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(1)
+        .max(1)
 }
 
 /// Shrink a failing sequence: drop chunks (halves, then smaller) while it still fails.
@@ -73,7 +77,13 @@ fn shrink<E: Clone>(mut evs: Vec<E>, fails: impl Fn(&[E]) -> bool) -> Vec<E> {
 }
 
 /// Run `runs` seeded sequences of `gen`; on the first failure shrink it and panic with the seed and events.
-fn check<E: Clone + Debug>(name: &str, base: u64, runs: u32, gen: impl Fn(&mut Rng) -> Vec<E>, run: impl Fn(&[E]) -> Result<(), String>) {
+fn check<E: Clone + Debug>(
+    name: &str,
+    base: u64,
+    runs: u32,
+    gen: impl Fn(&mut Rng) -> Vec<E>,
+    run: impl Fn(&[E]) -> Result<(), String>,
+) {
     for i in 0..runs * scale() {
         let seed = base.wrapping_mul(1_000_003).wrapping_add(i as u64);
         let evs = gen(&mut Rng(seed));
@@ -81,7 +91,11 @@ fn check<E: Clone + Debug>(name: &str, base: u64, runs: u32, gen: impl Fn(&mut R
             let small = shrink(evs, |t| run(t).is_err());
             let why = run(&small).err().unwrap_or(e);
             let list: Vec<String> = small.iter().map(|e| format!("  {e:?}")).collect();
-            panic!("{name}: seed {seed}: {why}\n{} events after shrinking:\n{}", small.len(), list.join("\n"));
+            panic!(
+                "{name}: seed {seed}: {why}\n{} events after shrinking:\n{}",
+                small.len(),
+                list.join("\n")
+            );
         }
     }
 }
@@ -91,11 +105,22 @@ fn check<E: Clone + Debug>(name: &str, base: u64, runs: u32, gen: impl Fn(&mut R
 
 mod watch {
     use super::*;
-    use ferrite_core::watch::{Cfg, Hop, Watch, APRS_FIRST_MS, HOLD_MS, LOOK_MS, REACQUIRE_MS, AFTER_TX_MS, PRIO_DWELL_MS, WATCHED_DWELL_MS, ACTIVE_DWELL_MS};
+    use ferrite_core::watch::{
+        Cfg, Hop, Watch, ACTIVE_DWELL_MS, AFTER_TX_MS, APRS_FIRST_MS, HOLD_MS, LOOK_MS,
+        PRIO_DWELL_MS, REACQUIRE_MS, WATCHED_DWELL_MS,
+    };
 
     /// The frequencies the slots are put on: chip 0 (2 m, the APRS frequency, 1.25 m) and chip 1 (70 cm, and HF,
     /// which needs the relay: WATCH-11).
-    const F: [Freq10; 7] = [mhz(146) + 52_000, mhz(147), mhz(144) + 39_000, mhz(446), mhz(442), mhz(28) + 40_000, mhz(223) + 50_000];
+    const F: [Freq10; 7] = [
+        mhz(146) + 52_000,
+        mhz(147),
+        mhz(144) + 39_000,
+        mhz(446),
+        mhz(442),
+        mhz(28) + 40_000,
+        mhz(223) + 50_000,
+    ];
     const APRS: usize = 2;
 
     #[derive(Clone, Copy, Debug)]
@@ -175,7 +200,13 @@ mod watch {
     /// `scan_too`: the priority slot's bound holds while the active slot runs a range scan as well (SCAN-21: "an
     /// APRS priority slot keeps its turns").
     pub fn run_with(evs: &[Ev], scan_too: bool) -> Result<(), String> {
-        let mut c = Cfg { set: 0b111, active: 0, freq: [F[0], F[3], F[2]], first: true, ..Cfg::default() };
+        let mut c = Cfg {
+            set: 0b111,
+            active: 0,
+            freq: [F[0], F[3], F[2]],
+            first: true,
+            ..Cfg::default()
+        };
         let (mut w, mut hop) = (Watch::new(), Hop::new());
         let mut path: Option<u8> = None;
         let mut got: [(Option<u8>, u32); 2] = [(None, 0); 2];
@@ -248,10 +279,14 @@ mod watch {
                 for n in 0..2 {
                     if let (true, (Some(s), since)) = (listened[n], got[n]) {
                         let f = c.freq[s as usize];
-                        let on = F.iter().enumerate().any(|(k, &g)| g == f && air & 1 << k != 0);
+                        let on = F
+                            .iter()
+                            .enumerate()
+                            .any(|(k, &g)| g == f && air & 1 << k != 0);
                         let settle = if c.prio & 1 << s != 0 { 40 } else { 80 };
                         sq[n] = on && t >= since + settle;
-                        rising[n] = on && t + 30 >= since + settle && t < since + settle; // WATCH-17.5
+                        rising[n] = on && t + 30 >= since + settle && t < since + settle;
+                        // WATCH-17.5
                     }
                 }
                 w.rising(rising);
@@ -259,11 +294,15 @@ mod watch {
                 let was = path;
                 path = hop.next(t, &out, c.active);
                 for n in 0..2u8 {
-                    if out.chip[n as usize] != got[n as usize].0 || path == Some(n) && was != Some(n) {
+                    if out.chip[n as usize] != got[n as usize].0
+                        || path == Some(n) && was != Some(n)
+                    {
                         got[n as usize] = (out.chip[n as usize], t);
                     }
                 }
-                let at = |m: &str| format!("event {i} ({e:?}), t {t}: {m}; cfg {c:?}, out {out:?}, path {path:?}");
+                let at = |m: &str| {
+                    format!("event {i} ({e:?}), t {t}: {m}; cfg {c:?}, out {out:?}, path {path:?}")
+                };
                 let a = c.active;
                 // One slot never on two chips; a slot only on its band's chip.
                 if out.chip[0].is_some() && out.chip[0] == out.chip[1] {
@@ -287,7 +326,13 @@ mod watch {
                 // Audio: an open (or held), unmuted, listened slot's, or the APRS slot's for a slot deferring to it.
                 let open = |s: u8| w.open(s) || c.held & 1 << s != 0;
                 let heard = |s: u8| open(s) && c.muted & 1 << s == 0 && c.off & 1 << s == 0;
-                let via = |s: u8| if out.defer & 1 << s != 0 { out.defer_to.unwrap_or(s) } else { s };
+                let via = |s: u8| {
+                    if out.defer & 1 << s != 0 {
+                        out.defer_to.unwrap_or(s)
+                    } else {
+                        s
+                    }
+                };
                 if let Some(x) = out.audio {
                     if !(0..3u8).any(|s| heard(s) && via(s) == x) {
                         return Err(at("audio from a slot that isn't open and unmuted"));
@@ -317,7 +362,9 @@ mod watch {
                     || after_at.is_some_and(|x| t < x + AFTER_TX_MS + 20)
                     || c.muted & 1 << a != 0
                     || c.off & 1 << a != 0
-                    || (0..3u8).any(|s| s != a && open_at[s as usize] != 0 && t < open_at[s as usize] + HOLD_MS + 20)
+                    || (0..3u8).any(|s| {
+                        s != a && open_at[s as usize] != 0 && t < open_at[s as usize] + HOLD_MS + 20
+                    })
                     || rising.iter().any(|&r| r)
                     || (0..2).any(|n| out.chip[n].is_some_and(|s| s != a && sq[n]));
                 if excused {
@@ -335,13 +382,18 @@ mod watch {
                     || c.held != 0
                     || c.scan != 0 && !scan_too
                     || rising.iter().any(|&r| r)
-                    || (0..3u8).any(|s| open_at[s as usize] != 0 && t < open_at[s as usize] + HOLD_MS + 20);
+                    || (0..3u8).any(|s| {
+                        open_at[s as usize] != 0 && t < open_at[s as usize] + HOLD_MS + 20
+                    });
                 // A new configuration, or the pause ending (the watched slots back): from there.
                 if c_excused_now || changed_at == t || pause_until.is_some_and(|p| t < p + 20) {
                     c_excused = t;
                 }
                 max_at(if c.first { 3 } else { 4 }, t - c_heard.max(c_excused));
-                let (c_deaf, c_limit) = (t - c_heard.max(c_excused), if c.first { C_DEAF_MS } else { C_DEAF_VOICE_MS });
+                let (c_deaf, c_limit) = (
+                    t - c_heard.max(c_excused),
+                    if c.first { C_DEAF_MS } else { C_DEAF_VOICE_MS },
+                );
                 if c_deaf > c_limit {
                     return Err(at(&format!("the priority slot C deaf {c_deaf} ms")));
                 }
@@ -350,7 +402,11 @@ mod watch {
                     reached(0);
                 }
                 max_at(if c.first && c.prio != 0 { 1 } else { 2 }, since);
-                let limit = if c.first && c.prio != 0 { ACTIVE_DEAF_MS } else { ACTIVE_DEAF_VOICE_MS };
+                let limit = if c.first && c.prio != 0 {
+                    ACTIVE_DEAF_MS
+                } else {
+                    ACTIVE_DEAF_VOICE_MS
+                };
                 if since > limit {
                     return Err(at(&format!("the active slot deaf {since} ms")));
                 }
@@ -365,7 +421,10 @@ fn watch_random_streams_keep_the_rules() {
     check("watch", 17, 5_000, watch::gen, watch::run);
     let (checked, deaf) = (REACHED[0].load(Relaxed), REACHED[1].load(Relaxed));
     std::println!("watch: {checked} ticks checked for the active slot's turns, deaf at most {deaf} ms (APRS first), {} ms otherwise; C deaf at most {} ms (APRS first), {} ms otherwise", REACHED[2].load(Relaxed), REACHED[3].load(Relaxed), REACHED[4].load(Relaxed));
-    assert!(checked > 100_000, "the sequences reach the turn check: {checked}");
+    assert!(
+        checked > 100_000,
+        "the sequences reach the turn check: {checked}"
+    );
 }
 
 /// SCAN-21 and WATCH-17.2 (decision 450): an APRS priority slot keeps its turns beside the active slot's range
@@ -380,9 +439,10 @@ fn watch_priority_slot_keeps_its_turns_beside_a_scan() {
     if let Err(e) = watch::run_with(&evs, true) {
         panic!("{e}\n{evs:?}");
     }
-    check("watch, C beside a scan", 18, 300, watch::gen, |e| watch::run_with(e, true));
+    check("watch, C beside a scan", 18, 300, watch::gen, |e| {
+        watch::run_with(e, true)
+    });
 }
-
 
 // ---------------------------------------------------------------------------------------------------------------
 // The transmit sequencer and the path machine.
@@ -391,20 +451,39 @@ mod tx {
     use super::*;
     use ferrite_core::path::{Act, Cause, Path, Rx, Sel, Steps};
     use ferrite_core::txplan::{Refusal, Region};
-    use ferrite_core::txseq::{pa_drive, Cfg, Event, Kind, Req, TxSeq, BATT_LOW_MS, DUTY_DRAIN_DIV, DUTY_FULL_MS, DUTY_WEIGHT};
+    use ferrite_core::txseq::{
+        pa_drive, Cfg, Event, Kind, Req, TxSeq, BATT_LOW_MS, DUTY_DRAIN_DIV, DUTY_FULL_MS,
+        DUTY_WEIGHT,
+    };
 
     /// Transmit frequencies (US): 2 m, 70 cm, 1.25 m, 10 m (the relay), and one outside every band.
-    const F: [Freq10; 5] = [mhz(146) + 52_000, mhz(446), mhz(223) + 50_000, mhz(28) + 40_000, mhz(300)];
+    const F: [Freq10; 5] = [
+        mhz(146) + 52_000,
+        mhz(446),
+        mhz(223) + 50_000,
+        mhz(28) + 40_000,
+        mhz(300),
+    ];
 
     #[derive(Clone, Copy, Debug)]
     pub enum Ev {
         /// A key-up on F[tx] receiving on F[rx]; `bad` breaks one of the checks (0 none).
-        Key { tx: u8, rx: u8, data: bool, power: u8, bad: u8 },
+        Key {
+            tx: u8,
+            rx: u8,
+            data: bool,
+            power: u8,
+            bad: u8,
+        },
         Release,
         /// LINK-20: a remote key-up lost.
         Cut,
         /// `n` Radio task ticks `ms` apart while the battery reads `batt_ok`.
-        Ticks { n: u16, ms: u8, batt_ok: bool },
+        Ticks {
+            n: u16,
+            ms: u8,
+            batt_ok: bool,
+        },
         /// Time with no ticks (unkeyed: the duty bucket drains).
         Idle(u16),
         Safe,
@@ -416,8 +495,16 @@ mod tx {
         (0..n)
             .map(|_| match r.below(12) {
                 0..=2 => Ev::Key {
-                    tx: if r.one_in(4) { r.below(F.len() as u32) as u8 } else { r.below(2) as u8 },
-                    rx: if r.one_in(5) { r.below(F.len() as u32) as u8 } else { 255 },
+                    tx: if r.one_in(4) {
+                        r.below(F.len() as u32) as u8
+                    } else {
+                        r.below(2) as u8
+                    },
+                    rx: if r.one_in(5) {
+                        r.below(F.len() as u32) as u8
+                    } else {
+                        255
+                    },
                     data: r.one_in(3),
                     power: r.below(3) as u8,
                     bad: if r.one_in(4) { 1 + r.below(8) as u8 } else { 0 },
@@ -426,7 +513,11 @@ mod tx {
                 5 => Ev::Cut,
                 6..=8 => {
                     let most = if r.one_in(4) { 6_000 } else { 300 };
-                    Ev::Ticks { n: 1 + r.below(most) as u16, ms: 10 + r.below(41) as u8, batt_ok: !r.one_in(6) }
+                    Ev::Ticks {
+                        n: 1 + r.below(most) as u16,
+                        ms: 10 + r.below(41) as u8,
+                        batt_ok: !r.one_in(6),
+                    }
                 }
                 9 => Ev::Idle(r.below(60_000) as u16),
                 10 => {
@@ -454,8 +545,20 @@ mod tx {
         fn run(&mut self, s: &Steps, dry: bool, level: u8) -> Result<(), String> {
             for &a in s.as_slice() {
                 match a {
-                    Act::Sel(x, on) if x.is_tx() => self.tx_sel = if on { Some(x) } else { self.tx_sel.filter(|&y| y != x) },
-                    Act::Sel(x, on) => self.rx_sel = if on { Some(x) } else { self.rx_sel.filter(|&y| y != x) },
+                    Act::Sel(x, on) if x.is_tx() => {
+                        self.tx_sel = if on {
+                            Some(x)
+                        } else {
+                            self.tx_sel.filter(|&y| y != x)
+                        }
+                    }
+                    Act::Sel(x, on) => {
+                        self.rx_sel = if on {
+                            Some(x)
+                        } else {
+                            self.rx_sel.filter(|&y| y != x)
+                        }
+                    }
                     Act::PaRamp => {
                         self.drive = pa_drive(level, dry);
                         // TX-48: Dry TX never drives the PA.
@@ -502,9 +605,19 @@ mod tx {
     const SLACK_MS: f64 = 1_000.0;
 
     pub fn run(evs: &[Ev]) -> Result<(), String> {
-        let cfg = Cfg { timeout_s: 180, prealert_s: 10, end_tone: true, cw_id: true, tail: false, cw_each: false };
+        let cfg = Cfg {
+            timeout_s: 180,
+            prealert_s: 10,
+            end_tone: true,
+            cw_id: true,
+            tail: false,
+            cw_each: false,
+        };
         let (mut path, mut seq, mut pins) = (Path::new(), TxSeq::new(), Pins::default());
-        let mut b = Bucket { duty: 0.0, hot: false };
+        let mut b = Bucket {
+            duty: 0.0,
+            hot: false,
+        };
         let mut t = 1_000u32;
         let (mut dry, mut level) = (false, 0u8);
         // Keyed since, at which power; the battery low since; timed out (PTT to be released).
@@ -519,9 +632,19 @@ mod tx {
             let was_keyed = seq.keyed();
             let mut s = Steps::default();
             match e {
-                Ev::Key { tx, rx, data, power: p, bad } => {
+                Ev::Key {
+                    tx,
+                    rx,
+                    data,
+                    power: p,
+                    bad,
+                } => {
                     let tx_f = F[tx as usize];
-                    let rx_f = if rx == 255 { tx_f } else { F[rx as usize % F.len()] };
+                    let rx_f = if rx == 255 {
+                        tx_f
+                    } else {
+                        F[rx as usize % F.len()]
+                    };
                     if !seq.keyed() {
                         // The Radio task tunes the slot first: its receive path.
                         let mut s0 = Steps::default();
@@ -559,17 +682,26 @@ mod tx {
                                 return Err(at("keyed with a check broken"));
                             }
                             if timed_out {
-                                return Err(at("keyed again after a timeout without PTT released (TX-30)"));
+                                return Err(at(
+                                    "keyed again after a timeout without PTT released (TX-30)",
+                                ));
                             }
                             if hot_before && b.duty >= DUTY_FULL_MS as f64 / 2.0 + SLACK_MS {
-                                return Err(at(&format!("keyed with the duty bucket full ({:.0} ms)", b.duty)));
+                                return Err(at(&format!(
+                                    "keyed with the duty bucket full ({:.0} ms)",
+                                    b.duty
+                                )));
                             }
-                            (keyed_at, power, low_since, rx_before) = (Some(t), p, None, Some(before));
+                            (keyed_at, power, low_since, rx_before) =
+                                (Some(t), p, None, Some(before));
                             keys += 1;
                         }
                         Err(why) => {
                             // A refusal never keys: no transmit select, no PA, no chip in transmit.
-                            if s.as_slice().iter().any(|a| matches!(a, Act::PaRamp | Act::ChipTx(_)) || matches!(a, Act::Sel(x, true) if x.is_tx())) {
+                            if s.as_slice().iter().any(|a| {
+                                matches!(a, Act::PaRamp | Act::ChipTx(_))
+                                    || matches!(a, Act::Sel(x, true) if x.is_tx())
+                            }) {
                                 return Err(at("a refused key-up keyed something"));
                             }
                             if seq.keyed() != was_keyed {
@@ -581,8 +713,12 @@ mod tx {
                             if plain && !b.hot && b.duty <= DUTY_FULL_MS as f64 / 2.0 - SLACK_MS {
                                 return Err(at(&format!("a good key-up refused: {why:?} (the bucket at {:.0} ms, hot {})", b.duty, b.hot)));
                             }
-                            if why == Refusal::Hot && b.duty < DUTY_FULL_MS as f64 / 2.0 - SLACK_MS {
-                                return Err(at(&format!("refused as hot with the bucket at {:.0} ms", b.duty)));
+                            if why == Refusal::Hot && b.duty < DUTY_FULL_MS as f64 / 2.0 - SLACK_MS
+                            {
+                                return Err(at(&format!(
+                                    "refused as hot with the bucket at {:.0} ms",
+                                    b.duty
+                                )));
                             }
                         }
                     }
@@ -637,12 +773,16 @@ mod tx {
                             }
                             // TX-31: a full bucket unkeys.
                             if b.duty >= DUTY_FULL_MS as f64 + SLACK_MS {
-                                return Err(what(&format!("still keyed with the duty bucket at {:.0} ms", b.duty)));
+                                return Err(what(&format!(
+                                    "still keyed with the duty bucket at {:.0} ms",
+                                    b.duty
+                                )));
                             }
                         }
                         if !seq.keyed() {
                             if keyed_at.take().is_some() {
-                                after_unkey(&pins, &path, rx_before.take()).map_err(|m| what(&m))?;
+                                after_unkey(&pins, &path, rx_before.take())
+                                    .map_err(|m| what(&m))?;
                             }
                             if !batt_ok {
                                 low_since = None;
@@ -676,11 +816,17 @@ mod tx {
         }
         if let Some(rx) = rx {
             if path.rx_now() != rx {
-                return Err(format!("the receive path not back after the unkey: {:?}, was {rx:?}", path.rx_now()));
+                return Err(format!(
+                    "the receive path not back after the unkey: {:?}, was {rx:?}",
+                    path.rx_now()
+                ));
             }
             if let Rx::Bk(s) = rx {
                 if p.rx_sel != Some(s) {
-                    return Err(format!("the receive select not back after the unkey: {:?}, was {s:?}", p.rx_sel));
+                    return Err(format!(
+                        "the receive select not back after the unkey: {:?}, was {s:?}",
+                        p.rx_sel
+                    ));
                 }
             }
         }
@@ -689,7 +835,10 @@ mod tx {
 
     fn reached_tx(keys: u32, cuts: [u32; 4]) {
         REACHED[5].fetch_add(keys, Relaxed);
-        REACHED[6].fetch_add(cuts[Event::Timeout as usize] + cuts[Event::Battery as usize], Relaxed);
+        REACHED[6].fetch_add(
+            cuts[Event::Timeout as usize] + cuts[Event::Battery as usize],
+            Relaxed,
+        );
         REACHED[7].fetch_add(cuts[Event::Hot as usize], Relaxed);
     }
 }
@@ -697,9 +846,16 @@ mod tx {
 #[test]
 fn tx_random_streams_keep_the_rules() {
     check("tx", 31, 10_000, tx::gen, tx::run);
-    let (keys, cuts, hot) = (REACHED[5].load(Relaxed), REACHED[6].load(Relaxed), REACHED[7].load(Relaxed));
+    let (keys, cuts, hot) = (
+        REACHED[5].load(Relaxed),
+        REACHED[6].load(Relaxed),
+        REACHED[7].load(Relaxed),
+    );
     std::println!("tx: {keys} key-ups, {cuts} timeout or battery cuts, {hot} duty cuts");
-    assert!(keys > 2_000 && cuts > 50 && hot > 5, "the sequences reach it all: {keys} key-ups, {cuts} cuts, {hot} duty cuts");
+    assert!(
+        keys > 2_000 && cuts > 50 && hot > 5,
+        "the sequences reach it all: {keys} key-ups, {cuts} cuts, {hot} duty cuts"
+    );
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -722,7 +878,11 @@ mod scan {
             self.f.len() as u16
         }
         fn at(&self, i: u16) -> Option<Freq10> {
-            self.f.get(i as usize).copied().flatten().filter(|_| !self.skip[i as usize])
+            self.f
+                .get(i as usize)
+                .copied()
+                .flatten()
+                .filter(|_| !self.skip[i as usize])
         }
         fn priority(&self, k: u8) -> Option<u16> {
             self.prio.get(k as usize).copied()
@@ -764,7 +924,13 @@ mod scan {
         let n = 1 + r.below(most) as u16;
         let dense = r.below(4);
         let skip = (0..n).map(|_| r.below(4) < dense).collect();
-        let prio = if !range && r.one_in(2) { (0..1 + r.below(3)).map(|_| r.below(n as u32) as u16).collect() } else { Vec::new() };
+        let prio = if !range && r.one_in(2) {
+            (0..1 + r.below(3))
+                .map(|_| r.below(n as u32) as u16)
+                .collect()
+        } else {
+            Vec::new()
+        };
         let evs = (0..20 + r.below(80))
             .map(|_| match r.below(14) {
                 0 => Ev::Start(r.below(n as u32) as u16),
@@ -784,7 +950,16 @@ mod scan {
                 _ => Ev::Pass,
             })
             .collect();
-        Case { range, n, skip, prio, resume: r.below(13) as u8, prio_ms: if r.one_in(2) { 0 } else { 500 + r.below(3_000) }, fast: range && r.one_in(2), evs }
+        Case {
+            range,
+            n,
+            skip,
+            prio,
+            resume: r.below(13) as u8,
+            prio_ms: if r.one_in(2) { 0 } else { 500 + r.below(3_000) },
+            fast: range && r.one_in(2),
+            evs,
+        }
     }
 
     const LO: Freq10 = mhz(146);
@@ -793,7 +968,13 @@ mod scan {
     /// The case with its events shrunk: the list and settings stay as generated.
     pub fn check_case(seed: u64, c: Case) {
         if let Err(e) = run(&c) {
-            let evs = shrink(c.evs.clone(), |evs| run(&Case { evs: evs.to_vec(), ..c.clone() }).is_err());
+            let evs = shrink(c.evs.clone(), |evs| {
+                run(&Case {
+                    evs: evs.to_vec(),
+                    ..c.clone()
+                })
+                .is_err()
+            });
             let small = Case { evs, ..c };
             let why = run(&small).err().unwrap_or(e);
             panic!("scan: seed {seed}: {why}\n{small:?}");
@@ -801,7 +982,14 @@ mod scan {
     }
 
     /// The engine call for one event on list `l`: what it said, and a position \# hands back to store.
-    fn act<L: List>(s: &mut Scan, l: &L, e: Ev, t: &mut u32, tuned: &mut Freq10, air: &[Freq10]) -> (Vec<Out>, Option<u16>) {
+    fn act<L: List>(
+        s: &mut Scan,
+        l: &L,
+        e: Ev,
+        t: &mut u32,
+        tuned: &mut Freq10,
+        air: &[Freq10],
+    ) -> (Vec<Out>, Option<u16>) {
         let mut outs = Vec::new();
         let mut lasting = None;
         match e {
@@ -836,7 +1024,11 @@ mod scan {
         let freq = |i: u16| LO + i as u32 * STEP;
         // The caller's stored skips: a range preset's list (SCAN-10) or the channels' flags (SCAN-9).
         let mut skipped: Vec<Freq10> = (0..c.n).filter(|&i| c.skip[i as usize]).map(freq).collect();
-        let mut chans = Chans { f: (0..c.n).map(|i| Some(freq(i))).collect(), skip: c.skip.clone(), prio: c.prio.clone() };
+        let mut chans = Chans {
+            f: (0..c.n).map(|i| Some(freq(i))).collect(),
+            skip: c.skip.clone(),
+            prio: c.prio.clone(),
+        };
         let mut s = Scan::new();
         (s.resume, s.prio_ms, s.fast) = (Resume::from_code(c.resume), c.prio_ms, c.fast);
         let (mut t, mut tuned, mut air) = (1_000u32, freq(0), Vec::<Freq10>::new());
@@ -847,7 +1039,13 @@ mod scan {
             // and isn't skipped once this scan.
             let at_now = |p: u16, skipped: &[Freq10], chans: &Chans| -> Option<Freq10> {
                 if c.range {
-                    Range { lo: LO, hi: freq(c.n - 1), step: STEP, skipped }.at(p)
+                    Range {
+                        lo: LO,
+                        hi: freq(c.n - 1),
+                        step: STEP,
+                        skipped,
+                    }
+                    .at(p)
                 } else {
                     chans.at(p)
                 }
@@ -874,7 +1072,9 @@ mod scan {
                     let p = s.ptt();
                     // SCAN-19: the hit, or where the scan started.
                     if p != if was_hit { pos } else { start } || s.running() {
-                        return Err(at(&format!("PTT ended on {p}, the hit {was_hit} at {pos}, started at {start}")));
+                        return Err(at(&format!(
+                            "PTT ended on {p}, the hit {was_hit} at {pos}, started at {start}"
+                        )));
                     }
                 }
                 Ev::Stop => s.stop(),
@@ -882,7 +1082,12 @@ mod scan {
                 _ => {}
             }
             let (outs, lasting) = if c.range {
-                let r = Range { lo: LO, hi: freq(c.n - 1), step: STEP, skipped: &skipped };
+                let r = Range {
+                    lo: LO,
+                    hi: freq(c.n - 1),
+                    step: STEP,
+                    skipped: &skipped,
+                };
                 act(&mut s, &r, e, &mut t, &mut tuned, &air)
             } else {
                 act(&mut s, &chans, e, &mut t, &mut tuned, &air)
@@ -913,7 +1118,11 @@ mod scan {
                 return Err(at(&format!("stopped on {}, a skipped position", s.pos())));
             }
             // A list with nothing to stop on ends the scan at the step's end.
-            if s.running() && !s.on_hit() && !(0..c.n).any(ok) && outs.iter().any(|o| o.tune.is_some()) {
+            if s.running()
+                && !s.on_hit()
+                && !(0..c.n).any(ok)
+                && outs.iter().any(|o| o.tune.is_some())
+            {
                 return Err(at("still scanning a list with nothing to stop on"));
             }
         }
@@ -929,6 +1138,12 @@ fn scan_random_streams_keep_the_rules() {
         scan::check_case(seed, scan::gen(&mut Rng(seed)));
     }
     let (range, chans) = (REACHED[9].load(Relaxed), REACHED[10].load(Relaxed));
-    std::println!("scan: {range} range scans, {chans} channel scans, {} hits", REACHED[8].load(Relaxed));
-    assert!(range > 500 && chans > 500 && REACHED[8].load(Relaxed) > 5_000, "the sequences reach it all");
+    std::println!(
+        "scan: {range} range scans, {chans} channel scans, {} hits",
+        REACHED[8].load(Relaxed)
+    );
+    assert!(
+        range > 500 && chans > 500 && REACHED[8].load(Relaxed) > 5_000,
+        "the sequences reach it all"
+    );
 }

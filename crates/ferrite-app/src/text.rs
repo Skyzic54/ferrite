@@ -49,7 +49,11 @@ impl Text {
 
     /// The text, or `or` when the pack didn't have it.
     pub fn or<'a>(&'a self, or: &'a [u8]) -> &'a [u8] {
-        if self.n == 0 { or } else { self.as_bytes() }
+        if self.n == 0 {
+            or
+        } else {
+            self.as_bytes()
+        }
     }
 }
 
@@ -113,9 +117,19 @@ mod tests {
         for i in 0..n {
             let e = u32::from_le_bytes(BODY[4 + 4 * i..8 + 4 * i].try_into().unwrap());
             let t = load(Txt(i as u16));
-            assert_eq!(t.as_bytes(), &BODY[(e & 0xFF_FFFF) as usize..][..(e >> 24) as usize], "text {i}");
+            assert_eq!(
+                t.as_bytes(),
+                &BODY[(e & 0xFF_FFFF) as usize..][..(e >> 24) as usize],
+                "text {i}"
+            );
         }
-        assert_eq!(load(txt!("Commands: type : then one of these, and Enter. A dump is made of the same lines.")).as_str(), "Commands: type : then one of these, and Enter. A dump is made of the same lines.");
+        assert_eq!(
+            load(txt!(
+                "Commands: type : then one of these, and Enter. A dump is made of the same lines."
+            ))
+            .as_str(),
+            "Commands: type : then one of these, and Enter. A dump is made of the same lines."
+        );
         assert_eq!(code("\u{3}\u{25}"), Some(Txt(133)));
         assert_eq!((code("abc"), code("ab")), (None, None));
     }

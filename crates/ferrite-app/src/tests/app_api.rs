@@ -52,7 +52,9 @@ fn renumber_moves_slots_and_home() {
     t.app.renumber_channel(c, 500);
     assert_eq!(t.app.slot(0).ch.unwrap().num, 500);
     assert_eq!(t.app.set.home_ch, Some(500));
-    assert!(matches!(t.app.pop_write(), Some(ChanWrite::Put { ch, from: Some(0) }) if ch.num == 500));
+    assert!(
+        matches!(t.app.pop_write(), Some(ChanWrite::Put { ch, from: Some(0) }) if ch.num == 500)
+    );
 }
 
 /// CHAN-13, CHAN-18: a deleted channel: the slot on it goes to VFO, and it stops being the home channel.
@@ -64,7 +66,10 @@ fn delete_clears_slot_and_home() {
     t.app.delete_channel(c.num, &store());
     assert!(t.app.slot(0).ch.is_none() && !t.app.slot(0).on_channel());
     assert_eq!(t.app.set.home_ch, None);
-    assert!(matches!(t.app.pop_write(), Some(ChanWrite::Delete(0))), "the table has no Data owner: the App's write");
+    assert!(
+        matches!(t.app.pop_write(), Some(ChanWrite::Delete(0))),
+        "the table has no Data owner: the App's write"
+    );
 }
 
 /// LINK-41.1, LINK-41.2: a store with a queue of its own takes a link's channel writes and deletes straight, no
@@ -73,8 +78,14 @@ fn delete_clears_slot_and_home() {
 fn queued_writes_skip_the_app() {
     let mut t = T::new();
     let c = on_calling(&mut t);
-    let q = Queued { t: store(), got: RefCell::new(Vec::new()) };
-    let n = Channel { rx: c.rx + 2_500, ..c };
+    let q = Queued {
+        t: store(),
+        got: RefCell::new(Vec::new()),
+    };
+    let n = Channel {
+        rx: c.rx + 2_500,
+        ..c
+    };
     t.app.put_channel_queued(n, &q);
     assert!(!t.app.write_pending());
     assert_eq!(t.app.slot(0).ch.unwrap().rx, n.rx, "the slot took it");
@@ -109,7 +120,12 @@ fn inbox_counts_at_power_on() {
     while uistate::line(&t.app, &s, &dev, &t.live, i, &mut l) && !l.as_bytes().starts_with(b"bar") {
         i += 1;
     }
-    assert!(core::str::from_utf8(l.as_bytes()).unwrap().contains(" inbox="), "the bar line");
+    assert!(
+        core::str::from_utf8(l.as_bytes())
+            .unwrap()
+            .contains(" inbox="),
+        "the bar line"
+    );
 }
 
 /// TX-48.1: the tx-bench build starts with Dry TX on; a boot notice is a toast.

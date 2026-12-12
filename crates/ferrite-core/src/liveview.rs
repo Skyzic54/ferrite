@@ -119,7 +119,11 @@ pub fn encoded_len(t: &[u8]) -> usize {
 
 /// The tokens of a line: split at the spaces outside double quotes.
 pub fn tokens(line: &[u8]) -> Tokens<'_> {
-    Tokens { b: line, i: 0, done: false }
+    Tokens {
+        b: line,
+        i: 0,
+        done: false,
+    }
 }
 
 pub struct Tokens<'a> {
@@ -194,7 +198,11 @@ struct Rec {
 }
 
 const NOT_KEPT: u16 = 0xFFFF;
-const EMPTY: Rec = Rec { hash: FNV0, off: 0, len: 0 };
+const EMPTY: Rec = Rec {
+    hash: FNV0,
+    off: 0,
+    len: 0,
+};
 
 /// What a session's Live View has been sent (LINK-47, LINK-48): the lines' text as the PC has them.
 pub struct Track {
@@ -216,7 +224,14 @@ impl Default for Track {
 
 impl Track {
     pub const fn new() -> Self {
-        Track { text: [0; TEXT], used: 0, rec: [EMPTY; LINES], n: 0, seq: 0, full: true }
+        Track {
+            text: [0; TEXT],
+            used: 0,
+            rec: [EMPTY; LINES],
+            n: 0,
+            seq: 0,
+            full: true,
+        }
     }
 
     /// The whole state goes again with the next event.
@@ -238,7 +253,11 @@ impl Track {
     fn set(&mut self, i: usize, t: &[u8]) {
         let r = self.rec[i];
         let old = if r.len == NOT_KEPT { 0 } else { r.len as usize };
-        let (off, end) = if r.len == NOT_KEPT { (self.used as usize, self.used as usize) } else { (r.off as usize, r.off as usize + old) };
+        let (off, end) = if r.len == NOT_KEPT {
+            (self.used as usize, self.used as usize)
+        } else {
+            (r.off as usize, r.off as usize + old)
+        };
         let fits = self.used as usize - old + t.len() <= TEXT;
         let new = if fits { t.len() } else { 0 };
         // the texts after this one move up or down
@@ -253,7 +272,11 @@ impl Track {
         }
         self.text[off..off + new].copy_from_slice(&t[..new]);
         self.used = (used + new - old) as u16;
-        self.rec[i] = Rec { hash: fnv(FNV0, t), off: off as u16, len: if fits { t.len() as u16 } else { NOT_KEPT } };
+        self.rec[i] = Rec {
+            hash: fnv(FNV0, t),
+            off: off as u16,
+            len: if fits { t.len() as u16 } else { NOT_KEPT },
+        };
     }
 
     /// Line `i` forgotten (its text's room freed).
@@ -265,7 +288,11 @@ impl Track {
     /// The next UI event's payload (after its kind byte) into `out` (at most `out.len()` bytes): the lines that
     /// changed since the last one, as many whole line updates as fit, from `line(i, buf)` (readback line `i`'s raw
     /// text into `buf`, its length; None past the last). None when nothing changed (or nothing fits).
-    pub fn update(&mut self, mut line: impl FnMut(u16, &mut [u8; 256]) -> Option<usize>, out: &mut [u8]) -> Option<usize> {
+    pub fn update(
+        &mut self,
+        mut line: impl FnMut(u16, &mut [u8; 256]) -> Option<usize>,
+        out: &mut [u8],
+    ) -> Option<usize> {
         if out.len() < HEAD + 2 + LINE_ROOM {
             return None;
         }
@@ -278,7 +305,9 @@ impl Track {
         let mut c = [0u8; 256];
         let mut op = [0u8; 256];
         while n < LINES {
-            let Some(k) = line(n as u16, &mut raw) else { break };
+            let Some(k) = line(n as u16, &mut raw) else {
+                break;
+            };
             let cl = compact(&raw[..k.min(256)], &mut c);
             let t = &c[..cl];
             let i = n;
@@ -289,7 +318,9 @@ impl Track {
                 continue;
             }
             let m = match self.kept(i).filter(|_| had) {
-                Some(old) => tokens_op(i as u8, old, t, &mut op).filter(|&m| m < 2 + encoded_len(t)),
+                Some(old) => {
+                    tokens_op(i as u8, old, t, &mut op).filter(|&m| m < 2 + encoded_len(t))
+                }
                 None => None,
             };
             let m = match m {
@@ -422,7 +453,9 @@ pub fn check(l: &impl Lines) -> u16 {
 /// (None: none yet, only a full one will do). The event's sequence number, or why the whole state must be asked
 /// for again. The reference for Console (`tools/ferrite_link.py` has the same in Python).
 pub fn apply(l: &mut impl Lines, ev: &[u8], last: Option<u8>) -> Result<u8, Resync> {
-    let [seq, flags, c0, c1, n, ref ops @ ..] = *ev else { return Err(Resync::Bad) };
+    let [seq, flags, c0, c1, n, ref ops @ ..] = *ev else {
+        return Err(Resync::Bad);
+    };
     if flags & FULL != 0 {
         l.set_count(0);
     } else if last.map(|s| s.wrapping_add(1)) != Some(seq) {
@@ -467,7 +500,10 @@ pub fn apply(l: &mut impl Lines, ev: &[u8], last: Option<u8>) -> Result<u8, Resy
                     *t = (used as u16, used as u16);
                 }
                 for _ in 0..entries {
-                    let (idx, len) = (*ops.get(i).ok_or(Resync::Bad)?, *ops.get(i + 1).ok_or(Resync::Bad)? as usize);
+                    let (idx, len) = (
+                        *ops.get(i).ok_or(Resync::Bad)?,
+                        *ops.get(i + 1).ok_or(Resync::Bad)? as usize,
+                    );
                     let t = ops.get(i + 2..i + 2 + len).ok_or(Resync::Bad)?;
                     i += 2 + len;
                     let k = (idx & !VALUE) as usize;
@@ -477,7 +513,11 @@ pub fn apply(l: &mut impl Lines, ev: &[u8], last: Option<u8>) -> Result<u8, Resy
                     let mut v = [0u8; 256];
                     let vn = decode(t, &mut v);
                     let (a, b) = toks[k];
-                    let keep = if idx & VALUE != 0 { key(&store[a as usize..b as usize]).map_or(0, |x| x.len()) } else { 0 };
+                    let keep = if idx & VALUE != 0 {
+                        key(&store[a as usize..b as usize]).map_or(0, |x| x.len())
+                    } else {
+                        0
+                    };
                     // the new token goes at the end of `store`
                     let start = used;
                     let keep = keep.min(store.len() - start);

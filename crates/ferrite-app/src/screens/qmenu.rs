@@ -69,7 +69,10 @@ pub(crate) fn open(app: &mut App) {
         app.toast = None;
         app.drawn.popup_gone = true;
     }
-    app.qmenu = Some(QuickMenu { last: app.now, drawn: 0 });
+    app.qmenu = Some(QuickMenu {
+        last: app.now,
+        drawn: 0,
+    });
 }
 
 /// The box goes; home is drawn again where it was ([`repaint`]) when it was on the screen.
@@ -82,7 +85,12 @@ pub(crate) fn close(app: &mut App) {
 /// Every input and tick: the box closes after 5 s with no input, when the screen goes dark, when the keys lock
 /// (auto lock) or when home isn't up any more.
 pub(crate) fn expire(app: &mut App) {
-    if app.qmenu.is_some_and(|q| app.now.wrapping_sub(q.last) >= IDLE_MS) || app.qmenu.is_some() && (app.dark() || app.locked() || !matches!(app.screen, Screen::Home)) {
+    if app
+        .qmenu
+        .is_some_and(|q| app.now.wrapping_sub(q.last) >= IDLE_MS)
+        || app.qmenu.is_some()
+            && (app.dark() || app.locked() || !matches!(app.screen, Screen::Home))
+    {
         close(app);
     }
 }
@@ -91,7 +99,9 @@ pub(crate) fn expire(app: &mut App) {
 /// run their features and are blocked from keying until released; PF1 and PF2 run theirs; the side connector's
 /// PTT closes the box and goes on as a PTT; any other key closes it and is taken.
 pub(crate) fn key_down(app: &mut App, key: Key) -> bool {
-    let Some(q) = app.qmenu.as_mut() else { return false };
+    let Some(q) = app.qmenu.as_mut() else {
+        return false;
+    };
     if key == Key::PTT {
         close(app);
         return false;
@@ -121,7 +131,9 @@ pub(crate) fn key_down(app: &mut App, key: Key) -> bool {
 /// The knob while the box is up: brightness (0 7 4 2) for the theme in use, 1-10 with no wrap, the keypad light
 /// with it (DISP-16, DISP-22), live and saved as the setting is. True when the box took it.
 pub(crate) fn knob(app: &mut App, d: i32) -> bool {
-    let Some(q) = app.qmenu.as_mut() else { return false };
+    let Some(q) = app.qmenu.as_mut() else {
+        return false;
+    };
     q.last = app.now;
     super::groups::change(app, &[7, 4, 2], d);
     true
@@ -132,7 +144,11 @@ pub(crate) fn knob(app: &mut App, d: i32) -> bool {
 fn night_red(app: &mut App) {
     let theme = app.day_theme & !DAY_STEP;
     if app.set.theme == NIGHT_RED {
-        app.day_theme = if theme == DAYLIGHT { theme } else { theme | DAY_STEP };
+        app.day_theme = if theme == DAYLIGHT {
+            theme
+        } else {
+            theme | DAY_STEP
+        };
         app.set.theme = DAYLIGHT;
     } else if app.set.theme == DAYLIGHT && app.day_theme & DAY_STEP != 0 {
         (app.day_theme, app.set.theme) = (theme, theme);
@@ -149,7 +165,13 @@ pub(crate) type Line = (&'static str, &'static str, Buf<4>, u16, u8);
 
 /// The box's rows.
 pub(crate) fn lines(app: &App) -> [Line; ROWS] {
-    let onoff = |on: bool| (Buf::from(if on { b"on" as &[u8] } else { b"off" }), if on { GREEN } else { SUB }, on as u8);
+    let onoff = |on: bool| {
+        (
+            Buf::from(if on { b"on" as &[u8] } else { b"off" }),
+            if on { GREEN } else { SUB },
+            on as u8,
+        )
+    };
     let rev = if app.greyed(Item::Reverse).is_some() {
         (Buf::from(b"-"), DIM, 2) // APRS-19: the APRS slot has no reverse
     } else {
@@ -190,9 +212,36 @@ fn row_box(i: usize) -> (i32, i32) {
 fn row(lcd: &mut impl Panel, i: usize, (key, name, val, fg, _): &Line) {
     let (y, h) = row_box(i);
     let b = y + 15;
-    w::field(lcd, KEY_X, NAME_X - KEY_X, y, y + h, b, key.as_bytes(), const { &w::st(&UI_12B, TEXT, TOAST, Align::Left) });
-    w::field(lcd, NAME_X, VAL_R - VAL_W - NAME_X, y, y + h, b, name.as_bytes(), const { &w::st(&UI_12, TEXT, TOAST, Align::Left) });
-    w::field(lcd, VAL_R - VAL_W, VAL_W, y, y + h, b, val.as_bytes(), &w::st(&UI_12B, *fg, TOAST, Align::Right));
+    w::field(
+        lcd,
+        KEY_X,
+        NAME_X - KEY_X,
+        y,
+        y + h,
+        b,
+        key.as_bytes(),
+        const { &w::st(&UI_12B, TEXT, TOAST, Align::Left) },
+    );
+    w::field(
+        lcd,
+        NAME_X,
+        VAL_R - VAL_W - NAME_X,
+        y,
+        y + h,
+        b,
+        name.as_bytes(),
+        const { &w::st(&UI_12, TEXT, TOAST, Align::Left) },
+    );
+    w::field(
+        lcd,
+        VAL_R - VAL_W,
+        VAL_W,
+        y,
+        y + h,
+        b,
+        val.as_bytes(),
+        &w::st(&UI_12B, *fg, TOAST, Align::Right),
+    );
 }
 
 /// The box over home: whole when it isn't on the screen yet (the rounded corners keep what is under them), then
@@ -253,7 +302,12 @@ pub(crate) fn repaint<S: ChannelStore>(app: &mut App, lcd: &mut impl Panel, cx: 
     if super::home::uncover(app, lcd, BOX) {
         return;
     }
-    let (hash0, meter0, card0, knob0) = (app.drawn.hash, app.drawn.meter, app.drawn.card, app.knob_at.take());
+    let (hash0, meter0, card0, knob0) = (
+        app.drawn.hash,
+        app.drawn.meter,
+        app.drawn.card,
+        app.knob_at.take(),
+    );
     canvas::banded_part(lcd, x, y, bw, bh, BG, |b| {
         // every band draws the whole of home afresh: what it drew is forgotten before each
         app.drawn.hash = [0; REGIONS];
@@ -271,15 +325,33 @@ mod tests {
     /// HOME-17: every row's key, feature and longest state fit their columns in the box (240 px wide screen).
     #[test]
     fn rows_fit_the_box() {
-        for (k, n) in [("PTT A", "Reverse"), ("PTT B", "Marine/day"), ("PF1", "GPS"), ("PF2", "Bluetooth"), ("Knob", "Brightness")] {
-            assert!(text4_width(k.as_bytes(), &UI_12B) <= NAME_X - KEY_X - 4, "{k}");
-            assert!(text4_width(n.as_bytes(), &UI_12) <= VAL_R - VAL_W - NAME_X - 4, "{n}");
+        for (k, n) in [
+            ("PTT A", "Reverse"),
+            ("PTT B", "Marine/day"),
+            ("PF1", "GPS"),
+            ("PF2", "Bluetooth"),
+            ("Knob", "Brightness"),
+        ] {
+            assert!(
+                text4_width(k.as_bytes(), &UI_12B) <= NAME_X - KEY_X - 4,
+                "{k}"
+            );
+            assert!(
+                text4_width(n.as_bytes(), &UI_12) <= VAL_R - VAL_W - NAME_X - 4,
+                "{n}"
+            );
         }
         for v in ["off", "on", "mar", "day", "10"] {
             assert!(text4_width(v.as_bytes(), &UI_12B) <= 24, "{v}");
         }
-        assert!(BOX.0 >= 16 && BOX.0 + BOX.2 <= 240 - 16, "inside the screen with room either side");
-        assert!(row_box(ROWS - 1).0 + ROW_H <= BOX.1 + BOX.3 - 4, "the rows fit the box");
+        assert!(
+            BOX.0 >= 16 && BOX.0 + BOX.2 <= 240 - 16,
+            "inside the screen with room either side"
+        );
+        assert!(
+            row_box(ROWS - 1).0 + ROW_H <= BOX.1 + BOX.3 - 4,
+            "the rows fit the box"
+        );
         assert!(BOX.1 > 20 && BOX.1 + BOX.3 < 300, "in the content area");
     }
 }

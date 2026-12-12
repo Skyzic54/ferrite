@@ -7,17 +7,23 @@
 use ferrite_fuzzkit::{testdata_dir, testdata_file};
 use serde_json::Value;
 use std::path::PathBuf;
+use uafsk::fsk::Config;
 use udsc::message::{Address, Message};
 use udsc::Receiver;
-use uafsk::fsk::Config;
 
 fn dir() -> PathBuf {
     testdata_dir().join("dsc")
 }
 
 fn read_wav(name: &str) -> Vec<i16> {
-    let d = std::fs::read(dir().join(format!("{name}.wav"))).unwrap_or_else(|e| panic!("{name}: {e} (the testdata repo's tools/make-dsc.sh)"));
-    d[44..].as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect()
+    let d = std::fs::read(dir().join(format!("{name}.wav")))
+        .unwrap_or_else(|e| panic!("{name}: {e} (the testdata repo's tools/make-dsc.sh)"));
+    d[44..]
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| i16::from_le_bytes(*c))
+        .collect()
 }
 
 /// Every call decoded from `audio`: (symbols, ECC ok).
@@ -26,7 +32,10 @@ fn decode(audio: &[i16]) -> Vec<(Vec<u8>, bool)> {
 }
 
 fn decode_with(audio: &[i16], highpass: bool) -> Vec<(Vec<u8>, bool)> {
-    let mut rx: Receiver = Receiver::new(Config { highpass, ..Config::new(9600) });
+    let mut rx: Receiver = Receiver::new(Config {
+        highpass,
+        ..Config::new(9600)
+    });
     let mut out = Vec::new();
     for &x in audio {
         rx.push(x, |c| out.push((c.symbols.to_vec(), c.ecc_ok)));
@@ -56,12 +65,36 @@ fn fields_match(m: &Message, f: &Value) -> Result<(), String> {
     check!("channel", m.channel.map(i64::from), get("channel"));
     check!("eos", Some(m.eos as i64), get("eos"));
     if let Some(a) = get("address") {
-        check!("address", match m.address { Address::Mmsi(x) => Some(x as i64), _ => None }, Some(a));
+        check!(
+            "address",
+            match m.address {
+                Address::Mmsi(x) => Some(x as i64),
+                _ => None,
+            },
+            Some(a)
+        );
     }
     if let Some(area) = f.get("area") {
-        let want: Vec<i64> = area.as_array().unwrap().iter().map(|v| v.as_i64().unwrap()).collect();
+        let want: Vec<i64> = area
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_i64().unwrap())
+            .collect();
         let ours = match m.address {
-            Address::Area { quadrant, lat, lon, dlat, dlon } => vec![quadrant as i64, lat as i64, lon as i64, dlat as i64, dlon as i64],
+            Address::Area {
+                quadrant,
+                lat,
+                lon,
+                dlat,
+                dlon,
+            } => vec![
+                quadrant as i64,
+                lat as i64,
+                lon as i64,
+                dlat as i64,
+                dlon as i64,
+            ],
             _ => vec![],
         };
         if ours != want {
@@ -71,42 +104,76 @@ fn fields_match(m: &Message, f: &Value) -> Result<(), String> {
     if get("nature").is_some() {
         let d = m.distress.ok_or("no distress fields")?;
         check!("nature", Some(d.nature as i64), get("nature"));
-        check!("distressed", Some(d.mmsi as i64), get("distressed").or(get("self_id")));
-        check!("lat_min", d.position.map(|p| p.lat_min as i64), get("lat_min"));
-        check!("lon_min", d.position.map(|p| p.lon_min as i64), get("lon_min"));
+        check!(
+            "distressed",
+            Some(d.mmsi as i64),
+            get("distressed").or(get("self_id"))
+        );
+        check!(
+            "lat_min",
+            d.position.map(|p| p.lat_min as i64),
+            get("lat_min")
+        );
+        check!(
+            "lon_min",
+            d.position.map(|p| p.lon_min as i64),
+            get("lon_min")
+        );
         if get("lat_min").is_none() && d.position.is_some() {
             errs.push("position should be unknown".into());
         }
-        let want_utc = f.get("utc").and_then(|u| u.as_array()).map(|u| (u[0].as_i64().unwrap() as u8, u[1].as_i64().unwrap() as u8));
+        let want_utc = f
+            .get("utc")
+            .and_then(|u| u.as_array())
+            .map(|u| (u[0].as_i64().unwrap() as u8, u[1].as_i64().unwrap() as u8));
         if d.utc != want_utc {
             errs.push(format!("utc: ours {:?}, want {want_utc:?}", d.utc));
         }
         check!("subsequent", Some(d.subsequent as i64), get("subsequent"));
     }
-    if errs.is_empty() { Ok(()) } else { Err(errs.join("; ")) }
+    if errs.is_empty() {
+        Ok(())
+    } else {
+        Err(errs.join("; "))
+    }
 }
 
 #[test]
 #[ignore]
 fn generated_calls() {
-    let Some(path) = testdata_file("dsc/vectors.json") else { return };
-    let vectors: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let Some(path) = testdata_file("dsc/vectors.json") else {
+        return;
+    };
+    let vectors: Vec<Value> =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let mut results = Vec::new();
     println!("\nCalls from dsc_generator, clean:\n");
     let mut exact = 0;
     for v in &vectors {
         let name = v["name"].as_str().unwrap();
-        let truth: Vec<u8> = v["symbols"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap() as u8).collect();
+        let truth: Vec<u8> = v["symbols"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_u64().unwrap() as u8)
+            .collect();
         let want = &truth[..truth.len() - 3]; // format specifiers to EOS (then ECC, EOS, EOS)
         let got = decode(&read_wav(name));
         let ok = got.len() == 1 && got[0].0 == want && got[0].1;
-        let fields = got.first().and_then(|g| Message::parse(&g.0)).map(|m| fields_match(&m, &v["fields"]));
+        let fields = got
+            .first()
+            .and_then(|g| Message::parse(&g.0))
+            .map(|m| fields_match(&m, &v["fields"]));
         let fields_ok = matches!(fields, Some(Ok(())));
-        println!("  {name:<28} {} {}", if ok { "symbols ok" } else { "SYMBOLS WRONG" }, match &fields {
-            Some(Ok(())) => "fields ok".to_string(),
-            Some(Err(e)) => format!("FIELDS: {e}"),
-            None => "NO FIELDS".to_string(),
-        });
+        println!(
+            "  {name:<28} {} {}",
+            if ok { "symbols ok" } else { "SYMBOLS WRONG" },
+            match &fields {
+                Some(Ok(())) => "fields ok".to_string(),
+                Some(Err(e)) => format!("FIELDS: {e}"),
+                None => "NO FIELDS".to_string(),
+            }
+        );
         exact += (ok && fields_ok) as u32;
     }
     let three = decode(&read_wav("three_calls"));
@@ -117,7 +184,10 @@ fn generated_calls() {
 
     // Noise: white noise over the 4.8 kHz band, SNR of the whole signal to it; and the same through a receiver's
     // de-emphasis (6 dB/octave above 300 Hz), as a speaker output would be. 20 tries per call and level.
-    println!("\nCalls decoded exactly (of {} per row):\n", vectors.len() * 20);
+    println!(
+        "\nCalls decoded exactly (of {} per row):\n",
+        vectors.len() * 20
+    );
     print!("{:<14}", "SNR (dB)");
     let snrs = [-3i32, 0, 3, 6, 9, 12];
     for s in snrs {
@@ -140,11 +210,20 @@ fn generated_calls() {
             };
             let mut n = 0;
             for v in &vectors {
-                let truth: Vec<u8> = v["symbols"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap() as u8).collect();
+                let truth: Vec<u8> = v["symbols"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_u64().unwrap() as u8)
+                    .collect();
                 let want = &truth[..truth.len() - 3];
                 let clean = read_wav(v["name"].as_str().unwrap());
-                let (a, b) = (clean.iter().position(|&x| x != 0).unwrap(), clean.iter().rposition(|&x| x != 0).unwrap());
-                let p = clean[a..b].iter().map(|&x| (x as f64).powi(2)).sum::<f64>() / (b - a) as f64;
+                let (a, b) = (
+                    clean.iter().position(|&x| x != 0).unwrap(),
+                    clean.iter().rposition(|&x| x != 0).unwrap(),
+                );
+                let p =
+                    clean[a..b].iter().map(|&x| (x as f64).powi(2)).sum::<f64>() / (b - a) as f64;
                 let sigma = (p / 10f64.powf(snr as f64 / 10.0)).sqrt();
                 for _ in 0..20 {
                     // De-emphasis: a first-order low-pass at 300 Hz, gain-corrected at 1700 Hz.
@@ -164,7 +243,9 @@ fn generated_calls() {
                         })
                         .collect();
                     // Flat audio (a discriminator) without the high-pass; a speaker's de-emphasised audio with it.
-                    n += decode_with(&audio, deemph).iter().any(|g| g.0 == want && g.1) as u32;
+                    n += decode_with(&audio, deemph)
+                        .iter()
+                        .any(|g| g.0 == want && g.1) as u32;
                 }
             }
             print!("{n:>8}");

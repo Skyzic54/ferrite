@@ -61,7 +61,15 @@ pub struct Steps {
 impl Steps {
     pub fn new(cfg: Cfg) -> Self {
         let sub = cfg.sub.clamp(1, SUB_MAX);
-        let mut s = Steps { cfg: Cfg { sub, ..cfg }, prbs: Prbs9::default(), n: 0, sym: 0, k: 0, prev: 0, cur: 0 };
+        let mut s = Steps {
+            cfg: Cfg { sub, ..cfg },
+            prbs: Prbs9::default(),
+            n: 0,
+            sym: 0,
+            k: 0,
+            prev: 0,
+            cur: 0,
+        };
         s.cur = s.symbol_gain();
         s.prev = s.cur;
         s
@@ -79,7 +87,11 @@ impl Steps {
 
     fn symbol_gain(&mut self) -> u8 {
         let s = if self.sym < PREAMBLE_SYMBOLS {
-            if self.sym.is_multiple_of(2) { 3 } else { -3 }
+            if self.sym.is_multiple_of(2) {
+                3
+            } else {
+                -3
+            }
         } else {
             let hi = self.prbs.bit();
             level(hi, self.prbs.bit())
@@ -118,7 +130,14 @@ mod tests {
     use super::*;
 
     fn cfg(sub: u8) -> Cfg {
-        Cfg { cal: false, ms: 100, sub, shift_hz: 2400, dev: 0x50A, g: [10, 40, 70, 100] }
+        Cfg {
+            cal: false,
+            ms: 100,
+            sub,
+            shift_hz: 2400,
+            dev: 0x50A,
+            g: [10, 40, 70, 100],
+        }
     }
 
     /// TERM-45: the preamble alternates +3/-3 (gains 100 and 10), each symbol ends on its own gain, and the run
@@ -142,7 +161,11 @@ mod tests {
     /// TERM-45: `cal` holds each of [`CAL_GAINS`] for a ninth of the run.
     #[test]
     fn cal_holds_each_gain() {
-        let mut s = Steps::new(Cfg { cal: true, ms: 900, ..cfg(1) });
+        let mut s = Steps::new(Cfg {
+            cal: true,
+            ms: 900,
+            ..cfg(1)
+        });
         let g: std::vec::Vec<u8> = core::iter::from_fn(|| s.next_gain()).collect();
         assert_eq!(g.len(), 4320);
         for (i, &c) in CAL_GAINS.iter().enumerate() {

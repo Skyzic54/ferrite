@@ -30,7 +30,13 @@ use ferrite_ui::widgets as w;
 use ufmt::uwrite;
 
 /// The slot card both screens open with: letter, VFO/channel and band, S-meter text; the frequency.
-fn slot_card(app: &mut App, lcd: &mut impl Panel, live: &LiveAll, store: &impl ChannelStore, s: u8) {
+fn slot_card(
+    app: &mut App,
+    lcd: &mut impl Panel,
+    live: &LiveAll,
+    store: &impl ChannelStore,
+    s: u8,
+) {
     let lv = live.slots[s as usize];
     let mut head = Buf::<32>::new();
     app.head_text(s, live, store, &mut head);
@@ -43,13 +49,42 @@ fn slot_card(app: &mut App, lcd: &mut impl Panel, live: &LiveAll, store: &impl C
     }
     if app.dirty(2, Mix::new().h(&head).h(&st).h(&lv.squelch_open).get()) {
         w::badge(lcd, 14, y + 8, s, true, SURFACE);
-        w::field(lcd, 34, 140, y + 7, y + 24, y + 20, w::fit(head.as_bytes(), &UI_12, 140), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+        w::field(
+            lcd,
+            34,
+            140,
+            y + 7,
+            y + 24,
+            y + 20,
+            w::fit(head.as_bytes(), &UI_12, 140),
+            const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+        );
         let c = if lv.squelch_open { GREEN } else { DIM };
-        w::field(lcd, 174, 52, y + 7, y + 24, y + 20, st.as_bytes(), &w::st(&UI_12B, c, SURFACE, Align::Right));
+        w::field(
+            lcd,
+            174,
+            52,
+            y + 7,
+            y + 24,
+            y + 20,
+            st.as_bytes(),
+            &w::st(&UI_12B, c, SURFACE, Align::Right),
+        );
     }
     let f = app.slot(s).freq();
     if app.dirty(3, Mix::new().h(&f).get()) {
-        w::freq(lcd, 15, 226, y + 60, f, &DIG_46, &DIG_28, TEXT, SUB, SURFACE);
+        w::freq(
+            lcd,
+            15,
+            226,
+            y + 60,
+            f,
+            &DIG_46,
+            &DIG_28,
+            TEXT,
+            SUB,
+            SURFACE,
+        );
     }
 }
 
@@ -62,14 +97,33 @@ fn tone_parts(t: u16, d: &mut Buf<16>, kind: &mut Buf<16>) {
     } else {
         let c = t & 0x1FF;
         let _ = uwrite!(d, "{}{}{}", c >> 6, (c >> 3) & 7, c & 7);
-        kind.set(if t & crate::slot::DCS_INV != 0 { b"DCS, inverted" } else { b"DCS, normal" });
+        kind.set(if t & crate::slot::DCS_INV != 0 {
+            b"DCS, inverted"
+        } else {
+            b"DCS, normal"
+        });
     }
 }
 
 /// The last-hits list at y: when, what (by `what`), level.
-fn hit_rows(app: &mut App, lcd: &mut impl Panel, y: i32, region: usize, what: impl Fn(&Hit, &mut Buf<32>)) {
+fn hit_rows(
+    app: &mut App,
+    lcd: &mut impl Panel,
+    y: i32,
+    region: usize,
+    what: impl Fn(&Hit, &mut Buf<32>),
+) {
     if app.dirty(region, 1) {
-        w::field(lcd, 8, 224, y, y + 16, y + 12, b"Last hits", const { &w::st(&UI_12B, SUB, BG, Align::Left) });
+        w::field(
+            lcd,
+            8,
+            224,
+            y,
+            y + 16,
+            y + 12,
+            b"Last hits",
+            const { &w::st(&UI_12B, SUB, BG, Align::Left) },
+        );
     }
     for i in 0..HITS {
         let hit = app.radio.hits[i];
@@ -83,9 +137,36 @@ fn hit_rows(app: &mut App, lcd: &mut impl Panel, y: i32, region: usize, what: im
         }
         let ry = y + 18 + 18 * i as i32;
         if app.dirty(region + 1 + i, Mix::new().h(&a).h(&t).h(&sig).get()) {
-            w::field(lcd, 8, 52, ry, ry + 18, ry + 13, a.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
-            w::field(lcd, 60, 140, ry, ry + 18, ry + 13, t.as_bytes(), const { &w::st(&UI_12, TEXT, BG, Align::Left) });
-            w::field(lcd, 200, 32, ry, ry + 18, ry + 13, sig.as_bytes(), const { &w::st(&UI_12B, GREEN, BG, Align::Right) });
+            w::field(
+                lcd,
+                8,
+                52,
+                ry,
+                ry + 18,
+                ry + 13,
+                a.as_bytes(),
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
+            w::field(
+                lcd,
+                60,
+                140,
+                ry,
+                ry + 18,
+                ry + 13,
+                t.as_bytes(),
+                const { &w::st(&UI_12, TEXT, BG, Align::Left) },
+            );
+            w::field(
+                lcd,
+                200,
+                32,
+                ry,
+                ry + 18,
+                ry + 13,
+                sig.as_bytes(),
+                const { &w::st(&UI_12B, GREEN, BG, Align::Right) },
+            );
         }
     }
 }
@@ -104,7 +185,10 @@ pub fn open_tone(app: &mut App) -> Screen {
     let slot = app.active; // MODE-2: the reconciler starts the search on it
     app.radio.t0 = app.now;
     app.radio.clear_hits();
-    Screen::ToneSearch(ToneSearch { slot, ask_tx: false })
+    Screen::ToneSearch(ToneSearch {
+        slot,
+        ask_tx: false,
+    })
 }
 
 fn found(live: &LiveAll) -> u16 {
@@ -118,7 +202,11 @@ impl ToneSearch {
     /// The tone the screen shows as found (0: searching): the search's, or while asking about TX the one set
     /// (the UI readback reads it too, LINK-19).
     pub(crate) fn shown(self, app: &App, live: &LiveAll) -> u16 {
-        if self.ask_tx { app.radio.hits[0].what as u16 } else { found(live) }
+        if self.ask_tx {
+            app.radio.hits[0].what as u16
+        } else {
+            found(live)
+        }
     }
 }
 
@@ -131,7 +219,11 @@ pub(crate) fn set_tone(app: &mut App, slot: u8, t: u16, tx: bool) {
         c.rx_tone = t;
     }
     let param = if tx { Param::TxTone } else { Param::RxTone };
-    app.out.push(RadioCmd::SlotParam { slot, param, value: t as i32 });
+    app.out.push(RadioCmd::SlotParam {
+        slot,
+        param,
+        value: t as i32,
+    });
 }
 
 impl View for ToneSearch {
@@ -148,7 +240,10 @@ impl View for ToneSearch {
         match (e.key, e.press, self.ask_tx) {
             (Key::Menu, Press::Short, false) if t != 0 => {
                 set_tone(app, self.slot, t, false);
-                app.screen = Screen::ToneSearch(ToneSearch { ask_tx: true, ..self });
+                app.screen = Screen::ToneSearch(ToneSearch {
+                    ask_tx: true,
+                    ..self
+                });
             }
             (Key::Menu, Press::Short, true) => {
                 set_tone(app, self.slot, t, true);
@@ -194,13 +289,49 @@ impl View for ToneSearch {
         if app.dirty(4, Mix::new().h(&d).h(&kind).get()) {
             ferrite_ui::canvas::banded(lcd, 0, 100, 240, 60, BG, |lcd| {
                 if t != 0 {
-                    w::field(lcd, 8, 224, 102, 118, 114, b"Found", const { &w::st(&UI_12, SUB, BG, Align::Left) });
+                    w::field(
+                        lcd,
+                        8,
+                        224,
+                        102,
+                        118,
+                        114,
+                        b"Found",
+                        const { &w::st(&UI_12, SUB, BG, Align::Left) },
+                    );
                     lcd.text4_rows(8, 152, d.as_bytes(), &DIG_46, GREEN, BG, 118, 154);
                     let x = 8 + text4_width(d.as_bytes(), &DIG_46) + 8;
-                    w::field(lcd, x, 232 - x, 138, 155, 151, kind.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+                    w::field(
+                        lcd,
+                        x,
+                        232 - x,
+                        138,
+                        155,
+                        151,
+                        kind.as_bytes(),
+                        const { &w::st(&UI_12, SUB, BG, Align::Left) },
+                    );
                 } else {
-                    w::field(lcd, 8, 224, 120, 140, 134, kind.as_bytes(), const { &w::st(&UI_12B, AMBER, BG, Align::Left) });
-                    w::field(lcd, 8, 224, 140, 156, 152, b"Listening for CTCSS and DCS", const { &w::st(&UI_12, SUB, BG, Align::Left) });
+                    w::field(
+                        lcd,
+                        8,
+                        224,
+                        120,
+                        140,
+                        134,
+                        kind.as_bytes(),
+                        const { &w::st(&UI_12B, AMBER, BG, Align::Left) },
+                    );
+                    w::field(
+                        lcd,
+                        8,
+                        224,
+                        140,
+                        156,
+                        152,
+                        b"Listening for CTCSS and DCS",
+                        const { &w::st(&UI_12, SUB, BG, Align::Left) },
+                    );
                 }
             });
         }
@@ -217,7 +348,16 @@ impl View for ToneSearch {
         }
         if app.dirty(5, Mix::new().h(&now).get()) {
             let c = if self.ask_tx { AMBER } else { SUB };
-            w::field(lcd, 8, 224, 162, 180, 175, now.as_bytes(), &w::st(&UI_12, c, BG, Align::Left));
+            w::field(
+                lcd,
+                8,
+                224,
+                162,
+                180,
+                175,
+                now.as_bytes(),
+                &w::st(&UI_12, c, BG, Align::Left),
+            );
             lcd.fill(0, 184, 240, 1, LINE);
         }
         // Last hits only once two different tones were heard: one would repeat the result above.
@@ -229,7 +369,16 @@ impl View for ToneSearch {
             });
         }
         if app.slot(self.slot).on_channel() && app.dirty(11, 1) {
-            w::field(lcd, 8, 224, 266, 284, 279, b"On a channel: OK loads, # saves", const { &w::st(&UI_12, DIM, BG, Align::Left) });
+            w::field(
+                lcd,
+                8,
+                224,
+                266,
+                284,
+                279,
+                b"On a channel: OK loads, # saves",
+                const { &w::st(&UI_12, DIM, BG, Align::Left) },
+            );
         }
     }
 
@@ -250,7 +399,11 @@ impl View for ToneSearch {
 }
 
 fn or_none(b: &Buf<16>) -> &str {
-    if b.is_empty() { "none" } else { core::str::from_utf8(b.as_bytes()).unwrap_or("") }
+    if b.is_empty() {
+        "none"
+    } else {
+        core::str::from_utf8(b.as_bytes()).unwrap_or("")
+    }
 }
 
 /// Tones applied: home, with what happened (TSRCH-9: a channel's record is left alone).
@@ -286,7 +439,11 @@ pub fn countable(f: Freq10) -> bool {
 /// MENU 0 3 2 (TSRCH-6).
 pub fn open_counter(app: &mut App) -> Screen {
     app.radio.clear_hits(); // MODE-2: the reconciler starts the counter
-    Screen::Counter(Counter { hold: false, held: 0, held_rssi: 0 })
+    Screen::Counter(Counter {
+        hold: false,
+        held: 0,
+        held_rssi: 0,
+    })
 }
 
 impl Counter {
@@ -297,7 +454,11 @@ impl Counter {
             ModeLive::Probe { freq, rssi, .. } if countable(freq) => (freq, rssi, true),
             _ => (app.radio.hits[0].what, app.radio.hits[0].rssi(), false),
         };
-        if self.hold { (self.held, self.held_rssi, now) } else { (f, rssi, now) }
+        if self.hold {
+            (self.held, self.held_rssi, now)
+        } else {
+            (f, rssi, now)
+        }
     }
 }
 
@@ -319,12 +480,24 @@ impl View for Counter {
         match (e.key, e.press) {
             (Key::Hash, Press::Short) => {
                 // TSRCH-11: freeze the reading shown now (the newest hit), or release it.
-                let (held, held_rssi) = if self.hold { (0, 0) } else { (app.radio.hits[0].what, app.radio.hits[0].rssi()) };
-                app.screen = Screen::Counter(Counter { hold: !self.hold, held, held_rssi })
+                let (held, held_rssi) = if self.hold {
+                    (0, 0)
+                } else {
+                    (app.radio.hits[0].what, app.radio.hits[0].rssi())
+                };
+                app.screen = Screen::Counter(Counter {
+                    hold: !self.hold,
+                    held,
+                    held_rssi,
+                })
             }
             (Key::Menu, Press::Short) => {
                 // TSRCH-7: to the active slot's VFO; the held reading while held.
-                let f = if self.hold { self.held } else { app.radio.hits[0].what };
+                let f = if self.hold {
+                    self.held
+                } else {
+                    app.radio.hits[0].what
+                };
                 if f == 0 {
                     return app.show_toast(b"Nothing heard yet", b"", false);
                 }
@@ -353,7 +526,16 @@ impl View for Counter {
     fn render(self, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         let (f, rssi, live) = self.shown(app, cx.live);
         if app.dirty(1, Mix::new().h(&self.hold).get()) {
-            w::field(lcd, 8, 170, 22, 40, 35, b"Strongest nearby signal", const { &w::st(&UI_12, SUB, BG, Align::Left) });
+            w::field(
+                lcd,
+                8,
+                170,
+                22,
+                40,
+                35,
+                b"Strongest nearby signal",
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
             ferrite_ui::canvas::banded(lcd, 178, 22, 62, 18, BG, |lcd| {
                 if self.hold {
                     w::tag(lcd, 232, 23, b"HOLD", AMBER, BG);
@@ -364,9 +546,29 @@ impl View for Counter {
         if app.dirty(2, Mix::new().h(&f).h(&(live || self.hold)).get()) {
             ferrite_ui::canvas::banded(lcd, 0, 42, 240, 52, BG, |lcd| {
                 if f == 0 {
-                    w::field(lcd, 8, 224, 56, 76, 70, b"Listening...", const { &w::st(&UI_12B, AMBER, BG, Align::Left) });
+                    w::field(
+                        lcd,
+                        8,
+                        224,
+                        56,
+                        76,
+                        70,
+                        b"Listening...",
+                        const { &w::st(&UI_12B, AMBER, BG, Align::Left) },
+                    );
                 } else {
-                    w::freq(lcd, 8, 232, 88, f, &DIG_46, &DIG_28, if live || self.hold { TEXT } else { SUB }, SUB, BG);
+                    w::freq(
+                        lcd,
+                        8,
+                        232,
+                        88,
+                        f,
+                        &DIG_46,
+                        &DIG_28,
+                        if live || self.hold { TEXT } else { SUB },
+                        SUB,
+                        BG,
+                    );
                 }
             });
         }
@@ -375,17 +577,48 @@ impl View for Counter {
         let st = if f == 0 { Buf::new() } else { w::s_text(rssi) };
         if app.dirty(3, Mix::new().h(&lit).h(&st).h(&live).get()) {
             w::meter(lcd, 8, 104, None, lit, if live { GREEN } else { DIM }, BG);
-            w::field(lcd, 208, 24, 98, 116, 112, st.as_bytes(), const { &w::st(&UI_12B, TEXT, BG, Align::Right) });
+            w::field(
+                lcd,
+                208,
+                24,
+                98,
+                116,
+                112,
+                st.as_bytes(),
+                const { &w::st(&UI_12B, TEXT, BG, Align::Right) },
+            );
         }
         if app.dirty(4, 1) {
-            w::field(lcd, 8, 224, 122, 140, 135, b"Key the other radio close by.", const { &w::st(&UI_12, SUB, BG, Align::Left) });
-            w::field(lcd, 8, 224, 140, 158, 153, b"Receive only: never transmits.", const { &w::st(&UI_12, DIM, BG, Align::Left) });
+            w::field(
+                lcd,
+                8,
+                224,
+                122,
+                140,
+                135,
+                b"Key the other radio close by.",
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
+            w::field(
+                lcd,
+                8,
+                224,
+                140,
+                158,
+                153,
+                b"Receive only: never transmits.",
+                const { &w::st(&UI_12, DIM, BG, Align::Left) },
+            );
             lcd.fill(0, 164, 240, 1, LINE);
         }
         hit_rows(app, lcd, 170, 5, |h, b| b.set(w::freq3(h.what).as_bytes()));
     }
 
     fn hints(self, _: &App) -> Hints {
-        Hints::new(&[("OK", "To VFO"), ("#", if self.hold { "Release" } else { "Hold" }), ("BACK", "Back")])
+        Hints::new(&[
+            ("OK", "To VFO"),
+            ("#", if self.hold { "Release" } else { "Hold" }),
+            ("BACK", "Back"),
+        ])
     }
 }

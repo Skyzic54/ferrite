@@ -14,7 +14,11 @@ pub fn name_char(c: u8) -> bool {
 
 /// One byte of a name into the set: itself, or [`NAME_STAND_IN`] (CHAN-31; a 2-byte UTF-8 letter gives two).
 pub fn map_name(c: u8) -> u8 {
-    if name_char(c) { c } else { NAME_STAND_IN }
+    if name_char(c) {
+        c
+    } else {
+        NAME_STAND_IN
+    }
 }
 
 #[cfg(test)]

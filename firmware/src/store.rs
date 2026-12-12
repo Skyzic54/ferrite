@@ -52,8 +52,14 @@ pub(crate) struct Sus {
 /// the next suspend (ZB25VQ32D sections 6.2.8 and 8.5; Winbond's is 20 us). Zbit is every one of Alex's radios.
 pub(crate) fn sus_of(maker: u8) -> Option<Sus> {
     match maker {
-        0xEF => Some(Sus { mask: 0x80, t_rs_us: 20 }),
-        0x5E => Some(Sus { mask: 0x84, t_rs_us: 200 }),
+        0xEF => Some(Sus {
+            mask: 0x80,
+            t_rs_us: 20,
+        }),
+        0x5E => Some(Sus {
+            mask: 0x84,
+            t_rs_us: 200,
+        }),
         _ => None,
     }
 }
@@ -122,7 +128,14 @@ impl Chip {
         let spi = self.spi.as_mut().ok_or(NorError)?;
         {
             use ferrite_core::flashstats::*;
-            add(if op == SECTOR_ERASE { &ERASES } else { &PROGRAMS }, 1);
+            add(
+                if op == SECTOR_ERASE {
+                    &ERASES
+                } else {
+                    &PROGRAMS
+                },
+                1,
+            );
         }
         Self::command(spi, WRITE_ENABLE);
         spi.select(true);
@@ -136,7 +149,10 @@ impl Chip {
 
 impl Nor for Chip {
     fn read(&mut self, addr: u32, buf: &mut [u8]) -> ferrite_store::Result {
-        if addr.checked_add(buf.len() as u32).is_none_or(|e| e > self.size) {
+        if addr
+            .checked_add(buf.len() as u32)
+            .is_none_or(|e| e > self.size)
+        {
             return Err(NorError);
         }
         let active = self.active;
@@ -154,7 +170,10 @@ impl Nor for Chip {
         if let Some(k) = sus {
             Self::command(spi, SUSPEND);
             let mut t = 0;
-            while Self::status(spi, READ_STATUS2) & k.mask == 0 && Self::status(spi, READ_STATUS1) & 1 != 0 && t < 4 * T_SUS_US {
+            while Self::status(spi, READ_STATUS2) & k.mask == 0
+                && Self::status(spi, READ_STATUS1) & 1 != 0
+                && t < 4 * T_SUS_US
+            {
                 BusyDelay.delay_us(2);
                 t += 2;
             }

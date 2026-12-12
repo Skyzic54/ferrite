@@ -40,7 +40,10 @@ fn power_on_misses_and_wait() {
     t.tap(Key::Left);
     t.ptt(true);
     t.ptt(false);
-    assert!(matches!(t.screen(), Screen::Pin(_)), "PTT waits for the PIN");
+    assert!(
+        matches!(t.screen(), Screen::Pin(_)),
+        "PTT waits for the PIN"
+    );
     for k in 0..3 {
         digits(&mut t, &[9, 9, 9, 9]);
         t.tap(Key::Menu);
@@ -56,7 +59,10 @@ fn power_on_misses_and_wait() {
     t.reads("note=\"Wait 30 s\"");
     digits(&mut t, &[1, 2, 3, 4]);
     t.tap(Key::Menu);
-    assert!(matches!(t.screen(), Screen::Pin(_)), "nothing while waiting");
+    assert!(
+        matches!(t.screen(), Screen::Pin(_)),
+        "nothing while waiting"
+    );
     t.wait(30_500);
     digits(&mut t, &[1, 2, 3, 4]);
     t.tap(Key::Menu);
@@ -80,7 +86,9 @@ fn power_on_shows_the_owner_card() {
     t.shows("+1 604 555 0142");
     t.shows("va7fer@example.org");
     // SETUP-11, ferrite#378: a 40-character e-mail shows whole, on two lines split before the '@'.
-    t.app.set.set_owner_line(2, b"firstname.lastname@mail.example-club.org");
+    t.app
+        .set
+        .set_owner_line(2, b"firstname.lastname@mail.example-club.org");
     show_pin(&mut t, Pin::power_on());
     t.shows("firstname.lastname");
     t.shows("@mail.example-club.org");

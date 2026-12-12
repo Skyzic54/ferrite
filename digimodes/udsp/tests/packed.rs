@@ -10,7 +10,10 @@ use udsp::fft::{cfft_packed, cfft_plain};
 struct Rng(u64);
 impl Rng {
     fn next(&mut self) -> u32 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (self.0 >> 32) as u32
     }
     /// Mostly uniform 16-bit values, with the extremes and small values over-represented.
@@ -28,7 +31,10 @@ const EDGES: [i16; 8] = [i16::MIN, i16::MIN + 1, -32767, -1, 0, 1, 32766, i16::M
 #[test]
 fn instructions_match_their_definitions() {
     let mut r = Rng(1);
-    let mut words: Vec<(i16, i16)> = EDGES.iter().flat_map(|&a| EDGES.iter().map(move |&b| (a, b))).collect();
+    let mut words: Vec<(i16, i16)> = EDGES
+        .iter()
+        .flat_map(|&a| EDGES.iter().map(move |&b| (a, b)))
+        .collect();
     words.extend((0..20_000).map(|_| (r.i16(), r.i16())));
     for (i, &(a, b)) in words.iter().enumerate() {
         let (c, d) = words[(i * 7 + 3) % words.len()];
@@ -51,9 +57,13 @@ fn fft_packed_is_bit_identical() {
             let z: Vec<i16> = match trial {
                 0 => vec![i16::MAX; 2 * m],
                 1 => vec![i16::MIN; 2 * m],
-                2 => (0..2 * m).map(|i| if i % 2 == 0 { i16::MAX } else { i16::MIN }).collect(),
+                2 => (0..2 * m)
+                    .map(|i| if i % 2 == 0 { i16::MAX } else { i16::MIN })
+                    .collect(),
                 3 => (0..2 * m).map(|i| EDGES[i % EDGES.len()]).collect(),
-                4 => (0..2 * m).map(|i| ((i as f64 * 0.37).sin() * 12_000.0) as i16).collect(), // a tone, no halving
+                4 => (0..2 * m)
+                    .map(|i| ((i as f64 * 0.37).sin() * 12_000.0) as i16)
+                    .collect(), // a tone, no halving
                 _ => (0..2 * m).map(|_| r.i16()).collect(),
             };
             let (mut a, mut b) = (z.clone(), z.clone());
@@ -76,7 +86,6 @@ fn fft_packed_leaves_the_rest_alone() {
     assert_eq!(&b[512..], &z[512..]);
 }
 
-
 #[test]
 fn complex_dot_is_bit_identical() {
     let mut r = Rng(4);
@@ -86,7 +95,11 @@ fn complex_dot_is_bit_identical() {
             let v: Vec<[i16; 2]> = (0..n + 1).map(|_| [r.i16(), r.i16()]).collect();
             // Offsets 0 and 1 test unaligned 32-bit loads.
             let (ov, ob) = ((r.next() % 2) as usize, (r.next() % 2) as usize);
-            assert_eq!(cdot(&v[ov..ov + n], &b[ob..ob + n]), cdot_plain(&v[ov..ov + n], &b[ob..ob + n]), "n = {n}");
+            assert_eq!(
+                cdot(&v[ov..ov + n], &b[ob..ob + n]),
+                cdot_plain(&v[ov..ov + n], &b[ob..ob + n]),
+                "n = {n}"
+            );
         }
     }
     // Sums that wrap: every product at its largest.
@@ -112,7 +125,10 @@ fn filters_are_bit_identical() {
         // Plain decimator.
         ring[pos] = x;
         let (c, s) = udsp::trig::cos_sin((phase >> 20) as usize);
-        cring[pos] = [((x as i32 * c) >> 15) as i16, (-(x as i32 * s) >> 15) as i16];
+        cring[pos] = [
+            ((x as i32 * c) >> 15) as i16,
+            (-(x as i32 * s) >> 15) as i16,
+        ];
         pos = (pos + 1) % L;
         phase = phase.wrapping_add(123_456_789);
         let got = d.push(x, &TAPS, 4);
@@ -126,8 +142,15 @@ fn filters_are_bit_identical() {
                 cr.0 = cr.0.wrapping_add(cring[idx][0] as i32 * TAPS[k] as i32);
                 cr.1 = cr.1.wrapping_add(cring[idx][1] as i32 * TAPS[k] as i32);
             }
-            assert_eq!(got, Some((acc >> 15).clamp(-32768, 32767) as i16), "sample {i}");
-            let want = ((cr.0 >> 15).clamp(-32768, 32767) as i16, (cr.1 >> 15).clamp(-32768, 32767) as i16);
+            assert_eq!(
+                got,
+                Some((acc >> 15).clamp(-32768, 32767) as i16),
+                "sample {i}"
+            );
+            let want = (
+                (cr.0 >> 15).clamp(-32768, 32767) as i16,
+                (cr.1 >> 15).clamp(-32768, 32767) as i16,
+            );
             assert_eq!(gotc, Some(want), "complex, sample {i}");
         } else {
             assert_eq!((got, gotc), (None, None));

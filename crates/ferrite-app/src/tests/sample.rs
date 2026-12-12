@@ -8,7 +8,16 @@ use ferrite_core::freq::mhz;
 use ferrite_ui::text::Buf;
 
 fn preset(name: &str) -> RangePreset {
-    RangePreset { name: Buf::from(name.as_bytes()), start: mhz(430), end: mhz(440), step: 3, mode: 0, narrow: false, skips: 7, resume: 0 }
+    RangePreset {
+        name: Buf::from(name.as_bytes()),
+        start: mhz(430),
+        end: mhz(440),
+        step: 3,
+        mode: 0,
+        narrow: false,
+        skips: 7,
+        resume: 0,
+    }
 }
 
 /// Every change bumps the version (the screens redraw on it); a refused one doesn't.
@@ -20,7 +29,10 @@ fn changes_bump_the_version_refusals_dont() {
     assert_eq!(s.version(), v + 1);
     assert!(!s.request(Op::DeleteChannel(999)), "no channel 999");
     assert_eq!(s.version(), v + 1);
-    assert!(!s.request(Op::Queue(Buf::new(), Buf::new())), "the APRS task's, not the store's");
+    assert!(
+        !s.request(Op::Queue(Buf::new(), Buf::new())),
+        "the APRS task's, not the store's"
+    );
     assert!(!s.request(Op::Unqueue(Buf::new(), Buf::new())));
 }
 
@@ -61,10 +73,17 @@ fn a_sent_message_comes_first() {
     let s = Sample::new();
     let n = s.messages();
     assert!(!s.request(Op::Send), "no draft: nothing to send");
-    assert!(s.request(Op::Draft(Draft { to: Buf::from(&b"VA3RTX"[..]), text: Buf::from(&b"hello"[..]) })));
+    assert!(s.request(Op::Draft(Draft {
+        to: Buf::from(&b"VA3RTX"[..]),
+        text: Buf::from(&b"hello"[..])
+    })));
     assert!(s.request(Op::Send));
     assert_eq!(s.messages(), n + 1);
-    assert_eq!(s.draft().to.as_bytes(), b"", "the draft is sent and emptied");
+    assert_eq!(
+        s.draft().to.as_bytes(),
+        b"",
+        "the draft is sent and emptied"
+    );
     assert!(s.request(Op::MessageRead(0)), "a sent one: the APRS side's");
     assert!(s.request(Op::MessagesReadAll));
     assert!(s.request(Op::ClearMessages));
@@ -77,16 +96,36 @@ fn a_sent_message_comes_first() {
 fn zones_new_put_rename_delete() {
     let s = Sample::new();
     let n = s.zones();
-    assert!(s.request(Op::PutZone(n, Name::from(&b"Hills"[..]), ZoneCfg::default())), "the next number adds a zone");
+    assert!(
+        s.request(Op::PutZone(
+            n,
+            Name::from(&b"Hills"[..]),
+            ZoneCfg::default()
+        )),
+        "the next number adds a zone"
+    );
     assert_eq!(s.zones(), n + 1);
     assert_eq!(s.zone_name(n).unwrap().as_bytes(), b"Hills");
-    assert!(!s.request(Op::PutZone(n + 2, Name::from(&b"Gap"[..]), ZoneCfg::default())), "not past the next");
-    assert!(s.request(Op::PutZone(0, Name::from(&b"Home"[..]), ZoneCfg::default())), "one already there");
+    assert!(
+        !s.request(Op::PutZone(
+            n + 2,
+            Name::from(&b"Gap"[..]),
+            ZoneCfg::default()
+        )),
+        "not past the next"
+    );
+    assert!(
+        s.request(Op::PutZone(0, Name::from(&b"Home"[..]), ZoneCfg::default())),
+        "one already there"
+    );
     assert_eq!(s.zone_name(0).unwrap().as_bytes(), b"Home");
     assert!(s.request(Op::NewZone));
     assert_eq!(s.zones(), 8);
     assert!(!s.request(Op::NewZone), "eight at most");
-    assert!(!s.request(Op::PutZone(8, Name::from(&b"Nine"[..]), ZoneCfg::default())), "eight at most");
+    assert!(
+        !s.request(Op::PutZone(8, Name::from(&b"Nine"[..]), ZoneCfg::default())),
+        "eight at most"
+    );
     assert!(s.request(Op::RenameZone(1, Name::from(&b"Rpt"[..]))));
     assert_eq!(s.zone_name(1).unwrap().as_bytes(), b"Rpt");
     assert!(!s.request(Op::RenameZone(9, Name::from(&b"No"[..]))));
@@ -122,7 +161,9 @@ trait Find {
 
 impl Find for Sample {
     fn find(&self, num: u16) -> Option<crate::chan::Channel> {
-        (0..self.count()).filter_map(|i| self.by_number(i)).find(|c| c.num == num)
+        (0..self.count())
+            .filter_map(|i| self.by_number(i))
+            .find(|c| c.num == num)
     }
 }
 
@@ -137,7 +178,11 @@ fn presets_new_put_delete() {
     assert!(!s.request(Op::Preset(n, preset("None"))));
     let skips0 = s.preset(1).unwrap().skips;
     assert!(s.request(Op::PutPreset(1, preset("Put"))));
-    assert_eq!(s.preset(1).unwrap().skips, skips0, "an edit keeps the skips");
+    assert_eq!(
+        s.preset(1).unwrap().skips,
+        skips0,
+        "an edit keeps the skips"
+    );
     assert!(s.request(Op::PutPreset(n, preset("Added"))));
     assert_eq!(s.presets(), n + 1);
     assert_eq!(s.preset(n).unwrap().skips, 0, "a new one starts with none");
@@ -194,13 +239,19 @@ fn dtmf_cleared_loses_its_name() {
 #[test]
 fn wipe_empties_everything() {
     let s = Sample::new();
-    assert!(s.request(Op::Draft(Draft { to: Buf::from(&b"X"[..]), text: Buf::from(&b"y"[..]) })));
+    assert!(s.request(Op::Draft(Draft {
+        to: Buf::from(&b"X"[..]),
+        text: Buf::from(&b"y"[..])
+    })));
     assert!(s.request(Op::Wipe));
     assert_eq!(s.count(), 0);
     assert_eq!(s.zones(), 0);
     assert_eq!(s.presets(), 0);
     assert!(s.dtmf(0).is_none() && s.dtmf_name(0).is_empty());
-    assert_eq!((s.events(), s.stations(), s.messages(), s.waypoints()), (0, 0, 0, 0));
+    assert_eq!(
+        (s.events(), s.stations(), s.messages(), s.waypoints()),
+        (0, 0, 0, 0)
+    );
     assert!(s.draft().to.is_empty());
     assert!(s.quick(0).is_none());
 }

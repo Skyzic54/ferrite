@@ -18,7 +18,15 @@ pub fn spi2_init() {
     pin(GPIOB, 14).config(Mode::InPu);
     pin(GPIOB, 15).output(false, Mode::AfPp);
     // /4 at 120 MHz, 8-bit, mode 3 (SAFE-1.1: stock's mode; it was mode 0 to Nov 19, 2026)
-    wr(SPI2 + SPI_CTRL1, SPI_CTRL1_MSTEN | SPI_CTRL1_SWCSEN | SPI_CTRL1_SWCSIL | SPI_CTRL1_CLKPOL | SPI_CTRL1_CLKPHA | mdiv(super::clock::tree()));
+    wr(
+        SPI2 + SPI_CTRL1,
+        SPI_CTRL1_MSTEN
+            | SPI_CTRL1_SWCSEN
+            | SPI_CTRL1_SWCSIL
+            | SPI_CTRL1_CLKPOL
+            | SPI_CTRL1_CLKPHA
+            | mdiv(super::clock::tree()),
+    );
     modify(SPI2 + SPI_CTRL1, 0, SPI_CTRL1_SPIEN);
 }
 

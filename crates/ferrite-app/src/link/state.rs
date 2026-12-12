@@ -50,7 +50,10 @@ fn radio<S: ChannelStore>(app: &App, st: &S, dev: &Device, live: &LiveAll, b: &m
         GpsState::Searching => 1,
         GpsState::Fix => 2,
     };
-    let (lat, lon) = st.data().fix().map_or((m::NO_POS, m::NO_POS), |f| (f.pos.lat, f.pos.lon));
+    let (lat, lon) = st
+        .data()
+        .fix()
+        .map_or((m::NO_POS, m::NO_POS), |f| (f.pos.lat, f.pos.lon));
     b[..4].copy_from_slice(&[m::VERSION, app.active, flags, dev.battery_pct]);
     // to 10 mV: millivolt jitter would change the part's hash and send it at every gap (LINK-67)
     b[4..6].copy_from_slice(&(dev.battery_mv / 10 * 10).to_le_bytes());
@@ -71,7 +74,11 @@ fn slot(app: &App, live: &LiveAll, s: u8, b: &mut [u8]) {
     let keyed = app.radio.keyed == Some(s);
     let flags = if on_ch { m::ON_CHANNEL } else { 0 }
         | if scanning { m::SCANNING } else { 0 }
-        | if lv.squelch_open && !bcast { m::OPEN } else { 0 }
+        | if lv.squelch_open && !bcast {
+            m::OPEN
+        } else {
+            0
+        }
         | if keyed { m::TRANSMITTING } else { 0 }
         | if app.aprs_slot(s) { m::APRS } else { 0 }
         | if bcast { m::BROADCAST } else { 0 }
@@ -84,7 +91,11 @@ fn slot(app: &App, live: &LiveAll, s: u8, b: &mut [u8]) {
         z => z,
     };
     // what it receives now: a scan's step, else where it is tuned
-    let freq = if scanning && lv.freq != 0 { lv.freq } else { app.tuned_freq(s) };
+    let freq = if scanning && lv.freq != 0 {
+        lv.freq
+    } else {
+        app.tuned_freq(s)
+    };
     let c = app.tuned_cfg(s);
     let mut name = [0u8; m::NAME_LEN];
     let signal = match live.mode {

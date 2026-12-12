@@ -23,7 +23,8 @@ impl Shadow {
 
 /// Bench builds: the bus's reads and writes, and the writes skipped, since boot (the cable log's `bk bus` line).
 #[cfg(feature = "bench")]
-pub static COUNTS: [core::sync::atomic::AtomicU32; 3] = [const { core::sync::atomic::AtomicU32::new(0) }; 3];
+pub static COUNTS: [core::sync::atomic::AtomicU32; 3] =
+    [const { core::sync::atomic::AtomicU32::new(0) }; 3];
 
 #[cfg(feature = "bench")]
 fn count(i: usize) {

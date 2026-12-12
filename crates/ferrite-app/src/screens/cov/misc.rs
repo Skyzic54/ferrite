@@ -7,7 +7,9 @@ use crate::screens::opts::Of;
 
 fn contact_options(t: &mut T, sel: u16) {
     t.open(Dest::Contacts);
-    t.app.screen = Screen::Contacts(crate::screens::contacts::Contacts { cur: crate::screens::lists::Cursor { sel, top: 0 } });
+    t.app.screen = Screen::Contacts(crate::screens::contacts::Contacts {
+        cur: crate::screens::lists::Cursor { sel, top: 0 },
+    });
     t.draw();
     t.app.open_screen(Of::Contacts.screen());
     t.draw();
@@ -29,29 +31,47 @@ fn contact_options_run() {
         contact_options(&mut t, i);
         t.tap(Key::Digit(3));
         t.tap(Key::Menu);
-        assert!(matches!(t.screen(), Screen::Aprs(a) if a.station), "{}", t.name());
+        assert!(
+            matches!(t.screen(), Screen::Aprs(a) if a.station),
+            "{}",
+            t.name()
+        );
     }
     if let Some(i) = unheard {
         contact_options(&mut t, i);
         t.tap(Key::Digit(3));
         t.tap(Key::Menu);
-        assert!(t.toast().ends_with("/ not in the heard list"), "{}", t.toast());
+        assert!(
+            t.toast().ends_with("/ not in the heard list"),
+            "{}",
+            t.toast()
+        );
     }
     assert!(heard.is_some() || unheard.is_some());
     // Message: compose to it
     contact_options(&mut t, 0);
-    t.app.screen = Screen::Contacts(crate::screens::contacts::Contacts { cur: Default::default() });
+    t.app.screen = Screen::Contacts(crate::screens::contacts::Contacts {
+        cur: Default::default(),
+    });
     crate::screens::contacts::sel(&mut t.app, crate::screens::contacts::Sel::Message, &t.s);
     assert_eq!(t.name(), "Compose message");
-    assert_eq!(t.s.draft().to.as_bytes(), t.s.contact(0).unwrap().call.as_bytes());
+    assert_eq!(
+        t.s.draft().to.as_bytes(),
+        t.s.contact(0).unwrap().call.as_bytes()
+    );
 }
 
 /// GPS-36: Use as fixed position with no waypoint under it says none is selected.
 #[test]
 fn fixed_from_no_waypoint() {
     let mut t = T::new();
-    t.app.screen = Screen::Gps(crate::screens::gps::Gps::new(crate::screens::gps::Page::Waypoints));
-    let st = crate::chan::Table { zones: &[], channels: &[] };
+    t.app.screen = Screen::Gps(crate::screens::gps::Gps::new(
+        crate::screens::gps::Page::Waypoints,
+    ));
+    let st = crate::chan::Table {
+        zones: &[],
+        channels: &[],
+    };
     crate::screens::contacts::sel(&mut t.app, crate::screens::contacts::Sel::Fixed, &st);
     assert_eq!(t.toast(), "Waypoint / none selected");
 }
@@ -92,7 +112,10 @@ fn hf_recent_list() {
     t.shows("USB");
     t.tap(Key::Hash);
     assert!(matches!(t.screen(), Screen::Confirm(_)), "asked first");
-    assert!(crate::screens::hf::recent(&t.app.set.hf).next().is_some(), "nothing cleared yet");
+    assert!(
+        crate::screens::hf::recent(&t.app.set.hf).next().is_some(),
+        "nothing cleared yet"
+    );
     t.tap(Key::Menu);
     assert_eq!(t.toast(), "Recent list / cleared");
     assert!(crate::screens::hf::recent(&t.app.set.hf).next().is_none());

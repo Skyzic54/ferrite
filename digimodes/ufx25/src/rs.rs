@@ -311,7 +311,19 @@ mod tests {
     #[test]
     fn random_errors() {
         let mut rng = Rng(0x1234_5678);
-        let sizes = [(255, 239), (144, 128), (80, 64), (48, 32), (255, 223), (160, 128), (96, 64), (64, 32), (255, 191), (192, 128), (128, 64)];
+        let sizes = [
+            (255, 239),
+            (144, 128),
+            (80, 64),
+            (48, 32),
+            (255, 223),
+            (160, 128),
+            (96, 64),
+            (64, 32),
+            (255, 191),
+            (192, 128),
+            (128, 64),
+        ];
         for &(n, k) in &sizes {
             let rs = Rs::new(n - k);
             let t = (n - k) / 2;
@@ -336,7 +348,11 @@ mod tests {
                     block[j] ^= 1 + rng.below(255) as u8;
                     placed += 1;
                 }
-                assert_eq!(rs.decode(&mut block[..n], k), Ok(nerr), "n {n} k {k} errors {nerr}");
+                assert_eq!(
+                    rs.decode(&mut block[..n], k),
+                    Ok(nerr),
+                    "n {n} k {k} errors {nerr}"
+                );
                 assert_eq!(&block[..n], &clean[..n]);
             }
         }
@@ -373,13 +389,19 @@ mod tests {
                     Ok(c) => {
                         assert!(c <= t);
                         assert_ne!(&block[..n], &clean[..n]);
-                        assert!(syndromes_zero(&rs, &block[..n], k), "a miscorrection must still be a codeword");
+                        assert!(
+                            syndromes_zero(&rs, &block[..n], k),
+                            "a miscorrection must still be a codeword"
+                        );
                         wrong += 1;
                     }
                 }
             }
         }
         // Miscorrection is rare for these codes.
-        assert!(wrong * 50 < rejected, "rejected {rejected}, miscorrected {wrong}");
+        assert!(
+            wrong * 50 < rejected,
+            "rejected {rejected}, miscorrected {wrong}"
+        );
     }
 }

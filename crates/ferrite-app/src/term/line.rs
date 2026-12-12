@@ -25,7 +25,10 @@ impl Term {
             }
             out.put(b"\x1b[0m\r\nFerrite ");
             out.put(version());
-            out.put(" terminal: type a command and Enter (help lists them); Ctrl-C leaves.\r\n".as_bytes());
+            out.put(
+                " terminal: type a command and Enter (help lists them); Ctrl-C leaves.\r\n"
+                    .as_bytes(),
+            );
             self.clear = false;
         }
         if self.dirty == 0 || out.room() < ROW_MAX {

@@ -61,7 +61,11 @@ pub const XFER_FLASH_MS: u32 = 2 * FLASH_MS;
 /// restore's own loop, which runs without the App.
 pub fn xfer_flash(now: u32) -> (bool, u32) {
     let t = now % XFER_FLASH_MS;
-    if t < FLASH_MS { (true, FLASH_MS - t) } else { (false, XFER_FLASH_MS - t) }
+    if t < FLASH_MS {
+        (true, FLASH_MS - t)
+    } else {
+        (false, XFER_FLASH_MS - t)
+    }
 }
 
 /// A flash's length, and the two heartbeat periods.
@@ -102,7 +106,11 @@ impl App {
         }
         let d = BRIGHTNESS[self.set.brightness() as usize - 1];
         let d = if self.dimmed() { d.min(DIM_DUTY) } else { d }; // DISP-15.8
-        if self.low_power() { d.min(crate::lpm::LPM_BACKLIGHT) } else { d } // PWR-24.5
+        if self.low_power() {
+            d.min(crate::lpm::LPM_BACKLIGHT)
+        } else {
+            d
+        } // PWR-24.5
     }
 
     /// The keypad light's PWM duty in thousandths (DISP-22): 0 while [`App::keypad_lit`] says off, else the same
@@ -110,7 +118,8 @@ impl App {
     /// (DISP-22.1, [`KEYPAD_MAX`]).
     pub fn keypad_duty(&self) -> u16 {
         if self.keypad_lit() && !self.low_power() {
-            (BRIGHTNESS[self.set.brightness() as usize - 1] as u32 * KEYPAD_MAX as u32 / 1000) as u16
+            (BRIGHTNESS[self.set.brightness() as usize - 1] as u32 * KEYPAD_MAX as u32 / 1000)
+                as u16
         } else {
             0
         }
@@ -153,7 +162,11 @@ impl App {
 
     /// How long ago the last transfer frame came (0 when the link's clock ran ahead of the App's last tick).
     fn xfer_ago(&self) -> u32 {
-        if after(self.xfer, self.now) { 0 } else { self.now.wrapping_sub(self.xfer) }
+        if after(self.xfer, self.now) {
+            0
+        } else {
+            self.now.wrapping_sub(self.xfer)
+        }
     }
 
     /// The LEDs (0 7 6).
@@ -163,11 +176,17 @@ impl App {
             return Leds::default();
         }
         if live.tx.keyed {
-            return Leds { red: true, ..Leds::default() };
+            return Leds {
+                red: true,
+                ..Leds::default()
+            };
         }
         if live.slots.iter().any(|s| s.carrier) {
             // SQL-13.1: a carrier lights it, not level 0's always-open or monitor
-            return Leds { green: true, ..Leds::default() };
+            return Leds {
+                green: true,
+                ..Leds::default()
+            };
         }
         // DISP-30 (decision 537): a link transfer lights nothing. Pocket's catch-up after power-on looked like a
         // fault; only the stock restore, which has its own screen, still flashes (`firmware/src/tasks/restore.rs`).
@@ -177,13 +196,21 @@ impl App {
         // The heartbeat: one flash in the battery's colour every 5 s, or, while something is unread (DISP-21.1), red,
         // green, red one after another every 2 s (never both at once: they don't blend into a clear yellow).
         // SBAR-9.1's levels: green, yellow (both), red.
-        let (red, green) = match ferrite_core::battery::tier(dev.battery_pct, dev.battery_low || dev.battery_cutoff) {
+        let (red, green) = match ferrite_core::battery::tier(
+            dev.battery_pct,
+            dev.battery_low || dev.battery_cutoff,
+        ) {
             0 => (false, true),
             1 => (true, true),
             _ => (true, false),
         };
         let unread = [(true, false), (false, true), (true, false)];
-        let (period, flashes): (u32, &[(bool, bool)]) = if self.badge() > 0 || self.alert & crate::ALERT_UNREAD != 0 { (UNREAD_MS, &unread) } else { (BEAT_MS, &[(red, green)][..]) };
+        let (period, flashes): (u32, &[(bool, bool)]) =
+            if self.badge() > 0 || self.alert & crate::ALERT_UNREAD != 0 {
+                (UNREAD_MS, &unread)
+            } else {
+                (BEAT_MS, &[(red, green)][..])
+            };
         let t = self.now % period;
         let mut next_ms = period - t;
         for (i, &(r, g)) in flashes.iter().enumerate() {
@@ -193,10 +220,18 @@ impl App {
                 break;
             }
             if t < start + FLASH_MS {
-                return Leds { red: r, green: g, next_ms: start + FLASH_MS - t };
+                return Leds {
+                    red: r,
+                    green: g,
+                    next_ms: start + FLASH_MS - t,
+                };
             }
         }
-        Leds { red: false, green: false, next_ms }
+        Leds {
+            red: false,
+            green: false,
+            next_ms,
+        }
     }
 
     /// A key or the knob while dark or dimmed (DISP-15.8): full brightness; true when this input only woke the
@@ -255,10 +290,15 @@ impl App {
         // DISP-15.7: the APRS slot (and a slot deferring to it) never wakes the screen: packets come every few
         // seconds and would keep it lit; a message to us wakes it through its own popup.
         let voice = live.slots.iter().enumerate().any(|(i, s)| {
-            s.squelch_open && !self.aprs_slot(i as u8) && !(i < crate::aprs::APRS_SLOT as usize && self.defers_to_c(i as u8))
+            s.squelch_open
+                && !self.aprs_slot(i as u8)
+                && !(i < crate::aprs::APRS_SLOT as usize && self.defers_to_c(i as u8))
         });
         // SAT-24: the satellite screen around a pass holds it lit (and wakes it as the window opens)
-        if voice && self.set.wake_on >= 1 || tx && (self.set.wake_on >= 2 || self.set.tx_light && !self.dark()) || self.sat_awake() {
+        if voice && self.set.wake_on >= 1
+            || tx && (self.set.wake_on >= 2 || self.set.tx_light && !self.dark())
+            || self.sat_awake()
+        {
             self.seen = now;
         }
         if tx && !self.set.tx_light {
@@ -275,19 +315,25 @@ impl App {
         let bl = BACKLIGHT_TIMES[self.set.backlight as usize % BACKLIGHT_TIMES.len()] as u32 * 1000;
         if bl != 0 && idle >= bl && self.lit & WARNED == 0 {
             // DISP-15.8, DISP-15.9: dimmed instead with 0 7 4 6 on, until 0 7 4 7's time more (if any)
-            let more = DIM_OFF_TIMES[self.set.dim_off as usize % DIM_OFF_TIMES.len()] as u32 * 60_000;
+            let more =
+                DIM_OFF_TIMES[self.set.dim_off as usize % DIM_OFF_TIMES.len()] as u32 * 60_000;
             let dim = self.set.dim && (more == 0 || idle - bl < more);
             self.lit = self.lit & !(DARK | DIM) | if dim { DIM } else { DARK };
         } else if idle < bl || bl == 0 {
             self.lit &= !(DARK | DIM);
         }
         // KEY-20: keys and the knob only (receiving doesn't keep the keys unlocked).
-        let lock = AUTO_LOCK_TIMES[self.set.auto_lock as usize % AUTO_LOCK_TIMES.len()] as u32 * 1000;
+        let lock =
+            AUTO_LOCK_TIMES[self.set.auto_lock as usize % AUTO_LOCK_TIMES.len()] as u32 * 1000;
         if lock != 0 && !self.locked() && now.wrapping_sub(self.last_input) >= lock {
             self.lock_keys(false); // always Keypad, with no toast
         }
         let off = AUTO_OFF_TIMES[self.set.auto_off as usize % AUTO_OFF_TIMES.len()] as u32 * 60_000;
-        let idle = now.wrapping_sub(if after(self.awake, self.seen) { self.awake } else { self.seen });
+        let idle = now.wrapping_sub(if after(self.awake, self.seen) {
+            self.awake
+        } else {
+            self.seen
+        });
         if off != 0 {
             if idle >= off {
                 self.lit |= WANT_OFF;
@@ -298,4 +344,3 @@ impl App {
         }
     }
 }
-

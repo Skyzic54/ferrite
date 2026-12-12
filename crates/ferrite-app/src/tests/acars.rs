@@ -20,7 +20,12 @@ impl A {
         let mut app = App::new(crate::tests::set(), crate::tests::alert());
         app.set.backlight = 0;
         while app.pop_cmd().is_some() {}
-        let mut a = A { app, s: Sample::new(), t: 1000, live: LiveAll::default() };
+        let mut a = A {
+            app,
+            s: Sample::new(),
+            t: 1000,
+            live: LiveAll::default(),
+        };
         a.wait(100);
         a
     }
@@ -51,7 +56,12 @@ impl A {
 
     fn render(&mut self) -> FrameBuffer {
         let mut fb = FrameBuffer::new();
-        let dev = Device { clock_min: Some(19 * 60 + 6), gps: GpsState::Fix, battery_pct: 80, ..Default::default() };
+        let dev = Device {
+            clock_min: Some(19 * 60 + 6),
+            gps: GpsState::Fix,
+            battery_pct: 80,
+            ..Default::default()
+        };
         self.app.render(&mut fb, &self.live, &dev, &self.s);
         fb
     }
@@ -60,7 +70,14 @@ impl A {
     fn line(&self) -> String {
         let mut l = Line::new();
         let mut i = 0;
-        while crate::uistate::line(&self.app, &self.s, &Device::default(), &self.live, i, &mut l) {
+        while crate::uistate::line(
+            &self.app,
+            &self.s,
+            &Device::default(),
+            &self.live,
+            i,
+            &mut l,
+        ) {
             let s = String::from_utf8_lossy(l.as_bytes()).into_owned();
             if s.starts_with("acars") {
                 return s;
@@ -81,7 +98,12 @@ fn the_menu_path_opens_the_list() {
     let s = a.acars();
     assert!(!s.detail && !s.strip && s.cur.sel == 0);
     a.render();
-    assert!(a.line().starts_with("acars page=\"list\" n=11 sel=0 freq=\"131.550\" strip=0 airlines=0"), "{}", a.line());
+    assert!(
+        a.line()
+            .starts_with("acars page=\"list\" n=11 sel=0 freq=\"131.550\" strip=0 airlines=0"),
+        "{}",
+        a.line()
+    );
     a.tap(Key::Exit);
     assert!(!matches!(a.app.screen(), Screen::Acars(_)));
 }
@@ -102,7 +124,10 @@ fn arrows_pick_the_frequency() {
     let mut s = Settings::DEFAULT;
     s.acars_freq = 200;
     s.sanitize();
-    assert_eq!(s.acars_freq, 0, "a damaged record's index reads the default");
+    assert_eq!(
+        s.acars_freq, 0,
+        "a damaged record's index reads the default"
+    );
 }
 
 /// ACARS-3: Europe's 131.825 and 131.525 are on the list, after the first seven (a stored choice keeps its
@@ -112,11 +137,21 @@ fn acars_3_europe_frequencies() {
     let mut a = A::new();
     a.app.open(crate::screens::nav::Dest::Acars);
     a.tap(Key::Left);
-    let first = [13_155_000, 13_172_500, 13_002_500, 12_912_500, 13_045_000, 13_145_000, 13_690_000];
-    assert_eq!(crate::acars::FREQS[..7], first, "the stored indices 0-6 keep their frequencies");
+    let first = [
+        13_155_000, 13_172_500, 13_002_500, 12_912_500, 13_045_000, 13_145_000, 13_690_000,
+    ];
+    assert_eq!(
+        crate::acars::FREQS[..7],
+        first,
+        "the stored indices 0-6 keep their frequencies"
+    );
     for want in ["131.525", "131.825", "136.900"] {
         a.tap(Key::Left);
-        assert!(a.line().contains(&std::format!("freq=\"{want}\"")), "{}", a.line());
+        assert!(
+            a.line().contains(&std::format!("freq=\"{want}\"")),
+            "{}",
+            a.line()
+        );
     }
 }
 
@@ -128,7 +163,9 @@ fn acars_3_2_own_frequencies_follow_the_fixed_list() {
     use crate::acars::{OWN_BASE, SLOT};
     use ferrite_core::msg::RadioCmd;
     let mut a = A::new();
-    a.s.data().request(crate::data::Op::AcarsOwn([12_935_000, 13_112_500, 0, 13_165_000, 0, 0, 0, 0]));
+    a.s.data().request(crate::data::Op::AcarsOwn([
+        12_935_000, 13_112_500, 0, 13_165_000, 0, 0, 0, 0,
+    ]));
     a.app.open(crate::screens::nav::Dest::Acars);
     a.app.set.acars_freq = SLOT - 1;
     let mut seen = Vec::new();
@@ -145,7 +182,10 @@ fn acars_3_2_own_frequencies_follow_the_fixed_list() {
     // closed and opened again: the list is read from the store, and the radio goes straight there
     a.tap(Key::Exit);
     a.wait(200);
-    assert_eq!(a.app.radio.acars_own_f, 0, "nothing kept while the screen is shut");
+    assert_eq!(
+        a.app.radio.acars_own_f, 0,
+        "nothing kept while the screen is shut"
+    );
     while a.app.pop_cmd().is_some() {}
     a.app.open(crate::screens::nav::Dest::Acars);
     a.wait(200);
@@ -153,7 +193,10 @@ fn acars_3_2_own_frequencies_follow_the_fixed_list() {
     while let Some(c) = a.app.pop_cmd() {
         cmds.push(c);
     }
-    let rx: Vec<_> = cmds.iter().filter(|c| matches!(c, RadioCmd::AcarsRx(_))).collect();
+    let rx: Vec<_> = cmds
+        .iter()
+        .filter(|c| matches!(c, RadioCmd::AcarsRx(_)))
+        .collect();
     assert_eq!(rx, [&RadioCmd::AcarsRx(13_165_000)], "{cmds:?}");
     // one since unset (a later write) reads the default
     a.s.data().request(crate::data::Op::AcarsOwn([0; 8]));
@@ -183,7 +226,11 @@ fn acars_3_2_own_frequencies_follow_the_fixed_list() {
 fn follow(a: &mut A, ms: u32, open: bool) {
     let end = a.t + ms;
     while a.t < end {
-        a.live.mode = ferrite_core::msg::ModeLive::Acars { freq: a.app.acars_freq(), rssi: -100, open };
+        a.live.mode = ferrite_core::msg::ModeLive::Acars {
+            freq: a.app.acars_freq(),
+            rssi: -100,
+            open,
+        };
         a.t += 100;
         a.app.tick(a.t, &a.live, &a.s);
     }
@@ -196,7 +243,9 @@ fn follow(a: &mut A, ms: u32, open: bool) {
 fn acars_12_side2_scans() {
     use ferrite_core::msg::RadioCmd;
     let mut a = A::new();
-    a.s.data().request(crate::data::Op::AcarsOwn([12_935_000, 0, 13_112_500, 0, 0, 0, 0, 0]));
+    a.s.data().request(crate::data::Op::AcarsOwn([
+        12_935_000, 0, 13_112_500, 0, 0, 0, 0, 0,
+    ]));
     a.app.open(crate::screens::nav::Dest::Acars);
     follow(&mut a, 300, false);
     a.tap(Key::Side(2));
@@ -213,7 +262,14 @@ fn acars_12_side2_scans() {
     // a frame: 4 s more after it
     let mut b = [0u8; 64];
     let k = ferrite_core::acars::encode(
-        &ferrite_core::acars::Fields { mode: b'2', reg: b"N12345", ack: ferrite_core::acars::NAK, label: *b"Q0", block: b'A', ..Default::default() },
+        &ferrite_core::acars::Fields {
+            mode: b'2',
+            reg: b"N12345",
+            ack: ferrite_core::acars::NAK,
+            label: *b"Q0",
+            block: b'A',
+            ..Default::default()
+        },
         &mut b,
     );
     a.app.acars_heard(&a.s, &b[..k - 1]);
@@ -226,7 +282,11 @@ fn acars_12_side2_scans() {
     while a.app.pop_cmd().is_some() {}
     a.tap(Key::Side(2));
     assert!(a.app.radio.acars_scan.is_none());
-    assert_eq!((a.app.set.acars_freq, a.app.acars_freq()), (0, 13_155_000), "back on the one picked");
+    assert_eq!(
+        (a.app.set.acars_freq, a.app.acars_freq()),
+        (0, 13_155_000),
+        "back on the one picked"
+    );
     let mut cmds = Vec::new();
     while let Some(c) = a.app.pop_cmd() {
         cmds.push(c);
@@ -248,16 +308,25 @@ fn acars_12_side2_scans() {
 #[test]
 fn acars_12_scan_the_fixed_list() {
     let mut a = A::new();
-    a.s.data().request(crate::data::Op::AcarsOwn([12_935_000, 0, 0, 0, 0, 0, 0, 0]));
+    a.s.data()
+        .request(crate::data::Op::AcarsOwn([12_935_000, 0, 0, 0, 0, 0, 0, 0]));
     a.app.open(crate::screens::nav::Dest::Acars);
     a.tap(Key::Side(2));
     assert_eq!(a.app.acars_freq(), crate::acars::FREQS[0]);
     follow(&mut a, 3000, false);
     assert_eq!(a.app.acars_freq(), crate::acars::FREQS[1]);
     follow(&mut a, 14_000, true);
-    assert_eq!(a.app.acars_freq(), crate::acars::FREQS[1], "held while open");
+    assert_eq!(
+        a.app.acars_freq(),
+        crate::acars::FREQS[1],
+        "held while open"
+    );
     follow(&mut a, 4000, true);
-    assert_eq!(a.app.acars_freq(), crate::acars::FREQS[2], "but not for ever");
+    assert_eq!(
+        a.app.acars_freq(),
+        crate::acars::FREQS[2],
+        "but not for ever"
+    );
 }
 
 /// ACARS-3.1: after the list, ◀▶ stop on the active slot's frequency (any: 131.125 here, on no list): the radio
@@ -274,18 +343,33 @@ fn acars_3_1_the_active_slots_frequency() {
     assert_eq!(a.app.set.acars_freq, crate::acars::SLOT);
     assert_eq!(a.app.acars_freq(), 13_112_500);
     a.render();
-    assert!(a.line().contains("freq=\"131.125\" slot=\"A\""), "{}", a.line());
+    assert!(
+        a.line().contains("freq=\"131.125\" slot=\"A\""),
+        "{}",
+        a.line()
+    );
     let mut cmds = Vec::new();
     while let Some(c) = a.app.pop_cmd() {
         cmds.push(c);
     }
     assert!(cmds.contains(&RadioCmd::AcarsRx(13_112_500)), "{cmds:?}");
-    a.live.mode = ModeLive::Acars { freq: 13_112_500, rssi: -110, open: false };
+    a.live.mode = ModeLive::Acars {
+        freq: 13_112_500,
+        rssi: -110,
+        open: false,
+    };
     a.wait(100);
     assert!(a.app.acars_decoding(&a.live));
     let mut b = [0u8; 64];
     let k = ferrite_core::acars::encode(
-        &ferrite_core::acars::Fields { mode: b'2', reg: b"N12345", ack: ferrite_core::acars::NAK, label: *b"Q0", block: b'A', ..Default::default() },
+        &ferrite_core::acars::Fields {
+            mode: b'2',
+            reg: b"N12345",
+            ack: ferrite_core::acars::NAK,
+            label: *b"Q0",
+            block: b'A',
+            ..Default::default()
+        },
         &mut b,
     );
     a.app.acars_heard(&a.s, &b[..k - 1]);
@@ -315,7 +399,11 @@ fn ok_opens_a_message_and_arrows_step() {
     a.tap(Key::Menu);
     assert!(a.acars().detail);
     let l = a.line();
-    assert!(l.contains("page=\"message\"") && l.contains("flight=\"AC0115\" reg=\"C-FIUA\" label=\"H1\" up=0 crc=1 blocks=2"), "{l}");
+    assert!(
+        l.contains("page=\"message\"")
+            && l.contains("flight=\"AC0115\" reg=\"C-FIUA\" label=\"H1\" up=0 crc=1 blocks=2"),
+        "{l}"
+    );
     a.tap(Key::Left);
     assert_eq!(a.acars().cur.sel, 6);
     a.tap(Key::Right);
@@ -333,8 +421,24 @@ fn acars_7_1_a_squitter_shows_its_airport() {
     let mut a = A::new();
     a.app.open(crate::screens::nav::Dest::Acars);
     let mut b = [0u8; 256];
-    for (k, text) in [&b"02XSDTMEDLW05131N00737EV136975/"[..], b"02XSDTM EDLW05131N"].into_iter().enumerate() {
-        let f = ferrite_core::acars::Fields { mode: b'2', reg: b"", ack: ferrite_core::acars::NAK, label: *b"SQ", block: b'A' + k as u8, msgno: b"", flight: b"", text, more: false };
+    for (k, text) in [
+        &b"02XSDTMEDLW05131N00737EV136975/"[..],
+        b"02XSDTM EDLW05131N",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let f = ferrite_core::acars::Fields {
+            mode: b'2',
+            reg: b"",
+            ack: ferrite_core::acars::NAK,
+            label: *b"SQ",
+            block: b'A' + k as u8,
+            msgno: b"",
+            flight: b"",
+            text,
+            more: false,
+        };
         let n = ferrite_core::acars::encode(&f, &mut b);
         a.app.acars_heard(&a.s, &b[..n - 1]);
     }
@@ -342,7 +446,11 @@ fn acars_7_1_a_squitter_shows_its_airport() {
     a.tap(Key::Down);
     a.tap(Key::Menu);
     a.render();
-    assert!(a.line().contains("label=\"SQ\" up=1") && a.line().contains("airport=\"DTM EDLW\""), "{}", a.line());
+    assert!(
+        a.line().contains("label=\"SQ\" up=1") && a.line().contains("airport=\"DTM EDLW\""),
+        "{}",
+        a.line()
+    );
     a.tap(Key::Left);
     a.render();
     assert!(a.line().contains("airport=\"-\""), "{}", a.line());
@@ -372,7 +480,17 @@ fn a_long_text_scrolls() {
     for k in (9..400).step_by(10) {
         long[k] = b'\n';
     }
-    let f = ferrite_core::acars::Fields { mode: b'2', reg: b"C-FTJO", ack: ferrite_core::acars::NAK, label: *b"H1", block: b'1', msgno: b"M09A", flight: b"AC0001", text: &long[..210], more: false };
+    let f = ferrite_core::acars::Fields {
+        mode: b'2',
+        reg: b"C-FTJO",
+        ack: ferrite_core::acars::NAK,
+        label: *b"H1",
+        block: b'1',
+        msgno: b"M09A",
+        flight: b"AC0001",
+        text: &long[..210],
+        more: false,
+    };
     let mut b = [0u8; 300];
     let n = ferrite_core::acars::encode(&f, &mut b);
     a.s.acars().unwrap().frame(&b[..n], 0, a.t / 1000).unwrap();
@@ -403,7 +521,10 @@ fn hash_toggles_the_strip() {
     }
     a.tap(Key::Hash);
     let s = a.acars();
-    assert!(s.strip && s.cur.top > 0, "the 10th row is off a 9-row page (compact rows, ACARS-4): {s:?}");
+    assert!(
+        s.strip && s.cur.top > 0,
+        "the 10th row is off a 9-row page (compact rows, ACARS-4): {s:?}"
+    );
     let fb = a.render();
     // the strip's background under the status bar
     assert_eq!(fb.at(120, 22), ferrite_ui::gfx::SURFACE);
@@ -423,7 +544,17 @@ fn an_empty_list_and_no_airline_table() {
     assert!(!a.acars().detail, "nothing to open");
     // the sample store has no flash: no table, so the flight's own code
     let mut b = [0u8; 300];
-    let f = ferrite_core::acars::Fields { mode: b'2', reg: b"C-FTJO", ack: ferrite_core::acars::NAK, label: *b"H1", block: b'1', msgno: b"M09A", flight: b"AC0001", text: b"HELLO", more: false };
+    let f = ferrite_core::acars::Fields {
+        mode: b'2',
+        reg: b"C-FTJO",
+        ack: ferrite_core::acars::NAK,
+        label: *b"H1",
+        block: b'1',
+        msgno: b"M09A",
+        flight: b"AC0001",
+        text: b"HELLO",
+        more: false,
+    };
     let n = ferrite_core::acars::encode(&f, &mut b);
     a.s.acars().unwrap().frame(&b[..n], 0, 1).unwrap();
     a.render();
@@ -444,10 +575,17 @@ fn the_screen_tunes_the_radio_and_frames_come_in() {
         cmds.push(c);
     }
     assert!(cmds.contains(&RadioCmd::AcarsRx(13_155_000)), "{cmds:?}");
-    assert!(!a.app.acars_decoding(&a.live), "not before the radio listens");
+    assert!(
+        !a.app.acars_decoding(&a.live),
+        "not before the radio listens"
+    );
     a.render();
     assert!(a.line().ends_with("radio=0"), "{}", a.line());
-    a.live.mode = ModeLive::Acars { freq: 13_155_000, rssi: -110, open: false };
+    a.live.mode = ModeLive::Acars {
+        freq: 13_155_000,
+        rssi: -110,
+        open: false,
+    };
     a.wait(100);
     assert!(a.app.acars_decoding(&a.live));
     a.render();
@@ -455,24 +593,44 @@ fn the_screen_tunes_the_radio_and_frames_come_in() {
     let n = a.s.data().acars().unwrap().len();
     let mut b = [0u8; 64];
     let k = ferrite_core::acars::encode(
-        &ferrite_core::acars::Fields { mode: b'2', reg: b"C-GKOA", ack: ferrite_core::acars::NAK, label: *b"Q0", block: b'A', ..Default::default() },
+        &ferrite_core::acars::Fields {
+            mode: b'2',
+            reg: b"C-GKOA",
+            ack: ferrite_core::acars::NAK,
+            label: *b"Q0",
+            block: b'A',
+            ..Default::default()
+        },
         &mut b,
     );
     a.app.acars_heard(&a.s, &b[..k - 1]);
-    assert_eq!(a.s.data().acars().unwrap().len(), n + 1, "the frame is in the list");
+    assert_eq!(
+        a.s.data().acars().unwrap().len(),
+        n + 1,
+        "the frame is in the list"
+    );
     a.tap(Key::Right);
     let mut cmds = Vec::new();
     while let Some(c) = a.app.pop_cmd() {
         cmds.push(c);
     }
-    assert!(cmds.contains(&RadioCmd::AcarsRx(13_172_500)), "◀▶ retunes: {cmds:?}");
-    assert!(!a.app.acars_decoding(&a.live), "the radio still on the old frequency");
+    assert!(
+        cmds.contains(&RadioCmd::AcarsRx(13_172_500)),
+        "◀▶ retunes: {cmds:?}"
+    );
+    assert!(
+        !a.app.acars_decoding(&a.live),
+        "the radio still on the old frequency"
+    );
     a.tap(Key::Exit);
     let mut cmds = Vec::new();
     while let Some(c) = a.app.pop_cmd() {
         cmds.push(c);
     }
-    assert!(cmds.contains(&RadioCmd::AcarsRx(0)), "BACK stops it: {cmds:?}");
+    assert!(
+        cmds.contains(&RadioCmd::AcarsRx(0)),
+        "BACK stops it: {cmds:?}"
+    );
 }
 
 /// ACARS-4.2: * shows only the messages with text (the samples' link test and ack hidden), the header counting
@@ -482,7 +640,11 @@ fn star_hides_the_messages_without_text() {
     let mut a = A::new();
     a.app.open(crate::screens::nav::Dest::Acars);
     a.render();
-    assert!(a.line().contains("n=11 sel=0") && a.line().contains("text=0"), "{}", a.line());
+    assert!(
+        a.line().contains("n=11 sel=0") && a.line().contains("text=0"),
+        "{}",
+        a.line()
+    );
     a.tap(Key::Star);
     assert!(a.app.set.acars_text);
     a.render();
@@ -494,7 +656,10 @@ fn star_hides_the_messages_without_text() {
     for _ in 0..12 {
         let i = a.acars().cur.sel;
         seen.push(i);
-        assert!(a.s.data().acars().unwrap().get(i, &mut [0u8; 1]).unwrap().1 > 0, "message {i} has text");
+        assert!(
+            a.s.data().acars().unwrap().get(i, &mut [0u8; 1]).unwrap().1 > 0,
+            "message {i} has text"
+        );
         a.tap(Key::Down);
     }
     seen.sort_unstable();
@@ -517,10 +682,17 @@ fn the_header_redraws_when_the_radio_listens() {
     a.render();
     let head = |fb: &FrameBuffer| {
         let y = crate::screens::lists::HEAD_Y as usize;
-        fb.writes[y * 240..(y + 20) * 240].iter().filter(|&&w| w > 0).count()
+        fb.writes[y * 240..(y + 20) * 240]
+            .iter()
+            .filter(|&&w| w > 0)
+            .count()
     };
     assert_eq!(head(&a.render()), 0, "nothing changed: nothing drawn");
-    a.live.mode = ModeLive::Acars { freq: 13_155_000, rssi: -110, open: false };
+    a.live.mode = ModeLive::Acars {
+        freq: 13_155_000,
+        rssi: -110,
+        open: false,
+    };
     assert!(head(&a.render()) > 0, "the header drawn again");
 }
 
@@ -550,7 +722,11 @@ fn a_data_report_shows_its_kind_not_its_hex() {
     a.render();
     a.tap(Key::Menu);
     a.render();
-    assert!(a.line().contains("flight=\"WS1057\"") && a.line().contains("data=1"), "{}", a.line());
+    assert!(
+        a.line().contains("flight=\"WS1057\"") && a.line().contains("data=1"),
+        "{}",
+        a.line()
+    );
     a.tap(Key::Exit);
     a.tap(Key::Star);
     a.render();
@@ -571,13 +747,37 @@ fn star_with_no_message_to_show() {
     a.render();
     let mut b = [0u8; 300];
     // a link test (no text), then an ADS-C report (data, not words): neither is shown under *
-    let link = Fields { mode: b'2', reg: b"C-FJZS", ack: NAK, label: *b"Q0", block: b'1', ..Default::default() };
-    let ads = Fields { mode: b'2', reg: b"C-FTJO", ack: NAK, label: *b"B6", block: b'2', msgno: b"M01A", flight: b"AC0001", text: b"/ADS.C-FTJO0123", more: false };
+    let link = Fields {
+        mode: b'2',
+        reg: b"C-FJZS",
+        ack: NAK,
+        label: *b"Q0",
+        block: b'1',
+        ..Default::default()
+    };
+    let ads = Fields {
+        mode: b'2',
+        reg: b"C-FTJO",
+        ack: NAK,
+        label: *b"B6",
+        block: b'2',
+        msgno: b"M01A",
+        flight: b"AC0001",
+        text: b"/ADS.C-FTJO0123",
+        more: false,
+    };
     for (k, f) in [link, ads].iter().enumerate() {
         let n = encode(f, &mut b);
-        a.s.acars().unwrap().frame(&b[..n], 0, 2 + k as u32).unwrap();
+        a.s.acars()
+            .unwrap()
+            .frame(&b[..n], 0, 2 + k as u32)
+            .unwrap();
         a.render();
-        assert!(a.line().contains(&std::format!("n={}", k + 1)), "{}", a.line());
+        assert!(
+            a.line().contains(&std::format!("n={}", k + 1)),
+            "{}",
+            a.line()
+        );
         for key in [Key::Down, Key::Up, Key::Menu, Key::Hash, Key::Hash] {
             a.tap(key);
             a.render();
@@ -597,19 +797,35 @@ fn acars_3_1_slot_named_and_warned_outside_the_airband() {
     a.app.set.acars_freq = crate::acars::SLOT;
     a.app.open(crate::screens::nav::Dest::Acars);
     a.wait(200);
-    assert_eq!(a.app.acars_freq(), 44_600_625, "not blocked: it listens on the slot's frequency");
+    assert_eq!(
+        a.app.acars_freq(),
+        44_600_625,
+        "not blocked: it listens on the slot's frequency"
+    );
     let mut cmds = Vec::new();
     while let Some(c) = a.app.pop_cmd() {
         cmds.push(c);
     }
     assert!(cmds.contains(&RadioCmd::AcarsRx(44_600_625)), "{cmds:?}");
     a.render();
-    assert!(a.line().contains("slot=\"A\" warn=\"not airband\""), "{}", a.line());
+    assert!(
+        a.line().contains("slot=\"A\" warn=\"not airband\""),
+        "{}",
+        a.line()
+    );
     let mut f = ferrite_ui::text::Buf::<16>::new();
     crate::screens::acars::freq_text(&a.app, &mut f);
-    assert!(f.as_bytes().starts_with(b"Slot A 446.0"), "{:?}", core::str::from_utf8(f.as_bytes()));
+    assert!(
+        f.as_bytes().starts_with(b"Slot A 446.0"),
+        "{:?}",
+        core::str::from_utf8(f.as_bytes())
+    );
     a.app.slots[0].vfo = 13_112_500;
     a.wait(100);
     a.render();
-    assert!(!a.line().contains("warn="), "in the airband: no warning: {}", a.line());
+    assert!(
+        !a.line().contains("warn="),
+        "in the airband: no warning: {}",
+        a.line()
+    );
 }

@@ -35,11 +35,23 @@ fn full_image() -> Vec<u8> {
     IMG.get_or_init(|| {
         let r = Radio::with(Stored::Sample);
         let s = r.sim.store();
-        let here = s.data().fix().map(|f| f.pos).unwrap_or(Pos { lat: 454_178_090, lon: -757_116_483 });
+        let here = s.data().fix().map(|f| f.pos).unwrap_or(Pos {
+            lat: 454_178_090,
+            lon: -757_116_483,
+        });
         let first = s.zones();
         let mut i = 0u32;
         while s.zones() < MAX_ZONES {
-            assert!(s.add_zone(format!("Zone {i:03}").as_bytes(), &ZoneCfg { shown: true, ..ZoneCfg::default() }), "zone {i}");
+            assert!(
+                s.add_zone(
+                    format!("Zone {i:03}").as_bytes(),
+                    &ZoneCfg {
+                        shown: true,
+                        ..ZoneCfg::default()
+                    }
+                ),
+                "zone {i}"
+            );
             i += 1;
         }
         let mut z = first;
@@ -54,10 +66,21 @@ fn full_image() -> Vec<u8> {
             let mut name = [0u8; 16];
             let n = format!("Ch {num:04} far");
             name[..n.len()].copy_from_slice(n.as_bytes());
-            let c = Channel { num, zone: z, rx: 14_400_000 + (num as u32 % 160) * 1_250, name, cfg: ferrite_app::slot::DEFAULT_CFG, flags: 0, tones: 0 };
+            let c = Channel {
+                num,
+                zone: z,
+                rx: 14_400_000 + (num as u32 % 160) * 1_250,
+                name,
+                cfg: ferrite_app::slot::DEFAULT_CFG,
+                flags: 0,
+                tones: 0,
+            };
             // a scattered order of distance: k * 7919 mod 4000 steps of about 25 m
             let d = ((k * 7919) % 4000) as i32;
-            let pos = Pos { lat: here.lat + d * 2_250 * if k.is_multiple_of(2) { 1 } else { -1 }, lon: here.lon + (d % 97) * 3_000 };
+            let pos = Pos {
+                lat: here.lat + d * 2_250 * if k.is_multiple_of(2) { 1 } else { -1 },
+                lon: here.lon + (d % 97) * 3_000,
+            };
             assert!(s.put_with_position(c, Some(pos)), "channel {num}");
             k += 1;
         }
@@ -79,9 +102,12 @@ fn full_radio(costs: &Costs, step: &Rc<RefCell<String>>) -> Radio {
         let f = sim.store().nor();
         let mut l = last.borrow_mut();
         if l.0 != u64::MAX {
-            let ms = ((f.reads - l.0) as f64 * READ_US + (f.read_bytes - l.1) as f64 * BYTE_US) / 1000.0;
+            let ms =
+                ((f.reads - l.0) as f64 * READ_US + (f.read_bytes - l.1) as f64 * BYTE_US) / 1000.0;
             if ms > 1.0 {
-                costs.borrow_mut().push((sim.screen_name().to_string(), step.borrow().clone(), ms));
+                costs
+                    .borrow_mut()
+                    .push((sim.screen_name().to_string(), step.borrow().clone(), ms));
             }
         }
         *l = (f.reads, f.read_bytes);
@@ -100,7 +126,13 @@ fn drive(range: std::ops::Range<usize>) {
         at(&mut r, "open");
         r.sim.jump(i);
         r.wait(400);
-        for (name, k) in [("Down", Key::Down), ("Up", Key::Up), ("Right", Key::Right), ("Left", Key::Left), ("OK", Key::Menu)] {
+        for (name, k) in [
+            ("Down", Key::Down),
+            ("Up", Key::Up),
+            ("Right", Key::Right),
+            ("Left", Key::Left),
+            ("OK", Key::Menu),
+        ] {
             at(&mut r, name);
             r.press(k).wait(300);
         }
@@ -129,11 +161,21 @@ fn judge(costs: &[(String, String, f64)]) {
     }
     worst.sort_by(|a, b| b.2.total_cmp(&a.2));
     for (screen, step, ms) in worst.iter().filter(|w| w.2 > NOTE_MS) {
-        let n = costs.iter().filter(|c| &c.0 == screen && c.2 > NOTE_MS).count();
+        let n = costs
+            .iter()
+            .filter(|c| &c.0 == screen && c.2 > NOTE_MS)
+            .count();
         eprintln!("slow frame: {ms:8.0} ms  {screen} ({step}), {n} frames over {NOTE_MS} ms");
     }
-    eprintln!("worst frame: {:.0} ms over {} costed frames", worst.first().map_or(0.0, |w| w.2), costs.len());
-    assert!(worst.iter().all(|w| w.2 <= FRAME_MAX_MS), "frames over {FRAME_MAX_MS} ms on a full radio (above)");
+    eprintln!(
+        "worst frame: {:.0} ms over {} costed frames",
+        worst.first().map_or(0.0, |w| w.2),
+        costs.len()
+    );
+    assert!(
+        worst.iter().all(|w| w.2 <= FRAME_MAX_MS),
+        "frames over {FRAME_MAX_MS} ms on a full radio (above)"
+    );
 }
 
 /// Text cut off is the journeys' check (clipcheck); here it is listed, not failed, so the costs are judged.
@@ -226,12 +268,30 @@ fn full_log_inbox() {
     let r = Radio::with(Stored::Sample);
     {
         let s = r.sim.store();
-        let e = ferrite_app::data::Event { src: ferrite_app::data::Src::Aprs, ago_s: 60, freq: 14_439_000, slot: 2, unread: false, id: 0, x: 0, y: 0, pos: None, part: 0, name: ferrite_ui::text::Buf::from(&b"VE3ABC-9"[..]), text: ferrite_ui::text::Buf::from(&b"!4500.00N/07500.00W>"[..]) };
+        let e = ferrite_app::data::Event {
+            src: ferrite_app::data::Src::Aprs,
+            ago_s: 60,
+            freq: 14_439_000,
+            slot: 2,
+            unread: false,
+            id: 0,
+            x: 0,
+            y: 0,
+            pos: None,
+            part: 0,
+            name: ferrite_ui::text::Buf::from(&b"VE3ABC-9"[..]),
+            text: ferrite_ui::text::Buf::from(&b"!4500.00N/07500.00W>"[..]),
+        };
         for _ in 0..1100 {
             assert!(s.log(&e));
         }
         for i in 0..17 {
-            s.message_in(i % 2 == 0, b"VE3ABC-9", format!("message {i}").as_bytes(), 600);
+            s.message_in(
+                i % 2 == 0,
+                b"VE3ABC-9",
+                format!("message {i}").as_bytes(),
+                600,
+            );
         }
     }
     let img = r.sim.flash_image();
@@ -244,9 +304,11 @@ fn full_log_inbox() {
         let f = sim.store().nor();
         let mut l = last.borrow_mut();
         if l.0 != u64::MAX {
-            let ms = ((f.reads - l.0) as f64 * READ_US + (f.read_bytes - l.1) as f64 * BYTE_US) / 1000.0;
+            let ms =
+                ((f.reads - l.0) as f64 * READ_US + (f.read_bytes - l.1) as f64 * BYTE_US) / 1000.0;
             if ms > 1.0 {
-                c2.borrow_mut().push((sim.screen_name().to_string(), s2.borrow().clone(), ms));
+                c2.borrow_mut()
+                    .push((sim.screen_name().to_string(), s2.borrow().clone(), ms));
             }
         }
         *l = (f.reads, f.read_bytes);
@@ -262,5 +324,8 @@ fn full_log_inbox() {
     quiet(r);
     judge(&costs.borrow());
     let worst = costs.borrow().iter().map(|c| c.2).fold(0.0, f64::max);
-    assert!(worst <= 100.0, "the inbox's worst frame on a full log: {worst:.0} ms");
+    assert!(
+        worst <= 100.0,
+        "the inbox's worst frame on a full log: {worst:.0} ms"
+    );
 }

@@ -34,7 +34,17 @@ pub struct Decode {
 
 impl Decode {
     pub const fn new() -> Self {
-        Decode { same: None, pager: None, dtmf: None, tone_id: None, sonde: None, sonde_dsp: None, sonde_page: None, seeded: false, seed_at: 0 }
+        Decode {
+            same: None,
+            pager: None,
+            dtmf: None,
+            tone_id: None,
+            sonde: None,
+            sonde_dsp: None,
+            sonde_page: None,
+            seeded: false,
+            seed_at: 0,
+        }
     }
 
     /// One turn of the UI task's loop.
@@ -54,10 +64,42 @@ impl Decode {
             self.dtmf = Some(dtmf);
         }
         // DEC-23: the pager is the Radio task's now, on slot C's chip modem, at 0 4 2 5's speed
-        let pager = if app.pager_wanted(live) { app.pager_baud() } else { 0 };
+        let pager = if app.pager_wanted(live) {
+            app.pager_baud()
+        } else {
+            0
+        };
         if self.pager != Some(pager) && RADIO.try_send(RadioCmd::Pager(pager)).is_ok() {
             self.pager = Some(pager);
         }
+        let tone_id = app.tone_id_wanted();
+if self.tone_id != Some(tone_id)
+    && RADIO.try_send(RadioCmd::ToneId(tone_id)).is_ok()
+{
+    self.tone_id = Some(tone_id);
+}
+
+let sonde = app.sonde_cmd();
+if self.sonde != Some(sonde)
+    && RADIO.try_send(RadioCmd::Sonde(sonde)).is_ok()
+{
+    self.sonde = Some(sonde);
+}
+
+let sonde_dsp = app.sonde_wanted();
+if self.sonde_dsp != Some(sonde_dsp)
+    && DSP.try_send(DspCmd::Sonde(sonde_dsp)).is_ok()
+{
+    self.sonde_dsp = Some(sonde_dsp);
+}
+// SONDE-7 : maintien du squelch ouvert sur la page Sondes.
+let page = app.page_monitor_wanted();
+
+if self.sonde_page != Some(page)
+    && RADIO.try_send(app.sonde_monitor(page)).is_ok()
+{
+    self.sonde_page = Some(page);
+}
         if !PAGES.is_empty() {
             Self::pages(app, store, live);
         }
@@ -89,7 +131,20 @@ impl Decode {
         app.same_alert(&a.header, a.slot, a.freq);
         if app.settings().same_on() {
             let name = ferrite_core::same::event_name(&a.header.event).unwrap_or("Alert");
-            store.log(&Event { part: 0, src: Src::Same, ago_s: 0, freq: a.freq, slot: a.slot, unread: true, id: 0, x: 0, y: 0, pos: None, name: Buf::from(name.as_bytes()), text: Buf::from(&a.header.event[..]) });
+            store.log(&Event {
+                part: 0,
+                src: Src::Same,
+                ago_s: 0,
+                freq: a.freq,
+                slot: a.slot,
+                unread: true,
+                id: 0,
+                x: 0,
+                y: 0,
+                pos: None,
+                name: Buf::from(name.as_bytes()),
+                text: Buf::from(&a.header.event[..]),
+            });
         }
     }
 }

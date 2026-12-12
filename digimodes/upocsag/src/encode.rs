@@ -22,7 +22,10 @@ pub const PREAMBLE_BITS: usize = 576;
 /// Panics if `address` is over 21 bits or `function` over 3: a wrong capcode would page someone else. Alpha
 /// characters are 7-bit; the top bit is dropped.
 pub fn encode(address: u32, function: u8, content: Content, mut out: impl FnMut(u32)) {
-    assert!(address < 1 << 21 && function < 4, "address is 21 bits, function 0 to 3");
+    assert!(
+        address < 1 << 21 && function < 4,
+        "address is 21 bits, function 0 to 3"
+    );
     let (chars, width): (&[u8], usize) = match content {
         Content::Tone => (&[], 4),
         Content::Numeric(t) => (t, 4),

@@ -13,15 +13,85 @@ use std::sync::OnceLock;
 use std::vec::Vec;
 
 const TYPES: [u8; 41] = [
-    msg::HELLO, msg::INFO, msg::AUTH, msg::READ, msg::WRITE, msg::DELETE, msg::BEGIN, msg::END, msg::USED, msg::READ_MANY,
-    msg::WRITE_MANY, msg::STREAM, msg::STREAM_MORE, msg::LOG_READ, msg::SLOT, msg::BAUD, msg::REBOOT, msg::CMD, msg::MORE,
-    msg::KEY, msg::UI, msg::STATE, msg::TUNE, msg::BEACON, msg::PHONE_POS, msg::FIXED_POS, msg::SUBSCRIBE, msg::EVENT, msg::HEARD,
-    msg::MSGS, msg::MSG_SEND, msg::MSG_STOP, msg::MSG_DELETE, msg::MSG_READ, msg::AUDIO, msg::STOCK_RESTORE, msg::DATA_READ,
-    msg::DATA_WRITE, msg::CLOCK, msg::SSB_WRITE, 0x7F,
+    msg::HELLO,
+    msg::INFO,
+    msg::AUTH,
+    msg::READ,
+    msg::WRITE,
+    msg::DELETE,
+    msg::BEGIN,
+    msg::END,
+    msg::USED,
+    msg::READ_MANY,
+    msg::WRITE_MANY,
+    msg::STREAM,
+    msg::STREAM_MORE,
+    msg::LOG_READ,
+    msg::SLOT,
+    msg::BAUD,
+    msg::REBOOT,
+    msg::CMD,
+    msg::MORE,
+    msg::KEY,
+    msg::UI,
+    msg::STATE,
+    msg::TUNE,
+    msg::BEACON,
+    msg::PHONE_POS,
+    msg::FIXED_POS,
+    msg::SUBSCRIBE,
+    msg::EVENT,
+    msg::HEARD,
+    msg::MSGS,
+    msg::MSG_SEND,
+    msg::MSG_STOP,
+    msg::MSG_DELETE,
+    msg::MSG_READ,
+    msg::AUDIO,
+    msg::STOCK_RESTORE,
+    msg::DATA_READ,
+    msg::DATA_WRITE,
+    msg::CLOCK,
+    msg::SSB_WRITE,
+    0x7F,
 ];
 
 /// Words a `CMD` (LINK-34) may carry.
-const WORDS: &[&str] = &["set", "get", "ch", "zone", "preset", "home", "quick", "slot", "ui", "key", "knob", "xb", "help", "dump", "gps", "load", "sat", "clear", "0", "1", "2", "999", "145.495", "446.475", "name=X", "tx=146.52", "offset=split", "delete", "off", "on", "keys", "status", "radio"];
+const WORDS: &[&str] = &[
+    "set",
+    "get",
+    "ch",
+    "zone",
+    "preset",
+    "home",
+    "quick",
+    "slot",
+    "ui",
+    "key",
+    "knob",
+    "xb",
+    "help",
+    "dump",
+    "gps",
+    "load",
+    "sat",
+    "clear",
+    "0",
+    "1",
+    "2",
+    "999",
+    "145.495",
+    "446.475",
+    "name=X",
+    "tx=146.52",
+    "offset=split",
+    "delete",
+    "off",
+    "on",
+    "keys",
+    "status",
+    "radio",
+];
 
 /// What a request's answers were: (type, seq, payload).
 type Answers = Vec<(u8, u8, Vec<u8>)>;
@@ -60,7 +130,14 @@ impl Pc {
 
     fn step(&mut self, out: &mut Wire) {
         self.now += 10;
-        self.link.poll(&mut self.app, &self.st, &self.dev, &LiveAll::default(), self.now, out);
+        self.link.poll(
+            &mut self.app,
+            &self.st,
+            &self.dev,
+            &LiveAll::default(),
+            self.now,
+            out,
+        );
         while let Some(wr) = self.app.pop_write() {
             self.st.apply(wr);
         }
@@ -68,7 +145,11 @@ impl Pc {
         if self.link.take_reboot() {
             self.link = Session::new(self.link.trusted);
         }
-        let _ = (self.link.take_baud(), self.link.take_restore(), self.link.debug_req());
+        let _ = (
+            self.link.take_baud(),
+            self.link.take_restore(),
+            self.link.debug_req(),
+        );
     }
 
     /// One request, its answer's status and payload (None if it didn't answer it).
@@ -78,7 +159,15 @@ impl Pc {
         let n = wire::build(ty, self.seq, payload, &mut w)?;
         let bytes = w[..n].to_vec(); // with its delimiter
         let seq = self.seq;
-        self.exchange(&bytes).into_iter().find(|a| a.0 == ty | wire::ANSWER && a.1 == seq).map(|a| (a.2.first().copied().unwrap_or(0xFF), a.2.get(1..).unwrap_or_default().to_vec()))
+        self.exchange(&bytes)
+            .into_iter()
+            .find(|a| a.0 == ty | wire::ANSWER && a.1 == seq)
+            .map(|a| {
+                (
+                    a.2.first().copied().unwrap_or(0xFF),
+                    a.2.get(1..).unwrap_or_default().to_vec(),
+                )
+            })
     }
 
     /// What the radio keeps, as its dump says it (TERM-13).
@@ -134,7 +223,11 @@ fn seeds() -> &'static Vec<(u8, u16, Vec<u8>)> {
 
 /// A record kind and index at their edges: real ones, the next free, the last, past the end.
 fn what_idx(r: &mut Rng) -> (u8, u16) {
-    let w = if r.one_in(8) { r.byte() } else { r.range(1, 15) as u8 };
+    let w = if r.one_in(8) {
+        r.byte()
+    } else {
+        r.range(1, 15) as u8
+    };
     let idx = match r.below(4) {
         0 => r.edge(2) as u16,
         1 => MAX_CHANNELS - 1 + r.below(3) as u16,
@@ -163,9 +256,19 @@ fn request(r: &mut Rng) -> (u8, Vec<u8>) {
             if r.one_in(2) {
                 mutate(r, &mut rec, RECORD_MAX + 8, &[]);
             }
-            let total = if r.one_in(6) { r.edge(2) as u16 } else { rec.len() as u16 };
-            let off = if r.one_in(3) { r.below(rec.len() + 1) } else { 0 };
-            let len = r.below(rec.len() - off.min(rec.len()) + 1).min(MAX_PAYLOAD - 7);
+            let total = if r.one_in(6) {
+                r.edge(2) as u16
+            } else {
+                rec.len() as u16
+            };
+            let off = if r.one_in(3) {
+                r.below(rec.len() + 1)
+            } else {
+                0
+            };
+            let len = r
+                .below(rec.len() - off.min(rec.len()) + 1)
+                .min(MAX_PAYLOAD - 7);
             let mut p = std::vec![if r.one_in(10) { r.byte() } else { w }];
             p.extend((if r.one_in(10) { r.edge(2) as u16 } else { idx }).to_le_bytes());
             p.extend((off as u16).to_le_bytes());
@@ -175,19 +278,33 @@ fn request(r: &mut Rng) -> (u8, Vec<u8>) {
         }
         msg::WRITE_MANY => {
             // a kind `READ_MANY` gave (the settings and APRS go by `WRITE` alone)
-            let many: Vec<u8> = seeds.iter().filter(|s| !matches!(s.0, what::SETTINGS | what::APRS)).map(|s| s.0).collect();
-            let w = if r.one_in(10) { r.range(0, 16) as u8 } else { *r.pick(&many) };
+            let many: Vec<u8> = seeds
+                .iter()
+                .filter(|s| !matches!(s.0, what::SETTINGS | what::APRS))
+                .map(|s| s.0)
+                .collect();
+            let w = if r.one_in(10) {
+                r.range(0, 16) as u8
+            } else {
+                *r.pick(&many)
+            };
             let mut p = std::vec![w];
             for _ in 0..r.range(1, 4) {
                 let same: Vec<_> = seeds.iter().filter(|s| s.0 == w).collect();
-                let Some(&&(_, idx, ref rec)) = same.get(r.below(same.len().max(1))) else { break };
+                let Some(&&(_, idx, ref rec)) = same.get(r.below(same.len().max(1))) else {
+                    break;
+                };
                 let mut rec = rec.clone();
                 if r.one_in(2) {
                     mutate(r, &mut rec, 250, &[]);
                 }
                 let idx = if r.one_in(3) { r.below(20) as u16 } else { idx };
                 p.extend(idx.to_le_bytes());
-                p.push(if r.one_in(8) { r.byte() } else { rec.len() as u8 });
+                p.push(if r.one_in(8) {
+                    r.byte()
+                } else {
+                    rec.len() as u8
+                });
                 p.extend_from_slice(&rec);
             }
             p
@@ -202,7 +319,14 @@ fn request(r: &mut Rng) -> (u8, Vec<u8>) {
         }
         msg::STREAM => {
             let any = r.byte();
-            let inner = *r.pick(&[msg::READ_MANY, msg::HEARD, msg::MSGS, msg::LOG_READ, msg::UI, any]);
+            let inner = *r.pick(&[
+                msg::READ_MANY,
+                msg::HEARD,
+                msg::MSGS,
+                msg::LOG_READ,
+                msg::UI,
+                any,
+            ]);
             let mut p = std::vec![inner];
             let n = r.len(7);
             p.extend(r.bytes(n));
@@ -224,10 +348,23 @@ fn request(r: &mut Rng) -> (u8, Vec<u8>) {
         }
         msg::MSG_SEND | msg::MSG_STOP | msg::MSG_DELETE => {
             // flags (a delete's), then two texts, each a length and its bytes
-            let mut p = if ty == msg::MSG_DELETE { std::vec![r.below(3) as u8] } else { Vec::new() };
+            let mut p = if ty == msg::MSG_DELETE {
+                std::vec![r.below(3) as u8]
+            } else {
+                Vec::new()
+            };
             for _ in 0..2 {
-                let t = r.words(&["VE7ABC-9", "APRS", "WIDE1-1", "hello", "73", "{12", "ack1", "BLN1", ":"], 3);
-                let n = if r.one_in(8) { r.byte() } else { t.len().min(255) as u8 };
+                let t = r.words(
+                    &[
+                        "VE7ABC-9", "APRS", "WIDE1-1", "hello", "73", "{12", "ack1", "BLN1", ":",
+                    ],
+                    3,
+                );
+                let n = if r.one_in(8) {
+                    r.byte()
+                } else {
+                    t.len().min(255) as u8
+                };
                 p.push(n);
                 p.extend_from_slice(&t[..t.len().min(255)]);
             }
@@ -236,7 +373,11 @@ fn request(r: &mut Rng) -> (u8, Vec<u8>) {
         msg::MSG_READ => {
             // the station: a length and its bytes (empty: all)
             let t = r.words(&["VE3KPW-9", "ve3kpw-9", "APRS", "WIDE1-1"], 1);
-            let mut p = std::vec![if r.one_in(8) { r.byte() } else { t.len().min(255) as u8 }];
+            let mut p = std::vec![if r.one_in(8) {
+                r.byte()
+            } else {
+                t.len().min(255) as u8
+            }];
             p.extend_from_slice(&t[..t.len().min(255)]);
             p
         }
@@ -261,8 +402,16 @@ fn request(r: &mut Rng) -> (u8, Vec<u8>) {
             match r.below(5) {
                 0 => std::vec![ssb::CHECK],
                 1 => {
-                    let len = if r.one_in(2) { r.below(0x5000) as u32 & !7 } else { r.edge(4) };
-                    let sha = if r.one_in(3) { [r.byte(); 32] } else { ferrite_core::ssb::KNOWN_SHA256 };
+                    let len = if r.one_in(2) {
+                        r.below(0x5000) as u32 & !7
+                    } else {
+                        r.edge(4)
+                    };
+                    let sha = if r.one_in(3) {
+                        [r.byte(); 32]
+                    } else {
+                        ferrite_core::ssb::KNOWN_SHA256
+                    };
                     ssb::begin(len, &sha).to_vec()
                 }
                 2 => {
@@ -286,15 +435,36 @@ fn request(r: &mut Rng) -> (u8, Vec<u8>) {
                 p.push(r.below(3) as u8);
             }
             for _ in 0..2 {
-                p.extend_from_slice(&(*r.pick(&[0i32, 900_000_000, 900_000_001, -1_800_000_000, -1_800_000_001, i32::MIN])).to_le_bytes());
+                p.extend_from_slice(
+                    &(*r.pick(&[
+                        0i32,
+                        900_000_000,
+                        900_000_001,
+                        -1_800_000_000,
+                        -1_800_000_001,
+                        i32::MIN,
+                    ]))
+                    .to_le_bytes(),
+                );
             }
             let n = r.below(9);
             p.extend(r.bytes(n));
             p
         }
         msg::SLOT | msg::TUNE => {
-            let mut p = std::vec![r.below(4) as u8, if ty == msg::TUNE { r.below(20) as u8 } else { r.byte() }];
-            let n = if ty == msg::TUNE { r.below(3) } else { r.len(24) };
+            let mut p = std::vec![
+                r.below(4) as u8,
+                if ty == msg::TUNE {
+                    r.below(20) as u8
+                } else {
+                    r.byte()
+                }
+            ];
+            let n = if ty == msg::TUNE {
+                r.below(3)
+            } else {
+                r.len(24)
+            };
             p.extend(r.bytes(n));
             p
         }
@@ -331,13 +501,19 @@ fn case(r: &mut Rng) -> Vec<u8> {
         v.push(ty);
         v.push(p.len() as u8);
         v.extend_from_slice(p);
-        v.push(if r.one_in(6) { r.range(1, 255) as u8 } else { 0 }); // wire damage
+        v.push(if r.one_in(6) {
+            r.range(1, 255) as u8
+        } else {
+            0
+        }); // wire damage
     }
     v
 }
 
 fn run(input: &[u8]) {
-    let Some((&mode, mut rest)) = input.split_first() else { return };
+    let Some((&mode, mut rest)) = input.split_first() else {
+        return;
+    };
     let mut pc = Pc::new(mode & 1 == 0);
     if mode & 2 != 0 {
         if mode & 1 != 0 {
@@ -357,7 +533,9 @@ fn run(input: &[u8]) {
             // the frame damaged on the wire: a byte changed, dropped or added, or the delimiter lost
             pc.seq = pc.seq.wrapping_add(1);
             let mut w = [0u8; MAX_WIRE];
-            let Some(k) = wire::build(ty, pc.seq, p, &mut w) else { continue };
+            let Some(k) = wire::build(ty, pc.seq, p, &mut w) else {
+                continue;
+            };
             let mut b = w[..k - 1].to_vec();
             let i = damage as usize % b.len();
             match damage % 4 {
@@ -374,20 +552,39 @@ fn run(input: &[u8]) {
             let _ = pc.exchange(&b);
             continue;
         }
-        let Some((status, a)) = pc.request(ty, p) else { continue };
+        let Some((status, a)) = pc.request(ty, p) else {
+            continue;
+        };
         if let Some(before) = before {
-            let refused_whole = status != Status::Ok as u8 && (ty == msg::WRITE || a.first() == Some(&0));
+            let refused_whole =
+                status != Status::Ok as u8 && (ty == msg::WRITE || a.first() == Some(&0));
             if refused_whole {
-                assert!(pc.kept() == before, "a refused write ({ty:#x}, status {status}) changed what the radio keeps");
+                assert!(
+                    pc.kept() == before,
+                    "a refused write ({ty:#x}, status {status}) changed what the radio keeps"
+                );
             }
             // a whole record taken: it reads back as kept, and that copy written again reads back the same
-            let whole_write = ty == msg::WRITE && p.len() >= 7 && u16::from_le_bytes([p[3], p[4]]) as usize + p.len() - 7 == u16::from_le_bytes([p[5], p[6]]) as usize;
-            if status == Status::Ok as u8 && (whole_write || ty == msg::WRITE_MANY && a.first().is_some_and(|&d| d > 0)) {
+            let whole_write = ty == msg::WRITE
+                && p.len() >= 7
+                && u16::from_le_bytes([p[3], p[4]]) as usize + p.len() - 7
+                    == u16::from_le_bytes([p[5], p[6]]) as usize;
+            if status == Status::Ok as u8
+                && (whole_write || ty == msg::WRITE_MANY && a.first().is_some_and(|&d| d > 0))
+            {
                 let (w, idx) = (p[0], u16::from_le_bytes([p[1], p[2]]));
                 if let Ok(kept) = pc.read(w, idx) {
                     let (s, _) = pc.write(w, idx, &kept, 200);
-                    assert_eq!(s, Status::Ok as u8, "the radio refused its own copy of {w}/{idx}: {kept:02x?}");
-                    assert_eq!(pc.read(w, idx).ok().as_deref(), Some(&kept[..]), "{w}/{idx} changed when its own copy was written back");
+                    assert_eq!(
+                        s,
+                        Status::Ok as u8,
+                        "the radio refused its own copy of {w}/{idx}: {kept:02x?}"
+                    );
+                    assert_eq!(
+                        pc.read(w, idx).ok().as_deref(),
+                        Some(&kept[..]),
+                        "{w}/{idx} changed when its own copy was written back"
+                    );
                 }
             }
         }
@@ -434,7 +631,12 @@ fn fuzz_link_frames() {
 
 #[test]
 fn fuzz_link_session() {
-    assert!(seeds().iter().any(|s| s.0 == what::SETTINGS) && seeds().iter().any(|s| s.0 == what::CHANNEL), "{:?}", seeds().iter().map(|s| (s.0, s.1)).collect::<Vec<_>>());
+    assert!(
+        seeds().iter().any(|s| s.0 == what::SETTINGS)
+            && seeds().iter().any(|s| s.0 == what::CHANNEL),
+        "{:?}",
+        seeds().iter().map(|s| (s.0, s.1)).collect::<Vec<_>>()
+    );
     Fuzz::new("link_session", 0x11E1, 20_000).run(case, run);
 }
 
@@ -455,7 +657,9 @@ fn fuzz_link_noise() {
             let mut pc = Pc::new(true);
             let _ = pc.exchange(noise);
             let _ = pc.exchange(&[0]);
-            let (s, _) = pc.request(msg::HELLO, &[PROTOCOL]).expect("HELLO answered after the noise");
+            let (s, _) = pc
+                .request(msg::HELLO, &[PROTOCOL])
+                .expect("HELLO answered after the noise");
             assert_eq!(s, Status::Ok as u8);
         },
     );
@@ -477,7 +681,11 @@ fn fuzz_link_compressed() {
                 v.push(ty);
                 v.push(p.len() as u8);
                 v.extend_from_slice(p);
-                v.push(if r.one_in(8) { r.range(1, 255) as u8 } else { 0 });
+                v.push(if r.one_in(8) {
+                    r.range(1, 255) as u8
+                } else {
+                    0
+                });
             }
             v
         },
@@ -523,9 +731,16 @@ fn fuzz_link_compressed() {
                     zip.take(b, &mut |c| out.push(c));
                 }
                 if in_step && ty & 0x80 == 0 {
-                    let f = out.split_mut(|&b| b == 0).find(|f| !f.is_empty()).expect("a frame out");
+                    let f = out
+                        .split_mut(|&b| b == 0)
+                        .find(|f| !f.is_empty())
+                        .expect("a frame out");
                     let f = wire::parse(f).expect("a plain frame");
-                    assert_eq!((f.ty, f.seq, f.payload), (ty, seq, p), "a coded request came out changed");
+                    assert_eq!(
+                        (f.ty, f.seq, f.payload),
+                        (ty, seq, p),
+                        "a coded request came out changed"
+                    );
                 }
             }
         },

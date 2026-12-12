@@ -56,7 +56,9 @@ impl SimFlash {
         match addr {
             a if (a as usize) < LOW => Some(a as usize),
             a if HIGH.contains(&a) => Some(LOW + (a - HIGH.start) as usize),
-            a if PARTS.contains(&a) => Some(LOW + (HIGH.end - HIGH.start) as usize + (a - PARTS.start) as usize),
+            a if PARTS.contains(&a) => {
+                Some(LOW + (HIGH.end - HIGH.start) as usize + (a - PARTS.start) as usize)
+            }
             a if AIRLINES.contains(&a) => Some(AIR_AT + (a - AIRLINES.start) as usize),
             _ => None,
         }
@@ -69,7 +71,18 @@ impl SimFlash {
 
     /// A blank chip, as after installing (only calibration, which this never touches, would be left).
     pub fn new() -> Self {
-        SimFlash { mem: vec![0xFF; SIZE], ops: 0, cut_at: None, dead: false, dirty: false, erases: vec![0; CHIP / SECTOR as usize], reads: 0, read_bytes: 0, rng: 0x9E37_79B9_7F4A_7C15, pics: Vec::new() }
+        SimFlash {
+            mem: vec![0xFF; SIZE],
+            ops: 0,
+            cut_at: None,
+            dead: false,
+            dirty: false,
+            erases: vec![0; CHIP / SECTOR as usize],
+            reads: 0,
+            read_bytes: 0,
+            rng: 0x9E37_79B9_7F4A_7C15,
+            pics: Vec::new(),
+        }
     }
 
     /// A chip holding `bytes` at chip address `at` (what the simulated chip holds of it), blank elsewhere.
@@ -118,7 +131,9 @@ impl SimFlash {
 
     fn writable(addr: u32, len: u32) {
         assert!(
-            WRITABLE.iter().any(|r| addr >= r.start && addr + len <= r.end),
+            WRITABLE
+                .iter()
+                .any(|r| addr >= r.start && addr + len <= r.end),
             "write outside the writable ranges: {addr:#x}+{len:#x}"
         );
     }
@@ -169,7 +184,10 @@ impl Nor for SimFlash {
         if self.dead {
             return Err(NorError);
         }
-        assert!(addr / crate::PAGE == (addr + data.len() as u32 - 1) / crate::PAGE, "program at {addr:#x} crosses a page");
+        assert!(
+            addr / crate::PAGE == (addr + data.len() as u32 - 1) / crate::PAGE,
+            "program at {addr:#x} crosses a page"
+        );
         Self::writable(addr, data.len() as u32);
         if Self::place(addr).is_none() {
             if !SSTV.contains(&addr) {
@@ -229,7 +247,11 @@ impl Nor for SimFlash {
     }
 
     fn busy(&mut self) -> Result<bool> {
-        if self.dead { Err(NorError) } else { Ok(false) }
+        if self.dead {
+            Err(NorError)
+        } else {
+            Ok(false)
+        }
     }
 
     async fn pause() {}
@@ -247,15 +269,31 @@ mod tests {
     fn an_image_is_placed_and_clipped() {
         let f = SimFlash::with_image(CHANNELS.start, &[0x42; 8]);
         let a = CHANNELS.start as usize;
-        assert_eq!(&f.mem[a - 1..a + 9], &[0xFF, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0xFF]);
+        assert_eq!(
+            &f.mem[a - 1..a + 9],
+            &[0xFF, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0x42, 0xFF]
+        );
         let f = SimFlash::with_image(LOW as u32 - 4, &[0; 16]);
-        assert_eq!(&f.mem[LOW - 4..LOW + 1], &[0, 0, 0, 0, 0xFF], "past the low part: dropped, the high part untouched");
+        assert_eq!(
+            &f.mem[LOW - 4..LOW + 1],
+            &[0, 0, 0, 0, 0xFF],
+            "past the low part: dropped, the high part untouched"
+        );
         assert!(SimFlash::default().mem.iter().all(|&b| b == 0xFF));
         let mut img = vec![0xFFu8; IMAGE_LEN];
         img[IMAGE_LEN - 1] = 7;
         let mut f = SimFlash::from_image(&img);
-        assert_eq!((f.image(), f.mem[SimFlash::at(EVENT_LOG.end - 1)]), (img, 7));
-        assert!(SimFlash::from_image(&[0; 300]).mem.iter().all(|&b| b == 0xFF), "an image from another layout");
+        assert_eq!(
+            (f.image(), f.mem[SimFlash::at(EVENT_LOG.end - 1)]),
+            (img, 7)
+        );
+        assert!(
+            SimFlash::from_image(&[0; 300])
+                .mem
+                .iter()
+                .all(|&b| b == 0xFF),
+            "an image from another layout"
+        );
         let mut b = [0u8; 2];
         assert!(f.read(0x10_0000, &mut b).is_ok() && b == [0xFF; 2]);
         assert!(f.start_erase(0x0D_0000).is_err() && f.start_program(0x0D_0000, &[0]).is_err());
@@ -267,10 +305,19 @@ mod tests {
         let mut f = SimFlash::new();
         f.dead = true;
         let mut b = [0u8; 4];
-        assert!(f.read(CHANNELS.start, &mut b).is_err() && f.start_program(CHANNELS.start, &[0]).is_err() && f.start_erase(CHANNELS.start).is_err() && f.busy().is_err());
+        assert!(
+            f.read(CHANNELS.start, &mut b).is_err()
+                && f.start_program(CHANNELS.start, &[0]).is_err()
+                && f.start_erase(CHANNELS.start).is_err()
+                && f.busy().is_err()
+        );
         assert!(f.mem.iter().all(|&b| b == 0xFF) && f.ops == 0 && !f.dirty);
         f.power_on();
-        assert!(f.start_program(CHANNELS.start, &[0]).is_ok() && f.busy() == Ok(false) && f.mem[CHANNELS.start as usize] == 0);
+        assert!(
+            f.start_program(CHANNELS.start, &[0]).is_ok()
+                && f.busy() == Ok(false)
+                && f.mem[CHANNELS.start as usize] == 0
+        );
     }
 
     /// SAFE-1: calibration is never written; the simulated chip panics on it, as on the update area.

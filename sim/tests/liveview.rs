@@ -65,7 +65,8 @@ impl Phone {
                     let n = liveview::decode(&p.payload[1..], &mut d);
                     eprintln!("ev {} B: {:?}", wire_len, String::from_utf8_lossy(&d[..n]));
                 }
-                self.last = Some(liveview::apply(self, &p.payload[1..], self.last).expect("applies"));
+                self.last =
+                    Some(liveview::apply(self, &p.payload[1..], self.last).expect("applies"));
                 (self.bytes, self.events) = (self.bytes + wire_len, self.events + 1);
             } else {
                 self.answers.push((p.ty, p.seq, p.payload.to_vec()));
@@ -78,7 +79,11 @@ impl Phone {
         for _ in 0..50 {
             r.wait(20);
             self.pump(r);
-            if let Some(i) = self.answers.iter().position(|a| a.0 == ty | wire::ANSWER && a.1 == seq) {
+            if let Some(i) = self
+                .answers
+                .iter()
+                .position(|a| a.0 == ty | wire::ANSWER && a.1 == seq)
+            {
                 return self.answers.remove(i).2;
             }
         }
@@ -115,7 +120,11 @@ impl Phone {
 
     /// Whether the phone has what the radio's readback says now (the compact form).
     fn in_step(&self, r: &mut Radio) -> bool {
-        let text = if self.texts { r.sim.readback_texts() } else { r.sim.readback() };
+        let text = if self.texts {
+            r.sim.readback_texts()
+        } else {
+            r.sim.readback()
+        };
         let want: Vec<Vec<u8>> = text
             .lines()
             .take(liveview::LINES)
@@ -142,9 +151,16 @@ fn subscribed_with(texts: bool) -> (Radio, Phone) {
     r.sim.term_feed(&[0x03]);
     r.wait(200);
     r.sim.term_take();
-    let mut ph = Phone { texts, ..Phone::default() };
+    let mut ph = Phone {
+        texts,
+        ..Phone::default()
+    };
     assert_eq!(ph.ask(&mut r, msg::HELLO, &[PROTOCOL])[0], 0);
-    let a = ph.ask(&mut r, msg::SUBSCRIBE, &[ev::SUB_UI, 0, if texts { ev::TEXTS } else { 0 }]);
+    let a = ph.ask(
+        &mut r,
+        msg::SUBSCRIBE,
+        &[ev::SUB_UI, 0, if texts { ev::TEXTS } else { 0 }],
+    );
     assert_eq!(a, [0, ev::SUB_UI, liveview::DICT_VERSION]);
     (r, ph)
 }
@@ -157,12 +173,21 @@ fn live_view_over_bluetooth() {
     let (mut r, mut ph) = subscribed();
     ph.watch(&mut r, 3000);
     // every event applied and checked (a mismatch fails `apply`); C scans, so compare the screen's line
-    assert!(ph.lines.first().is_some_and(|l| l.starts_with(b"screen Home")), "the whole state arrived");
+    assert!(
+        ph.lines
+            .first()
+            .is_some_and(|l| l.starts_with(b"screen Home")),
+        "the whole state arrived"
+    );
     // the sample's C scans the airband (stopping on its traffic)
     let scan_c = ph.watch(&mut r, 30_000);
     let scan_c_ev = ph.events;
     // C, the sample's scanning slot, stops: an idle home screen (B still hears its repeater now and then)
-    r.press(key("SLOT")).press(key("SLOT")).press(key("SIDE2")).press(key("SLOT")).wait(1000);
+    r.press(key("SLOT"))
+        .press(key("SLOT"))
+        .press(key("SIDE2"))
+        .press(key("SLOT"))
+        .wait(1000);
     assert!(!r.sim.radio().live.slots[2].scanning);
     ph.watch(&mut r, 2000);
     let idle = ph.watch(&mut r, 60_000);
@@ -174,7 +199,11 @@ fn live_view_over_bluetooth() {
     let before = ph.events;
     r.up(key("DOWN")).wait(130); // a short press acts when let go
     ph.pump(&mut r);
-    assert!(ph.events > before, "a delta within 150 ms of the key: idle {idle} B/s {idle_ev} ev; {}", r.sim.readback());
+    assert!(
+        ph.events > before,
+        "a delta within 150 ms of the key: idle {idle} B/s {idle_ev} ev; {}",
+        r.sim.readback()
+    );
     r.press(key("UP"));
     assert!(ph.settle(&mut r));
     // a scan on A (the VHF band)
@@ -200,7 +229,10 @@ fn live_view_over_bluetooth() {
         ph.events
     );
     assert!(idle < 60.0, "idle home: {idle} B/s");
-    assert!(scan_c <= 210.0 && scan <= 210.0, "the rate cap holds: {scan_c}, {scan} B/s");
+    assert!(
+        scan_c <= 210.0 && scan <= 210.0,
+        "the rate cap holds: {scan_c}, {scan} B/s"
+    );
     assert!(bytes < 400, "the menu: {bytes} B");
     // HELLO ends the subscription: nothing more
     ph.ask(&mut r, msg::HELLO, &[PROTOCOL]);
@@ -229,13 +261,30 @@ fn live_view_with_the_screen_as_drawn() {
             ph.pump(&mut r);
         }
         if !ph.in_step(&mut r) {
-            let want = if texts { r.sim.readback_texts() } else { r.sim.readback() };
-            let have: Vec<String> = ph.lines.iter().map(|l| String::from_utf8_lossy(l).into_owned()).collect();
-            panic!("the screen arrived (texts {texts}): {} lines here, {} wanted\nHAVE\n{}\nWANT\n{}", have.len(), want.lines().count(), have.join("\n"), want);
+            let want = if texts {
+                r.sim.readback_texts()
+            } else {
+                r.sim.readback()
+            };
+            let have: Vec<String> = ph
+                .lines
+                .iter()
+                .map(|l| String::from_utf8_lossy(l).into_owned())
+                .collect();
+            panic!(
+                "the screen arrived (texts {texts}): {} lines here, {} wanted\nHAVE\n{}\nWANT\n{}",
+                have.len(),
+                want.lines().count(),
+                have.join("\n"),
+                want
+            );
         }
         opened += ph.bytes;
         if texts {
-            assert!(ph.lines.iter().any(|l| l.starts_with(b"t ")), "t lines arrived");
+            assert!(
+                ph.lines.iter().any(|l| l.starts_with(b"t ")),
+                "t lines arrived"
+            );
         }
         (ph.bytes, ph.events) = (0, 0);
         r.press(key("DOWN"));

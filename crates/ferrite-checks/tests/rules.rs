@@ -14,9 +14,20 @@ fn set(v: Vec<String>) -> BTreeSet<String> {
 const RADIO: &str = "firmware/src/tasks/radio/";
 
 fn only(found: Vec<String>, allowed: &[&str], what: &str) {
-    let ok = |f: &str| allowed.iter().any(|a| if a.ends_with('/') { f.starts_with(a) } else { f == *a });
+    let ok = |f: &str| {
+        allowed.iter().any(|a| {
+            if a.ends_with('/') {
+                f.starts_with(a)
+            } else {
+                f == *a
+            }
+        })
+    };
     let extra: Vec<_> = set(found).into_iter().filter(|f| !ok(f)).collect();
-    assert!(extra.is_empty(), "{what}: only {allowed:?} may, but also {extra:?}");
+    assert!(
+        extra.is_empty(),
+        "{what}: only {allowed:?} may, but also {extra:?}"
+    );
 }
 
 /// GOAL-3, SAFE-10, TX-17, KISS-3, APRS-7: one owner per chip. Only the Radio task (`tasks/radio/`) uses the
@@ -24,18 +35,41 @@ fn only(found: Vec<String>, allowed: &[&str], what: &str) {
 /// remote key, has to ask it; only the UI task and its display driver use the ST7789.
 #[test]
 fn one_owner_per_chip() {
-    only(files_using("firmware/src", "bk4829"), &[RADIO], "the BK4829 driver");
-    only(files_using("firmware/src", "pa::"), &[RADIO], "the PA drive (hal::pa)");
+    only(
+        files_using("firmware/src", "bk4829"),
+        &[RADIO],
+        "the BK4829 driver",
+    );
+    only(
+        files_using("firmware/src", "pa::"),
+        &[RADIO],
+        "the PA drive (hal::pa)",
+    );
     only(
         files_using("firmware/src", "st7789"),
-        &["firmware/src/display.rs", "firmware/src/bus.rs", "firmware/src/tasks/ui.rs"],
+        &[
+            "firmware/src/display.rs",
+            "firmware/src/bus.rs",
+            "firmware/src/tasks/ui.rs",
+        ],
         "the ST7789 display driver",
     );
-    only(files_using("firmware/src", "display::"), &["firmware/src/tasks/ui.rs"], "the display");
+    only(
+        files_using("firmware/src", "display::"),
+        &["firmware/src/tasks/ui.rs"],
+        "the display",
+    );
     // The tasks that ask for transmissions (APRS, KISS over the link, the UI) never reach the radio's chips.
-    for t in ["firmware/src/tasks/aprs.rs", "firmware/src/tasks/link.rs", "firmware/src/tasks/ui.rs"] {
+    for t in [
+        "firmware/src/tasks/aprs.rs",
+        "firmware/src/tasks/link.rs",
+        "firmware/src/tasks/ui.rs",
+    ] {
         let c = code(&root().join(t));
-        assert!(!c.contains("bk4829") && !c.contains("pa::set"), "{t} must ask the Radio task to transmit");
+        assert!(
+            !c.contains("bk4829") && !c.contains("pa::set"),
+            "{t} must ask the Radio task to transmit"
+        );
     }
 }
 
@@ -65,12 +99,18 @@ fn no_mcu_flash_writes() {
         }
         for v in hex_literals(&code(&p)) {
             if let Some((_, name)) = BANNED.iter().find(|(b, _)| *b == v) {
-                panic!("{} names {name} (0x{v:08X}): Ferrite never writes MCU flash", p.strip_prefix(&r).unwrap().display());
+                panic!(
+                    "{} names {name} (0x{v:08X}): Ferrite never writes MCU flash",
+                    p.strip_prefix(&r).unwrap().display()
+                );
             }
         }
     }
     // No update code: the firmware has no module or task for it.
-    assert!(files_using("firmware/src", "fn write_flash").is_empty() && files_using("firmware/src", "fn program").is_empty());
+    assert!(
+        files_using("firmware/src", "fn write_flash").is_empty()
+            && files_using("firmware/src", "fn program").is_empty()
+    );
 }
 
 /// GOAL-2: receive never depends on transmit code. Transmit is the firmware's `tx` cargo feature, which is what
@@ -81,14 +121,28 @@ fn no_mcu_flash_writes() {
 fn transmit_is_a_feature() {
     let section = |manifest: &str| {
         let m = std::fs::read_to_string(root().join(manifest)).unwrap();
-        m.split("[features]").nth(1).and_then(|s| s.split("\n[").next()).unwrap_or("").to_string()
+        m.split("[features]")
+            .nth(1)
+            .and_then(|s| s.split("\n[").next())
+            .unwrap_or("")
+            .to_string()
     };
     let fw = section("firmware/Cargo.toml");
-    assert!(fw.contains("tx = [\"bk4829/tx\", \"ferrite-radio/tx\"]"), "the firmware's tx feature enables bk4829/tx");
+    assert!(
+        fw.contains("tx = [\"bk4829/tx\", \"ferrite-radio/tx\"]"),
+        "the firmware's tx feature enables bk4829/tx"
+    );
     let radio = section("crates/ferrite-radio/Cargo.toml");
-    assert!(radio.contains("tx = [\"bk4829/tx\"]"), "ferrite-radio's tx only forwards the driver's");
+    assert!(
+        radio.contains("tx = [\"bk4829/tx\"]"),
+        "ferrite-radio's tx only forwards the driver's"
+    );
     for f in [&fw, &radio] {
-        assert!(!f.lines().any(|l| l.trim_start().starts_with("default") && l.contains("tx")), "tx is not a default");
+        assert!(
+            !f.lines()
+                .any(|l| l.trim_start().starts_with("default") && l.contains("tx")),
+            "tx is not a default"
+        );
     }
     // No other manifest switches the driver's transmit code on.
     let mut others = Vec::new();
@@ -96,12 +150,17 @@ fn transmit_is_a_feature() {
         if p.file_name().is_some_and(|n| n == "Cargo.toml")
             && !p.ends_with("firmware/Cargo.toml")
             && !p.ends_with("crates/ferrite-radio/Cargo.toml")
-            && std::fs::read_to_string(p).unwrap_or_default().contains("bk4829/tx")
+            && std::fs::read_to_string(p)
+                .unwrap_or_default()
+                .contains("bk4829/tx")
         {
             others.push(p.display().to_string());
         }
     });
-    assert!(others.is_empty(), "only the firmware's tx feature may enable bk4829/tx: {others:?}");
+    assert!(
+        others.is_empty(),
+        "only the firmware's tx feature may enable bk4829/tx: {others:?}"
+    );
 }
 
 /// TERM-38 (decision 151): the bench commands are the `bench` cargo feature, never a default. The firmware's
@@ -112,33 +171,63 @@ fn transmit_is_a_feature() {
 fn bench_is_a_feature() {
     let section = |manifest: &str| {
         let m = std::fs::read_to_string(root().join(manifest)).unwrap();
-        m.split("[features]").nth(1).and_then(|s| s.split("\n[").next()).unwrap_or("").to_string()
+        m.split("[features]")
+            .nth(1)
+            .and_then(|s| s.split("\n[").next())
+            .unwrap_or("")
+            .to_string()
     };
     let fw = section("firmware/Cargo.toml");
-    let line = |name: &str| fw.lines().find(|l| l.starts_with(&format!("{name} = "))).unwrap_or_default().to_string();
-    assert!(line("tx-bench").contains("\"bench\"") && line("bringup").contains("\"bench\""), "tx-bench and bringup are bench builds");
-    assert!(!line("tx").contains("bench"), "the tx build a user installs has no bench commands");
+    let line = |name: &str| {
+        fw.lines()
+            .find(|l| l.starts_with(&format!("{name} = ")))
+            .unwrap_or_default()
+            .to_string()
+    };
+    assert!(
+        line("tx-bench").contains("\"bench\"") && line("bringup").contains("\"bench\""),
+        "tx-bench and bringup are bench builds"
+    );
+    assert!(
+        !line("tx").contains("bench"),
+        "the tx build a user installs has no bench commands"
+    );
     let mut on = Vec::new();
     walk(&root(), &mut |p| {
         if p.file_name().is_some_and(|n| n == "Cargo.toml") {
             let m = std::fs::read_to_string(p).unwrap_or_default();
             // Feature lists and dependency lines (`bench = false` on a [[bin]] is cargo's own benchmark switch).
-            for l in m.lines().filter(|l| l.contains("bench") && !l.trim_start().starts_with('#') && l.trim() != "bench = false") {
-                let forwarding = l.starts_with("bench = [") || l.starts_with("tx-bench = [") || l.starts_with("bringup = [");
+            for l in m.lines().filter(|l| {
+                l.contains("bench")
+                    && !l.trim_start().starts_with('#')
+                    && l.trim() != "bench = false"
+            }) {
+                let forwarding = l.starts_with("bench = [")
+                    || l.starts_with("tx-bench = [")
+                    || l.starts_with("bringup = [");
                 if !forwarding || l.trim_start().starts_with("default") {
                     on.push(format!("{}: {l}", p.display()));
                 }
             }
         }
     });
-    assert!(on.is_empty(), "only a crate's own bench (or tx-bench, bringup) feature may turn bench on: {on:?}");
+    assert!(
+        on.is_empty(),
+        "only a crate's own bench (or tx-bench, bringup) feature may turn bench on: {on:?}"
+    );
     let core = code(&root().join("crates/ferrite-core/src/lib.rs"));
     for m in ["pub mod txtest;", "pub mod txsuite;", "pub mod memmap;"] {
         let before = core.split(m).next().unwrap_or("");
-        assert!(core.contains(m) && before.trim_end().ends_with("#[cfg(feature = \"bench\")]"), "{m} only in a bench build");
+        assert!(
+            core.contains(m) && before.trim_end().ends_with("#[cfg(feature = \"bench\")]"),
+            "{m} only in a bench build"
+        );
     }
     let hal = code(&root().join("firmware/src/hal/mod.rs"));
-    assert!(hal.contains("#[cfg(all(feature = \"tx\", feature = \"bench\"))]\npub mod edge;"), "TMR5's bit clock only in a tx bench build");
+    assert!(
+        hal.contains("#[cfg(all(feature = \"tx\", feature = \"bench\"))]\npub mod edge;"),
+        "TMR5's bit clock only in a tx bench build"
+    );
 }
 
 /// GOAL-2: the receive-only firmware builds (and the transmit one too). Slow (two firmware builds, a minute or
@@ -164,21 +253,37 @@ fn receive_only_firmware_builds() {
 #[test]
 fn fonts_are_english_only() {
     let assets = std::fs::read_to_string(root().join("crates/ferrite-ui/src/assets.rs")).unwrap();
-    assert!(assets.starts_with("// Generated by tools/mkassets.py"), "fonts come from mkassets.py");
+    assert!(
+        assets.starts_with("// Generated by tools/mkassets.py"),
+        "fonts come from mkassets.py"
+    );
     let mut fonts = 0;
     for block in assets.split("_CODES: [u16;").skip(1) {
         let body = block.split("];").next().unwrap();
         let body = body.split_once('=').map(|(_, b)| b).unwrap_or(body);
         for v in hex_literals(body) {
-            assert!(v < 0x2E80, "a font has code point U+{v:04X}, outside Latin and the UI's symbols");
+            assert!(
+                v < 0x2E80,
+                "a font has code point U+{v:04X}, outside Latin and the UI's symbols"
+            );
         }
         fonts += 1;
     }
     assert!(fonts >= 5, "found {fonts} font code lists in assets.rs");
     // Each generated font names a TTF that is in fonts/.
-    for line in assets.lines().filter(|l| l.starts_with("// ") && l.contains(".ttf,")) {
-        let ttf = line.split(": ").nth(1).and_then(|s| s.split(',').next()).unwrap();
-        assert!(root().join("fonts").join(ttf).exists(), "{ttf} is not in fonts/");
+    for line in assets
+        .lines()
+        .filter(|l| l.starts_with("// ") && l.contains(".ttf,"))
+    {
+        let ttf = line
+            .split(": ")
+            .nth(1)
+            .and_then(|s| s.split(',').next())
+            .unwrap();
+        assert!(
+            root().join("fonts").join(ttf).exists(),
+            "{ttf} is not in fonts/"
+        );
     }
     let mut hits = Vec::new();
     for dir in ["firmware/src", "crates", "sim/src"] {
@@ -194,7 +299,10 @@ fn no_voice_prompts() {
     let mut audio = Vec::new();
     for dir in ["assets", "firmware", "crates", "fonts"] {
         walk(&root().join(dir), &mut |p| {
-            let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+            let ext = p
+                .extension()
+                .map(|e| e.to_string_lossy().to_lowercase())
+                .unwrap_or_default();
             if ["wav", "mp3", "pcm", "adpcm", "ogg", "flac", "raw", "voc"].contains(&ext.as_str()) {
                 audio.push(p.display().to_string());
             }
@@ -208,10 +316,16 @@ fn no_voice_prompts() {
 #[test]
 fn no_digital_voice_yet() {
     let lock = std::fs::read_to_string(root().join("Cargo.lock")).unwrap();
-    for name in lock.lines().filter_map(|l| l.strip_prefix("name = \"")).map(|l| l.trim_end_matches('"')) {
+    for name in lock
+        .lines()
+        .filter_map(|l| l.strip_prefix("name = \""))
+        .map(|l| l.trim_end_matches('"'))
+    {
         let n = name.to_lowercase();
         assert!(
-            !["codec2", "m17", "mbelib", "ambe", "dmr", "dstar"].iter().any(|d| n.starts_with(d)),
+            !["codec2", "m17", "mbelib", "ambe", "dmr", "dstar"]
+                .iter()
+                .any(|d| n.starts_with(d)),
             "digital voice crate linked: {name}"
         );
     }
@@ -223,7 +337,9 @@ fn dictionary_is_small() {
     let words = std::fs::read_to_string(root().join("assets/words/dict.txt")).unwrap();
     let n = words.lines().filter(|l| !l.trim().is_empty()).count();
     assert!((500..=650).contains(&n), "{n} words");
-    let bin = std::fs::metadata(root().join("assets/words/dict.bin")).unwrap().len();
+    let bin = std::fs::metadata(root().join("assets/words/dict.bin"))
+        .unwrap()
+        .len();
     assert!(bin < 4096, "dict.bin is {bin} bytes");
 }
 
@@ -237,12 +353,28 @@ fn dictionary_is_small() {
 /// BK4829's microphone off; `tone::start`/`stop` leave DAC channel 2 (the PA drive) as it is (TX-26.1).
 #[test]
 fn tones_never_use_the_dac() {
-    only(files_using("firmware/src", "tone::"), &["firmware/src/board.rs", "firmware/src/bringup.rs", "firmware/src/hal/clock.rs", "firmware/src/hal/audio.rs", RADIO], "the DAC tone");
+    only(
+        files_using("firmware/src", "tone::"),
+        &[
+            "firmware/src/board.rs",
+            "firmware/src/bringup.rs",
+            "firmware/src/hal/clock.rs",
+            "firmware/src/hal/audio.rs",
+            RADIO,
+        ],
+        "the DAC tone",
+    );
     let tonegen = code(&root().join("crates/ferrite-core/src/tonegen.rs"));
-    assert!(!tonegen.contains("hal::tone") && !tonegen.contains("audio::"), "tonegen must not use the DAC");
+    assert!(
+        !tonegen.contains("hal::tone") && !tonegen.contains("audio::"),
+        "tonegen must not use the DAC"
+    );
     let radio: String = rs_files(RADIO).iter().map(|p| code(p)).collect();
     assert!(!radio.is_empty(), "the Radio task's sources");
-    assert!(!radio.contains("audio::"), "the Radio task must not use the audio DAC path");
+    assert!(
+        !radio.contains("audio::"),
+        "the Radio task must not use the audio DAC path"
+    );
     let uses: Vec<_> = radio.match_indices("hal::tone::").map(|(i, _)| i).collect();
     let span = |name: &str| {
         let at = radio.find(name).expect(name);
@@ -252,30 +384,61 @@ fn tones_never_use_the_dac() {
     let (beep, chime) = (span("async fn beep"), span("async fn dac_notes"));
     let boot = span("async fn boot_sound"); // BOOT-18.2: the boot sound
     let permit = span("async fn permit_play"); // TONE-21: the talk permit
-    // TERM-54: the bench builds' `dac` command plays the tone on request (debug.rs, `DebugReq::Dac`'s arm).
+                                               // TERM-54: the bench builds' `dac` command plays the tone on request (debug.rs, `DebugReq::Dac`'s arm).
     let dac = {
-        let at = radio.find("DebugReq::Dac {").expect("the dac command's arm");
-        let ans = at + radio[at..].find("DebugAns::Dac").expect("its answer");
-        (at, ans + radio[ans..].find('\n').expect("the answer's line"))
-    };
-    let inside = |i: usize| [beep, chime, boot, permit, dac].iter().any(|s| i > s.0 && i < s.1);
-    assert!(uses.iter().all(|&i| inside(i)), "only the beep, the chime and end tone, the boot sound, the talk permit and the bench's dac use the DAC tone");
-}
+    let at = radio
+        .find("DebugReq::Dac {")
+        .expect("the dac command's arm");
 
+    let ans = at + radio[at..]
+        .find("DebugAns::Dac")
+        .expect("the dac command's answer");
+
+    (
+        at,
+        ans + radio[ans..]
+            .find("\n            }")
+            .expect("the dac command's closing brace"),
+    )
+};
+
+    let inside = |i: usize| {
+        [beep, chime, boot, permit, dac]
+            .iter()
+            .any(|s| i > s.0 && i < s.1)
+    };
+
+    assert!(
+        uses.iter().all(|&i| inside(i)),
+        "only the beep, the chime and end tone, the boot sound, the talk permit and the bench's dac use the DAC tone"
+    );
+}
 /// BCR-14: PA7/PC5, the SI4732's input switch, are set only by the Radio task's path state.
 #[test]
 fn si_input_pins_belong_to_the_radio_task() {
-    only(files_using("firmware/src", "SI_IN"), &["firmware/src/board.rs", RADIO], "PA7/PC5 (SI_IN)");
+    only(
+        files_using("firmware/src", "SI_IN"),
+        &["firmware/src/board.rs", RADIO],
+        "PA7/PC5 (SI_IN)",
+    );
 }
 
 /// GPS-1.1, GPS-22: the GPS task owns the module's power (PA8) and its TX pin PB10 (driven low while keyed); only
 /// the board's safe state and the UART driver's pin table name them too.
 #[test]
 fn gps_pins_belong_to_the_gps_task() {
-    only(files_using("firmware/src", "GPS_PWR_N"), &["firmware/src/board.rs", "firmware/src/tasks/gps.rs"], "PA8 (GPS power)");
+    only(
+        files_using("firmware/src", "GPS_PWR_N"),
+        &["firmware/src/board.rs", "firmware/src/tasks/gps.rs"],
+        "PA8 (GPS power)",
+    );
     only(
         files_using("firmware/src", "pin(GPIOB, 10)"),
-        &["firmware/src/board.rs", "firmware/src/tasks/gps.rs", "firmware/src/hal/uart.rs"],
+        &[
+            "firmware/src/board.rs",
+            "firmware/src/tasks/gps.rs",
+            "firmware/src/hal/uart.rs",
+        ],
         "PB10 (GPS TX)",
     );
 }
@@ -285,10 +448,24 @@ fn gps_pins_belong_to_the_gps_task() {
 #[test]
 fn one_key_table() {
     let input = code(&root().join("firmware/src/tasks/input.rs"));
-    assert!(input.contains("ferrite_core::keys::"), "the input task uses ferrite_core::keys");
-    for def in ["const ROWS: [[u8; 4]; 4]", "const GROUND_ROW: [u8; 4]", "const DIRECT: [u8; 2]"] {
-        assert!(files_using("firmware/src", def).is_empty(), "the firmware defines its own `{def}`");
-        assert_eq!(files_using("crates", def), ["crates/ferrite-core/src/keys.rs"], "{def}");
+    assert!(
+        input.contains("ferrite_core::keys::"),
+        "the input task uses ferrite_core::keys"
+    );
+    for def in [
+        "const ROWS: [[u8; 4]; 4]",
+        "const GROUND_ROW: [u8; 4]",
+        "const DIRECT: [u8; 2]",
+    ] {
+        assert!(
+            files_using("firmware/src", def).is_empty(),
+            "the firmware defines its own `{def}`"
+        );
+        assert_eq!(
+            files_using("crates", def),
+            ["crates/ferrite-core/src/keys.rs"],
+            "{def}"
+        );
     }
 }
 
@@ -300,7 +477,11 @@ fn no_csv_in_the_terminal() {
     for p in rs_files("crates/ferrite-app/src") {
         let name = p.to_string_lossy();
         let src = code(&p).to_lowercase();
-        if name.contains("/term") && src.lines().any(|l| l.contains("csv") && !l.contains("omm") && !l.contains("parse_csv")) {
+        if name.contains("/term")
+            && src
+                .lines()
+                .any(|l| l.contains("csv") && !l.contains("omm") && !l.contains("parse_csv"))
+        {
             hits.push(name.into_owned());
         }
     }
@@ -319,8 +500,23 @@ fn ssb_patch_never_committed() {
         if p.components().any(|c| c.as_os_str() == "__pycache__") {
             return;
         }
-        let binary = !matches!(p.extension().and_then(|e| e.to_str()), Some("rs" | "md" | "txt" | "toml" | "py" | "svg" | "html" | "json" | "lock" | "sh" | "yml"));
-        if binary && ((15_800..=15_960).contains(&len) || n.contains("ssb") && !n.ends_with(".png")) {
+        let binary = !matches!(
+            p.extension().and_then(|e| e.to_str()),
+            Some(
+                "rs" | "md"
+                    | "txt"
+                    | "toml"
+                    | "py"
+                    | "svg"
+                    | "html"
+                    | "json"
+                    | "lock"
+                    | "sh"
+                    | "yml"
+            )
+        );
+        if binary && ((15_800..=15_960).contains(&len) || n.contains("ssb") && !n.ends_with(".png"))
+        {
             found.push(p.display().to_string());
         }
     });
@@ -332,11 +528,23 @@ fn ssb_patch_never_committed() {
 #[test]
 fn safe_state_before_ram() {
     let main = std::fs::read_to_string(root().join("firmware/src/main.rs")).unwrap();
-    assert!(main.contains("__pre_init:") && main.contains("cpsid i") && main.contains("b before_ram"));
+    assert!(
+        main.contains("__pre_init:") && main.contains("cpsid i") && main.contains("b before_ram")
+    );
     let board = code(&root().join("firmware/src/board.rs"));
-    let body = board.split("pub fn before_ram()").nth(1).expect("board::before_ram");
-    let first = body.lines().map(str::trim).find(|l| !l.is_empty() && *l != "{").unwrap();
-    assert_eq!(first, "safe_state();", "before_ram starts with the safe state");
+    let body = board
+        .split("pub fn before_ram()")
+        .nth(1)
+        .expect("board::before_ram");
+    let first = body
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && *l != "{")
+        .unwrap();
+    assert_eq!(
+        first, "safe_state();",
+        "before_ram starts with the safe state"
+    );
 }
 
 /// PWR-10, GOAL-9: the core sleeps (WFE) whenever every task waits: the thread-mode executor's loop ends each
@@ -344,7 +552,10 @@ fn safe_state_before_ram() {
 #[test]
 fn core_sleeps_when_idle() {
     let main = code(&root().join("firmware/src/main.rs"));
-    assert!(main.contains("cortex_m::asm::wfe()"), "the thread executor's loop sleeps with WFE");
+    assert!(
+        main.contains("cortex_m::asm::wfe()"),
+        "the thread executor's loop sleeps with WFE"
+    );
     let fw = std::fs::read_to_string(root().join("firmware/Cargo.toml")).unwrap();
     assert!(fw.contains("executor-thread") && fw.contains("executor-interrupt"));
 }
@@ -355,13 +566,34 @@ fn core_sleeps_when_idle() {
 #[test]
 fn channels_are_read_on_demand() {
     let store = code(&root().join("crates/ferrite-store/src/store.rs"));
-    let body = store.split("pub struct FlashStore").nth(1).unwrap().split("\n}").next().unwrap();
-    let per_channel: Vec<_> = body.lines().filter(|l| l.contains("MAX_CHANNELS")).collect();
-    assert!(per_channel.is_empty(), "no per-channel field: {per_channel:?}");
-    assert!(body.contains("lists: RefCell<[Members; 3]>"), "the slots' member lists");
+    let body = store
+        .split("pub struct FlashStore")
+        .nth(1)
+        .unwrap()
+        .split("\n}")
+        .next()
+        .unwrap();
+    let per_channel: Vec<_> = body
+        .lines()
+        .filter(|l| l.contains("MAX_CHANNELS"))
+        .collect();
+    assert!(
+        per_channel.is_empty(),
+        "no per-channel field: {per_channel:?}"
+    );
+    assert!(
+        body.contains("lists: RefCell<[Members; 3]>"),
+        "the slots' member lists"
+    );
     let members = code(&root().join("crates/ferrite-store/src/members.rs"));
-    assert!(members.contains("pub nums: [u16; ZONE_CAP as usize],"), "a list holds a zone's channels at most");
-    assert!(!body.contains("Channel;") && !body.contains("[Channel"), "no channel array in the store");
+    assert!(
+        members.contains("pub nums: [u16; ZONE_CAP as usize],"),
+        "a list holds a zone's channels at most"
+    );
+    assert!(
+        !body.contains("Channel;") && !body.contains("[Channel"),
+        "no channel array in the store"
+    );
 }
 
 /// DISP-23.1, PWR-23: DMA2's clock bit (CRM AHBEN 0x4002_1014 bit 1) has one owner. Only `hal/audio.rs` names
@@ -378,18 +610,45 @@ fn dma2_clock_one_owner() {
         .map(|p| p.strip_prefix(&r).unwrap().to_string_lossy().into_owned())
         .collect();
     only(named, &["firmware/src/hal/audio.rs"], "CRM AHBEN's address");
-    only(files_using("firmware/src", "CRM_AHBEN"), &["firmware/src/hal/audio.rs", "firmware/src/hal/backlight.rs"], "CRM_AHBEN");
+    only(
+        files_using("firmware/src", "CRM_AHBEN"),
+        &["firmware/src/hal/audio.rs", "firmware/src/hal/backlight.rs"],
+        "CRM_AHBEN",
+    );
     let bl = code(&r.join("firmware/src/hal/backlight.rs"));
-    assert!(!bl.contains("modify(super::audio::CRM_AHBEN") && !bl.contains("wr(super::audio::CRM_AHBEN"), "backlight.rs writes AHBEN");
+    assert!(
+        !bl.contains("modify(super::audio::CRM_AHBEN")
+            && !bl.contains("wr(super::audio::CRM_AHBEN"),
+        "backlight.rs writes AHBEN"
+    );
     let audio = code(&r.join("firmware/src/hal/audio.rs"));
-    let writes: Vec<&str> = audio.lines().filter(|l| l.contains("modify(CRM_AHBEN") || l.contains("wr(CRM_AHBEN")).collect();
+    let writes: Vec<&str> = audio
+        .lines()
+        .filter(|l| l.contains("modify(CRM_AHBEN") || l.contains("wr(CRM_AHBEN"))
+        .collect();
     assert!(!writes.is_empty());
     let in_cs = |l: &str| l.contains("critical_section::with");
     // dma2_use's two writes sit in its critical section; every other write carries its own.
-    let body = audio.split("fn dma2_use").nth(1).expect("dma2_use").split("\n}").next().unwrap();
-    assert!(body.contains("critical_section::with"), "dma2_use outside a critical section");
+    let body = audio
+        .split("fn dma2_use")
+        .nth(1)
+        .expect("dma2_use")
+        .split("\n}")
+        .next()
+        .unwrap();
+    assert!(
+        body.contains("critical_section::with"),
+        "dma2_use outside a critical section"
+    );
     for l in writes {
-        assert!(in_cs(l) || body.contains(l.trim()), "an AHBEN write outside a critical section: {l}");
+        assert!(
+            in_cs(l) || body.contains(l.trim()),
+            "an AHBEN write outside a critical section: {l}"
+        );
     }
-    only(files_using("firmware/src", "TMR8 + TMR_IDEN"), &["firmware/src/hal/backlight.rs"], "TMR8's DMA request enable");
+    only(
+        files_using("firmware/src", "TMR8 + TMR_IDEN"),
+        &["firmware/src/hal/backlight.rs"],
+        "TMR8's DMA request enable",
+    );
 }

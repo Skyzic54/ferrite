@@ -19,13 +19,18 @@ pub fn run(scale: u32) {
     app.settings_mut().backlight = 0;
     fake::sample(&mut app, &store, &mut radio);
     app.settings_mut().tz = 14; // UTC (TIME_ZONES[14]), as the status bar's clock here
-    app.sat_attach(Box::leak(Box::new(Live::new(ferrite_app::sat::SimSats::new(ferrite_app::sat::sample())))));
+    app.sat_attach(Box::leak(Box::new(Live::new(
+        ferrite_app::sat::SimSats::new(ferrite_app::sat::sample()),
+    ))));
     let here = store.fix.get().map(|f| (f.pos.lat, f.pos.lon, f.alt_m));
     // the first pass over 40° after the sample's day starts: the shots' clock is set around it
     let mut look = Live::new(ferrite_app::sat::SimSats::new(ferrite_app::sat::sample()));
     let obs = here.map(|(a, o, h)| Observer::new(a, o, h));
     look.tick(Some(ferrite_app::sat::SIM_T0), obs, true, u32::MAX);
-    let high = (0..look.passes()).filter_map(|i| look.pass(i)).find(|p| p.max_el > 40).expect("a high pass in 24 h");
+    let high = (0..look.passes())
+        .filter_map(|i| look.pass(i))
+        .find(|p| p.max_el > 40)
+        .expect("a high pass in 24 h");
     let mut fb = FrameBuffer::new();
     let mut t = 0u32;
     let mut base = high.aos - 600; // 10 minutes before it rises
@@ -54,7 +59,10 @@ pub fn run(scale: u32) {
     run(&mut app, &mut fb, t + 3000, &mut t, base); // predicted
     crate::save(&fb, "sat-passes", scale);
     // the high pass, before it rises: down the list to it
-    let rows = (0..look.passes()).filter_map(|i| look.pass(i)).filter(|p| p.los() > base && p.aos < high.aos).count();
+    let rows = (0..look.passes())
+        .filter_map(|i| look.pass(i))
+        .filter(|p| p.los() > base && p.aos < high.aos)
+        .count();
     for _ in 0..rows {
         press(&mut app, Key::Down, &mut t);
     }
@@ -65,7 +73,7 @@ pub fn run(scale: u32) {
     run(&mut app, &mut fb, t + 200, &mut t, base);
     crate::save(&fb, "sat-alarm", scale);
     press(&mut app, Key::Menu, &mut t); // 5 minutes
-    // overhead: the clock moved to a little before the top
+                                        // overhead: the clock moved to a little before the top
     base = high.aos + high.tmax as u32 - 40 - t / 1000;
     run(&mut app, &mut fb, t + 1500, &mut t, base);
     crate::save(&fb, "sat-pass", scale);

@@ -82,7 +82,8 @@ impl ferrite_radio::Hw for Radio {
     async fn cw_id(&mut self) {
         let (call, len) = (self.tx.cw_call, self.tx.cw_len as usize);
         let cw = tonegen::Cw::new(&call[..len.min(10)], tonegen::CW_WPM);
-        self.play_keyed(cw.map(|(on, ms)| (if on { tonegen::CW_HZ } else { 0 }, ms))).await;
+        self.play_keyed(cw.map(|(on, ms)| (if on { tonegen::CW_HZ } else { 0 }, ms)))
+            .await;
     }
     #[cfg(feature = "tx")]
     async fn tail_elim(&mut self) {

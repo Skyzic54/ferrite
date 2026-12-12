@@ -25,13 +25,18 @@ pub fn band(r: Option<Region>) -> (Freq10, Freq10) {
 const SEEK_MS: u32 = 10_000;
 
 /// BCR-33 (decision 353): a WFM slot plays broadcast anywhere the SI4732's FM covers, 64-108 MHz (10 Hz).
-pub const WFM_BAND: (ferrite_core::freq::Freq10, ferrite_core::freq::Freq10) = (6_400_000, 10_800_000);
+pub const WFM_BAND: (ferrite_core::freq::Freq10, ferrite_core::freq::Freq10) =
+    (6_400_000, 10_800_000);
 
 impl App {
     /// Slot `s` is tuned into the broadcast FM band (BCR-21); the APRS slot never is (it is held to its
     /// frequency, APRS-19).
     pub fn in_bcast_band(&self, s: u8) -> bool {
-        let (lo, hi) = if self.tuned_cfg(s).mode == crate::slot::WFM { WFM_BAND } else { band(self.set.region()) };
+        let (lo, hi) = if self.tuned_cfg(s).mode == crate::slot::WFM {
+            WFM_BAND
+        } else {
+            band(self.set.region())
+        };
         !self.aprs_slot(s) && (lo..=hi).contains(&self.tuned_freq(s))
     }
 
@@ -44,7 +49,9 @@ impl App {
     /// (the active one first when several came at once); the slot that has it keeps it while it stays in; when it
     /// leaves, another slot still in the band takes it back. A change goes to the Radio task (BCR-23).
     pub(crate) fn bcast_update(&mut self) {
-        let inb = (0..SLOTS as u8).filter(|&s| self.in_bcast_band(s)).fold(0u8, |m, s| m | 1 << s);
+        let inb = (0..SLOTS as u8)
+            .filter(|&s| self.in_bcast_band(s))
+            .fold(0u8, |m, s| m | 1 << s);
         let came = inb & !self.radio.bcast_in;
         self.radio.bcast_in = inb;
         let a = self.active;
@@ -53,7 +60,9 @@ impl App {
             m if m & 1 << a != 0 => Some(a),
             m => Some(m.trailing_zeros() as u8),
         };
-        let next = pick(came).or(self.radio.bcast.filter(|&s| inb & 1 << s != 0)).or_else(|| pick(inb));
+        let next = pick(came)
+            .or(self.radio.bcast.filter(|&s| inb & 1 << s != 0))
+            .or_else(|| pick(inb));
         if next != self.radio.bcast {
             self.radio.bcast = next;
             self.radio.bcast_since = self.now;
@@ -64,13 +73,17 @@ impl App {
         // time counts only while the slot plays, from when it started: held while muted or off, so a \* plays it
         // for the whole time again; and from when the timer was set (ferrite#495: a \* after the timer was
         // muted again at once, and a timer set after that long listening muted at once).
-        let min = crate::settings::SLEEP_TIMES[self.set.fm_sleep as usize % crate::settings::SLEEP_TIMES.len()] as u32;
+        let min = crate::settings::SLEEP_TIMES
+            [self.set.fm_sleep as usize % crate::settings::SLEEP_TIMES.len()]
+            as u32;
         let quiet = next.is_some_and(|s| (self.mute | self.off) & 1 << s != 0);
         if quiet || self.set.fm_sleep != self.radio.sleep_seen {
             self.radio.sleep_seen = self.set.fm_sleep;
             self.radio.bcast_since = self.now;
         }
-        if let Some(s) = next.filter(|_| min != 0 && !quiet && self.now.wrapping_sub(self.radio.bcast_since) >= min * 60_000) {
+        if let Some(s) = next.filter(|_| {
+            min != 0 && !quiet && self.now.wrapping_sub(self.radio.bcast_since) >= min * 60_000
+        }) {
             self.mute |= 1 << s;
             self.send_mute();
             self.show_toast(b"Sleep timer", b"broadcast muted", false);
@@ -111,8 +124,15 @@ impl App {
     /// The FM tuning range (10 kHz): the region's broadcast band (BCR-21; decision 352 retired the FM screen's
     /// 64-108 MHz).
     pub(crate) fn fm_range(&self) -> (u16, u16) {
-        let wfm = self.radio.bcast.is_some_and(|s| self.tuned_cfg(s).mode == crate::slot::WFM);
-        let (lo, hi) = if wfm { WFM_BAND } else { band(self.set.region()) };
+        let wfm = self
+            .radio
+            .bcast
+            .is_some_and(|s| self.tuned_cfg(s).mode == crate::slot::WFM);
+        let (lo, hi) = if wfm {
+            WFM_BAND
+        } else {
+            band(self.set.region())
+        };
         ((lo / 1000) as u16, (hi / 1000) as u16)
     }
 
@@ -135,7 +155,8 @@ impl App {
     /// ([`App::bcast_tick`]).
     pub(crate) fn fm_seek(&mut self, up: bool) {
         if self.radio.fm_on {
-            self.out.push(RadioCmd::Broadcast(BroadcastCmd::Seek { up }));
+            self.out
+                .push(RadioCmd::Broadcast(BroadcastCmd::Seek { up }));
             self.radio.fm_seek_at = Some(self.now);
         }
     }
@@ -153,14 +174,20 @@ impl App {
 
     /// Every tick: a seek's station, once the receiver reports one other than where it began.
     pub(crate) fn bcast_tick(&mut self, live: &LiveAll) {
-        let Some(t) = self.radio.fm_seek_at else { return };
+        let Some(t) = self.radio.fm_seek_at else {
+            return;
+        };
         match live.mode {
-            ModeLive::Fm { freq, .. } if self.radio.fm_on && freq != 0 && freq != self.radio.fm_sent => {
+            ModeLive::Fm { freq, .. }
+                if self.radio.fm_on && freq != 0 && freq != self.radio.fm_sent =>
+            {
                 self.radio.fm_sent = freq;
                 self.radio.fm_seek_at = None;
                 self.fm_set(freq);
             }
-            _ if !self.radio.fm_on || self.now.wrapping_sub(t) >= SEEK_MS => self.radio.fm_seek_at = None,
+            _ if !self.radio.fm_on || self.now.wrapping_sub(t) >= SEEK_MS => {
+                self.radio.fm_seek_at = None
+            }
             _ => {}
         }
     }
@@ -172,7 +199,9 @@ impl App {
 
     /// Slot `s` isn't listened to while broadcast plays: the band relay is released (BCR-15), and it needs it.
     pub(crate) fn relay_off(&self, s: u8) -> bool {
-        self.radio.fm_on && Some(s) != self.radio.bcast && ferrite_core::path::Sel::rx(self.tuned_freq(s)).relay()
+        self.radio.fm_on
+            && Some(s) != self.radio.bcast
+            && ferrite_core::path::Sel::rx(self.tuned_freq(s)).relay()
     }
 
     /// HOME-14, MODE-5: home's strip can't sweep beside the broadcast: the active slot is in the broadcast band (it
@@ -189,10 +218,15 @@ impl App {
     /// MODE-5.2 (ferrite#104): nor while the active slot scans: the sweep would hold the scan where it was, so home
     /// showed the same channel or frequency until the scan stopped.
     pub(crate) fn strip_blocked(&self) -> bool {
-        if self.scan_mask & 1 << self.active != 0 || self.aprs_slot(self.active) || (self.active == crate::aprs::APRS_SLOT && self.pager_on()) {
+        if self.scan_mask & 1 << self.active != 0
+            || self.aprs_slot(self.active)
+            || (self.active == crate::aprs::APRS_SLOT && self.pager_on())
+        {
             return true;
         }
-        self.radio.bcast.is_some() && (self.in_bcast_band(self.active) || ferrite_core::path::Sel::rx(self.tuned_freq(self.active)).relay())
+        self.radio.bcast.is_some()
+            && (self.in_bcast_band(self.active)
+                || ferrite_core::path::Sel::rx(self.tuned_freq(self.active)).relay())
     }
 }
 
@@ -200,16 +234,72 @@ impl App {
 /// elsewhere; empty for 0 (none) and RBDS's unassigned 24-28. At most 15 characters: the card's header holds
 /// "123 · " and the name beside "muted". Consts, so in slow flash (read twice a second at most).
 const PTY_RBDS: [&str; 32] = [
-    "", "News", "Information", "Sports", "Talk", "Rock", "Classic rock", "Adult hits", "Soft rock", "Top 40",
-    "Country", "Oldies", "Soft", "Nostalgia", "Jazz", "Classical", "Rhythm & blues", "Soft R&B", "Language",
-    "Religious music", "Religious talk", "Personality", "Public", "College", "", "", "", "", "", "Weather",
-    "Emergency test", "Emergency",
+    "",
+    "News",
+    "Information",
+    "Sports",
+    "Talk",
+    "Rock",
+    "Classic rock",
+    "Adult hits",
+    "Soft rock",
+    "Top 40",
+    "Country",
+    "Oldies",
+    "Soft",
+    "Nostalgia",
+    "Jazz",
+    "Classical",
+    "Rhythm & blues",
+    "Soft R&B",
+    "Language",
+    "Religious music",
+    "Religious talk",
+    "Personality",
+    "Public",
+    "College",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "Weather",
+    "Emergency test",
+    "Emergency",
 ];
 const PTY_RDS: [&str; 32] = [
-    "", "News", "Current affairs", "Information", "Sport", "Education", "Drama", "Culture", "Science", "Varied",
-    "Pop music", "Rock music", "Easy listening", "Light classical", "Classical", "Other music", "Weather",
-    "Finance", "Children's", "Social affairs", "Religion", "Phone-in", "Travel", "Leisure", "Jazz", "Country",
-    "National music", "Oldies", "Folk music", "Documentary", "Alarm test", "Alarm",
+    "",
+    "News",
+    "Current affairs",
+    "Information",
+    "Sport",
+    "Education",
+    "Drama",
+    "Culture",
+    "Science",
+    "Varied",
+    "Pop music",
+    "Rock music",
+    "Easy listening",
+    "Light classical",
+    "Classical",
+    "Other music",
+    "Weather",
+    "Finance",
+    "Children's",
+    "Social affairs",
+    "Religion",
+    "Phone-in",
+    "Travel",
+    "Leisure",
+    "Jazz",
+    "Country",
+    "National music",
+    "Oldies",
+    "Folk music",
+    "Documentary",
+    "Alarm test",
+    "Alarm",
 ];
 
 pub fn pty_name(pty: u8, region: Option<Region>) -> &'static str {
@@ -221,7 +311,9 @@ impl App {
     /// BCR-26.8: the programme type slot `s` plays now ("" when it isn't the broadcast playing, or none is sent).
     pub(crate) fn bcast_pty(&self, live: &LiveAll, s: u8) -> &'static str {
         match live.mode {
-            ModeLive::Fm { pty, .. } if self.radio.fm_on && self.bcast_slot() == Some(s) => pty_name(pty, self.set.region()),
+            ModeLive::Fm { pty, .. } if self.radio.fm_on && self.bcast_slot() == Some(s) => {
+                pty_name(pty, self.set.region())
+            }
             _ => "",
         }
     }
@@ -230,7 +322,11 @@ impl App {
 /// The RDS line (BCR-26): the radio text, else the station name, else nothing (padding trimmed).
 pub fn rds_text<'a>(ps: &'a [u8], rt: &'a [u8]) -> &'a [u8] {
     let rt = trim(rt);
-    if rt.is_empty() { trim(ps) } else { rt }
+    if rt.is_empty() {
+        trim(ps)
+    } else {
+        rt
+    }
 }
 
 /// Text up to its padding (NULs, trailing spaces).

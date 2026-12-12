@@ -29,7 +29,9 @@ pub fn smusd(x: u32, y: u32) -> i32 {
     {
         let r: i32;
         // SAFETY: a register-only arithmetic instruction; no memory, flags or stack touched.
-        unsafe { core::arch::asm!("smusd {r}, {x}, {y}", r = lateout(reg) r, x = in(reg) x, y = in(reg) y, options(pure, nomem, nostack, preserves_flags)) };
+        unsafe {
+            core::arch::asm!("smusd {r}, {x}, {y}", r = lateout(reg) r, x = in(reg) x, y = in(reg) y, options(pure, nomem, nostack, preserves_flags))
+        };
         r
     }
     #[cfg(not(udsp_dsp))]
@@ -45,7 +47,9 @@ pub fn smuadx(x: u32, y: u32) -> i32 {
     {
         let r: i32;
         // SAFETY: as `smusd`. (SMUADX can set the Q flag, which nothing here reads.)
-        unsafe { core::arch::asm!("smuadx {r}, {x}, {y}", r = lateout(reg) r, x = in(reg) x, y = in(reg) y, options(pure, nomem, nostack)) };
+        unsafe {
+            core::arch::asm!("smuadx {r}, {x}, {y}", r = lateout(reg) r, x = in(reg) x, y = in(reg) y, options(pure, nomem, nostack))
+        };
         r
     }
     #[cfg(not(udsp_dsp))]
@@ -53,7 +57,6 @@ pub fn smuadx(x: u32, y: u32) -> i32 {
         (lo(x) * hi(y)).wrapping_add(hi(x) * lo(y))
     }
 }
-
 
 /// The halves of a packed word, sign-extended.
 #[inline(always)]
@@ -80,9 +83,6 @@ pub unsafe fn store2(s: &mut [i16], i: usize, v: u32) {
     debug_assert!(i + 1 < s.len());
     (s.as_mut_ptr().add(i) as *mut u32).write_unaligned(v)
 }
-
-
-
 
 /// The complex dot product `sum v[k] * h[k]` (real taps), as (re, im): two taps per step, the pair's real parts and
 /// imaginary parts each regrouped into one word (PKHBT, PKHTB) and multiplied by the pair of taps (SMLAD). Wins
@@ -126,7 +126,9 @@ pub fn smlad(x: u32, y: u32, acc: i32) -> i32 {
     {
         let r: i32;
         // SAFETY: as `smuadx`.
-        unsafe { core::arch::asm!("smlad {r}, {x}, {y}, {a}", r = lateout(reg) r, x = in(reg) x, y = in(reg) y, a = in(reg) acc, options(pure, nomem, nostack)) };
+        unsafe {
+            core::arch::asm!("smlad {r}, {x}, {y}, {a}", r = lateout(reg) r, x = in(reg) x, y = in(reg) y, a = in(reg) acc, options(pure, nomem, nostack))
+        };
         r
     }
     #[cfg(not(udsp_dsp))]

@@ -83,12 +83,15 @@ pub fn gate(cal: Result<TxCal, Fault>, mcu_ok: bool, crc: CalCrc) -> Result<TxCa
 /// size (CAL-6 checks that). Stock's loader skips 0xF210 on a blank sector, so a blank one has none. `b` is the
 /// sector from 0x00F000, at least to 0xF21D.
 pub fn factory_trim(b: &[u8]) -> Option<i16> {
-    (b[BLANK_AT] != 0xFF && b[TRIM_AT] == TRIM_MARKER).then(|| i16::from_le_bytes([b[TRIM_AT + 1], b[TRIM_AT + 2]]))
+    (b[BLANK_AT] != 0xFF && b[TRIM_AT] == TRIM_MARKER)
+        .then(|| i16::from_le_bytes([b[TRIM_AT + 1], b[TRIM_AT + 2]]))
 }
 
 /// CAL-12: the factory trim to apply: k within ±[`TRIM_MAX`], else 0 (none marked, or invalid: CAL-6).
 pub fn valid_trim(b: &[u8]) -> i16 {
-    factory_trim(b).filter(|k| k.unsigned_abs() <= TRIM_MAX as u16).unwrap_or(0)
+    factory_trim(b)
+        .filter(|k| k.unsigned_abs() <= TRIM_MAX as u16)
+        .unwrap_or(0)
 }
 
 /// CAL-12: the word REG_38/39 gets for tuning `f` with the crystal trim `k`, stock's formula exactly (0x0801DDD0):
@@ -174,7 +177,14 @@ impl TxCal {
         if tone.iter().any(|&g| g > 0x7F) {
             return Err(Fault::ToneGain);
         }
-        let mut c = TxCal { pa: [[[0; 16]; 4]; 3], hf: [[0; 16]; 3], win: [(0, 0); 4], tone, trim: valid_trim(b), bad: 0 };
+        let mut c = TxCal {
+            pa: [[[0; 16]; 4]; 3],
+            hf: [[0; 16]; 3],
+            win: [(0, 0); 4],
+            tone,
+            trim: valid_trim(b),
+            bad: 0,
+        };
         for (l, level) in c.pa.iter_mut().enumerate() {
             for (r, row) in level.iter_mut().enumerate() {
                 let at = 0x40 * l + 0x10 * r;
@@ -201,12 +211,22 @@ impl TxCal {
 
     /// CAL-6.1: the reached entries per row (row id, the sector's offset of its High row, the step between levels,
     /// entries reached): UHF 0-12, VHF 0-15, 200-300 0-11 (200-260 MHz), HF 0-11. Stock's order: level 0 is High.
-    const ROWS: [(u8, usize, usize, usize); 4] = [(0, 0x10 * UHF, 0x40, 13), (1, 0x10 * VHF, 0x40, 16), (2, 0x10 * R200, 0x40, 12), (3, 0x190, 0x10, 12)];
+    const ROWS: [(u8, usize, usize, usize); 4] = [
+        (0, 0x10 * UHF, 0x40, 13),
+        (1, 0x10 * VHF, 0x40, 16),
+        (2, 0x10 * R200, 0x40, 12),
+        (3, 0x190, 0x10, 12),
+    ];
 
     /// CAL-6.1, CAL-20.4: each row's first curve fault: the fault ([`Fault::PaCurve`], an erased or unprogrammed
     /// byte; [`Fault::LevelOrder`], Low not below High), the entry and the level (0 Low, 1 Mid, 2 High; 0 for the
     /// order).
-    fn row_fault(b: &[u8; READ_LEN], base: usize, step: usize, n: usize) -> Option<(Fault, u8, u8)> {
+    fn row_fault(
+        b: &[u8; READ_LEN],
+        base: usize,
+        step: usize,
+        n: usize,
+    ) -> Option<(Fault, u8, u8)> {
         let at = |lvl: usize, i: usize| b[base + step * (2 - lvl) + i];
         for i in 0..n {
             for lvl in 0..3 {
@@ -216,17 +236,24 @@ impl TxCal {
                 }
             }
         }
-        (0..n).find(|&i| at(0, i) >= at(2, i)).map(|i| (Fault::LevelOrder, i as u8, 0))
+        (0..n)
+            .find(|&i| at(0, i) >= at(2, i))
+            .map(|i| (Fault::LevelOrder, i as u8, 0))
     }
 
     fn curve_faults(b: &[u8; READ_LEN]) -> u8 {
-        Self::ROWS.iter().filter(|&&(_, base, step, n)| Self::row_fault(b, base, step, n).is_some()).fold(0, |m, &(id, ..)| m | 1 << id)
+        Self::ROWS
+            .iter()
+            .filter(|&&(_, base, step, n)| Self::row_fault(b, base, step, n).is_some())
+            .fold(0, |m, &(id, ..)| m | 1 << id)
     }
 
     /// CAL-20.4: the first curve fault and where: the fault, then the row ([`ROW_NAMES`]), the entry and the level.
     /// None for curves without one.
     pub fn curve_fault_at(b: &[u8; READ_LEN]) -> Option<(Fault, [u8; 3])> {
-        Self::ROWS.iter().find_map(|&(id, base, step, n)| Self::row_fault(b, base, step, n).map(|(f, i, l)| (f, [id, i, l])))
+        Self::ROWS.iter().find_map(|&(id, base, step, n)| {
+            Self::row_fault(b, base, step, n).map(|(f, i, l)| (f, [id, i, l]))
+        })
     }
 
     /// CAL-6.1: the band rows locked by a curve fault, a bit per [`ROW_NAMES`] row.
@@ -252,14 +279,21 @@ impl TxCal {
         if Self::row_of(f).is_some_and(|r| self.bad & 1 << r != 0) {
             return Err(crate::txplan::Refusal::Locked);
         }
-        self.dac(f, power).ok_or(crate::txplan::Refusal::NotCalibrated)
+        self.dac(f, power)
+            .ok_or(crate::txplan::Refusal::NotCalibrated)
     }
 
     /// SAT-8.1: may a transmission already keyed move to `f` (the satellite uplink's Doppler retune)? The key-up's
     /// checks that depend on the frequency, again: the region's band plan (or Extend TX's range), this radio's
     /// calibration windows, no emergency frequency (a retune is never a person's confirmed key-up), and a row in the
     /// power table at `power`. 0 (a receive-only transponder's uplink) is outside every plan.
-    pub fn keyed_retune(&self, f: Freq10, region: crate::txplan::Region, extend: bool, power: u8) -> Result<(), crate::txplan::Refusal> {
+    pub fn keyed_retune(
+        &self,
+        f: Freq10,
+        region: crate::txplan::Region,
+        extend: bool,
+        power: u8,
+    ) -> Result<(), crate::txplan::Refusal> {
         use crate::txplan::{self, Refusal};
         txplan::check(f, region, extend)?;
         if !self.in_window(f) {
@@ -275,7 +309,11 @@ impl TxCal {
     /// (0x0800BD8C). 18-64 MHz is a window on any valid sector (TX-41): stock's loader replaces the windows with
     /// 18-64 MHz in its HF work mode (settings +0x62 == 0), so the sector's own windows never hold HF.
     pub fn in_window(&self, f: Freq10) -> bool {
-        (mhz(18)..mhz(64)).contains(&f) || self.win.iter().any(|&(lo, hi)| (mhz(lo as u32)..mhz(hi as u32)).contains(&f))
+        (mhz(18)..mhz(64)).contains(&f)
+            || self
+                .win
+                .iter()
+                .any(|&(lo, hi)| (mhz(lo as u32)..mhz(hi as u32)).contains(&f))
     }
 
     /// TONE-1, TONE-16: REG_51's gain for the sub-tone sent with `tone` (the tone word: bit 15 DCS) at the Subtone
@@ -385,10 +423,14 @@ pub mod testing {
     /// The factory-default calibration's tuning block and TX windows (0xF210-0xF24F; identical on both test
     /// radios): 136-174, 400-520, 200-260 and 330-400 MHz, all enabled; no crystal trim (byte 11 0xFF).
     pub const FACTORY_F210: [u8; 0x40] = [
-        0x37, 0x46, 0x3e, 0x1f, 0x1f, 0x28, 0x2a, 0x2a, 0x2a, 0x01, 0x08, 0xff, 0x00, 0x00, 0xff, 0xff, //
-        0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, //
-        0x01, 0x01, 0x36, 0x01, 0x74, 0x01, 0x04, 0x00, 0x05, 0x20, 0x01, 0x02, 0x00, 0x02, 0x60, 0xff, //
-        0x01, 0x03, 0x30, 0x04, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, //
+        0x37, 0x46, 0x3e, 0x1f, 0x1f, 0x28, 0x2a, 0x2a, 0x2a, 0x01, 0x08, 0xff, 0x00, 0x00, 0xff,
+        0xff, //
+        0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+        0xff, //
+        0x01, 0x01, 0x36, 0x01, 0x74, 0x01, 0x04, 0x00, 0x05, 0x20, 0x01, 0x02, 0x00, 0x02, 0x60,
+        0xff, //
+        0x01, 0x03, 0x30, 0x04, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+        0xff, //
     ];
 
     /// The test sector's PA curve entry for stock's level `l` (0 High), row `r`, index `i`: High above Mid above
@@ -436,11 +478,31 @@ mod tests {
         let c = TxCal::read(&sector(GAUGE_DEFAULT)).expect("valid");
         let up = mhz(435) + 25_000;
         assert_eq!(c.keyed_retune(up, Region::Canada, false, 2), Ok(()));
-        assert_eq!(c.keyed_retune(up + 1_000, Region::Canada, false, 2), Ok(()), "a Doppler step");
-        assert_eq!(c.keyed_retune(0, Region::Canada, false, 2), Err(Refusal::OutOfBand), "a receive-only transponder");
-        assert_eq!(c.keyed_retune(mhz(1268), Region::Canada, false, 2), Err(Refusal::OutOfBand), "23 cm");
-        assert_eq!(c.keyed_retune(mhz(406) + 2_500, Region::Canada, true, 2), Err(Refusal::Emergency), "406 MHz, even with Extend TX");
-        assert_eq!(c.keyed_retune(mhz(160), Region::Canada, false, 2), Err(Refusal::OutOfBand), "outside the plan");
+        assert_eq!(
+            c.keyed_retune(up + 1_000, Region::Canada, false, 2),
+            Ok(()),
+            "a Doppler step"
+        );
+        assert_eq!(
+            c.keyed_retune(0, Region::Canada, false, 2),
+            Err(Refusal::OutOfBand),
+            "a receive-only transponder"
+        );
+        assert_eq!(
+            c.keyed_retune(mhz(1268), Region::Canada, false, 2),
+            Err(Refusal::OutOfBand),
+            "23 cm"
+        );
+        assert_eq!(
+            c.keyed_retune(mhz(406) + 2_500, Region::Canada, true, 2),
+            Err(Refusal::Emergency),
+            "406 MHz, even with Extend TX"
+        );
+        assert_eq!(
+            c.keyed_retune(mhz(160), Region::Canada, false, 2),
+            Err(Refusal::OutOfBand),
+            "outside the plan"
+        );
     }
 
     /// SAT-8.1: the retune follows the region's own plan: 435 MHz is fine where 70 cm is amateur, refused where the
@@ -451,7 +513,11 @@ mod tests {
         let c = TxCal::read(&sector(GAUGE_DEFAULT)).expect("valid");
         for r in Region::ALL {
             let f = mhz(435) + 25_000;
-            assert_eq!(c.keyed_retune(f, r, false, 2).is_ok(), check(f, r, false).is_ok() && c.in_window(f), "{r:?}");
+            assert_eq!(
+                c.keyed_retune(f, r, false, 2).is_ok(),
+                check(f, r, false).is_ok() && c.in_window(f),
+                "{r:?}"
+            );
         }
     }
 
@@ -461,8 +527,14 @@ mod tests {
         use crate::txplan::{Refusal, Region};
         let c = TxCal::read(&sector(GAUGE_DEFAULT)).expect("valid");
         assert_eq!(c.keyed_retune(mhz(435), Region::Uk, true, 2), Ok(()));
-        assert!(c.keyed_retune(mhz(600), Region::Uk, true, 2).is_err(), "past the hardware");
-        assert_eq!(c.keyed_retune(mhz(600), Region::Uk, true, 2), Err(Refusal::NotCalibrated));
+        assert!(
+            c.keyed_retune(mhz(600), Region::Uk, true, 2).is_err(),
+            "past the hardware"
+        );
+        assert_eq!(
+            c.keyed_retune(mhz(600), Region::Uk, true, 2),
+            Err(Refusal::NotCalibrated)
+        );
     }
 
     /// SAT-8.1: every power level has its row on 70 cm: the retune is checked at the key-up's level, whichever.
@@ -471,7 +543,11 @@ mod tests {
         use crate::txplan::Region;
         let c = TxCal::read(&sector(GAUGE_DEFAULT)).expect("valid");
         for p in 0..=2 {
-            assert_eq!(c.keyed_retune(mhz(436), Region::Us, false, p), Ok(()), "level {p}");
+            assert_eq!(
+                c.keyed_retune(mhz(436), Region::Us, false, p),
+                Ok(()),
+                "level {p}"
+            );
         }
     }
 
@@ -482,7 +558,11 @@ mod tests {
         let c = TxCal::read(&sector(GAUGE_DEFAULT)).expect("valid");
         let up = mhz(435) + 300_000;
         for d in (-1_000i32..=1_000).step_by(50) {
-            assert_eq!(c.keyed_retune((up as i32 + d) as u32, Region::Canada, false, 2), Ok(()), "{d}");
+            assert_eq!(
+                c.keyed_retune((up as i32 + d) as u32, Region::Canada, false, 2),
+                Ok(()),
+                "{d}"
+            );
         }
     }
 
@@ -495,7 +575,10 @@ mod tests {
         assert_eq!(TxCal::curve_fault_at(&b), Some((Fault::PaCurve, [3, 3, 1])));
         let mut b = sector(GAUGE_DEFAULT);
         b[0x80 + 0x10 * VHF + 5] = b[0x10 * VHF + 5]; // VHF entry 5: Low equal to High
-        assert_eq!(TxCal::curve_fault_at(&b), Some((Fault::LevelOrder, [1, 5, 0])));
+        assert_eq!(
+            TxCal::curve_fault_at(&b),
+            Some((Fault::LevelOrder, [1, 5, 0]))
+        );
     }
 
     /// CAL-6.1 (issue #40, decision 412): the reporter's sector: our factory-default one with its HF High row tuned
@@ -503,7 +586,10 @@ mod tests {
     #[test]
     fn a_tuned_hf_row_is_valid() {
         let mut b = sector(GAUGE_DEFAULT);
-        for (i, v) in [145u8, 155, 172, 188, 165, 145, 110, 105].into_iter().enumerate() {
+        for (i, v) in [145u8, 155, 172, 188, 165, 145, 110, 105]
+            .into_iter()
+            .enumerate()
+        {
             b[0x190 + 1 + i] = v; // High HF, entries 1-8
             b[0x190 + 0x10 + 1 + i] = 150; // Mid flat at 150: above High at entries 1, 6, 7, 8
             b[0x190 + 0x20 + 1 + i] = 100; // Low flat at 100
@@ -526,7 +612,11 @@ mod tests {
         let c = TxCal::read(&b).expect("the sector stands");
         assert_eq!(c.locked_rows(), 1 << 3);
         assert_eq!(c.pa(mhz(28), 2), Err(Refusal::Locked));
-        assert_eq!(c.pa(mhz(28), 0), Err(Refusal::Locked), "every level on that band");
+        assert_eq!(
+            c.pa(mhz(28), 0),
+            Err(Refusal::Locked),
+            "every level on that band"
+        );
         assert!(c.pa(mhz(146), 2).is_ok() && c.pa(mhz(446), 2).is_ok());
         let mut b = sector(GAUGE_DEFAULT);
         b[0x80 + 0x10 * VHF + 7] = b[0x10 * VHF + 7] + 1; // Low above High at VHF entry 7
@@ -534,7 +624,11 @@ mod tests {
         assert_eq!(c.locked_rows(), 1 << 1);
         assert_eq!(c.pa(mhz(146), 2), Err(Refusal::Locked));
         assert!(c.pa(mhz(446), 2).is_ok() && c.pa(mhz(28), 2).is_ok());
-        assert_eq!(c.pa(mhz(100), 2), Err(Refusal::NotCalibrated), "outside every row, as before");
+        assert_eq!(
+            c.pa(mhz(100), 2),
+            Err(Refusal::NotCalibrated),
+            "outside every row, as before"
+        );
     }
 
     /// TX-13, CAL-4, CAL-5, CAL-6.1: calibration is checked, never replaced: an erased sector locks transmit, a hole
@@ -548,10 +642,17 @@ mod tests {
         let mut b = sector(GAUGE_DEFAULT);
         b[0x40 + 0x10 * VHF + 5] = 0xFF;
         let c = TxCal::parse(&b).expect("CAL-6.1: a hole locks its band, not the sector");
-        assert_eq!(c.pa(mhz(146), 1), Err(crate::txplan::Refusal::Locked), "a hole in the Mid VHF row: 2 m locked");
+        assert_eq!(
+            c.pa(mhz(146), 1),
+            Err(crate::txplan::Refusal::Locked),
+            "a hole in the Mid VHF row: 2 m locked"
+        );
         let mut b = sector(GAUGE_DEFAULT);
         b[UHF * 0x10 + 14] = 0xFF;
-        assert!(TxCal::parse(&b).is_some(), "UHF entries past 520 MHz aren't reached on amateur bands");
+        assert!(
+            TxCal::parse(&b).is_some(),
+            "UHF entries past 520 MHz aren't reached on amateur bands"
+        );
     }
 
     /// TX-14, CAL-6.1, TX-15, CAL-7 (TX audit F8): Low below High at every reached entry, its band locked
@@ -574,7 +675,11 @@ mod tests {
         assert_eq!(gate(c, false, CalCrc::Same).err(), Some(Fault::Mcu));
         assert_eq!(gate(c, true, CalCrc::Changed).err(), Some(Fault::Changed));
         assert_eq!(gate(c, true, CalCrc::Unknown).err(), Some(Fault::Changed));
-        assert_eq!(gate(Err(Fault::Blank), false, CalCrc::Changed).err(), Some(Fault::Mcu), "the MCU first");
+        assert_eq!(
+            gate(Err(Fault::Blank), false, CalCrc::Changed).err(),
+            Some(Fault::Mcu),
+            "the MCU first"
+        );
     }
 
     /// CAL-11, TX-1.2, TX-14, TX-41: the windows as stock checks them (low <= f < high, whole MHz from BCD), the
@@ -625,10 +730,22 @@ mod tests {
             b[at] = v;
             TxCal::read(&b).err()
         };
-        assert_eq!(bad(0x230, 0xFF), Some(Fault::Windows), "blank: never stock's built-in windows");
+        assert_eq!(
+            bad(0x230, 0xFF),
+            Some(Fault::Windows),
+            "blank: never stock's built-in windows"
+        );
         assert_eq!(bad(0x232, 0x3A), Some(Fault::Windows), "not BCD");
-        assert_eq!(bad(0x238, 0x03), Some(Fault::Windows), "UHF high edge 320, below its low edge 400");
-        assert_eq!(bad(0x234, 0x36), Some(Fault::Windows), "VHF low = high (136)");
+        assert_eq!(
+            bad(0x238, 0x03),
+            Some(Fault::Windows),
+            "UHF high edge 320, below its low edge 400"
+        );
+        assert_eq!(
+            bad(0x234, 0x36),
+            Some(Fault::Windows),
+            "VHF low = high (136)"
+        );
         assert_eq!(bad(0x23A, 0x02), Some(Fault::Windows), "enable byte 2");
         assert_eq!(bad(0x234, 0x75), None, "136-175 MHz: still a window");
         assert!(TxCal::parse(&sector(GAUGE_DEFAULT)).is_some());
@@ -647,11 +764,19 @@ mod tests {
         let c = TxCal::read(&b).unwrap();
         // 446.000 MHz: 44_600_000 + 446_000 * -212 / 435_500 = 44_600_000 - 217 (2.17 kHz low).
         assert_eq!(c.tx_word(mhz(446)), mhz(446) - 217);
-        assert_eq!(c.tx_word(mhz(146) + 52_000), mhz(146) + 52_000 - 71, "-71.3 rounds toward zero");
+        assert_eq!(
+            c.tx_word(mhz(146) + 52_000),
+            mhz(146) + 52_000 - 71,
+            "-71.3 rounds toward zero"
+        );
         b[TRIM_AT + 1..TRIM_AT + 3].copy_from_slice(&TRIM_MAX.to_le_bytes());
         assert!(TxCal::read(&b).is_ok(), "20 ppm: the limit is in");
         b[TRIM_AT + 1..TRIM_AT + 3].copy_from_slice(&(-TRIM_MAX - 1).to_le_bytes());
-        assert_eq!(TxCal::read(&b).err(), Some(Fault::Trim), "over 20 ppm: locked");
+        assert_eq!(
+            TxCal::read(&b).err(),
+            Some(Fault::Trim),
+            "over 20 ppm: locked"
+        );
         assert_eq!(valid_trim(&b), 0, "and receive runs untrimmed");
         let mut b = sector(GAUGE_DEFAULT);
         b[TRIM_AT..TRIM_AT + 3].copy_from_slice(&[0x00, 0x2C, 0xFF]);
@@ -663,7 +788,11 @@ mod tests {
     fn trim_formula_as_stock() {
         assert_eq!(trimmed(mhz(435) + 50_000, 100), mhz(435) + 50_000 + 100);
         assert_eq!(trimmed(mhz(145) + 50_000, -100), mhz(145) + 50_000 - 33);
-        assert_eq!(trimmed(mhz(1300), TRIM_MAX), mhz(1300) + 2_600, "20 ppm at the top of receive, no overflow");
+        assert_eq!(
+            trimmed(mhz(1300), TRIM_MAX),
+            mhz(1300) + 2_600,
+            "20 ppm at the top of receive, no overflow"
+        );
         assert_eq!(trimmed(mhz(18), 0), mhz(18));
     }
 
@@ -672,7 +801,10 @@ mod tests {
     #[test]
     fn unprogrammed_entries_refused() {
         let mut b = sector(GAUGE_DEFAULT);
-        b[0xA0..0xB0].copy_from_slice(&[0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x64, 0xFF, 0xFF, 0xFF]);
+        b[0xA0..0xB0].copy_from_slice(&[
+            0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x7D, 0x64, 0xFF,
+            0xFF, 0xFF,
+        ]);
         b[0x0D..0x10].fill(0xFF);
         let c = TxCal::read(&b).unwrap();
         assert_eq!(c.dac(mhz(223) + 50_000, 0), Some(0x7D));
@@ -692,12 +824,22 @@ mod tests {
         let c = TxCal::read(&sector(GAUGE_DEFAULT)).unwrap();
         let dcs = 0x8000 | 0o23;
         assert_eq!((c.tone_dev(885, 1), c.tone_dev(dcs, 1)), (0x46, 0x3E));
-        assert_eq!((c.tone_dev(885, 2), c.tone_dev(dcs, 2)), (0x46 + 0x0F, 0x3E + 0x14));
-        assert_eq!((c.tone_dev(885, 0), c.tone_dev(dcs, 0)), (0x46 - 0x0F, 0x3E - 0x14));
+        assert_eq!(
+            (c.tone_dev(885, 2), c.tone_dev(dcs, 2)),
+            (0x46 + 0x0F, 0x3E + 0x14)
+        );
+        assert_eq!(
+            (c.tone_dev(885, 0), c.tone_dev(dcs, 0)),
+            (0x46 - 0x0F, 0x3E - 0x14)
+        );
         assert_eq!(c.tail_dev(), 0x46);
         let mut b = sector(GAUGE_DEFAULT);
         b[TONE_AT] = 0x7A;
-        assert_eq!(TxCal::read(&b).unwrap().tone_dev(885, 2), 0x7F, "never past the field (stock wraps)");
+        assert_eq!(
+            TxCal::read(&b).unwrap().tone_dev(885, 2),
+            0x7F,
+            "never past the field (stock wraps)"
+        );
         b[TONE_AT + 1] = 0x80;
         assert_eq!(TxCal::read(&b).err(), Some(Fault::ToneGain));
     }
@@ -710,21 +852,37 @@ mod tests {
         let c = TxCal::parse(&sector(GAUGE_DEFAULT)).unwrap();
         for (f, i) in [(mhz(223) + 50_000, 4), (mhz(243), 8), (mhz(259), 11)] {
             for power in 0..3 {
-                assert_eq!(c.dac(f, power), Some(curve(2, R200, i)), "{f}: level {power} keys Low");
+                assert_eq!(
+                    c.dac(f, power),
+                    Some(curve(2, R200, i)),
+                    "{f}: level {power} keys Low"
+                );
             }
         }
         assert_eq!(band_power(mhz(223), 2), 0);
         assert_eq!(band_power(mhz(200), 2), 0, "200 MHz: Low");
         assert_eq!(band_power(mhz(299) + 99_999, 2), 0, "the whole path");
-        assert_eq!(band_power(mhz(199) + 99_999, 2), 2, "below the path: as chosen");
+        assert_eq!(
+            band_power(mhz(199) + 99_999, 2),
+            2,
+            "below the path: as chosen"
+        );
         assert_eq!(band_power(mhz(146), 2), 2, "2 m keeps the chosen level");
         assert_eq!(band_power(mhz(446), 1), 1, "70 cm too");
         let mut b = sector(GAUGE_DEFAULT);
         b[0x80 + 0x10 * R200 + 4] = 0xFF;
-        assert_eq!(TxCal::read(&b).map(|c| c.locked_rows()), Ok(1 << 2), "a hole in Low 200-300 at 220 MHz: 1.25 m locked");
+        assert_eq!(
+            TxCal::read(&b).map(|c| c.locked_rows()),
+            Ok(1 << 2),
+            "a hole in Low 200-300 at 220 MHz: 1.25 m locked"
+        );
         let mut b = sector(GAUGE_DEFAULT);
         b[0x80 + 0x10 * R200 + 4] = b[0x10 * R200 + 4];
-        assert_eq!(TxCal::read(&b).map(|c| c.locked_rows()), Ok(1 << 2), "Low = High at 220 MHz");
+        assert_eq!(
+            TxCal::read(&b).map(|c| c.locked_rows()),
+            Ok(1 << 2),
+            "Low = High at 220 MHz"
+        );
         let mut b = sector(GAUGE_DEFAULT);
         b[0x10 * R200 + 12] = 0xFF;
         assert!(TxCal::read(&b).is_ok(), "260 MHz up isn't reached");
@@ -739,17 +897,60 @@ mod tests {
         let at = |l: usize, r: usize, i: usize| Some(curve(l, r, i));
         // High is stock's level 0: 146.52 MHz is VHF entry (146-130)/3 = 5.
         assert_eq!(c.dac(mhz(146) + 52_000, 2), at(0, VHF, 5));
-        assert_eq!(c.dac(mhz(146) + 52_000, 0), at(2, VHF, 5), "Low is stock's level 2");
-        assert_eq!(c.dac(mhz(446), 1), at(1, UHF, 4), "UHF entry (446-400)/10 = 4, Mid");
+        assert_eq!(
+            c.dac(mhz(146) + 52_000, 0),
+            at(2, VHF, 5),
+            "Low is stock's level 2"
+        );
+        assert_eq!(
+            c.dac(mhz(446), 1),
+            at(1, UHF, 4),
+            "UHF entry (446-400)/10 = 4, Mid"
+        );
         assert_eq!(c.dac(mhz(190), 2), at(0, VHF, 15), "175-200 MHz: entry 15");
-        assert_eq!(c.dac(mhz(223) + 50_000, 2), at(2, R200, 4), "1.25 m: High chosen keys Low (CAL-14, TX-9)");
-        assert_eq!(c.dac(mhz(28) + 40_000, 2), Some(hf_curve(0, 2)), "10 m: HF entry (28-15)/5 = 2");
-        assert_eq!(c.dac(mhz(290), 2), at(2, R200, 15), "280-300: the (Low) row's last entry, not the next row");
-        assert_eq!(c.dac(mhz(559), 2), at(0, UHF, 15), "the UHF row's last entry");
-        assert_eq!(c.dac(mhz(355), 2), at(0, R350, 1), "350-400: entry (355-350)/5 = 1");
-        assert_eq!(c.dac(mhz(320), 1), at(1, R350, 0), "300-350: the 350 MHz entry, not past the row");
-        for f in [mhz(70), mhz(129) + 99_999, mhz(17) + 99_999, mhz(1), mhz(560), mhz(600)] {
-            assert_eq!(c.dac(f, 2), None, "{f}: outside every row (stock: High VHF entry 0, or past the row)");
+        assert_eq!(
+            c.dac(mhz(223) + 50_000, 2),
+            at(2, R200, 4),
+            "1.25 m: High chosen keys Low (CAL-14, TX-9)"
+        );
+        assert_eq!(
+            c.dac(mhz(28) + 40_000, 2),
+            Some(hf_curve(0, 2)),
+            "10 m: HF entry (28-15)/5 = 2"
+        );
+        assert_eq!(
+            c.dac(mhz(290), 2),
+            at(2, R200, 15),
+            "280-300: the (Low) row's last entry, not the next row"
+        );
+        assert_eq!(
+            c.dac(mhz(559), 2),
+            at(0, UHF, 15),
+            "the UHF row's last entry"
+        );
+        assert_eq!(
+            c.dac(mhz(355), 2),
+            at(0, R350, 1),
+            "350-400: entry (355-350)/5 = 1"
+        );
+        assert_eq!(
+            c.dac(mhz(320), 1),
+            at(1, R350, 0),
+            "300-350: the 350 MHz entry, not past the row"
+        );
+        for f in [
+            mhz(70),
+            mhz(129) + 99_999,
+            mhz(17) + 99_999,
+            mhz(1),
+            mhz(560),
+            mhz(600),
+        ] {
+            assert_eq!(
+                c.dac(f, 2),
+                None,
+                "{f}: outside every row (stock: High VHF entry 0, or past the row)"
+            );
         }
     }
 
@@ -777,7 +978,10 @@ mod battery_tests {
     fn battery_reading() {
         assert_eq!(battery_mv(172 << 4), 8290);
         let g = Gauge::defaults();
-        assert!(crate::battery::percent(&g, 172 << 4) >= 90, "PWR-22: 8.29 V is over 90 %");
+        assert!(
+            crate::battery::percent(&g, 172 << 4) >= 90,
+            "PWR-22: 8.29 V is over 90 %"
+        );
         assert_eq!(crate::battery::percent(&g, 0x80 << 4), 0);
     }
 }

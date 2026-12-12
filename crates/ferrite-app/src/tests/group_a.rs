@@ -38,26 +38,77 @@ fn start_up_sends_every_slot_whole() {
         v.push(c);
     }
     for s in 0..3u8 {
-        assert!(v.contains(&RadioCmd::TuneSlot { slot: s, freq: app.slot(s).freq() }), "slot {s} tuned");
+        assert!(
+            v.contains(&RadioCmd::TuneSlot {
+                slot: s,
+                freq: app.slot(s).freq()
+            }),
+            "slot {s} tuned"
+        );
         for (param, value) in slot::params(app.slot(s).cfg()) {
-            assert!(v.contains(&RadioCmd::SlotParam { slot: s, param, value }), "slot {s} {param:?}");
+            assert!(
+                v.contains(&RadioCmd::SlotParam {
+                    slot: s,
+                    param,
+                    value
+                }),
+                "slot {s} {param:?}"
+            );
         }
     }
     assert!(v.contains(&RadioCmd::Active(0)) && v.contains(&RadioCmd::Watch(0b011)));
     assert!(v.iter().any(|c| matches!(c, RadioCmd::BatterySave(_))));
-    assert!(v.contains(&RadioCmd::ScanTx(false)) && v.contains(&RadioCmd::ToneLevel(1)), "SCAN-22, TONE-16 defaults");
-    assert!(v.contains(&RadioCmd::TxTones { phase: 0, cw: 0, sidetone: true }), "the Transmit group's tones");
+    assert!(
+        v.contains(&RadioCmd::ScanTx(false)) && v.contains(&RadioCmd::ToneLevel(1)),
+        "SCAN-22, TONE-16 defaults"
+    );
+    assert!(
+        v.contains(&RadioCmd::TxTones {
+            phase: 0,
+            cw: 0,
+            sidetone: true
+        }),
+        "the Transmit group's tones"
+    );
     for s in 0..3u8 {
-        assert!(v.contains(&RadioCmd::SlotParam { slot: s, param: Param::EndTone, value: 0 }), "slot {s} end tone");
-        assert!(v.contains(&RadioCmd::SlotParam { slot: s, param: Param::Tail, value: 0 }), "slot {s} tail");
+        assert!(
+            v.contains(&RadioCmd::SlotParam {
+                slot: s,
+                param: Param::EndTone,
+                value: 0
+            }),
+            "slot {s} end tone"
+        );
+        assert!(
+            v.contains(&RadioCmd::SlotParam {
+                slot: s,
+                param: Param::Tail,
+                value: 0
+            }),
+            "slot {s} tail"
+        );
     }
-    assert!(v.contains(&RadioCmd::MicGain(8)), "VOX-15: the default mic gain");
-    assert!(v.contains(&RadioCmd::TxTimeout(120)), "TX-30: the default timeout");
+    assert!(
+        v.contains(&RadioCmd::MicGain(8)),
+        "VOX-15: the default mic gain"
+    );
+    assert!(
+        v.contains(&RadioCmd::TxTimeout(120)),
+        "TX-30: the default timeout"
+    );
     // Eleven radio-wide (the SI4732's settings, BCR-32, twice: the region's start-up and the settings'; with the beep volume, the mic gain, the timeout, VOX and the audio filters: SND-3, VOX-15, TX-30.1, VOX-13, SND-15), the
     // tones' four (TxTones, the callsign's two chunks, DTMF timing) and the talk permit's six steps (TONE-21); per slot: tune, ten parameters (split
     // included), end tone, tail and receive-only (CHAN-4, TX audit F11).
-    assert!(v.iter().any(|c| matches!(c, RadioCmd::SiOpts(_))), "BCR-32: the SI4732's receive settings");
-    assert!(v.contains(&RadioCmd::AudioFilters(ferrite_core::msg::AudioFilters::STOCK)), "SND-15: every filter on");
+    assert!(
+        v.iter().any(|c| matches!(c, RadioCmd::SiOpts(_))),
+        "BCR-32: the SI4732's receive settings"
+    );
+    assert!(
+        v.contains(&RadioCmd::AudioFilters(
+            ferrite_core::msg::AudioFilters::STOCK
+        )),
+        "SND-15: every filter on"
+    );
     assert_eq!(v.len(), 16 + ferrite_core::permit::SLOTS + 3 * 14);
     // Stepping through channels faster than the commands drain: the slot goes out once, as it is now.
     let mut t = T::new();
@@ -67,8 +118,18 @@ fn start_up_sends_every_slot_whole() {
         t.app.knob(1, t.t, &s);
     }
     let v = t.cmds();
-    let tunes: Vec<_> = v.iter().filter(|c| matches!(c, RadioCmd::TuneSlot { .. })).collect();
-    assert_eq!(tunes, [&RadioCmd::TuneSlot { slot: 0, freq: t.freq() }], "one tune, the latest");
+    let tunes: Vec<_> = v
+        .iter()
+        .filter(|c| matches!(c, RadioCmd::TuneSlot { .. }))
+        .collect();
+    assert_eq!(
+        tunes,
+        [&RadioCmd::TuneSlot {
+            slot: 0,
+            freq: t.freq()
+        }],
+        "one tune, the latest"
+    );
 }
 
 /// NAV-4, VFO-11 to VFO-14: typed frequencies, the point, snapping, HF refused.
@@ -78,7 +139,10 @@ fn frequency_entry() {
     t.digits("147225"); // a whole frequency: in without OK (VFO-17)
     assert_eq!(t.app.screen(), Screen::Home);
     assert_eq!(t.freq(), mhz(147) + 22_500);
-    assert!(t.cmds().contains(&RadioCmd::TuneSlot { slot: 0, freq: mhz(147) + 22_500 }));
+    assert!(t.cmds().contains(&RadioCmd::TuneSlot {
+        slot: 0,
+        freq: mhz(147) + 22_500
+    }));
     // UHF, typed with the point by itself; OK takes it exactly as typed, off the step (VFO-12)
     t.digits("44612");
     t.tap(Key::Menu);
@@ -94,7 +158,10 @@ fn frequency_entry() {
     let f = t.freq();
     t.digits("7*1");
     t.tap(Key::Menu);
-    assert!(matches!(t.app.screen(), Screen::Entry(_)), "stays, with the reason");
+    assert!(
+        matches!(t.app.screen(), Screen::Entry(_)),
+        "stays, with the reason"
+    );
     assert_eq!(t.freq(), f);
     t.hold(Key::Exit);
     // 6 m with the point typed
@@ -113,22 +180,43 @@ fn star_enters_a_frequency() {
     t.digits("146*52*");
     assert_eq!(t.app.screen(), Screen::Home, "the second * entered it");
     assert_eq!(t.freq(), mhz(146) + 52_000);
-    assert!(t.cmds().contains(&RadioCmd::TuneSlot { slot: 0, freq: mhz(146) + 52_000 }));
+    assert!(t.cmds().contains(&RadioCmd::TuneSlot {
+        slot: 0,
+        freq: mhz(146) + 52_000
+    }));
     // one decimal is enough
     t.digits("4465*");
-    assert_eq!((t.app.screen(), t.freq()), (Screen::Home, mhz(446) + 50_000));
+    assert_eq!(
+        (t.app.screen(), t.freq()),
+        (Screen::Home, mhz(446) + 50_000)
+    );
     // * * on 100-130 is still the fourth MHz digit; then the point, a digit and * enter it
     t.digits("129**6*0*");
-    assert_eq!((t.app.screen(), t.freq()), (Screen::Home, mhz(1296)), "1296 MHz");
+    assert_eq!(
+        (t.app.screen(), t.freq()),
+        (Screen::Home, mhz(1296)),
+        "1296 MHz"
+    );
     // the point with nothing after it: * again types nothing (no second point), and waits
     t.digits("146**");
-    assert!(matches!(t.app.screen(), Screen::Entry(e) if e.buf[..e.n as usize] == *b"146."), "{:?}", t.app.screen());
+    assert!(
+        matches!(t.app.screen(), Screen::Entry(e) if e.buf[..e.n as usize] == *b"146."),
+        "{:?}",
+        t.app.screen()
+    );
     t.digits("5*");
-    assert_eq!((t.app.screen(), t.freq()), (Screen::Home, mhz(146) + 50_000));
+    assert_eq!(
+        (t.app.screen(), t.freq()),
+        (Screen::Home, mhz(146) + 50_000)
+    );
     // refused as OK is: the entry stays with its digits (VFO-14)
     let f = t.freq();
     t.digits("7*1*");
-    assert!(matches!(t.app.screen(), Screen::Entry(e) if e.buf[..e.n as usize] == *b"7.1"), "{:?}", t.app.screen());
+    assert!(
+        matches!(t.app.screen(), Screen::Entry(e) if e.buf[..e.n as usize] == *b"7.1"),
+        "{:?}",
+        t.app.screen()
+    );
     assert_eq!(t.freq(), f);
     t.hold(Key::Exit);
     // channel entry: * is nothing there (no point in a channel number)
@@ -145,9 +233,15 @@ fn entry_reasons_fit_one_line() {
     use ferrite_ui::gfx::text4_width;
     for f in [mhz(7), mhz(700), mhz(2000)] {
         let why = crate::screens::entry::refuse(f).expect("refused");
-        assert!(text4_width(why.as_bytes(), &UI_12) <= 224, "{why}: wraps on the entry screen");
+        assert!(
+            text4_width(why.as_bytes(), &UI_12) <= 224,
+            "{why}: wraps on the entry screen"
+        );
         let (head, body) = why.split_once(": ").unwrap();
-        assert!(ferrite_ui::widgets::toast_fits(head.as_bytes(), body.as_bytes(), false), "{why}: toast cut");
+        assert!(
+            ferrite_ui::widgets::toast_fits(head.as_bytes(), body.as_bytes(), false),
+            "{why}: toast cut"
+        );
     }
 }
 
@@ -167,8 +261,22 @@ fn cb_vfo_takes_nfm() {
     t.app.change(crate::slot::Item::Mode, 1);
     assert_eq!((at(&t), t.app.slot(0).cfg.narrow), (1, true), "NFM");
     let c = t.cmds();
-    assert!(c.contains(&RadioCmd::SlotParam { slot: 0, param: Param::Mode, value: 1 }), "{c:?}");
-    assert!(c.contains(&RadioCmd::SlotParam { slot: 0, param: Param::Bandwidth, value: 1 }), "{c:?}");
+    assert!(
+        c.contains(&RadioCmd::SlotParam {
+            slot: 0,
+            param: Param::Mode,
+            value: 1
+        }),
+        "{c:?}"
+    );
+    assert!(
+        c.contains(&RadioCmd::SlotParam {
+            slot: 0,
+            param: Param::Bandwidth,
+            value: 1
+        }),
+        "{c:?}"
+    );
     t.app.change(crate::slot::Item::Mode, 1);
     assert_eq!(at(&t), 2, "then AM");
 }
@@ -183,7 +291,10 @@ fn channel_entry() {
     t.tap(Key::Menu);
     assert_eq!(t.app.screen(), Screen::Home);
     let s = t.app.slot(0);
-    assert_eq!((s.ch.unwrap().name(), s.zone, s.pos), (&b"North hill"[..], 2, 0));
+    assert_eq!(
+        (s.ch.unwrap().name(), s.zone, s.pos),
+        (&b"North hill"[..], 2, 0)
+    );
     t.digits("999");
     t.tap(Key::Menu);
     assert!(matches!(t.app.screen(), Screen::Entry(_)), "empty: stays");
@@ -195,17 +306,32 @@ fn channel_editor() {
     let mut t = T::new();
     t.tap(Key::VfoMem); // CH 001 Calling
     t.hold(Key::Slot);
-    assert_eq!(t.app.screen(), Screen::ChEdit(ChEdit { cell: 0 }), "EDIT-2: the channel version");
+    assert_eq!(
+        t.app.screen(),
+        Screen::ChEdit(ChEdit { cell: 0 }),
+        "EDIT-2: the channel version"
+    );
     t.writes();
     // Down to the grid, then to Number (row 4, col 1) and renumber: the next free number up is CH 003.
-    for k in [Key::Down, Key::Down, Key::Down, Key::Down, Key::Down, Key::Down, Key::Right] {
+    for k in [
+        Key::Down,
+        Key::Down,
+        Key::Down,
+        Key::Down,
+        Key::Down,
+        Key::Down,
+        Key::Right,
+    ] {
         t.tap(k);
     }
     assert_eq!(t.app.screen(), Screen::ChEdit(ChEdit { cell: 13 }));
     t.knob(1);
     assert_eq!(t.app.slot(0).ch.unwrap().num, 2);
     let w = t.writes();
-    assert!(matches!(w[..], [ChanWrite::Put { ch, from: Some(0) }] if ch.num == 2), "{w:?}");
+    assert!(
+        matches!(w[..], [ChanWrite::Put { ch, from: Some(0) }] if ch.num == 2),
+        "{w:?}"
+    );
     // Home (EDIT-5, CHAN-18), then undo puts the number back and Home off.
     t.tap(Key::Right);
     t.knob(1);
@@ -252,7 +378,10 @@ fn channel_editor_shared_rules() {
     t.tap(Key::VfoMem);
     t.hold(Key::Slot);
     let c = t.app.slot(0).ch.unwrap();
-    t.app.slots[0].ch = Some(Channel { flags: c.flags | FLAG_RX_ONLY, ..c });
+    t.app.slots[0].ch = Some(Channel {
+        flags: c.flags | FLAG_RX_ONLY,
+        ..c
+    });
     t.app.screen = Screen::ChEdit(ChEdit { cell: 7 }); // Power
     let p = t.app.slot(0).cfg().power;
     t.knob(1);
@@ -262,20 +391,41 @@ fn channel_editor_shared_rules() {
     t.app.screen = Screen::ChEdit(ChEdit { cell: 2 });
     t.knob(1);
     assert_eq!(t.app.slot(0).ch.unwrap().rx, mhz(756), "over the gap");
-    t.app.slots[0].ch = Some(Channel { rx: mhz(999) + 90_000, ..c });
-    t.app.screen = Screen::ChEdit(ChEdit { cell: crate::screens::chedit::OFFSET_CELL });
+    t.app.slots[0].ch = Some(Channel {
+        rx: mhz(999) + 90_000,
+        ..c
+    });
+    t.app.screen = Screen::ChEdit(ChEdit {
+        cell: crate::screens::chedit::OFFSET_CELL,
+    });
     t.writes();
     t.knob(1);
     assert_eq!(t.app.slot(0).cfg().offset, 0, "+5 MHz would TX at 1004.9");
     assert!(t.writes().is_empty());
-    assert!(t.app.toast.is_some_and(|x| x.head.as_bytes() == b"Offset" && x.body.as_bytes() == b"TX outside 64 to 1000 MHz"));
+    assert!(t.app.toast.is_some_and(
+        |x| x.head.as_bytes() == b"Offset" && x.body.as_bytes() == b"TX outside 64 to 1000 MHz"
+    ));
     // Typed: a simplex channel above 1000 MHz is receive only and kept (VFO-21); with a shift it isn't.
-    t.app.slots[0].ch = Some(Channel { rx: mhz(446), cfg: crate::slot::SlotCfg { offset: 500_000, ..c.cfg }, ..c });
+    t.app.slots[0].ch = Some(Channel {
+        rx: mhz(446),
+        cfg: crate::slot::SlotCfg {
+            offset: 500_000,
+            ..c.cfg
+        },
+        ..c
+    });
     t.app.screen = Screen::Entry(Entry::new(EntryFor::ChannelFreq, None));
     t.digits("129**6");
     t.tap(Key::Menu);
-    assert_eq!(t.app.slot(0).ch.unwrap().rx, mhz(446), "TX 1301 MHz: refused");
-    assert!(t.app.toast.is_some_and(|x| x.body.as_bytes() == b"TX outside 64 to 1000 MHz"));
+    assert_eq!(
+        t.app.slot(0).ch.unwrap().rx,
+        mhz(446),
+        "TX 1301 MHz: refused"
+    );
+    assert!(t
+        .app
+        .toast
+        .is_some_and(|x| x.body.as_bytes() == b"TX outside 64 to 1000 MHz"));
     t.app.slots[0].ch = Some(Channel { rx: mhz(446), ..c });
     t.app.screen = Screen::Entry(Entry::new(EntryFor::ChannelFreq, None));
     t.digits("129**6");
@@ -296,7 +446,10 @@ fn value_editor() {
     assert_eq!(t.app.slot(0).cfg().squelch, 9);
     t.tap(Key::Exit);
     assert_eq!(t.app.slot(0).cfg().squelch, 4, "BACK restores");
-    assert_eq!(t.app.screen(), Screen::Quick(crate::screens::quick::Quick { row: 0 }));
+    assert_eq!(
+        t.app.screen(),
+        Screen::Quick(crate::screens::quick::Quick { row: 0 })
+    );
     t.tap(Key::Digit(2));
     t.tap(Key::Menu); // TX power
     t.tap(Key::Right);
@@ -306,7 +459,10 @@ fn value_editor() {
     t.tap(Key::Digit(1));
     t.tap(Key::Menu);
     t.render(&mut fb);
-    assert!(count_px(&fb, 44, 206, |c| c == BLUE) > 300, "the box and the levels");
+    assert!(
+        count_px(&fb, 44, 206, |c| c == BLUE) > 300,
+        "the box and the levels"
+    );
 }
 
 /// TONE-2, TONE-2.1: RX and TX apart; digits type a tone; ▶ to DCS-N starts at D023; BACK puts both back.
@@ -319,7 +475,11 @@ fn tone_picker() {
     assert!(matches!(t.app.screen(), Screen::Tones(_)));
     t.digits("885");
     assert_eq!(t.app.slot(0).cfg().tx_tone, 885);
-    assert!(t.cmds().contains(&RadioCmd::SlotParam { slot: 0, param: Param::TxTone, value: 885 }));
+    assert!(t.cmds().contains(&RadioCmd::SlotParam {
+        slot: 0,
+        param: Param::TxTone,
+        value: 885
+    }));
     t.tap(Key::Up); // RX
     t.tap(Key::Right);
     t.tap(Key::Right); // Off, CTCSS, DCS-N: its first code
@@ -329,7 +489,11 @@ fn tone_picker() {
     t.digits("754"); // on a DCS code, digits are octal
     assert_eq!(t.app.slot(0).cfg().rx_tone, DCS_FLAG | 0o754);
     t.tap(Key::Exit);
-    assert_eq!((t.app.slot(0).cfg().rx_tone, t.app.slot(0).cfg().tx_tone), (0, 0), "BACK restores both");
+    assert_eq!(
+        (t.app.slot(0).cfg().rx_tone, t.app.slot(0).cfg().tx_tone),
+        (0, 0),
+        "BACK restores both"
+    );
 }
 
 /// TONE-15: typed tones off the lists, as nicFW: any CTCSS 60.0-260.0 Hz, any DCS code; the knob steps on from
@@ -343,18 +507,30 @@ fn custom_tones() {
     t.digits("1234");
     assert_eq!(t.app.slot(0).cfg().tx_tone, 1234, "123.4 Hz");
     t.knob(1);
-    assert_eq!(t.app.slot(0).cfg().tx_tone, 1273, "up: the next standard tone");
+    assert_eq!(
+        t.app.slot(0).cfg().tx_tone,
+        1273,
+        "up: the next standard tone"
+    );
     t.wait(2000);
     t.digits("1234");
     t.knob(-1);
-    assert_eq!(t.app.slot(0).cfg().tx_tone, 1230, "down: the standard tone below");
+    assert_eq!(
+        t.app.slot(0).cfg().tx_tone,
+        1230,
+        "down: the standard tone below"
+    );
     t.wait(2000);
     t.digits("2700");
     assert_ne!(t.app.slot(0).cfg().tx_tone, 2700, "above 260.0 Hz: no");
     t.tap(Key::Right); // the mode: DCS-N
     t.wait(2000);
     t.digits("024");
-    assert_eq!(t.app.slot(0).cfg().tx_tone & !crate::slot::DCS_INV, DCS_FLAG | 0o024, "D024 is not standard, but taken");
+    assert_eq!(
+        t.app.slot(0).cfg().tx_tone & !crate::slot::DCS_INV,
+        DCS_FLAG | 0o024,
+        "D024 is not standard, but taken"
+    );
 }
 
 /// TONE-2.1: each tone is a mode and a value. ◀▶ go round Off, CTCSS, DCS-N, DCS-I; a new mode starts at its
@@ -391,19 +567,35 @@ fn tone_picker_mode_then_value() {
     t.tap(Key::Left);
     assert_eq!(tx(&t), DCS_FLAG | 0o754, "and back");
     t.tap(Key::Left);
-    assert_eq!(tx(&t), 670, "CTCSS again starts at its first: 69.3 isn't remembered");
+    assert_eq!(
+        tx(&t),
+        670,
+        "CTCSS again starts at its first: 69.3 isn't remembered"
+    );
     t.tap(Key::Left);
     assert_eq!(tx(&t), 0, "Off");
     t.tap(Key::Left);
-    assert_eq!(tx(&t), DCS_FLAG | DCS_INV | 0o023, "◀ from Off wraps to DCS-I");
+    assert_eq!(
+        tx(&t),
+        DCS_FLAG | DCS_INV | 0o023,
+        "◀ from Off wraps to DCS-I"
+    );
     assert_eq!(MODE_NAMES[mode_of(tx(&t)) as usize], "DCS-I");
-    assert_eq!(t.app.screen().hints(&t.app).as_slice().get(1).map(|h| h.1), Some("Mode"), "◀▶ Mode in the hint bar");
+    assert_eq!(
+        t.app.screen().hints(&t.app).as_slice().get(1).map(|h| h.1),
+        Some("Mode"),
+        "◀▶ Mode in the hint bar"
+    );
     t.tap(Key::Up);
     t.tap(Key::Right);
     assert_eq!(t.app.slot(0).cfg().rx_tone, 670, "▲: RX, its own mode");
     assert_eq!(tx(&t), DCS_FLAG | DCS_INV | 0o023, "TX untouched");
     t.tap(Key::Exit);
-    assert_eq!((t.app.slot(0).cfg().rx_tone, tx(&t)), (0, 0), "BACK restores both (MENU-20)");
+    assert_eq!(
+        (t.app.slot(0).cfg().rx_tone, tx(&t)),
+        (0, 0),
+        "BACK restores both (MENU-20)"
+    );
 }
 
 /// KEY-12: multi-tap, case, space, delete; OK names the channel.
@@ -431,7 +623,10 @@ fn text_entry_names_a_channel() {
     assert_eq!(t.app.screen(), Screen::ChEdit(ChEdit { cell: 1 }));
     assert_eq!(t.app.slot(0).ch.unwrap().name(), b"Hi ");
     assert!(matches!(t.writes()[..], [ChanWrite::Put { ch, from: None }] if ch.name() == b"Hi "));
-    assert!(t.app.callsign().is_empty(), "a channel name is never the callsign");
+    assert!(
+        t.app.callsign().is_empty(),
+        "a channel name is never the callsign"
+    );
 }
 
 /// Text entry for the callsign (Dest::Text(Callsign)) sets only the callsign; for Save as channel's name, the
@@ -473,24 +668,41 @@ fn save_as_channel() {
     t.tap(Key::Menu);
     t.digits("7");
     t.tap(Key::Menu);
-    assert!(matches!(t.app.screen(), Screen::Save(_)), "back on the form");
+    assert!(
+        matches!(t.app.screen(), Screen::Save(_)),
+        "back on the form"
+    );
     t.tap(Key::Down);
     t.tap(Key::Menu); // Save
     assert_eq!(t.app.screen(), Screen::Home);
     let w = t.writes();
-    let [ChanWrite::Put { ch, from: None }] = w[..] else { panic!("{w:?}") };
-    assert_eq!((ch.num, ch.rx, ch.name(), ch.zone), (2, mhz(146) + 52_000, &b"P"[..], 0));
+    let [ChanWrite::Put { ch, from: None }] = w[..] else {
+        panic!("{w:?}")
+    };
+    assert_eq!(
+        (ch.num, ch.rx, ch.name(), ch.zone),
+        (2, mhz(146) + 52_000, &b"P"[..], 0)
+    );
     assert!(!t.app.slot(0).on_channel(), "stays on the VFO");
     // 6 m (CHAN-26.4): saved too, with the VFO's shift (1 MHz down, VFO-26.1)
     t.app.slots[0].vfo = mhz(53) + 15_000;
     t.app.slots[0].cfg.offset = -100_000;
     t.hold(Key::Digit(9));
-    assert!(matches!(t.app.screen(), Screen::Save(_)), "{:?}", t.app.screen());
+    assert!(
+        matches!(t.app.screen(), Screen::Save(_)),
+        "{:?}",
+        t.app.screen()
+    );
     t.tap(Key::Up);
     t.tap(Key::Menu);
     let w = t.writes();
-    let [ChanWrite::Put { ch, .. }] = w[..] else { panic!("{w:?}") };
-    assert_eq!((ch.rx, ch.cfg.tx_of(ch.rx)), (mhz(53) + 15_000, mhz(52) + 15_000));
+    let [ChanWrite::Put { ch, .. }] = w[..] else {
+        panic!("{w:?}")
+    };
+    assert_eq!(
+        (ch.rx, ch.cfg.tx_of(ch.rx)),
+        (mhz(53) + 15_000, mhz(52) + 15_000)
+    );
 }
 
 /// MENU-10: Add repeater asks frequency, shift and tone, and ends in the channel editor.
@@ -501,8 +713,14 @@ fn add_repeater() {
     t.tap(Key::Menu); // Frequency: type it
     t.digits("14694");
     t.tap(Key::Menu);
-    let Screen::Save(s) = t.app.screen() else { panic!() };
-    assert_eq!((s.freq, s.offset), (mhz(146) + 94_000, -60_000), "2 m below 147: minus");
+    let Screen::Save(s) = t.app.screen() else {
+        panic!()
+    };
+    assert_eq!(
+        (s.freq, s.offset),
+        (mhz(146) + 94_000, -60_000),
+        "2 m below 147: minus"
+    );
     t.tap(Key::Down);
     t.tap(Key::Down); // Tone
     for _ in 0..13 {
@@ -516,7 +734,10 @@ fn add_repeater() {
     assert_eq!(t.app.screen(), Screen::ChEdit(ChEdit { cell: 0 }));
     let c = t.app.slot(0).ch.unwrap();
     assert!(t.app.slot(0).on_channel());
-    assert_eq!((c.rx, c.cfg.offset, c.cfg.tx_tone), (mhz(146) + 94_000, -60_000, 1000));
+    assert_eq!(
+        (c.rx, c.cfg.offset, c.cfg.tx_tone),
+        (mhz(146) + 94_000, -60_000, 1000)
+    );
 }
 
 /// MENU-23, BOOT-14.1, BOOT-14.3, BOOT-14.5, PIN-7: the reset says what goes, OK, then hold # for 3 s; BACK steps back;
@@ -531,22 +752,41 @@ fn confirm_reset() {
     t.digits("972");
     assert!(matches!(t.app.screen(), Screen::Confirm(c) if c.ask == Ask::Reset { armed: false }));
     t.tap(Key::Exit);
-    assert!(matches!(t.app.screen(), Screen::Group(_)), "BACK: one level, to the menu the reset came from");
+    assert!(
+        matches!(t.app.screen(), Screen::Group(_)),
+        "BACK: one level, to the menu the reset came from"
+    );
     t.digits("2");
     t.tap(Key::Menu);
     assert!(matches!(t.app.screen(), Screen::Confirm(c) if c.ask == Ask::Reset { armed: true }));
     t.press(Key::Hash, 2000);
-    assert!(matches!(t.app.screen(), Screen::Confirm(_)), "2 s isn't enough");
-    assert!(!t.app.locked(), "hold # here is the reset's, not the key lock");
+    assert!(
+        matches!(t.app.screen(), Screen::Confirm(_)),
+        "2 s isn't enough"
+    );
+    assert!(
+        !t.app.locked(),
+        "hold # here is the reset's, not the key lock"
+    );
     assert_eq!(t.app.slot(0).cfg().squelch, 5);
     t.tap(Key::Exit);
-    assert!(matches!(t.app.screen(), Screen::Confirm(c) if c.ask == Ask::Reset { armed: false }), "BACK: the first step");
+    assert!(
+        matches!(t.app.screen(), Screen::Confirm(c) if c.ask == Ask::Reset { armed: false }),
+        "BACK: the first step"
+    );
     t.tap(Key::Menu);
     t.press(Key::Hash, 3200);
     assert_eq!(t.app.slot(0).cfg().squelch, 4, "settings back to default");
-    assert!(matches!(t.app.screen(), Screen::Setup(_)), "setup runs again");
+    assert!(
+        matches!(t.app.screen(), Screen::Setup(_)),
+        "setup runs again"
+    );
     assert!(!t.app.set.setup_done);
-    assert_eq!(t.writes(), [ChanWrite::EraseAll], "a store without a data owner: its channels");
+    assert_eq!(
+        t.writes(),
+        [ChanWrite::EraseAll],
+        "a store without a data owner: its channels"
+    );
     t.app.go_home();
     // A channel delete names it and clears it from the slot.
     t.tap(Key::VfoMem);
@@ -593,7 +833,8 @@ fn pin_at_unlock() {
 fn shortcut_map() {
     let mut t = T::new();
     t.app.radio.tx_built = true; // hold 2 sets power where the slot can transmit (HOME-4.2)
-    t.app.set_region(Some(ferrite_core::txplan::Region::Us), false);
+    t.app
+        .set_region(Some(ferrite_core::txplan::Region::Us), false);
     let s = store();
     t.app.key_down(Key::Digit(2), t.t, &s);
     t.wait(800);
@@ -601,36 +842,60 @@ fn shortcut_map() {
     assert_eq!(t.app.slot(0).cfg().power, 1, "run at the long press");
     let toast = t.app.toast.expect("a popup");
     assert!(toast.center, "in the middle, not over the hint bar");
-    assert_eq!((toast.head.as_bytes(), toast.body.as_bytes()), (&b"TX power"[..], &b"Mid"[..]));
+    assert_eq!(
+        (toast.head.as_bytes(), toast.body.as_bytes()),
+        (&b"TX power"[..], &b"Mid"[..])
+    );
     t.app.key_up(Key::Digit(2), t.t, &s);
     assert_eq!(t.app.slot(0).cfg().power, 1, "the release does nothing");
     // A screen-opening shortcut names itself.
     t.app.key_down(Key::Digit(1), t.t, &s);
     t.wait(800);
-    assert!(matches!(t.app.screen(), Screen::Scope(_)), "{:?}", t.app.screen());
+    assert!(
+        matches!(t.app.screen(), Screen::Scope(_)),
+        "{:?}",
+        t.app.screen()
+    );
     let toast = t.app.toast.expect("a popup");
     assert!(toast.center);
-    assert_eq!((toast.head.as_bytes(), toast.body.as_bytes()), (&b"Band scope"[..], &b""[..]), "just the name");
+    assert_eq!(
+        (toast.head.as_bytes(), toast.body.as_bytes()),
+        (&b"Band scope"[..], &b""[..]),
+        "just the name"
+    );
     // It goes after POPUP_MS.
     t.wait(crate::POPUP_MS);
     assert!(t.app.toast.is_none());
     t.app.key_up(Key::Digit(1), t.t, &s);
-    assert!(matches!(t.app.screen(), Screen::Scope(_)), "the release stays");
+    assert!(
+        matches!(t.app.screen(), Screen::Scope(_)),
+        "the release stays"
+    );
     // The reference page.
     t.app.go_home();
-    t.app.open(crate::screens::nav::menu0(&[9, 1, 3]).expect("0 9 1 3"));
+    t.app
+        .open(crate::screens::nav::menu0(&[9, 1, 3]).expect("0 9 1 3"));
     assert!(matches!(t.app.screen(), Screen::Shortcut(_)));
     t.tap(Key::Exit);
     assert_eq!(t.app.screen(), Screen::Home);
     // KEY-21: OK runs the row from home (nicFW's function menu): 5 opens the tone picker, with its popup.
-    t.app.open(crate::screens::nav::menu0(&[9, 1, 3]).expect("0 9 1 3"));
+    t.app
+        .open(crate::screens::nav::menu0(&[9, 1, 3]).expect("0 9 1 3"));
     t.tap(Key::Down);
     t.tap(Key::Digit(5));
     t.tap(Key::Menu);
-    assert!(matches!(t.app.screen(), Screen::Tones(_)), "{:?}", t.app.screen());
+    assert!(
+        matches!(t.app.screen(), Screen::Tones(_)),
+        "{:?}",
+        t.app.screen()
+    );
     assert_eq!(t.app.toast.expect("a popup").head.as_bytes(), b"Tones");
     t.tap(Key::Exit);
-    assert_eq!(t.app.screen(), Screen::Home, "BACK from it goes home, where it ran");
+    assert_eq!(
+        t.app.screen(),
+        Screen::Home,
+        "BACK from it goes home, where it ran"
+    );
 }
 
 /// The digit's release after a shortcut opened a screen doesn't reach that screen: hold 3 opens the squelch
@@ -642,7 +907,11 @@ fn shortcut_release_does_not_leak() {
     let sq = t.app.slot(0).cfg().squelch;
     t.app.key_down(Key::Digit(3), t.t, &s);
     t.wait(800);
-    assert!(matches!(t.app.screen(), Screen::Value(_)), "{:?}", t.app.screen());
+    assert!(
+        matches!(t.app.screen(), Screen::Value(_)),
+        "{:?}",
+        t.app.screen()
+    );
     t.app.key_up(Key::Digit(3), t.t, &s);
     t.wait(100);
     assert!(matches!(t.app.screen(), Screen::Value(_)));
@@ -657,7 +926,11 @@ fn shortcut_release_does_not_leak() {
         t.app.key_up(Key::Digit(d), t.t, &s);
         t.wait(100);
         // the screen, not its state: the save form fills in its number and frequency once it is up
-        assert_eq!(t.app.screen().name(), open.name(), "hold {d}: the release leaves it");
+        assert_eq!(
+            t.app.screen().name(),
+            open.name(),
+            "hold {d}: the release leaves it"
+        );
     }
 }
 
@@ -679,7 +952,10 @@ fn group_a_strings_are_in_the_fonts() {
     let mut n = 0;
     for src in sources {
         for s in string_literals(src) {
-            for c in s.chars().filter(|c| !('\x18'..='\x1b').contains(c) && *c != '\n') {
+            for c in s
+                .chars()
+                .filter(|c| !('\x18'..='\x1b').contains(c) && *c != '\n')
+            {
                 assert!(UI_12.has(c) && UI_12B.has(c), "{c:?} in {s:?}");
                 n += 1;
             }
@@ -695,7 +971,20 @@ fn group_a_screens_draw() {
     let mut t = T::new();
     let mut fb = FrameBuffer::new();
     t.tap(Key::VfoMem);
-    for dest in [Dest::Entry(1), Dest::ChannelEdit, Dest::Value(Item::Squelch), Dest::Value(Item::Step), Dest::Tones, Dest::Text(crate::screens::text::TextFor::Callsign), Dest::SaveChannel, Dest::AddRepeater, Dest::Confirm, Dest::ExtendTx, Dest::Pin, Dest::Setup] {
+    for dest in [
+        Dest::Entry(1),
+        Dest::ChannelEdit,
+        Dest::Value(Item::Squelch),
+        Dest::Value(Item::Step),
+        Dest::Tones,
+        Dest::Text(crate::screens::text::TextFor::Callsign),
+        Dest::SaveChannel,
+        Dest::AddRepeater,
+        Dest::Confirm,
+        Dest::ExtendTx,
+        Dest::Pin,
+        Dest::Setup,
+    ] {
         t.app.open(dest);
         t.render(&mut fb);
         assert!(count_px(&fb, 21, 299, |c| c != BG) > 400, "{dest:?}");
@@ -725,7 +1014,10 @@ fn whole_frequency_goes_in_without_ok() {
     assert_eq!(t.app.screen(), Screen::Home);
     assert_eq!(t.app.slots[0].vfo, 14_550_000);
     t.digits("145512");
-    assert!(matches!(t.app.screen(), Screen::Entry(_)), "off the grid: wait for a digit");
+    assert!(
+        matches!(t.app.screen(), Screen::Entry(_)),
+        "off the grid: wait for a digit"
+    );
     t.digits("5");
     assert_eq!(t.app.screen(), Screen::Home);
     assert_eq!(t.app.slots[0].vfo, 14_551_250);
@@ -752,7 +1044,11 @@ fn region_steps_on_2m() {
     assert_eq!(band_step(BAND_VHF, None), STEP_12K5);
     // decision 557: Latin America and the Philippines keep the bands' own steps
     for r in [Region::LatinAmerica, Region::Philippines] {
-        assert_eq!((band_step(BAND_VHF, Some(r)), band_step(BAND_125M, Some(r))), (STEP_12K5, STEP_12K5), "{r:?}");
+        assert_eq!(
+            (band_step(BAND_VHF, Some(r)), band_step(BAND_125M, Some(r))),
+            (STEP_12K5, STEP_12K5),
+            "{r:?}"
+        );
     }
     let mut t = T::new();
     t.app.settings_mut().set_region(Some(Region::Us));
@@ -765,7 +1061,11 @@ fn region_steps_on_2m() {
     t.app.slots[0].cfg.step = crate::slot::STEPS.iter().position(|s| s.0 == 2500).unwrap() as u8; // the user's 25 kHz
     t.app.settings_mut().set_region(Some(Region::Europe));
     t.app.region_steps();
-    assert_eq!(t.app.slots[0].cfg.step as usize, crate::slot::STEPS.iter().position(|s| s.0 == 2500).unwrap(), "kept");
+    assert_eq!(
+        t.app.slots[0].cfg.step as usize,
+        crate::slot::STEPS.iter().position(|s| s.0 == 2500).unwrap(),
+        "kept"
+    );
 }
 
 /// VFO-20: the mode is the bandwidth. A saved FM + narrow reads as NFM; changing the mode sends the bandwidth
@@ -784,8 +1084,22 @@ fn mode_carries_the_bandwidth() {
     t.app.change(Item::Mode, -1);
     let m = t.app.slot(0).cfg().mode;
     let cmds = t.cmds();
-    assert!(cmds.contains(&RadioCmd::SlotParam { slot: 0, param: Param::Mode, value: m as i32 }), "{cmds:?}");
-    assert!(cmds.contains(&RadioCmd::SlotParam { slot: 0, param: Param::Bandwidth, value: (m == 1) as i32 }), "{cmds:?}");
+    assert!(
+        cmds.contains(&RadioCmd::SlotParam {
+            slot: 0,
+            param: Param::Mode,
+            value: m as i32
+        }),
+        "{cmds:?}"
+    );
+    assert!(
+        cmds.contains(&RadioCmd::SlotParam {
+            slot: 0,
+            param: Param::Bandwidth,
+            value: (m == 1) as i32
+        }),
+        "{cmds:?}"
+    );
 }
 
 /// VFO-21: a frequency no chip receives (630-756 MHz, or above 1300) is refused with the ranges named, and the
@@ -796,10 +1110,19 @@ fn unreceivable_frequency_is_refused() {
     t.app.slots[0].vfo_mode = true;
     let before = t.app.slots[0].vfo;
     t.digits("650000");
-    assert!(matches!(t.app.screen(), Screen::Entry(_)), "the entry stays: {:?}", t.app.screen());
+    assert!(
+        matches!(t.app.screen(), Screen::Entry(_)),
+        "the entry stays: {:?}",
+        t.app.screen()
+    );
     assert_eq!(t.app.slots[0].vfo, before, "nothing tuned");
-    assert!(t.app.toast.is_some_and(|x| x.head.as_bytes() == b"Can't tune" && x.body.as_bytes() == b"18-630, 756-1300 MHz"));
-    assert!(ferrite_core::freq::receivable(ferrite_core::freq::mhz(446)) && !ferrite_core::freq::receivable(ferrite_core::freq::mhz(700)));
+    assert!(t.app.toast.is_some_and(
+        |x| x.head.as_bytes() == b"Can't tune" && x.body.as_bytes() == b"18-630, 756-1300 MHz"
+    ));
+    assert!(
+        ferrite_core::freq::receivable(ferrite_core::freq::mhz(446))
+            && !ferrite_core::freq::receivable(ferrite_core::freq::mhz(700))
+    );
 }
 
 /// VFO-23, KEY-23: hold 9 on a channel asks "Copy to VFO?"; BACK cancels, OK copies it to the slot's VFO
@@ -812,8 +1135,21 @@ fn hold_9_copies_channel_to_vfo() {
     assert!(t.app.slot(0).on_channel());
     let ch = t.app.slot(0).ch.unwrap();
     t.hold(Key::Digit(9));
-    assert!(matches!(t.app.screen(), Screen::Confirm(Confirm { ask: Ask::CopyToVfo, .. })), "{:?}", t.app.screen());
-    assert_eq!(crate::screens::confirm::words(Ask::CopyToVfo).0, "Copy to VFO?");
+    assert!(
+        matches!(
+            t.app.screen(),
+            Screen::Confirm(Confirm {
+                ask: Ask::CopyToVfo,
+                ..
+            })
+        ),
+        "{:?}",
+        t.app.screen()
+    );
+    assert_eq!(
+        crate::screens::confirm::words(Ask::CopyToVfo).0,
+        "Copy to VFO?"
+    );
     t.tap(Key::Exit);
     assert_eq!(t.app.screen(), Screen::Home, "BACK cancels");
     assert!(t.app.slot(0).on_channel(), "still on the channel");
@@ -821,13 +1157,29 @@ fn hold_9_copies_channel_to_vfo() {
     t.cmds();
     t.tap(Key::Menu);
     assert_eq!(t.app.screen(), Screen::Home);
-    assert!(t.app.toast.is_some_and(|x| x.head.as_bytes() == b"Copied to VFO"));
+    assert!(t
+        .app
+        .toast
+        .is_some_and(|x| x.head.as_bytes() == b"Copied to VFO"));
     let s = t.app.slot(0);
-    assert!(s.vfo_mode && s.vfo == ch.rx, "on the VFO at the channel's frequency");
-    assert_eq!((s.cfg.offset, s.cfg.tx_tone, s.cfg.mode), (ch.cfg.offset, ch.cfg.tx_tone, ch.cfg.mode));
-    assert!(t.cmds().contains(&RadioCmd::TuneSlot { slot: 0, freq: ch.rx }));
+    assert!(
+        s.vfo_mode && s.vfo == ch.rx,
+        "on the VFO at the channel's frequency"
+    );
+    assert_eq!(
+        (s.cfg.offset, s.cfg.tx_tone, s.cfg.mode),
+        (ch.cfg.offset, ch.cfg.tx_tone, ch.cfg.mode)
+    );
+    assert!(t.cmds().contains(&RadioCmd::TuneSlot {
+        slot: 0,
+        freq: ch.rx
+    }));
     t.tap(Key::VfoMem);
-    assert_eq!(t.app.slot(0).ch.unwrap().rx, ch.rx, "V/M goes back to the same channel");
+    assert_eq!(
+        t.app.slot(0).ch.unwrap().rx,
+        ch.rx,
+        "V/M goes back to the same channel"
+    );
 }
 
 /// KEY-23: hold V/M opens the zone list in VFO and channel mode alike (one meaning); hold 9 no longer does.
@@ -836,16 +1188,27 @@ fn hold_vm_opens_zones_in_both_modes() {
     let mut t = T::new();
     assert!(!t.app.slot(0).on_channel());
     t.hold(Key::VfoMem);
-    assert!(matches!(t.app.screen(), Screen::Zones(_)), "VFO: {:?}", t.app.screen());
+    assert!(
+        matches!(t.app.screen(), Screen::Zones(_)),
+        "VFO: {:?}",
+        t.app.screen()
+    );
     t.app.go_home();
     t.tap(Key::VfoMem);
     assert!(t.app.slot(0).on_channel());
     t.hold(Key::VfoMem);
-    assert!(matches!(t.app.screen(), Screen::Zones(_)), "channel: {:?}", t.app.screen());
+    assert!(
+        matches!(t.app.screen(), Screen::Zones(_)),
+        "channel: {:?}",
+        t.app.screen()
+    );
     assert!(t.app.slot(0).on_channel(), "the slot stays where it was");
     t.app.go_home();
     t.hold(Key::Digit(9));
-    assert!(!matches!(t.app.screen(), Screen::Zones(_)), "hold 9 is copy now");
+    assert!(
+        !matches!(t.app.screen(), Screen::Zones(_)),
+        "hold 9 is copy now"
+    );
 }
 
 /// TEXT-12: ◀▶ move the cursor in a name; letters, spaces and BACK work at it; OK keeps the whole name.
@@ -870,11 +1233,19 @@ fn text_cursor_edits_a_name() {
     assert_eq!(t.app.text.as_bytes(), b"AB C");
     t.tap(Key::Exit);
     t.tap(Key::Exit);
-    assert_eq!(t.app.text.as_bytes(), b"AC", "BACK deletes before the cursor");
+    assert_eq!(
+        t.app.text.as_bytes(),
+        b"AC",
+        "BACK deletes before the cursor"
+    );
     t.tap(Key::Left);
     t.tap(Key::Left);
     t.tap(Key::Exit);
-    assert_eq!(t.app.text.as_bytes(), b"AC", "nothing before the cursor: no delete, no leaving");
+    assert_eq!(
+        t.app.text.as_bytes(),
+        b"AC",
+        "nothing before the cursor: no delete, no leaving"
+    );
     assert!(matches!(t.app.screen(), Screen::Text(_)));
     t.tap(Key::Right);
     t.tap(Key::Right);
@@ -896,7 +1267,11 @@ fn frequency_redrawn_in_place_matches_a_full_redraw() {
         t.render(&mut fresh);
         for y in 0..320 {
             for x in 0..240 {
-                assert_eq!(fb.at(x, y), fresh.at(x, y), "{what}: stale pixel at {x},{y}");
+                assert_eq!(
+                    fb.at(x, y),
+                    fresh.at(x, y),
+                    "{what}: stale pixel at {x},{y}"
+                );
             }
         }
     };
@@ -914,7 +1289,6 @@ fn frequency_redrawn_in_place_matches_a_full_redraw() {
     check(&mut t, &mut fb, "V/M");
 }
 
-
 /// HOME-11: home's redraws stay cheap on the radio's bus (each pixel written costs bus time): a slot change writes
 /// at most 1.7 screens' worth, a V/M change half a screen. Oct 12, 2026: 3.2 screens (five passes over the cards)
 /// took about 470 ms on the radio.
@@ -928,7 +1302,10 @@ fn home_redraws_dont_overdraw() {
         t.tap(key);
         t.render(&mut fb);
         let screens = fb.writes.iter().map(|&w| w as f64).sum::<f64>() / 76_800.0;
-        assert!(screens <= most, "{what}: {screens:.2} screens written, at most {most}");
+        assert!(
+            screens <= most,
+            "{what}: {screens:.2} screens written, at most {most}"
+        );
     }
 }
 

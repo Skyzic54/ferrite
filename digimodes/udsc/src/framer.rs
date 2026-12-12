@@ -81,7 +81,10 @@ pub struct Call<'a> {
 enum State {
     Hunt,
     /// Locked: the next codeword is at this position (even: DX index pos/2; odd: RX index pos/2).
-    Locked { pos: u16, bad_run: u8 },
+    Locked {
+        pos: u16,
+        bad_run: u8,
+    },
 }
 
 /// No copy received: the RX copy of the last symbols, or a codeword lost to a wrong phase.
@@ -106,7 +109,13 @@ impl Default for Framer {
 
 /// The value nearest to both copies (fewest bit errors in total), the errors, and the runner-up's errors.
 fn nearest(dx: u16, rx: u16) -> (u8, u32, u32) {
-    let dist = |w: u16, v: u8| if w == NONE { 5 } else { dist(w as u32, encode(v)) };
+    let dist = |w: u16, v: u8| {
+        if w == NONE {
+            5
+        } else {
+            dist(w as u32, encode(v))
+        }
+    };
     let (mut best, mut d1, mut d2) = (0u8, u32::MAX, u32::MAX);
     for v in 0..128u8 {
         let d = dist(dx, v) + dist(rx, v);
@@ -121,7 +130,14 @@ fn nearest(dx: u16, rx: u16) -> (u8, u32, u32) {
 
 impl Framer {
     pub const fn new() -> Self {
-        Framer { sr: 0, nbits: 0, state: State::Hunt, dx: [NONE; MAX_SYMBOLS + 4], rx: [NONE; MAX_SYMBOLS + 4], out: [0; MAX_SYMBOLS] }
+        Framer {
+            sr: 0,
+            nbits: 0,
+            state: State::Hunt,
+            dx: [NONE; MAX_SYMBOLS + 4],
+            rx: [NONE; MAX_SYMBOLS + 4],
+            out: [0; MAX_SYMBOLS],
+        }
     }
 
     /// Feed one bit (1 = the 1300 Hz tone). Returns a call when one ends.
@@ -141,7 +157,10 @@ impl Framer {
                             self.rx = [NONE; MAX_SYMBOLS + 4];
                             // RX index of v is 111 - v; next comes DX index 111 - v + 1.
                             let rx_index = (111 - v) as u16;
-                            self.state = State::Locked { pos: 2 * (rx_index + 1), bad_run: 0 };
+                            self.state = State::Locked {
+                                pos: 2 * (rx_index + 1),
+                                bad_run: 0,
+                            };
                             self.nbits = 0;
                             break;
                         }
@@ -156,7 +175,11 @@ impl Framer {
                 }
                 self.nbits = 0;
                 let word = (self.sr & 0x3FF) as u16;
-                let bad_run = if codeword(word as u32).is_some() { 0 } else { bad_run + 1 };
+                let bad_run = if codeword(word as u32).is_some() {
+                    0
+                } else {
+                    bad_run + 1
+                };
                 let index = (pos / 2) as usize;
                 // Message symbol i is DX index 6 + i and RX index 8 + i.
                 let done = if pos % 2 == 0 {
@@ -172,8 +195,11 @@ impl Framer {
                     let i = index - 8;
                     let eos = |w: u16| codeword(w as u32).is_some_and(|v| EOS.contains(&v));
                     i >= 2
-                        && (eos(self.rx[i - 1]) || eos(self.dx[i - 1])
-                            || (i + 2 < self.dx.len() && eos(self.dx[i + 1]) && eos(self.dx[i + 2]))
+                        && (eos(self.rx[i - 1])
+                            || eos(self.dx[i - 1])
+                            || (i + 2 < self.dx.len()
+                                && eos(self.dx[i + 1])
+                                && eos(self.dx[i + 2]))
                             || {
                                 // Neither copy is a clean EOS: the nearest value to both, if it is one and close.
                                 let (v, d, _) = nearest(self.dx[i - 1], self.rx[i - 1]);
@@ -197,7 +223,10 @@ impl Framer {
                     })?;
                     return self.finish(eos + 1).filter(|c| c.ecc_ok);
                 }
-                self.state = State::Locked { pos: pos + 1, bad_run };
+                self.state = State::Locked {
+                    pos: pos + 1,
+                    bad_run,
+                };
                 None
             }
         }
@@ -226,7 +255,11 @@ impl Framer {
         // ECC = format specifier ^ every symbol after the two format specifiers, to the EOS.
         let xor = |out: &[u8]| out[2..n].iter().fold(out[0], |x, &v| x ^ v);
         if ed <= 2 && xor(&self.out) == e {
-            return Some(Call { symbols: &self.out[..n], ecc_ok: true, repaired: 0 });
+            return Some(Call {
+                symbols: &self.out[..n],
+                ecc_ok: true,
+                repaired: 0,
+            });
         }
         // Not consistent: the ECC can stand in for the least sure symbol. Take it if that leaves the symbol close
         // to its copies.
@@ -234,12 +267,26 @@ impl Framer {
         let old = self.out[weakest];
         self.out[weakest] = 0;
         let v = xor(&self.out) ^ e;
-        let d = |w: u16| if w == NONE { 5 } else { dist(w as u32, encode(v)) };
+        let d = |w: u16| {
+            if w == NONE {
+                5
+            } else {
+                dist(w as u32, encode(v))
+            }
+        };
         if ed <= 2 && v < 128 && d(self.dx[weakest]) + d(self.rx[weakest]) <= errors[weakest] + 3 {
             self.out[weakest] = v;
-            return Some(Call { symbols: &self.out[..n], ecc_ok: true, repaired: 1 });
+            return Some(Call {
+                symbols: &self.out[..n],
+                ecc_ok: true,
+                repaired: 1,
+            });
         }
         self.out[weakest] = old;
-        Some(Call { symbols: &self.out[..n], ecc_ok: false, repaired: 0 })
+        Some(Call {
+            symbols: &self.out[..n],
+            ecc_ok: false,
+            repaired: 0,
+        })
     }
 }

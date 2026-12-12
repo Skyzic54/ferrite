@@ -39,10 +39,32 @@ pub struct AprsUi {
 }
 
 /// The screens a receive can be drawn under.
-pub const DESTS: [Dest; 8] = [Dest::AprsHeard, Dest::AprsStation, Dest::AprsSent, Dest::AprsTraffic, Dest::AprsMessages, Dest::AprsMessage, Dest::EventLog, Dest::AprsHeard];
+pub const DESTS: [Dest; 8] = [
+    Dest::AprsHeard,
+    Dest::AprsStation,
+    Dest::AprsSent,
+    Dest::AprsTraffic,
+    Dest::AprsMessages,
+    Dest::AprsMessage,
+    Dest::EventLog,
+    Dest::AprsHeard,
+];
 
 /// The keys the APRS screens take, and a few they don't.
-pub const KEYS: [Key; 12] = [Key::Up, Key::Down, Key::Left, Key::Right, Key::Menu, Key::Exit, Key::Star, Key::Hash, Key::Digit(1), Key::Digit(5), Key::Digit(0), Key::Slot];
+pub const KEYS: [Key; 12] = [
+    Key::Up,
+    Key::Down,
+    Key::Left,
+    Key::Right,
+    Key::Menu,
+    Key::Exit,
+    Key::Star,
+    Key::Hash,
+    Key::Digit(1),
+    Key::Digit(5),
+    Key::Digit(0),
+    Key::Slot,
+];
 
 fn mount(f: SimFlash) -> Store {
     let s = FlashStore::mount(f, RadioData::new());
@@ -56,8 +78,19 @@ impl AprsUi {
         let set = Box::into_raw(Box::new(ferrite_app::settings::Settings::DEFAULT));
         let alert = Box::into_raw(Box::new(ferrite_app::screens::alert::AlertInfo::NONE));
         // SAFETY: both live until Drop, after the App that borrows them is gone
-        let app = Box::new(ferrite_app::App::new(unsafe { &mut *set }, unsafe { &mut *alert }));
-        let mut u = AprsUi { app: Some(app), store: Some(Box::new(mount(SimFlash::new()))), fb: ferrite_ui::fb::FrameBuffer::new(), t: 1000, live: Default::default(), dev: Default::default(), set, alert };
+        let app = Box::new(ferrite_app::App::new(unsafe { &mut *set }, unsafe {
+            &mut *alert
+        }));
+        let mut u = AprsUi {
+            app: Some(app),
+            store: Some(Box::new(mount(SimFlash::new()))),
+            fb: ferrite_ui::fb::FrameBuffer::new(),
+            t: 1000,
+            live: Default::default(),
+            dev: Default::default(),
+            set,
+            alert,
+        };
         {
             let s = u.app().settings_mut();
             s.set_callsign(ME);
@@ -99,9 +132,16 @@ impl AprsUi {
         if let Some(s) = Data::station(store, 0).filter(|_| rx.row) {
             store.heard_row(&s);
         }
-        if let Some((from, text)) = rx.inbound.filter(|(f, t)| !store.message_heard(f.as_bytes(), rx.inbound_id.as_bytes(), t.as_bytes())) {
+        if let Some((from, text)) = rx.inbound.filter(|(f, t)| {
+            !store.message_heard(f.as_bytes(), rx.inbound_id.as_bytes(), t.as_bytes())
+        }) {
             app.notify_message(from.as_bytes(), text.as_bytes());
-            store.message_to_us(from.as_bytes(), text.as_bytes(), rx.inbound_id.as_bytes(), rx.inbound_to.as_bytes());
+            store.message_to_us(
+                from.as_bytes(),
+                text.as_bytes(),
+                rx.inbound_id.as_bytes(),
+                rx.inbound_to.as_bytes(),
+            );
             store.log(&log_event(freq, from.as_bytes(), text.as_bytes()));
         }
         if let Some((from, to, text)) = rx.notice {
@@ -139,14 +179,19 @@ impl AprsUi {
         let extra = &store.extra;
         if let Some(to) = extra.aprs.reply_now(now_s) {
             let cfg = extra.cfg();
-            if !me.is_empty() && extra.aprs.room() && store.message_in(false, to.as_bytes(), cfg.reply_text(), 0) {
+            if !me.is_empty()
+                && extra.aprs.room()
+                && store.message_in(false, to.as_bytes(), cfg.reply_text(), 0)
+            {
                 extra.aprs.send(to.as_bytes(), cfg.reply_text());
             }
         }
         let cfg = extra.cfg();
         let mut out = [0u8; FRAME_MAX];
         let fix = self.app.as_deref().unwrap().beacon_fix(store.fix());
-        let t = extra.aprs.tick(now_s, send, true, me.as_bytes(), fix, &cfg, &mut out);
+        let t = extra
+            .aprs
+            .tick(now_s, send, true, me.as_bytes(), fix, &cfg, &mut out);
         for (peer, text, st) in t.states.into_iter().flatten() {
             store.message_state(peer.as_bytes(), text.as_bytes(), st);
         }
@@ -184,7 +229,9 @@ impl AprsUi {
         let (f, _) = old.into_parts();
         let s = Box::new(mount(f));
         let now_s = self.now_s();
-        s.heard_rows(ferrite_app::aprs::HEARD_MAX as usize, &mut |st, seq| s.extra.aprs.restore(&st, seq, now_s));
+        s.heard_rows(ferrite_app::aprs::HEARD_MAX as usize, &mut |st, seq| {
+            s.extra.aprs.restore(&st, seq, now_s)
+        });
         if let Some(n) = s.last_sent_id() {
             s.extra.aprs.after_id(n);
         }
@@ -202,7 +249,10 @@ impl AprsUi {
         while self.t != end {
             let s0 = self.now_s();
             self.t = self.t.wrapping_add(step.min(end.wrapping_sub(self.t)));
-            let (app, store) = (self.app.as_deref_mut().unwrap(), self.store.as_deref().unwrap());
+            let (app, store) = (
+                self.app.as_deref_mut().unwrap(),
+                self.store.as_deref().unwrap(),
+            );
             app.tick(self.t, &self.live, store);
             while app.pop_cmd().is_some() {}
             if self.now_s() != s0 {
@@ -213,17 +263,26 @@ impl AprsUi {
 
     /// A key pressed and held `ms` (repeats past the hold time).
     pub fn key(&mut self, k: Key, ms: u32) {
-        let (app, store) = (self.app.as_deref_mut().unwrap(), self.store.as_deref().unwrap());
+        let (app, store) = (
+            self.app.as_deref_mut().unwrap(),
+            self.store.as_deref().unwrap(),
+        );
         app.key_down(k, self.t, store);
         self.wait(ms.max(50));
-        let (app, store) = (self.app.as_deref_mut().unwrap(), self.store.as_deref().unwrap());
+        let (app, store) = (
+            self.app.as_deref_mut().unwrap(),
+            self.store.as_deref().unwrap(),
+        );
         app.key_up(k, self.t, store);
         self.wait(50);
         self.storage();
     }
 
     pub fn knob(&mut self, d: i8) {
-        let (app, store) = (self.app.as_deref_mut().unwrap(), self.store.as_deref().unwrap());
+        let (app, store) = (
+            self.app.as_deref_mut().unwrap(),
+            self.store.as_deref().unwrap(),
+        );
         app.knob(d, self.t, store);
         self.wait(50);
     }
@@ -235,11 +294,21 @@ impl AprsUi {
 
     /// Draws the screen and reads every readback line.
     pub fn render(&mut self) {
-        let (app, store) = (self.app.as_deref_mut().unwrap(), self.store.as_deref().unwrap());
+        let (app, store) = (
+            self.app.as_deref_mut().unwrap(),
+            self.store.as_deref().unwrap(),
+        );
         app.render(&mut self.fb, &self.live, &self.dev, store);
         let mut l = ferrite_app::term::cmd::Line::new();
         for i in 0..512 {
-            if !ferrite_app::uistate::line(self.app.as_deref().unwrap(), self.store.as_deref().unwrap(), &self.dev, &self.live, i, &mut l) {
+            if !ferrite_app::uistate::line(
+                self.app.as_deref().unwrap(),
+                self.store.as_deref().unwrap(),
+                &self.dev,
+                &self.live,
+                i,
+                &mut l,
+            ) {
                 break;
             }
         }
@@ -289,14 +358,29 @@ impl Drop for AprsUi {
 }
 
 fn log_event(freq: ferrite_core::freq::Freq10, name: &[u8], text: &[u8]) -> Event {
-    Event { part: 0, src: Src::Aprs, ago_s: 0, freq, slot: 2, unread: true, id: 0, x: 0, y: 0, pos: None, name: Buf::from(name), text: Buf::from(text) }
+    Event {
+        part: 0,
+        src: Src::Aprs,
+        ago_s: 0,
+        freq,
+        slot: 2,
+        unread: true,
+        id: 0,
+        x: 0,
+        y: 0,
+        pos: None,
+        name: Buf::from(name),
+        text: Buf::from(text),
+    }
 }
 
 /// The whole path. Input: a byte of flags (popups, the decode log, a clock), then operations: a frame (a length
 /// byte, two for a long one, then its bytes), a key (held up to 2.5 s), the knob, time passing (seconds to days),
 /// a screen opened, a draw, a power cycle, the readback alone. A draw after each operation; at the end every page.
 pub fn aprs_screen(data: &[u8]) {
-    let Some((&flags, mut d)) = data.split_first() else { return };
+    let Some((&flags, mut d)) = data.split_first() else {
+        return;
+    };
     let mut u = AprsUi::new(flags);
     u.open(DESTS[(flags >> 3) as usize % DESTS.len()]);
     let take = |n: usize, d: &mut &[u8]| -> Vec<u8> {
@@ -324,7 +408,14 @@ pub fn aprs_screen(data: &[u8]) {
                 let f = take((arg as usize) | (hi as usize & 1) << 8, &mut d);
                 u.heard(&f);
             }
-            2 => u.key(KEYS[arg as usize % KEYS.len()], if arg >= 0xC0 { (arg as u32 - 0xC0) * 40 } else { 50 }),
+            2 => u.key(
+                KEYS[arg as usize % KEYS.len()],
+                if arg >= 0xC0 {
+                    (arg as u32 - 0xC0) * 40
+                } else {
+                    50
+                },
+            ),
             3 => u.knob(arg as i8),
             4 => u.wait(match arg >> 6 {
                 0 => arg as u32 * 100,
@@ -409,7 +500,16 @@ pub fn dmr_shapes() -> Vec<Vec<u8>> {
 /// six frames an input with keys and screens between, a power cycle at the end; and the DMR shapes heard again and
 /// again.
 pub fn seeds(tnc2: impl Iterator<Item = Vec<u8>>) -> Vec<Vec<u8>> {
-    let mut frames: Vec<Vec<u8>> = tnc2.enumerate().filter_map(|(i, l)| frame(&String::from_utf8_lossy(&l).replacen("N0CALL>", &format!("N0CALL-{}>", i % 16), 1).into_bytes())).collect();
+    let mut frames: Vec<Vec<u8>> = tnc2
+        .enumerate()
+        .filter_map(|(i, l)| {
+            frame(
+                &String::from_utf8_lossy(&l)
+                    .replacen("N0CALL>", &format!("N0CALL-{}>", i % 16), 1)
+                    .into_bytes(),
+            )
+        })
+        .collect();
     frames.extend(dmr_shapes());
     let mut out = Vec::new();
     for (k, chunk) in frames.chunks(6).enumerate() {

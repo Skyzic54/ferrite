@@ -41,7 +41,6 @@ pub fn cos_sin(k: usize) -> (i32, i32) {
     }
 }
 
-
 /// sin for const evaluation: reduce to [-pi, pi], Taylor series.
 pub const fn csin(x: f64) -> f64 {
     let two_pi = 2.0 * core::f64::consts::PI;
@@ -66,7 +65,6 @@ pub const fn ccos(x: f64) -> f64 {
     csin(x + core::f64::consts::FRAC_PI_2)
 }
 
-
 /// (cos, sin) of a phase given as a fraction of a turn in 2^32 units, Q15, interpolated between table entries
 /// (error under 2e-5): oscillators and filter coefficients at any frequency and sample rate.
 #[inline]
@@ -75,7 +73,10 @@ pub fn cos_sin_phase(phase: u32) -> (i32, i32) {
     let frac = ((phase >> 4) & 0xFFFF) as i32; // position between entries, Q16
     let (c0, s0) = cos_sin(k);
     let (c1, s1) = cos_sin(k + 1);
-    (c0 + (((c1 - c0) * frac) >> 16), s0 + (((s1 - s0) * frac) >> 16))
+    (
+        c0 + (((c1 - c0) * frac) >> 16),
+        s0 + (((s1 - s0) * frac) >> 16),
+    )
 }
 
 /// Phase step (2^32 per turn) of a frequency `f_mhz` (millihertz) at `rate_mhz` (millihertz) samples per second.
@@ -98,7 +99,11 @@ mod tests {
         assert_eq!(t[512], 23170); // sin(pi/4) = 0.70711
         for k in 0..=1024 {
             let want = (2.0 * core::f64::consts::PI * k as f64 / 4096.0).sin() * 32767.0;
-            assert!((t[k] as f64 - want).abs() <= 0.5, "k {k}: {} vs {want}", t[k]);
+            assert!(
+                (t[k] as f64 - want).abs() <= 0.5,
+                "k {k}: {} vs {want}",
+                t[k]
+            );
         }
     }
 

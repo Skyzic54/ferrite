@@ -24,8 +24,14 @@ fn refusals_name_what_was_wrong() {
     for (line, want) in [
         ("\"quoted\"", "a command first; help lists them"),
         ("ch 1 rx 99999", "rx: MHz from 0.15 to 1300, e.g. 146.52"),
-        ("ch 1 name \"caf\u{e9}\"", "name: letters, digits and punctuation only"),
-        ("ch 1 name \"seventeen chars xx\"", "name: 16 characters at most"),
+        (
+            "ch 1 name \"caf\u{e9}\"",
+            "name: letters, digits and punctuation only",
+        ),
+        (
+            "ch 1 name \"seventeen chars xx\"",
+            "name: 16 characters at most",
+        ),
         ("ch 1 skip maybe", "skip: on or off"),
         ("ch 1 skip \"on\"", "skip: on or off"),
         ("ch 1 reverse maybe", "reverse: on or off"),
@@ -34,21 +40,52 @@ fn refusals_name_what_was_wrong() {
         ("ch 1 squelch 12", "squelch: global, or 0 to 9"),
         ("ch 1 power=high skip", "ch: one field at a time"),
         ("ch 1 pos=none skip", "ch: one field at a time"),
-        ("ch 1 \"A\" 146.52 \"B\"", "ch: a name in quotes goes right after the number"),
-        ("zone 1", "zone 1: its name in quotes, e.g. zone 1 \"Repeaters\""),
+        (
+            "ch 1 \"A\" 146.52 \"B\"",
+            "ch: a name in quotes goes right after the number",
+        ),
+        (
+            "zone 1",
+            "zone 1: its name in quotes, e.g. zone 1 \"Repeaters\"",
+        ),
         ("zone 1 \"Local\" \"Again\"", "zone: one name per zone"),
-        ("zone 1 \"Local\" resume=99", "resume: radio, 1s to 10s, carrier or stop"),
+        (
+            "zone 1 \"Local\" resume=99",
+            "resume: radio, 1s to 10s, carrier or stop",
+        ),
         ("zone 1 \"Local\" dwell=999", "dwell: radio, or 1s to 254s"),
-        ("preset 1 \"2 m\" 148 144", "preset: the end must be above the start"),
-        ("preset 1 \"2 m\" 144 148 colour=red", "preset: no field colour; they are step, mode, bw, resume"),
+        (
+            "preset 1 \"2 m\" 148 144",
+            "preset: the end must be above the start",
+        ),
+        (
+            "preset 1 \"2 m\" 144 148 colour=red",
+            "preset: no field colour; they are step, mode, bw, resume",
+        ),
         ("home 999", "home: channel 999 doesn't exist"),
         ("ui frobs", "ui, ui keys, ui status or ui radio"),
-        ("key MENU sideways", "key NAME [long|down|up]: ui keys lists the names"),
-        ("xb dance", "xb, xb start or xb stop: the crossband repeater"),
+        (
+            "key MENU sideways",
+            "key NAME [long|down|up]: ui keys lists the names",
+        ),
+        (
+            "xb dance",
+            "xb, xb start or xb stop: the crossband repeater",
+        ),
         // a bench build has the module commands, so it lists them instead (decision 151)
-        ("gps now", if cfg!(feature = "bench") { "gps, gps query [0|1|2|4|6] (CAS06), gps nmea off|on (CAS03), gps standby N [quiet] (1-65535 s)" } else { "gps alone: query, nmea and standby need a bench build" }),
+        (
+            "gps now",
+            if cfg!(feature = "bench") {
+                "gps, gps query [0|1|2|4|6] (CAS06), gps nmea off|on (CAS03), gps standby N [quiet] (1-65535 s)"
+            } else {
+                "gps alone: query, nmea and standby need a bench build"
+            },
+        ),
         ("clear zones", "clear channels N: deletes every channel"),
-        ("set 0 5 5 3 this comment is far too long to fit in forty characters", "Comment: up to 40 characters (no #), or None"),
+        (
+            "set 0 5 5 3 this comment is far too long to fit in forty characters",
+            "Comment: up to 40 characters (no #), or None",
+        ),
     ] {
         assert_eq!(run(&mut r, line), Err(want.into()), "{line}");
     }
@@ -63,17 +100,36 @@ fn rare_channel_fields() {
     assert_eq!(r.store.get(0).unwrap().cfg.mode, 0, "FM");
     assert_eq!(run(&mut r, "ch 1 bw=narrow"), Ok("Channel 1 saved".into()));
     assert_eq!(r.store.get(0).unwrap().cfg.mode, 1, "NFM");
-    assert_eq!(run(&mut r, "ch 1 name \"Club\""), Ok("Channel 1 saved".into()));
+    assert_eq!(
+        run(&mut r, "ch 1 name \"Club\""),
+        Ok("Channel 1 saved".into())
+    );
     assert_eq!(r.store.get(0).unwrap().name(), b"Club");
     assert_eq!(run(&mut r, "ch 1 hidden"), Ok("Channel 1 saved".into()));
     assert!(r.store.get(0).unwrap().flags & crate::chan::FLAG_HIDDEN != 0);
-    assert_eq!(run(&mut r, "ch 1 name \"\""), Ok("Channel 1 saved (no name)".into()));
-    assert_eq!(run(&mut r, "ch 900 \"\" 146.52"), Ok("Channel 900 saved (no name)".into()));
-    assert_eq!(run(&mut r, "ch 901 \"\" 146.52 pos=none"), Ok("Channel 901 saved (no name)".into()));
-    assert_eq!(run(&mut r, "ch 1 zone=none"), Ok("Channel 1 saved (no name)".into()), "its name was cleared above");
+    assert_eq!(
+        run(&mut r, "ch 1 name \"\""),
+        Ok("Channel 1 saved (no name)".into())
+    );
+    assert_eq!(
+        run(&mut r, "ch 900 \"\" 146.52"),
+        Ok("Channel 900 saved (no name)".into())
+    );
+    assert_eq!(
+        run(&mut r, "ch 901 \"\" 146.52 pos=none"),
+        Ok("Channel 901 saved (no name)".into())
+    );
+    assert_eq!(
+        run(&mut r, "ch 1 zone=none"),
+        Ok("Channel 1 saved (no name)".into()),
+        "its name was cleared above"
+    );
     assert_eq!(r.store.get(0).unwrap().zone, NO_ZONE);
     // AM stays AM whatever bw= says
-    assert_eq!(run(&mut r, "ch 902 \"Air\" 121.5 mode=AM bw=narrow"), Ok("Channel 902 saved".into()));
+    assert_eq!(
+        run(&mut r, "ch 902 \"Air\" 121.5 mode=AM bw=narrow"),
+        Ok("Channel 902 saved".into())
+    );
     assert_eq!(r.store.get(901).unwrap().cfg.mode, 2);
 }
 
@@ -81,10 +137,19 @@ fn rare_channel_fields() {
 #[test]
 fn presets_and_zones_unchanged_and_bw() {
     let mut r = Rig::main();
-    assert_eq!(run(&mut r, "preset 1 \"2 m\" 144 148 mode=FM bw=narrow"), Ok("Preset 1 saved".into()));
+    assert_eq!(
+        run(&mut r, "preset 1 \"2 m\" 144 148 mode=FM bw=narrow"),
+        Ok("Preset 1 saved".into())
+    );
     assert_eq!(r.store.data().preset(0).unwrap().mode, 1);
-    assert_eq!(run(&mut r, "preset 1 \"2 m\" 144 148 mode=FM bw=narrow"), Ok("Preset 1 unchanged".into()));
-    let z = dump(&r.app, &r.store, &r.dev).into_iter().find(|l| l.starts_with("zone 1 ")).expect("zone 1 in the dump");
+    assert_eq!(
+        run(&mut r, "preset 1 \"2 m\" 144 148 mode=FM bw=narrow"),
+        Ok("Preset 1 unchanged".into())
+    );
+    let z = dump(&r.app, &r.store, &r.dev)
+        .into_iter()
+        .find(|l| l.starts_with("zone 1 "))
+        .expect("zone 1 in the dump");
     assert_eq!(run(&mut r, &z), Ok("Zone 1 unchanged".into()), "{z}");
 }
 
@@ -120,10 +185,21 @@ fn xb_start_refused_on_a_modal_screen() {
 fn changed_list_all_defaults() {
     let r = Rig::main();
     let mut l = cmd::Line::new();
-    assert!(cmd::list_line(&r.app, &r.store, &r.dev, &r.live, cmd::List::Changed, 0, &mut l));
+    assert!(cmd::list_line(
+        &r.app,
+        &r.store,
+        &r.dev,
+        &r.live,
+        cmd::List::Changed,
+        0,
+        &mut l
+    ));
     let first = String::from_utf8_lossy(l.as_bytes()).into_owned();
     // a fresh radio's settings may differ from the defaults (the sample's): either a setting or the note
-    assert!(first.starts_with("set ") || first == "All settings are at their defaults.", "{first}");
+    assert!(
+        first.starts_with("set ") || first == "All settings are at their defaults.",
+        "{first}"
+    );
 }
 
 /// TERM-35: a slot on a channel the store no longer has shows its number alone.

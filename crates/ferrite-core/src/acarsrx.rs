@@ -92,7 +92,20 @@ struct Deframer {
 }
 
 impl Deframer {
-    const NEW: Deframer = Deframer { shift: 0, run: 0, run_bit: false, since_pk: u8::MAX, pk_bit: false, inv: false, state: State::Hunt, nbit: 0, cur: 0, n: 0, end: 0, buf: [0; FRAME_MAX] };
+    const NEW: Deframer = Deframer {
+        shift: 0,
+        run: 0,
+        run_bit: false,
+        since_pk: u8::MAX,
+        pk_bit: false,
+        inv: false,
+        state: State::Hunt,
+        nbit: 0,
+        cur: 0,
+        n: 0,
+        end: 0,
+        buf: [0; FRAME_MAX],
+    };
 
     /// A data bit (either polarity: the sync says which); true when a frame is complete in `buf[..n]`.
     fn bit(&mut self, d: bool) -> bool {
@@ -192,7 +205,12 @@ struct Boxcar {
 
 impl Boxcar {
     fn new(n: usize) -> Self {
-        Boxcar { n: n.clamp(1, BOX_MAX) as u8, pos: 0, ring: [0; BOX_MAX], sum: 0 }
+        Boxcar {
+            n: n.clamp(1, BOX_MAX) as u8,
+            pos: 0,
+            ring: [0; BOX_MAX],
+            sum: 0,
+        }
     }
 
     #[inline(always)]
@@ -200,7 +218,11 @@ impl Boxcar {
         let p = self.pos as usize;
         self.sum = self.sum + x - self.ring[p];
         self.ring[p] = x;
-        self.pos = if p + 1 == self.n as usize { 0 } else { p as u8 + 1 };
+        self.pos = if p + 1 == self.n as usize {
+            0
+        } else {
+            p as u8 + 1
+        };
         self.sum
     }
 }
@@ -272,7 +294,10 @@ impl Chain {
         let dot = w.0 as i64 * self.r.0 as i64 + w.1 as i64 * self.r.1 as i64;
         let one = dot < 0;
         let s = if one { (-w.0, -w.1) } else { w };
-        self.r = (self.r.0 + ((s.0 - self.r.0) >> REF_SHIFT), self.r.1 + ((s.1 - self.r.1) >> REF_SHIFT));
+        self.r = (
+            self.r.0 + ((s.0 - self.r.0) >> REF_SHIFT),
+            self.r.1 + ((s.1 - self.r.1) >> REF_SHIFT),
+        );
         one
     }
 }
@@ -339,7 +364,10 @@ impl Demod {
         let (c, s) = cos_sin((self.nco >> 20) as usize);
         self.nco = self.nco.wrapping_add(self.nco_step);
         let x = x as i32;
-        let z = (self.lp[0].push((x * c) >> 15), self.lp[1].push(-((x * s) >> 15)));
+        let z = (
+            self.lp[0].push((x * c) >> 15),
+            self.lp[1].push(-((x * s) >> 15)),
+        );
         // the phase step: Im(z_n conj z_n-1), positive above 1800 Hz
         let d = ((z.1 as i64 * self.last.0 as i64 - z.0 as i64 * self.last.1 as i64) >> 16) as i32;
         self.last = z;
@@ -374,7 +402,7 @@ impl Demod {
         }
     }
 
-/// Several samples.
+    /// Several samples.
     pub fn feed(&mut self, xs: &[i16], mut found: impl FnMut(&[u8])) {
         for &x in xs {
             self.push(x, &mut found);
@@ -417,7 +445,11 @@ mod tests {
         let pad = rate as usize / 20;
         let mut out = std::vec![0i16; pad];
         for i in 0..n {
-            let f = if t[((i as f64) / spb) as usize] { 1200.0 } else { 2400.0 };
+            let f = if t[((i as f64) / spb) as usize] {
+                1200.0
+            } else {
+                2400.0
+            };
             ph += 2.0 * core::f64::consts::PI * f / rate as f64;
             rng = rng.wrapping_mul(1_103_515_245).wrapping_add(12345);
             let r = ((rng >> 16) as f64 / 32768.0 - 1.0) * noise;
@@ -428,7 +460,20 @@ mod tests {
     }
 
     fn sample(text: &[u8], buf: &mut [u8]) -> usize {
-        encode(&Fields { mode: b'2', reg: b".C-FTJO", ack: NAK, label: *b"H1", block: b'1', msgno: b"M01A", flight: b"AC0123", text, more: false }, buf)
+        encode(
+            &Fields {
+                mode: b'2',
+                reg: b".C-FTJO",
+                ack: NAK,
+                label: *b"H1",
+                block: b'1',
+                msgno: b"M01A",
+                flight: b"AC0123",
+                text,
+                more: false,
+            },
+            buf,
+        )
     }
 
     fn decode(x: &[i16], rate: u32) -> Vec<Vec<u8>> {
@@ -447,10 +492,17 @@ mod tests {
         for noise in [0.0, 4000.0] {
             let got = decode(&audio(&tones(&b[..n], 16), 24_000, 12_000.0, noise), 24_000);
             assert_eq!(got.len(), 1, "noise {noise}: one frame");
-            assert_eq!(&got[0][..], &b[..n - 1], "noise {noise}: the bytes up to the CRC");
+            assert_eq!(
+                &got[0][..],
+                &b[..n - 1],
+                "noise {noise}: the bytes up to the CRC"
+            );
             let f = parse(&got[0]).unwrap();
             assert!(f.crc_ok);
-            assert_eq!((f.reg(), &f.flight, f.text()), (&b"C-FTJO"[..], b"AC0123", &b"HELLO FERRITE 0123456789"[..]));
+            assert_eq!(
+                (f.reg(), &f.flight, f.text()),
+                (&b"C-FTJO"[..], b"AC0123", &b"HELLO FERRITE 0123456789"[..])
+            );
         }
     }
 
@@ -462,7 +514,17 @@ mod tests {
         let text: Vec<u8> = (0..TEXT_MAX - 10).map(|i| b'A' + (i % 26) as u8).collect();
         let nl = sample(&text, &mut long);
         let mut short = [0u8; FRAME_MAX + 1];
-        let ns = encode(&Fields { mode: b'2', reg: b"N123AB", ack: NAK, label: *b"Q0", block: b'A', ..Default::default() }, &mut short);
+        let ns = encode(
+            &Fields {
+                mode: b'2',
+                reg: b"N123AB",
+                ack: NAK,
+                label: *b"Q0",
+                block: b'A',
+                ..Default::default()
+            },
+            &mut short,
+        );
         let mut t = tones(&long[..nl], 16);
         t.extend(tones(&short[..ns], 4));
         let mut inv = tones(&long[..nl], 12);
@@ -520,7 +582,12 @@ mod tests {
                                 let i = r.below(t.len());
                                 t[i] = !t[i];
                             }
-                            a.extend(audio(&t, 24_000, r.range(500, 20_000) as f64, r.below(8000) as f64));
+                            a.extend(audio(
+                                &t,
+                                24_000,
+                                r.range(500, 20_000) as f64,
+                                r.below(8000) as f64,
+                            ));
                         }
                         1 => {
                             let amp = r.range(1, 32768) as i32;
@@ -528,7 +595,13 @@ mod tests {
                         }
                         2 => {
                             let half = r.range(2, 40);
-                            a.extend((0..k).map(|i| if (i / half).is_multiple_of(2) { i16::MAX } else { i16::MIN }));
+                            a.extend((0..k).map(|i| {
+                                if (i / half).is_multiple_of(2) {
+                                    i16::MAX
+                                } else {
+                                    i16::MIN
+                                }
+                            }));
                         }
                         3 => a.extend(core::iter::repeat_n(r.u16() as i16, k)),
                         _ => a.extend(core::iter::repeat_n(0, k)),
@@ -540,10 +613,16 @@ mod tests {
                 let mut d = Demod::new(24_000);
                 d.feed(&bytes_to_samples(g), |f| assert!(f.len() <= FRAME_MAX));
                 // a frame's time of quiet: a reader reading a burst cut short reads on until FRAME_MAX characters
-                d.feed(&std::vec![0i16; (FRAME_MAX + 4) * 8 * 10], |f| assert!(f.len() <= FRAME_MAX));
+                d.feed(&std::vec![0i16; (FRAME_MAX + 4) * 8 * 10], |f| {
+                    assert!(f.len() <= FRAME_MAX)
+                });
                 let mut got = Vec::new();
                 d.feed(&burst, |f| got.push(f.to_vec()));
-                assert!(got.iter().any(|f| f[..] == good[..n - 1]), "a good burst lost after garbage ({} frames)", got.len());
+                assert!(
+                    got.iter().any(|f| f[..] == good[..n - 1]),
+                    "a good burst lost after garbage ({} frames)",
+                    got.len()
+                );
             },
         );
     }
@@ -564,7 +643,10 @@ mod tests {
                 lost.push(cut);
             }
         }
-        assert!(lost.is_empty(), "the second burst lost after the first cut at these bits: {lost:?}");
+        assert!(
+            lost.is_empty(),
+            "the second burst lost after the first cut at these bits: {lost:?}"
+        );
     }
 
     /// ACARS-11.2: a body is never abandoned for a sync inside its own text: bodies with the longest runs of equal

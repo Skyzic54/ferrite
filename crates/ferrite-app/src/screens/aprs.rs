@@ -20,10 +20,10 @@ use crate::data::{Data, Draft, Op, SentBeacon, Station};
 use crate::keys::{KeyEvent, Press};
 use crate::{App, Screen};
 use ferrite_core::keys::Key;
+use ferrite_core::msg::{Device, LiveAll};
 use ferrite_ui::assets::*;
 use ferrite_ui::gfx::*;
 use ferrite_ui::panel::Panel;
-use ferrite_core::msg::{Device, LiveAll};
 use ferrite_ui::text::Buf;
 use ferrite_ui::widgets as w;
 use ufmt::uwrite;
@@ -31,7 +31,9 @@ use ufmt::uwrite;
 /// GPS-20: station `i`'s last position as a waypoint named with its callsign.
 pub(crate) fn save_waypoint(app: &mut App, d: &dyn Data, i: u16) {
     match d.station(i) {
-        Some(s) if s.pos.is_some() && d.request(Op::SaveStation(i)) => app.show_toast(s.call.as_bytes(), b"saved as a waypoint", false),
+        Some(s) if s.pos.is_some() && d.request(Op::SaveStation(i)) => {
+            app.show_toast(s.call.as_bytes(), b"saved as a waypoint", false)
+        }
         Some(s) if s.pos.is_none() => app.show_toast(s.call.as_bytes(), b"has no position", false),
         Some(s) => app.show_toast(s.call.as_bytes(), b"not saved", false),
         None => {}
@@ -49,7 +51,9 @@ pub struct Aprs {
 
 /// APRS-3.1, APRS-59.9: a callsign as 16 bits for a screen to know its station by (never 0).
 pub(crate) fn call_key(c: &[u8]) -> u16 {
-    let h = c.iter().fold(0x811C_9DC5u32, |h, &x| (h ^ x as u32).wrapping_mul(0x0100_0193));
+    let h = c.iter().fold(0x811C_9DC5u32, |h, &x| {
+        (h ^ x as u32).wrapping_mul(0x0100_0193)
+    });
     ((h ^ h >> 16) as u16).max(1)
 }
 
@@ -57,7 +61,10 @@ impl Cursor {
     /// APRS-3.1, APRS-59.9: the selection moved to `sel` by the list changing under it (not by a key), the row
     /// kept where it was on the page as far as it can be.
     pub(crate) fn follow_to(self, sel: u16) -> Cursor {
-        Cursor { sel, top: sel.saturating_sub(self.sel.saturating_sub(self.top)) }
+        Cursor {
+            sel,
+            top: sel.saturating_sub(self.sel.saturating_sub(self.top)),
+        }
     }
 
     /// APRS-3.2: the heard list's selection moved to `sel` by stations heard (`n` now, `vis` a page). A page at the
@@ -65,15 +72,26 @@ impl Cursor {
     /// row picked moves down); further down the row is kept where it was ([`Cursor::follow_to`]). Either way the
     /// page never scrolls past a full one (Discord report, Dec 9, 2026: new stations went above a half-empty page).
     pub(crate) fn heard_to(self, sel: u16, n: u16, vis: u16) -> Cursor {
-        let top = if self.top == 0 && sel < vis { 0 } else { self.follow_to(sel).top };
-        Cursor { sel, top: top.min(n.saturating_sub(vis)) }
+        let top = if self.top == 0 && sel < vis {
+            0
+        } else {
+            self.follow_to(sel).top
+        };
+        Cursor {
+            sel,
+            top: top.min(n.saturating_sub(vis)),
+        }
     }
 }
 
 impl Aprs {
     /// Station `i` of the heard list, `call`, on its page (C4).
     pub fn station_at(i: u16, call: &[u8]) -> Aprs {
-        Aprs { cur: Cursor { sel: i, top: i }, station: true, call: call_key(call) }
+        Aprs {
+            cur: Cursor { sel: i, top: i },
+            station: true,
+            call: call_key(call),
+        }
     }
 
     /// APRS-3.1: the selection follows its station when a station heard moves to the top of the list: the
@@ -83,14 +101,20 @@ impl Aprs {
     fn follow(self, d: &dyn Data) -> Aprs {
         let key = |i: u16| d.station_ram(i).map(|s| call_key(s.call.as_bytes()));
         if self.call == 0 {
-            return Aprs { call: key(self.cur.sel).unwrap_or(0), ..self };
+            return Aprs {
+                call: key(self.cur.sel).unwrap_or(0),
+                ..self
+            };
         }
         if key(self.cur.sel) == Some(self.call) {
             return self;
         }
         let n = d.stations();
         match (0..n).find(|&i| key(i) == Some(self.call)) {
-            Some(i) => Aprs { cur: self.cur.heard_to(i, n, ROWS2), ..self },
+            Some(i) => Aprs {
+                cur: self.cur.heard_to(i, n, ROWS2),
+                ..self
+            },
             None => self,
         }
     }
@@ -105,11 +129,19 @@ impl View for Aprs {
     }
 
     fn name(self) -> &'static str {
-        if self.station { "APRS station" } else { "APRS heard" }
+        if self.station {
+            "APRS station"
+        } else {
+            "APRS heard"
+        }
     }
 
     fn mockup(self) -> Option<&'static str> {
-        Some(if self.station { "AprsStation.png" } else { "AprsHeard.png" })
+        Some(if self.station {
+            "AprsStation.png"
+        } else {
+            "AprsHeard.png"
+        })
     }
 
     fn title(self, _: &App, b: &mut Buf<10>) {
@@ -125,8 +157,15 @@ impl View for Aprs {
         }
         let st = d.station(this.cur.sel);
         match (e.key, e.press) {
-            (Key::Up | Key::Down, Short | Repeat) => this.knob(app, if e.key == Key::Up { -1 } else { 1 }, store),
-            (Key::Menu, Short) if !this.station && st.is_some() => app.screen = Screen::Aprs(Aprs { station: true, ..this }),
+            (Key::Up | Key::Down, Short | Repeat) => {
+                this.knob(app, if e.key == Key::Up { -1 } else { 1 }, store)
+            }
+            (Key::Menu, Short) if !this.station && st.is_some() => {
+                app.screen = Screen::Aprs(Aprs {
+                    station: true,
+                    ..this
+                })
+            }
             // OK on the station: a message to it (A16).
             (Key::Menu, Short) => {
                 if let Some(s) = st {
@@ -137,7 +176,12 @@ impl View for Aprs {
                 }
             }
             (Key::Hash, Short) if this.station => save_waypoint(app, d, this.cur.sel),
-            (Key::Exit, Short) if this.station => app.screen = Screen::Aprs(Aprs { station: false, ..this }),
+            (Key::Exit, Short) if this.station => {
+                app.screen = Screen::Aprs(Aprs {
+                    station: false,
+                    ..this
+                })
+            }
             (Key::Exit, Short) => app.back(),
             _ => {}
         }
@@ -146,7 +190,9 @@ impl View for Aprs {
     fn knob(self, app: &mut App, d: i32, store: &impl ChannelStore) {
         let data = store.data();
         let cur = self.follow(data).cur.step(d, data.stations(), ROWS2, &ALL);
-        let call = data.station_ram(cur.sel).map_or(0, |s| call_key(s.call.as_bytes()));
+        let call = data
+            .station_ram(cur.sel)
+            .map_or(0, |s| call_key(s.call.as_bytes()));
         app.screen = Screen::Aprs(Aprs { cur, call, ..self });
     }
 
@@ -162,7 +208,8 @@ impl View for Aprs {
 
     fn hints(self, _: &App) -> Hints {
         if self.station {
-            Hints::new(&[("OK", "Msg"), ("#", "Wpt"), ("Hold MENU", "Contact")]) // APRS-41: hold MENU: Save contact
+            Hints::new(&[("OK", "Msg"), ("#", "Wpt"), ("Hold MENU", "Contact")])
+        // APRS-41: hold MENU: Save contact
         } else {
             Hints::new(&[(ARROWS_UD, "Move"), ("OK", "Open"), ("Hold MENU", "More")])
         }
@@ -174,19 +221,31 @@ impl Aprs {
         let data = cx.store.data();
         // Each station its own page: one with fewer rows (no Mic-E status, a shorter message) left the last one's
         // bottom rows behind (Discord report, Dec 4, 2026). The list keeps one page as it moves.
-        app.page(lcd, (self.station, if self.station { self.call } else { 0 }));
+        app.page(
+            lcd,
+            (self.station, if self.station { self.call } else { 0 }),
+        );
         // DISP-31: a station's age and its Message line change between clock minutes with the store untouched
         // (ferrite#508), so the station page is gated on what it draws: the station, with its age as shown
-        let shown = data.station(self.cur.sel).filter(|_| self.station).map(|mut s| {
-            last_message(&mut s, data, cx.dev.clock_min);
-            s
-        });
+        let shown = data
+            .station(self.cur.sel)
+            .filter(|_| self.station)
+            .map(|mut s| {
+                last_message(&mut s, data, cx.dev.clock_min);
+                s
+            });
         let mut age = Buf::<12>::new();
         let drawn = shown.map(|s| {
             age_text(s.ago_s, &mut age);
             crate::data::Station { ago_s: 0, ..s }
         });
-        if !app.gate((self, data.version(), cx.dev.clock_min, drawn, age.as_bytes())) {
+        if !app.gate((
+            self,
+            data.version(),
+            cx.dev.clock_min,
+            drawn,
+            age.as_bytes(),
+        )) {
             return;
         }
         if self.station {
@@ -207,7 +266,8 @@ impl Aprs {
         app.list_head(lcd, l.as_bytes(), r.as_bytes());
         let rows = self.cur.rows(n, ROWS2, &ALL, |row, i| {
             if let Some(s) = data.station(i) {
-                let (mut dist, mut sub, mut age) = (Buf::<12>::new(), Buf::<40>::new(), Buf::<12>::new());
+                let (mut dist, mut sub, mut age) =
+                    (Buf::<12>::new(), Buf::<40>::new(), Buf::<12>::new());
                 age_text(s.ago_s, &mut age);
                 // APRS-43: a saved contact's name leads the line
                 if let Some(c) = data.contact_of(s.call.as_bytes()) {
@@ -249,10 +309,13 @@ impl Aprs {
         app.rows_end(lcd, rows, ROWS2, ROW2_H);
         app.list_cue(lcd, self.cur, n, ROWS2, ROW2_H, rows, &ALL);
         if n == 0 {
-            app.empty(lcd, b"No stations heard yet", b"APRS listens on the APRS frequency");
+            app.empty(
+                lcd,
+                b"No stations heard yet",
+                b"APRS listens on the APRS frequency",
+            );
         }
     }
-
 }
 
 /// C3a: our beacons (APRS-53).
@@ -290,7 +353,9 @@ impl View for Sent {
     fn key(self, app: &mut App, e: KeyEvent, store: &impl ChannelStore) {
         use Press::*;
         match (e.key, e.press) {
-            (Key::Up | Key::Down, Short | Repeat) => self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store),
+            (Key::Up | Key::Down, Short | Repeat) => {
+                self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store)
+            }
             (Key::Exit, Short) => app.back(),
             _ => {}
         }
@@ -315,14 +380,24 @@ impl View for Sent {
             if let Some(e) = data.beacon_sent(i) {
                 let (ago, by, heard) = sent_row(&e);
                 // APRS-53.2: one not heard back in amber
-                let r = Row2 { title: ago.as_bytes(), sub: by.as_bytes(), sub_c: if heard { 0 } else { AMBER }, selected: i == self.cur.sel, ..Row2::default() };
+                let r = Row2 {
+                    title: ago.as_bytes(),
+                    sub: by.as_bytes(),
+                    sub_c: if heard { 0 } else { AMBER },
+                    selected: i == self.cur.sel,
+                    ..Row2::default()
+                };
                 app.row2(lcd, row, &r);
             }
         });
         app.rows_end(lcd, rows, ROWS2, ROW2_H);
         app.list_cue(lcd, self.cur, n, ROWS2, ROW2_H, rows, &ALL);
         if n == 0 {
-            app.empty(lcd, b"No beacons sent since power-on", b"Beacons show here as they go");
+            app.empty(
+                lcd,
+                b"No beacons sent since power-on",
+                b"Beacons show here as they go",
+            );
         }
     }
 
@@ -349,18 +424,28 @@ impl Traffic {
         let new = self.at.map_or(0, |a| added.wrapping_sub(a));
         let mut cur = self.cur;
         if new > 0 {
-            cur = Cursor { sel: cur.sel.saturating_add(new), top: cur.top.saturating_add(new) };
+            cur = Cursor {
+                sel: cur.sel.saturating_add(new),
+                top: cur.top.saturating_add(new),
+            };
         }
         if !t.is_empty() && cur.sel >= t.len() {
             cur = cur.follow_to(t.len() - 1);
         }
-        Traffic { cur, at: Some(added) }
+        Traffic {
+            cur,
+            at: Some(added),
+        }
     }
 }
 
 /// The heard list's index of `call` (RAM only, PWR-26.13: the heard list's own fields).
 fn heard_index(d: &dyn Data, call: &[u8]) -> Option<(u16, Station)> {
-    (0..d.stations()).find_map(|i| d.station_ram(i).filter(|s| s.call.as_bytes() == call).map(|s| (i, s)))
+    (0..d.stations()).find_map(|i| {
+        d.station_ram(i)
+            .filter(|s| s.call.as_bytes() == call)
+            .map(|s| (i, s))
+    })
 }
 
 /// APRS-59.6: a Traffic row, as the screen and the readback say it: line one the sender (`VE7GPL-1`, a message's
@@ -370,12 +455,17 @@ fn heard_index(d: &dyn Data, call: &[u8]) -> Option<(u16, Station)> {
 #[inline(never)]
 /// APRS-5.3: a Mic-E station's status follows `position` (`position · En route · 2.1 km NE`), from the heard list
 /// as the distance is; true when it is Emergency (the line in red).
-pub(crate) fn traffic_row(r: &crate::aprs_traffic::Rec, d: &dyn Data, units: u8) -> (Buf<24>, Buf<48>, Buf<12>, bool) {
+pub(crate) fn traffic_row(
+    r: &crate::aprs_traffic::Rec,
+    d: &dyn Data,
+    units: u8,
+) -> (Buf<24>, Buf<48>, Buf<12>, bool) {
     use crate::aprs_traffic::{Kind, COUNT_MAX};
     let (mut title, mut sub, mut age) = (Buf::<24>::new(), Buf::<48>::new(), Buf::<12>::new());
     let mut alarm = false;
     title.push(r.src.as_bytes());
-    let addressed = matches!(r.kind, Kind::Message | Kind::Ack | Kind::Rej | Kind::Query) && !r.to.is_empty();
+    let addressed =
+        matches!(r.kind, Kind::Message | Kind::Ack | Kind::Rej | Kind::Query) && !r.to.is_empty();
     if addressed {
         let _ = uwrite!(title, " > {}", Txt(r.to.as_bytes()));
     }
@@ -385,7 +475,11 @@ pub(crate) fn traffic_row(r: &crate::aprs_traffic::Rec, d: &dyn Data, units: u8)
         }
         Kind::Ack | Kind::Rej | Kind::Object | Kind::Item | Kind::ThirdParty | Kind::Query => {
             sub.push(r.kind.name().as_bytes());
-            let what = if r.kind == Kind::ThirdParty { r.to.as_bytes() } else { r.text.as_bytes() };
+            let what = if r.kind == Kind::ThirdParty {
+                r.to.as_bytes()
+            } else {
+                r.text.as_bytes()
+            };
             if !what.is_empty() {
                 let _ = uwrite!(sub, " {}", Txt(what));
             }
@@ -411,7 +505,12 @@ pub(crate) fn traffic_row(r: &crate::aprs_traffic::Rec, d: &dyn Data, units: u8)
         k => sub.push(k.name().as_bytes()),
     }
     if r.count > 1 {
-        let _ = uwrite!(sub, " \u{b7} x{}{}", r.count, if r.count == COUNT_MAX { "+" } else { "" });
+        let _ = uwrite!(
+            sub,
+            " \u{b7} x{}{}",
+            r.count,
+            if r.count == COUNT_MAX { "+" } else { "" }
+        );
     }
     age_text(r.ago_s, &mut age);
     (title, sub, age, alarm)
@@ -434,10 +533,14 @@ impl View for Traffic {
             app.screen = Screen::AprsTraffic(this);
         }
         match (e.key, e.press) {
-            (Key::Up | Key::Down, Short | Repeat) => this.knob(app, if e.key == Key::Up { -1 } else { 1 }, store),
+            (Key::Up | Key::Down, Short | Repeat) => {
+                this.knob(app, if e.key == Key::Up { -1 } else { 1 }, store)
+            }
             // APRS-59.7: OK opens the station when it is in the heard list; else a message shows whole in a toast
             (Key::Menu, Short) => {
-                let Some(r) = d.traffic().and_then(|t| t.get(this.cur.sel)) else { return };
+                let Some(r) = d.traffic().and_then(|t| t.get(this.cur.sel)) else {
+                    return;
+                };
                 if let Some((i, _)) = heard_index(d, r.src.as_bytes()) {
                     app.open_screen(Screen::Aprs(Aprs::station_at(i, r.src.as_bytes())));
                 } else if !r.text.is_empty() {
@@ -457,7 +560,10 @@ impl View for Traffic {
         let data = store.data();
         let n = data.traffic().map_or(0, |t| t.len());
         let this = self.follow(data);
-        app.screen = Screen::AprsTraffic(Traffic { cur: this.cur.step(d, n, ROWS2C, &ALL), ..this });
+        app.screen = Screen::AprsTraffic(Traffic {
+            cur: this.cur.step(d, n, ROWS2C, &ALL),
+            ..this
+        });
     }
 
     fn render(self, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
@@ -491,17 +597,28 @@ impl Traffic {
             if let Some(r) = t.and_then(|t| t.get(i)) {
                 let (title, sub, age, alarm) = traffic_row(&r, data, app.set.units);
                 let sub_c = if alarm { RED } else { 0 };
-                let r = Row2 { title: title.as_bytes(), right: age.as_bytes(), sub: sub.as_bytes(), sub_c, selected: i == self.cur.sel, compact: true, ..Row2::default() };
+                let r = Row2 {
+                    title: title.as_bytes(),
+                    right: age.as_bytes(),
+                    sub: sub.as_bytes(),
+                    sub_c,
+                    selected: i == self.cur.sel,
+                    compact: true,
+                    ..Row2::default()
+                };
                 app.row2(lcd, row, &r);
             }
         });
         app.rows_end(lcd, rows, ROWS2C, ROW2C_H);
         app.list_cue(lcd, self.cur, n, ROWS2C, ROW2C_H, rows, &ALL);
         if n == 0 {
-            app.empty(lcd, b"Nothing heard yet", b"Every packet shows here, RAM only");
+            app.empty(
+                lcd,
+                b"Nothing heard yet",
+                b"Every packet shows here, RAM only",
+            );
         }
     }
-
 }
 
 fn text(b: &mut Buf<40>, s: &[u8]) -> u16 {
@@ -514,11 +631,17 @@ const STATUS: (&str, Val<Station>) = ("Status", |c, b| {
     let mut m = Buf::<12>::new();
     crate::aprs::mic_e_name(c.x.mic_e, &mut m);
     b.set(m.as_bytes());
-    if c.x.mic_e == crate::aprs::MIC_E_EMERGENCY { RED } else { TEXT }
+    if c.x.mic_e == crate::aprs::MIC_E_EMERGENCY {
+        RED
+    } else {
+        TEXT
+    }
 });
 
 /// APRS-5.3: C4's rows for a Mic-E station: its status after the position (the others keep their layout).
-const ROWS_MIC: [(&str, Val<Station>); 9] = [ROWS[0], STATUS, ROWS[1], ROWS[2], ROWS[3], ROWS[4], ROWS[5], ROWS[6], ROWS[7]];
+const ROWS_MIC: [(&str, Val<Station>); 9] = [
+    ROWS[0], STATUS, ROWS[1], ROWS[2], ROWS[3], ROWS[4], ROWS[5], ROWS[6], ROWS[7],
+];
 
 /// C4's rows.
 const ROWS: [(&str, Val<Station>); 8] = [
@@ -530,39 +653,43 @@ const ROWS: [(&str, Val<Station>); 8] = [
         }
         None => text(b, b"none"),
     }),
-    ("Course", |c, b| match (c.x.course, crate::aprs::wx(c.x.comment.as_bytes())) {
-        // APRS-23: a weather station's course and speed are its wind
-        (_, Some(w)) => {
-            b.push(b"wind ");
-            match w.dir {
-                Some(d) => {
-                    let _ = uwrite!(b, "{}\u{b0}", d);
+    ("Course", |c, b| {
+        match (c.x.course, crate::aprs::wx(c.x.comment.as_bytes())) {
+            // APRS-23: a weather station's course and speed are its wind
+            (_, Some(w)) => {
+                b.push(b"wind ");
+                match w.dir {
+                    Some(d) => {
+                        let _ = uwrite!(b, "{}\u{b0}", d);
+                    }
+                    None => b.push(b"-"),
                 }
-                None => b.push(b"-"),
+                if let Some(v) = w.wind {
+                    b.push(" \u{b7} ".as_bytes());
+                    speed(c.app.set.units, v, b);
+                }
+                if let Some(g) = w.gust {
+                    b.push(b", gust ");
+                    speed(c.app.set.units, g, b);
+                }
+                TEXT
             }
-            if let Some(v) = w.wind {
-                b.push(" \u{b7} ".as_bytes());
-                speed(c.app.set.units, v, b);
+            (Some((d, v)), None) => {
+                let _ = uwrite!(b, "{}\u{b0} \u{b7} ", d);
+                super::gps::speed_u(v, c.app.set.units, b);
+                TEXT
             }
-            if let Some(g) = w.gust {
-                b.push(b", gust ");
-                speed(c.app.set.units, g, b);
-            }
-            TEXT
+            (None, None) => text(b, b"-"),
         }
-        (Some((d, v)), None) => {
-            let _ = uwrite!(b, "{}\u{b0} \u{b7} ", d);
-            super::gps::speed_u(v, c.app.set.units, b);
-            TEXT
-        }
-        (None, None) => text(b, b"-"),
     }),
-    ("Weather", |c, b| match crate::aprs::wx(c.x.comment.as_bytes()) {
-        Some(w) => {
-            weather(c.app.set.units, &w, b);
-            TEXT
+    ("Weather", |c, b| {
+        match crate::aprs::wx(c.x.comment.as_bytes()) {
+            Some(w) => {
+                weather(c.app.set.units, &w, b);
+                TEXT
+            }
+            None => text(b, b"-"),
         }
-        None => text(b, b"-"),
     }),
     ("Altitude", |c, b| match c.x.alt_m {
         Some(a) => {
@@ -576,7 +703,13 @@ const ROWS: [(&str, Val<Station>); 8] = [
         if s.via.is_empty() {
             b.push(b"direct");
         }
-        for (k, hop) in s.via.as_bytes().split(|&ch| ch == b',').filter(|h| !h.is_empty()).enumerate() {
+        for (k, hop) in s
+            .via
+            .as_bytes()
+            .split(|&ch| ch == b',')
+            .filter(|h| !h.is_empty())
+            .enumerate()
+        {
             if k > 0 {
                 b.push(b", ");
             }
@@ -592,7 +725,13 @@ const ROWS: [(&str, Val<Station>); 8] = [
         let s = c.x;
         let mut age = Buf::<12>::new();
         age_text(s.ago_s, &mut age);
-        let _ = uwrite!(b, "{} ago \u{b7} {} {}", Txt(age.as_bytes()), s.times, if s.times == 1 { "time" } else { "times" });
+        let _ = uwrite!(
+            b,
+            "{} ago \u{b7} {} {}",
+            Txt(age.as_bytes()),
+            s.times,
+            if s.times == 1 { "time" } else { "times" }
+        );
         TEXT
     }),
     ("Comment", |c, b| {
@@ -601,7 +740,10 @@ const ROWS: [(&str, Val<Station>); 8] = [
         let t = crate::aprs::wx(t).map_or(t, |w| t[w.rest..].trim_ascii());
         b.set(t);
         // APRS-5.2: the radio its Mic-E codes named, after the comment
-        if let Some((_, model)) = c.x.device.and_then(|d| uaprs::parse::MIC_E_DEVICES.get(d as usize)) {
+        if let Some((_, model)) =
+            c.x.device
+                .and_then(|d| uaprs::parse::MIC_E_DEVICES.get(d as usize))
+        {
             if !b.is_empty() {
                 b.push(" \u{b7} ".as_bytes());
             }
@@ -632,8 +774,15 @@ const ROWS: [(&str, Val<Station>); 8] = [
 
 /// The station screen's Message line (APRS-28): the newest message the station was heard sending, to anyone, that
 /// Traffic still holds (APRS-59), its addressee and the clock time it came; none ("-") once it has left Traffic.
-pub fn last_message(s: &mut crate::data::Station, data: &dyn crate::data::Data, clock_min: Option<u16>) {
-    let Some(m) = data.traffic().and_then(|t| t.last_message(s.call.as_bytes())) else {
+pub fn last_message(
+    s: &mut crate::data::Station,
+    data: &dyn crate::data::Data,
+    clock_min: Option<u16>,
+) {
+    let Some(m) = data
+        .traffic()
+        .and_then(|t| t.last_message(s.call.as_bytes()))
+    else {
         (s.msg, s.msg_to, s.msg_min) = (Buf::new(), Buf::new(), None);
         return;
     };
@@ -660,7 +809,15 @@ fn weather(units: u8, w: &crate::aprs::Wx, b: &mut Buf<40>) {
     };
     if let Some(f) = w.temp_f {
         sep(b);
-        let _ = if units == 1 { uwrite!(b, "{}\u{b0}F", f) } else { uwrite!(b, "{}\u{b0}C", ((f as i32 - 32) * 5 - if f < 32 { 4 } else { -4 }) / 9) };
+        let _ = if units == 1 {
+            uwrite!(b, "{}\u{b0}F", f)
+        } else {
+            uwrite!(
+                b,
+                "{}\u{b0}C",
+                ((f as i32 - 32) * 5 - if f < 32 { 4 } else { -4 }) / 9
+            )
+        };
     }
     if let Some(h) = w.hum {
         sep(b);
@@ -672,38 +829,85 @@ fn weather(units: u8, w: &crate::aprs::Wx, b: &mut Buf<40>) {
     }
     if let Some(r) = w.rain.filter(|&r| r > 0) {
         sep(b);
-        let _ = if units == 1 { uwrite!(b, "rain {}.{}\"", r / 100, ferrite_ui::text::Zero(r as u32 % 100, 2)) } else { uwrite!(b, "rain {} mm", (r as u32 * 254 + 500) / 1000) };
+        let _ = if units == 1 {
+            uwrite!(
+                b,
+                "rain {}.{}\"",
+                r / 100,
+                ferrite_ui::text::Zero(r as u32 % 100, 2)
+            )
+        } else {
+            uwrite!(b, "rain {} mm", (r as u32 * 254 + 500) / 1000)
+        };
     }
     if b.is_empty() {
         b.set(b"-");
     }
 }
 
-const STATION: Table<Station> = Table { rows: &ROWS, go: &[], y: 122, h: 0, style: w::KV_DETAIL };
-const STATION_MIC: Table<Station> = Table { rows: &ROWS_MIC, go: &[], y: 122, h: 0, style: w::KV_DETAIL };
+const STATION: Table<Station> = Table {
+    rows: &ROWS,
+    go: &[],
+    y: 122,
+    h: 0,
+    style: w::KV_DETAIL,
+};
+const STATION_MIC: Table<Station> = Table {
+    rows: &ROWS_MIC,
+    go: &[],
+    y: 122,
+    h: 0,
+    style: w::KV_DETAIL,
+};
 
 /// C4: one station.
-fn station(app: &mut App, lcd: &mut impl Panel, s: &Station, data: &dyn Data, live: &LiveAll, dev: &Device) {
+fn station(
+    app: &mut App,
+    lcd: &mut impl Panel,
+    s: &Station,
+    data: &dyn Data,
+    live: &LiveAll,
+    dev: &Device,
+) {
     let fix = data.fix();
     let where_ = match (s.pos, fix) {
         (Some(p), Some(f)) => Some(dist_bearing(f.pos, p)),
         _ => None,
     };
     let moving = s.course.is_some_and(|c| c.1 > 0);
-    if app.dirty(R_TOP, Mix::new().h(&s.call).any(&s.sym).h(&moving).h(&where_).get()) {
+    if app.dirty(
+        R_TOP,
+        Mix::new()
+            .h(&s.call)
+            .any(&s.sym)
+            .h(&moving)
+            .h(&where_)
+            .get(),
+    ) {
         ferrite_ui::canvas::banded(lcd, 0, 20, 156, 102, BG, |lcd| {
             lcd.text4(8, 42, s.call.as_bytes(), &UI_15B, TEXT, BG);
             let mut t = Buf::<24>::new();
             t.push(s.sym.name().as_bytes());
             t.push(" \u{b7} ".as_bytes());
-            t.push(if moving { b"moving".as_slice() } else if s.course.is_some() { b"stopped" } else { b"fixed" });
+            t.push(if moving {
+                b"moving".as_slice()
+            } else if s.course.is_some() {
+                b"stopped"
+            } else {
+                b"fixed"
+            });
             lcd.text4(8, 61, t.as_bytes(), &UI_12, SUB, BG);
             match where_ {
                 Some((m, deg)) => {
                     // the distance big: "4.2" in the digit font, the unit beside it
                     let mut d = Buf::<12>::new();
                     dist_text(m, app.set.units, &mut d);
-                    let (num, unit) = d.as_bytes().split_at(d.as_bytes().iter().position(|&c| c == b' ').unwrap_or(d.len()));
+                    let (num, unit) = d.as_bytes().split_at(
+                        d.as_bytes()
+                            .iter()
+                            .position(|&c| c == b' ')
+                            .unwrap_or(d.len()),
+                    );
                     let x = 8 + lcd.text4(8, 98, num, &DIG_28, TEXT, BG);
                     lcd.text4(x + 4, 98, unit.trim_ascii_start(), &UI_12B, TEXT, BG);
                     let mut b = Buf::<12>::new();
@@ -712,7 +916,18 @@ fn station(app: &mut App, lcd: &mut impl Panel, s: &Station, data: &dyn Data, li
                 }
                 None => {
                     lcd.text4(8, 98, b"-", &DIG_28, SUB, BG);
-                    lcd.text4(8, 117, if s.pos.is_none() { b"No position".as_slice() } else { b"No GPS fix here" }, &UI_12, SUB, BG);
+                    lcd.text4(
+                        8,
+                        117,
+                        if s.pos.is_none() {
+                            b"No position".as_slice()
+                        } else {
+                            b"No GPS fix here"
+                        },
+                        &UI_12,
+                        SUB,
+                        BG,
+                    );
                 }
             }
             // DISP-31, DISP-25: the line under the heading, in its band (y 121), not on the table's first row (122):
@@ -723,7 +938,14 @@ fn station(app: &mut App, lcd: &mut impl Panel, s: &Station, data: &dyn Data, li
     if app.dirty(R_NOTE, Mix::new().h(&where_.map(|w| w.1)).get()) {
         compass(lcd, 194, 71, 33, where_.map(|w| w.1));
     }
-    app.table(lcd, if s.mic_e != 0 { &STATION_MIC } else { &STATION }, live, dev, s, None);
+    app.table(
+        lcd,
+        if s.mic_e != 0 { &STATION_MIC } else { &STATION },
+        live,
+        dev,
+        s,
+        None,
+    );
     if app.dirty(R_HELP, 1) {
         lcd.fill(156, 121, 84, 1, LINE); // the line's right part, beside the compass (nothing else paints y 121 there)
     }

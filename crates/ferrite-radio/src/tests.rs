@@ -46,7 +46,8 @@ fn receiving(f: Freq10) -> (Path, TxSeq, RecHw, State) {
     let (mut path, seq, mut hw) = (Path::new(), TxSeq::new(), RecHw::new());
     let mut s = Steps::default();
     path.safe(0, &mut s);
-    path.rx(Rx::Bk(Sel::rx(f)), Cause::ActiveSlot, 0, &mut s).unwrap();
+    path.rx(Rx::Bk(Sel::rx(f)), Cause::ActiveSlot, 0, &mut s)
+        .unwrap();
     block_on(run(&mut hw, &s));
     let st = hw.check(&State::default());
     hw.log.clear();
@@ -73,15 +74,36 @@ fn key_up_order_on_the_pins() {
     seq.key(&req(VHF, VHF), &mut path, 0, &mut s).unwrap();
     go(&mut hw, &s, &st);
     let zero = hw.at(|e| *e == Ev::Pa(0)).unwrap();
-    let rx_off = hw.at(|e| *e == Ev::Pin(Pin::Sel(Sel::VhfRx), false)).unwrap();
-    let tx_on = hw.at(|e| *e == Ev::Pin(Pin::Sel(Sel::VhfTx), true)).unwrap();
+    let rx_off = hw
+        .at(|e| *e == Ev::Pin(Pin::Sel(Sel::VhfRx), false))
+        .unwrap();
+    let tx_on = hw
+        .at(|e| *e == Ev::Pin(Pin::Sel(Sel::VhfTx), true))
+        .unwrap();
     let key = hw.at(|e| *e == Ev::Key(0)).unwrap();
     let ramp = hw.at(pa_up).unwrap();
-    assert!(zero < rx_off && rx_off < tx_on && tx_on < key && key < ramp, "{:?}", hw.evs());
-    let steps: Vec<u8> = hw.evs().into_iter().filter_map(|e| match e { Ev::Pa(v) if v > 0 => Some(v), _ => None }).collect();
+    assert!(
+        zero < rx_off && rx_off < tx_on && tx_on < key && key < ramp,
+        "{:?}",
+        hw.evs()
+    );
+    let steps: Vec<u8> = hw
+        .evs()
+        .into_iter()
+        .filter_map(|e| match e {
+            Ev::Pa(v) if v > 0 => Some(v),
+            _ => None,
+        })
+        .collect();
     assert_eq!(steps.len(), PA_RAMP_STEPS as usize);
-    assert!(steps.windows(2).all(|w| w[0] < w[1]) && *steps.last().unwrap() == hw.pa_level, "{steps:?}");
-    assert!(hw.at(|e| *e == Ev::Pin(Pin::Amp(0), false)).is_some(), "muted while keyed: the speaker off");
+    assert!(
+        steps.windows(2).all(|w| w[0] < w[1]) && *steps.last().unwrap() == hw.pa_level,
+        "{steps:?}"
+    );
+    assert!(
+        hw.at(|e| *e == Ev::Pin(Pin::Amp(0), false)).is_some(),
+        "muted while keyed: the speaker off"
+    );
 }
 
 /// TX-26, TX-47.2, TONE-8, TX-28: the unkey on the pins in stock's order: end tone, CW ID, the audio stage (PB8) on
@@ -93,7 +115,12 @@ fn unkey_order_on_the_pins() {
     let mut s = Steps::default();
     seq.key(&req(VHF, VHF), &mut path, 0, &mut s).unwrap();
     let st = go(&mut hw, &s, &st);
-    let cfg = Cfg { end_tone: true, cw_id: true, tail: true, ..Cfg::default() };
+    let cfg = Cfg {
+        end_tone: true,
+        cw_id: true,
+        tail: true,
+        ..Cfg::default()
+    };
     let mut s = Steps::default();
     seq.release(&cfg, &mut path, 5_000, &mut s);
     go(&mut hw, &s, &st);
@@ -102,11 +129,28 @@ fn unkey_order_on_the_pins() {
     let tail = hw.at(|e| *e == Ev::Tail).unwrap();
     let zero = hw.at(|e| *e == Ev::Pa(0)).unwrap();
     let unkey = hw.at(|e| *e == Ev::Unkey(0)).unwrap();
-    let tx_off = hw.at(|e| *e == Ev::Pin(Pin::Sel(Sel::VhfTx), false)).unwrap();
-    let rx_on = hw.at(|e| *e == Ev::Pin(Pin::Sel(Sel::VhfRx), true)).unwrap();
+    let tx_off = hw
+        .at(|e| *e == Ev::Pin(Pin::Sel(Sel::VhfTx), false))
+        .unwrap();
+    let rx_on = hw
+        .at(|e| *e == Ev::Pin(Pin::Sel(Sel::VhfRx), true))
+        .unwrap();
     let stage = hw.at(|e| *e == Ev::Pin(Pin::Amp(0), true)).unwrap();
-    assert!(tone < cw && cw < stage && stage < tail && tail < zero && zero < unkey && unkey < tx_off && tx_off < rx_on, "{:?}", hw.evs());
-    assert!(hw.time(unkey) - hw.time(zero) >= UNKEY_WAIT_MS as u32, "the unkey wait before the chip leaves transmit");
+    assert!(
+        tone < cw
+            && cw < stage
+            && stage < tail
+            && tail < zero
+            && zero < unkey
+            && unkey < tx_off
+            && tx_off < rx_on,
+        "{:?}",
+        hw.evs()
+    );
+    assert!(
+        hw.time(unkey) - hw.time(zero) >= UNKEY_WAIT_MS as u32,
+        "the unkey wait before the chip leaves transmit"
+    );
 }
 
 /// TX-7.2, TX-23.1 (the read-back before the PA ramp), SAFE-11: a key-up whose read-back fails stops the plan there: no
@@ -119,7 +163,11 @@ fn failed_read_back_never_ramps() {
     seq.key(&req(UHF, UHF), &mut path, 0, &mut s).unwrap();
     go(&mut hw, &s, &st);
     assert!(hw.at(|e| *e == Ev::Fault(1)).is_some(), "{:?}", hw.evs());
-    assert!(hw.at(pa_up).is_none(), "no PA drive after a failed read-back: {:?}", hw.evs());
+    assert!(
+        hw.at(pa_up).is_none(),
+        "no PA drive after a failed read-back: {:?}",
+        hw.evs()
+    );
 }
 
 /// TX-33 (the Radio task's `Shutdown` while keyed, TX audit M6): the sequencer's safe state, run before any chip
@@ -134,18 +182,42 @@ fn power_off_while_keyed_zeroes_the_pa_first() {
     let mut s = Steps::default();
     seq.safe(&mut path, 1_000, &mut s);
     let end = go(&mut hw, &s, &st);
-    assert_eq!(hw.evs()[0], Ev::Pa(0), "PA drive 0 before anything else: {:?}", hw.evs());
-    assert!(hw.at(|e| matches!(e, Ev::EndTone | Ev::CwId | Ev::Tail)).is_none(), "no tones at a power off");
+    assert_eq!(
+        hw.evs()[0],
+        Ev::Pa(0),
+        "PA drive 0 before anything else: {:?}",
+        hw.evs()
+    );
+    assert!(
+        hw.at(|e| matches!(e, Ev::EndTone | Ev::CwId | Ev::Tail))
+            .is_none(),
+        "no tones at a power off"
+    );
     let unkey = hw.at(|e| *e == Ev::Unkey(1)).unwrap();
-    let tx_off = hw.at(|e| *e == Ev::Pin(Pin::Sel(Sel::UhfTx), false)).unwrap();
-    assert!(unkey < tx_off && hw.time(tx_off) >= UNKEY_WAIT_MS as u32, "{:?}", hw.evs());
+    let tx_off = hw
+        .at(|e| *e == Ev::Pin(Pin::Sel(Sel::UhfTx), false))
+        .unwrap();
+    assert!(
+        unkey < tx_off && hw.time(tx_off) >= UNKEY_WAIT_MS as u32,
+        "{:?}",
+        hw.evs()
+    );
     assert!(end.sel.iter().all(|&x| !x) && end.pa == 0 && end.keyed.is_none());
     assert!(!seq.keyed() && path.keyed().is_none());
 
     // A crossband pass: RX on UHF, TX on VHF.
     let (mut path, mut seq, mut hw, st) = receiving(UHF);
     let mut s = Steps::default();
-    seq.key_xb(&Req { person: false, ..req(VHF, UHF) }, &mut path, 0, &mut s).unwrap();
+    seq.key_xb(
+        &Req {
+            person: false,
+            ..req(VHF, UHF)
+        },
+        &mut path,
+        0,
+        &mut s,
+    )
+    .unwrap();
     let st = go(&mut hw, &s, &st);
     let mut s = Steps::default();
     seq.safe(&mut path, 1_000, &mut s);
@@ -161,18 +233,29 @@ fn power_off_while_keyed_zeroes_the_pa_first() {
 fn relay_moves_only_quiet_and_settled() {
     let (mut path, _, mut hw, st) = receiving(VHF);
     let mut s = Steps::default();
-    assert!(path.rx(Rx::Bk(Sel::rx(TEN_M)), Cause::Auto, 0, &mut s).is_err());
+    assert!(path
+        .rx(Rx::Bk(Sel::rx(TEN_M)), Cause::Auto, 0, &mut s)
+        .is_err());
     go(&mut hw, &s, &st);
-    assert!(hw.at(|e| matches!(e, Ev::Pin(Pin::Relay, _))).is_none(), "Auto never moves the relay");
+    assert!(
+        hw.at(|e| matches!(e, Ev::Pin(Pin::Relay, _))).is_none(),
+        "Auto never moves the relay"
+    );
     let mut s = Steps::default();
-    path.rx(Rx::Bk(Sel::rx(TEN_M)), Cause::ActiveSlot, 1_000, &mut s).unwrap();
+    path.rx(Rx::Bk(Sel::rx(TEN_M)), Cause::ActiveSlot, 1_000, &mut s)
+        .unwrap();
     go(&mut hw, &s, &st);
     let mute = hw.at(|e| *e == Ev::Muted(true)).unwrap();
-    let off = hw.at(|e| *e == Ev::Pin(Pin::Sel(Sel::VhfRx), false)).unwrap();
+    let off = hw
+        .at(|e| *e == Ev::Pin(Pin::Sel(Sel::VhfRx), false))
+        .unwrap();
     let relay = hw.at(|e| *e == Ev::Pin(Pin::Relay, true)).unwrap();
     let hf = hw.at(|e| *e == Ev::Pin(Pin::Sel(Sel::HfRx), true)).unwrap();
     assert!(mute < relay && off < relay && relay < hf, "{:?}", hw.evs());
-    assert!(hw.time(hf) - hw.time(relay) >= ferrite_core::path::RELAY_SETTLE_MS as u32, "the relay's settle time");
+    assert!(
+        hw.time(hf) - hw.time(relay) >= ferrite_core::path::RELAY_SETTLE_MS as u32,
+        "the relay's settle time"
+    );
 }
 
 /// SAFE-22: the eleventh relay switch inside a minute is refused: the pins see ten moves, not eleven.
@@ -183,11 +266,24 @@ fn relay_guard_on_the_pins() {
     for i in 0..12u32 {
         let f = if i % 2 == 0 { TEN_M } else { VHF };
         let mut s = Steps::default();
-        let _ = path.rx(Rx::Bk(Sel::rx(f)), Cause::ActiveSlot, 1_000 + i * 1_000, &mut s);
+        let _ = path.rx(
+            Rx::Bk(Sel::rx(f)),
+            Cause::ActiveSlot,
+            1_000 + i * 1_000,
+            &mut s,
+        );
         st = go(&mut hw, &s, &st);
-        moves += hw.evs().iter().filter(|e| matches!(e, Ev::Pin(Pin::Relay, _))).count();
+        moves += hw
+            .evs()
+            .iter()
+            .filter(|e| matches!(e, Ev::Pin(Pin::Relay, _)))
+            .count();
     }
-    assert_eq!(moves, ferrite_core::path::GUARD_SWITCHES, "the guard's limit reaches the pins");
+    assert_eq!(
+        moves,
+        ferrite_core::path::GUARD_SWITCHES,
+        "the guard's limit reaches the pins"
+    );
     assert!(path.take_alarm(), "the event log's alarm");
 }
 
@@ -198,7 +294,10 @@ fn relay_guard_on_the_pins() {
 fn key_up_across_the_relay_is_refused() {
     let (mut path, mut seq, mut hw, st) = receiving(VHF);
     let mut s = Steps::default();
-    assert_eq!(seq.key(&req(TEN_M, TEN_M), &mut path, 0, &mut s), Err(ferrite_core::txplan::Refusal::RelayMismatch));
+    assert_eq!(
+        seq.key(&req(TEN_M, TEN_M), &mut path, 0, &mut s),
+        Err(ferrite_core::txplan::Refusal::RelayMismatch)
+    );
     go(&mut hw, &s, &st);
     assert!(hw.evs().is_empty(), "{:?}", hw.evs());
     assert!(!seq.keyed() && path.keyed().is_none() && !path.relay());
@@ -214,27 +313,44 @@ fn crossband_audio_switching_as_stock() {
     let mut s = Steps::default();
     seq.key_xb(&req(UHF, VHF), &mut path, 0, &mut s).unwrap();
     let st = go(&mut hw, &s, &st);
-    assert!(st.sel[Sel::VhfRx as usize] && st.sel[Sel::UhfTx as usize], "receiving side stays selected");
+    assert!(
+        st.sel[Sel::VhfRx as usize] && st.sel[Sel::UhfTx as usize],
+        "receiving side stays selected"
+    );
     let last_ramp = hw.log.iter().rposition(|(_, e)| pa_up(e)).unwrap();
     let audio = hw.at(|e| *e == Ev::Pin(Pin::RepeatAudio, false)).unwrap();
     let pb8 = hw.at(|e| *e == Ev::Pin(Pin::Amp(0), true)).unwrap();
     assert!(last_ramp < audio && audio < pb8, "{:?}", hw.evs());
-    assert!(hw.time(audio) - hw.time(last_ramp) >= XB_AUDIO_DELAY_MS as u32, "stock's 10-20 ms after the PA");
+    assert!(
+        hw.time(audio) - hw.time(last_ramp) >= XB_AUDIO_DELAY_MS as u32,
+        "stock's 10-20 ms after the PA"
+    );
     // The receive drop: the mic again, still keyed.
     let mut s = Steps::default();
     path.xb_drop(&mut s);
     let st = go(&mut hw, &s, &st);
     assert_eq!(hw.evs().first(), Some(&Ev::Pin(Pin::RepeatAudio, true)));
-    assert!(st.pa > 0 && st.keyed == Some(1), "still keyed through the hang");
+    assert!(
+        st.pa > 0 && st.keyed == Some(1),
+        "still keyed through the hang"
+    );
     // The unkey, as stock's PTT state 4.
     let mut s = Steps::default();
     seq.release(&Cfg::default(), &mut path, 3_000, &mut s);
     let end = go(&mut hw, &s, &st);
-    let rx_off = hw.at(|e| *e == Ev::Pin(Pin::Sel(Sel::VhfRx), false)).unwrap();
+    let rx_off = hw
+        .at(|e| *e == Ev::Pin(Pin::Sel(Sel::VhfRx), false))
+        .unwrap();
     let zero = hw.at(|e| *e == Ev::Pa(0)).unwrap();
     let unkey = hw.at(|e| *e == Ev::Unkey(1)).unwrap();
-    let tx_off = hw.at(|e| *e == Ev::Pin(Pin::Sel(Sel::UhfTx), false)).unwrap();
-    assert!(rx_off < zero && zero < unkey && unkey < tx_off, "{:?}", hw.evs());
+    let tx_off = hw
+        .at(|e| *e == Ev::Pin(Pin::Sel(Sel::UhfTx), false))
+        .unwrap();
+    assert!(
+        rx_off < zero && zero < unkey && unkey < tx_off,
+        "{:?}",
+        hw.evs()
+    );
     assert!(hw.time(unkey) - hw.time(zero) >= UNKEY_WAIT_MS as u32);
     assert!(end.keyed.is_none() && end.pa == 0 && !end.repeat);
 }
@@ -249,7 +365,10 @@ fn si4732_input_pins() {
     let mut s = Steps::default();
     Path::new().safe(0, &mut s);
     block_on(run(&mut hw, &s));
-    assert!(hw.at(|e| matches!(e, Ev::Pin(Pin::SiIn(_), _))).is_none(), "untouched before the SI4732 was used");
+    assert!(
+        hw.at(|e| matches!(e, Ev::Pin(Pin::SiIn(_), _))).is_none(),
+        "untouched before the SI4732 was used"
+    );
     hw.si_used = true;
     hw.log.clear();
     block_on(run(&mut hw, &s));
@@ -261,11 +380,17 @@ fn si4732_input_pins() {
     let mut s = Steps::default();
     path.rx(Rx::Si, Cause::HfReceiver, 0, &mut s).unwrap();
     block_on(run(&mut hw, &s));
-    assert!(hw.si_used && hw.at(|e| matches!(e, Ev::Pin(Pin::SiIn(_), _))).is_none(), "its own state comes with the start");
+    assert!(
+        hw.si_used && hw.at(|e| matches!(e, Ev::Pin(Pin::SiIn(_), _))).is_none(),
+        "its own state comes with the start"
+    );
     let mut s = Steps::default();
     path.safe(0, &mut s);
     block_on(run(&mut hw, &s));
-    assert!(hw.at(|e| *e == Ev::Pin(Pin::SiIn(0), true)).is_some() && hw.at(|e| *e == Ev::Pin(Pin::SiIn(1), false)).is_some());
+    assert!(
+        hw.at(|e| *e == Ev::Pin(Pin::SiIn(0), true)).is_some()
+            && hw.at(|e| *e == Ev::Pin(Pin::SiIn(1), false)).is_some()
+    );
 }
 
 /// BCR-19, PWR-6 (decision 113): Battery Save's sleep step during broadcast FM, on the pins: nothing at all (the
@@ -295,12 +420,29 @@ fn random_plans_keep_the_pin_rules() {
     struct Rng(u64);
     impl Rng {
         fn next(&mut self, n: u32) -> u32 {
-            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((self.0 >> 33) % n as u64) as u32
         }
     }
-    let freqs = [VHF, mhz(147), mhz(223) + 50_000, UHF, TEN_M, mhz(29) + 60_000, mhz(243)];
-    let cfg = Cfg { end_tone: true, cw_id: true, tail: true, timeout_s: 30, ..Cfg::default() };
+    let freqs = [
+        VHF,
+        mhz(147),
+        mhz(223) + 50_000,
+        UHF,
+        TEN_M,
+        mhz(29) + 60_000,
+        mhz(243),
+    ];
+    let cfg = Cfg {
+        end_tone: true,
+        cw_id: true,
+        tail: true,
+        timeout_s: 30,
+        ..Cfg::default()
+    };
     let mut rng = Rng(950);
     let mut keyed = 0;
     for _ in 0..100 {
@@ -313,7 +455,8 @@ fn random_plans_keep_the_pin_rules() {
             let mut s = Steps::default();
             match rng.next(6) {
                 0 | 1 => {
-                    let cause = [Cause::ActiveSlot, Cause::Auto, Cause::HfReceiver][rng.next(3) as usize];
+                    let cause =
+                        [Cause::ActiveSlot, Cause::Auto, Cause::HfReceiver][rng.next(3) as usize];
                     let _ = path.rx(Rx::Bk(Sel::rx(f)), cause, now, &mut s);
                 }
                 2 => {
@@ -357,20 +500,63 @@ fn bk() -> Bk4829<RecBus> {
 #[test]
 fn tune_writes_stocks_am_and_fm() {
     let mut b = bk();
-    chip::tune(&mut b, &RxSetup { freq: mhz(118) + 95_000, narrow: false, am: true, rx_tone: 0, rx_tail: false, data: false, voice_off: 0 });
+    chip::tune(
+        &mut b,
+        &RxSetup {
+            freq: mhz(118) + 95_000,
+            narrow: false,
+            am: true,
+            rx_tone: 0,
+            rx_tail: false,
+            data: false,
+            voice_off: 0,
+        },
+    );
     let bus = b.release();
-    assert_eq!((bus.last(0x42), bus.last(0x2A), bus.last(reg::AF_FILTERS)), (Some(0x6F5C), Some(0x7434), Some(0x0500)));
+    assert_eq!(
+        (bus.last(0x42), bus.last(0x2A), bus.last(reg::AF_FILTERS)),
+        (Some(0x6F5C), Some(0x7434), Some(0x0500))
+    );
     assert_eq!(bus.regs[reg::FUNC2 as usize] & 1, 1, "REG_31 bit 0");
-    assert_eq!(bus.last(reg::RF_FILTER), Some(0x3028), "AM keeps the wide filter");
-    assert_eq!(bus.writes.last(), Some(&(reg::POWER, 0xBFF1)), "receive on last");
-    assert!(bus.writes.iter().rposition(|w| w.0 == reg::AF_OUT).unwrap() < bus.writes.len() - 2, "muted first");
+    assert_eq!(
+        bus.last(reg::RF_FILTER),
+        Some(0x3028),
+        "AM keeps the wide filter"
+    );
+    assert_eq!(
+        bus.writes.last(),
+        Some(&(reg::POWER, 0xBFF1)),
+        "receive on last"
+    );
+    assert!(
+        bus.writes.iter().rposition(|w| w.0 == reg::AF_OUT).unwrap() < bus.writes.len() - 2,
+        "muted first"
+    );
     let mut b = bk();
-    chip::tune(&mut b, &RxSetup { freq: VHF, narrow: true, am: false, rx_tone: 0, rx_tail: false, data: false, voice_off: 0 });
+    chip::tune(
+        &mut b,
+        &RxSetup {
+            freq: VHF,
+            narrow: true,
+            am: false,
+            rx_tone: 0,
+            rx_tail: false,
+            data: false,
+            voice_off: 0,
+        },
+    );
     let bus = b.release();
-    assert_eq!((bus.last(0x42), bus.last(0x2A), bus.last(reg::AF_FILTERS)), (Some(0x6B5A), Some(0x7400), Some(0)));
+    assert_eq!(
+        (bus.last(0x42), bus.last(0x2A), bus.last(reg::AF_FILTERS)),
+        (Some(0x6B5A), Some(0x7400), Some(0))
+    );
     assert_eq!(bus.regs[reg::FUNC2 as usize] & 1, 0);
     assert_eq!(bus.last(reg::RF_FILTER), Some(0x4008), "NFM narrow");
-    assert_eq!(bus.last(reg::FREQ_LO).map(|lo| lo as u32 | (bus.regs[reg::FREQ_HI as usize] as u32) << 16), Some(VHF));
+    assert_eq!(
+        bus.last(reg::FREQ_LO)
+            .map(|lo| lo as u32 | (bus.regs[reg::FREQ_HI as usize] as u32) << 16),
+        Some(VHF)
+    );
 }
 
 /// VFO-4.2 (NAM, decision 447): AM with narrow set keeps the AM demodulator (REG_31 bit 0, the AM filters) and
@@ -379,11 +565,26 @@ fn tune_writes_stocks_am_and_fm() {
 #[test]
 fn nam_is_am_through_the_narrow_filter() {
     let mut b = bk();
-    chip::tune(&mut b, &RxSetup { freq: mhz(118) + 833, narrow: true, am: true, rx_tone: 0, rx_tail: false, data: false, voice_off: 0 });
+    chip::tune(
+        &mut b,
+        &RxSetup {
+            freq: mhz(118) + 833,
+            narrow: true,
+            am: true,
+            rx_tone: 0,
+            rx_tail: false,
+            data: false,
+            voice_off: 0,
+        },
+    );
     let bus = b.release();
     assert_eq!(bus.last(reg::RF_FILTER), Some(0x4008), "narrow filter");
     assert_eq!(bus.regs[reg::FUNC2 as usize] & 1, 1, "AM demodulator");
-    assert_eq!((bus.last(0x42), bus.last(0x2A), bus.last(reg::AF_FILTERS)), (Some(0x6F5C), Some(0x7434), Some(0x0500)), "AM's set-up");
+    assert_eq!(
+        (bus.last(0x42), bus.last(0x2A), bus.last(reg::AF_FILTERS)),
+        (Some(0x6F5C), Some(0x7434), Some(0x0500)),
+        "AM's set-up"
+    );
 }
 
 /// SND-2, RX audio level: every receive setup writes stock's REG_48 0xB2BF (Gain2 -4.5 dB, AF DAC 15), FM wide,
@@ -391,11 +592,30 @@ fn nam_is_am_through_the_narrow_filter() {
 /// filter is stock's 0x3028, narrow 0x4008, and the AF route is written whole (0x6042 muted).
 #[test]
 fn tune_writes_stocks_receive_level() {
-    for (narrow, am, filter) in [(false, false, 0x3028), (true, false, 0x4008), (false, true, 0x3028)] {
+    for (narrow, am, filter) in [
+        (false, false, 0x3028),
+        (true, false, 0x4008),
+        (false, true, 0x3028),
+    ] {
         let mut b = bk();
-        chip::tune(&mut b, &RxSetup { freq: if am { mhz(118) + 95_000 } else { VHF }, narrow, am, rx_tone: 0, rx_tail: false, data: false, voice_off: 0 });
+        chip::tune(
+            &mut b,
+            &RxSetup {
+                freq: if am { mhz(118) + 95_000 } else { VHF },
+                narrow,
+                am,
+                rx_tone: 0,
+                rx_tail: false,
+                data: false,
+                voice_off: 0,
+            },
+        );
         let bus = b.release();
-        assert_eq!(bus.last(reg::AF_GAIN), Some(bk4829::AF_GAIN_RX), "REG_48 (narrow {narrow}, am {am})");
+        assert_eq!(
+            bus.last(reg::AF_GAIN),
+            Some(bk4829::AF_GAIN_RX),
+            "REG_48 (narrow {narrow}, am {am})"
+        );
         assert_eq!(bk4829::AF_GAIN_RX, 0xB2BF);
         assert_eq!(bus.last(reg::RF_FILTER), Some(filter));
         assert_eq!(bus.last(reg::AF_OUT), Some(0x6042), "muted, whole register");
@@ -408,13 +628,28 @@ fn tune_writes_stocks_receive_level() {
 fn tune_sets_the_subtone_detector() {
     let tuned = |rx_tone: u16, rx_tail: bool| {
         let mut b = bk();
-        chip::tune(&mut b, &RxSetup { freq: VHF, narrow: false, am: false, rx_tone, rx_tail, data: false, voice_off: 0 });
+        chip::tune(
+            &mut b,
+            &RxSetup {
+                freq: VHF,
+                narrow: false,
+                am: false,
+                rx_tone,
+                rx_tail,
+                data: false,
+                voice_off: 0,
+            },
+        );
         b.release()
     };
     assert_eq!(tuned(0, false).last(reg::SUBTONE), Some(0));
     let ctcss = tuned(885, false);
     assert_eq!(ctcss.last(reg::CTC), Some(bk4829::ctcss_word(885) & 0x1FFF));
-    assert_eq!(ctcss.last(reg::SUBTONE).map(|v| v >> 12 & 1), Some(1), "CTCSS mode");
+    assert_eq!(
+        ctcss.last(reg::SUBTONE).map(|v| v >> 12 & 1),
+        Some(1),
+        "CTCSS mode"
+    );
     let dcs = tuned(0x8000 | 0o23, false);
     assert_eq!(dcs.first(reg::CTC).map(|i| dcs.writes[i].1), Some(0x0AD7));
     assert!(dcs.first(reg::CDCSS).is_some());
@@ -430,10 +665,31 @@ fn tone_probe_and_restore() {
     let mut b = bk();
     chip::tone_probe(&mut b);
     let bus = b.release();
-    assert_eq!(bus.writes, [(reg::SUBTONE, 51), (reg::CTC, 0x0AD7)], "only the detector registers");
-    for (rx_tone, rx_tail) in [(1000, false), (0x8000 | 0o23, false), (0x8000 | 0x4000 | 0o754, false), (0, false), (0, true)] {
+    assert_eq!(
+        bus.writes,
+        [(reg::SUBTONE, 51), (reg::CTC, 0x0AD7)],
+        "only the detector registers"
+    );
+    for (rx_tone, rx_tail) in [
+        (1000, false),
+        (0x8000 | 0o23, false),
+        (0x8000 | 0x4000 | 0o754, false),
+        (0, false),
+        (0, true),
+    ] {
         let mut t = bk();
-        chip::tune(&mut t, &RxSetup { freq: VHF, narrow: false, am: false, rx_tone, rx_tail, data: false, voice_off: 0 });
+        chip::tune(
+            &mut t,
+            &RxSetup {
+                freq: VHF,
+                narrow: false,
+                am: false,
+                rx_tone,
+                rx_tail,
+                data: false,
+                voice_off: 0,
+            },
+        );
         let tuned = t.release();
         let mut r = bk();
         chip::tone_probe(&mut r);
@@ -443,7 +699,10 @@ fn tone_probe_and_restore() {
             if reg_ == reg::CTC && rx_tone == 0 && !rx_tail {
                 continue; // detector off (REG_51 0): REG_07 is unused
             }
-            assert_eq!(restored.regs[reg_ as usize], tuned.regs[reg_ as usize], "REG_{reg_:02X} for {rx_tone:#x}");
+            assert_eq!(
+                restored.regs[reg_ as usize], tuned.regs[reg_ as usize],
+                "REG_{reg_:02X} for {rx_tone:#x}"
+            );
         }
     }
 }
@@ -457,17 +716,39 @@ fn heard_tone_decodes() {
     const DC: [u16; 3] = [0o023, 0o114, 0o754];
     assert_eq!(chip::heard_tone(Some(884), None, &CT, &DC), Some(885));
     assert_eq!(chip::heard_tone(Some(1003), None, &CT, &DC), Some(1000));
-    assert_eq!(chip::heard_tone(Some(1300), None, &CT, &DC), None, "midway between 100.0 and 162.2: no tone");
+    assert_eq!(
+        chip::heard_tone(Some(1300), None, &CT, &DC),
+        None,
+        "midway between 100.0 and 162.2: no tone"
+    );
     assert_eq!(chip::heard_tone(Some(1607), None, &CT, &DC), Some(1622));
-    assert_eq!(chip::heard_tone(Some(bk4829::scan_dhz(1803)), None, &CT, &DC), Some(885));
-    assert_eq!(chip::heard_tone(Some(550), None, &CT, &DC), None, "the 55 Hz tail is no tone");
+    assert_eq!(
+        chip::heard_tone(Some(bk4829::scan_dhz(1803)), None, &CT, &DC),
+        Some(885)
+    );
+    assert_eq!(
+        chip::heard_tone(Some(550), None, &CT, &DC),
+        None,
+        "the 55 Hz tail is no tone"
+    );
     assert_eq!(chip::heard_tone(None, None, &CT, &DC), None);
     let w = bk4829::dcs_codeword(0o114, false);
-    assert_eq!(chip::heard_tone(None, Some(w), &CT, &DC), Some(0x8000 | 0o114));
+    assert_eq!(
+        chip::heard_tone(None, Some(w), &CT, &DC),
+        Some(0x8000 | 0o114)
+    );
     let rot = (w >> 5) | (w << 18) & 0x7F_FFFF;
-    assert_eq!(chip::heard_tone(None, Some(rot), &CT, &DC), Some(0x8000 | 0o114), "rotated");
+    assert_eq!(
+        chip::heard_tone(None, Some(rot), &CT, &DC),
+        Some(0x8000 | 0o114),
+        "rotated"
+    );
     let inv = bk4829::dcs_codeword(0o023, true);
-    assert_eq!(chip::heard_tone(Some(885), Some(inv), &CT, &DC), Some(0x8000 | 0x4000 | 0o023), "D023I");
+    assert_eq!(
+        chip::heard_tone(Some(885), Some(inv), &CT, &DC),
+        Some(0x8000 | 0x4000 | 0o023),
+        "D023I"
+    );
 }
 
 /// TSRCH-3, TSRCH-13 (decision 179): the reading wanders about ±1.4 % carrier to carrier, so a CTCSS reading snaps
@@ -481,10 +762,22 @@ fn heard_ctcss_snaps_to_the_nearest_tone() {
     assert_eq!(snap(896), Some(885));
     assert_eq!(snap(662), Some(670));
     assert_eq!(snap(2470), Some(2503), "250.3 read 1.3 % low");
-    assert_eq!(snap(2535), Some(2541), "253.5 is nearest 254.1 (the table's last tone)");
+    assert_eq!(
+        snap(2535),
+        Some(2541),
+        "253.5 is nearest 254.1 (the table's last tone)"
+    );
     assert_eq!(snap(900), None, "midway between 88.5 and 91.5");
-    assert_eq!(snap(2590), None, "past 254.1 by more than 2/5 of the gap to 250.3");
-    assert_eq!(snap(608), None, "60.8: 6.2 Hz under 67.0, past 2/5 of the 2.3 Hz gap");
+    assert_eq!(
+        snap(2590),
+        None,
+        "past 254.1 by more than 2/5 of the gap to 250.3"
+    );
+    assert_eq!(
+        snap(608),
+        None,
+        "60.8: 6.2 Hz under 67.0, past 2/5 of the 2.3 Hz gap"
+    );
     for &t in ct.iter() {
         assert_eq!(snap(t), Some(t), "{t} exact");
     }
@@ -493,9 +786,10 @@ fn heard_ctcss_snaps_to_the_nearest_tone() {
 /// The 50 standard CTCSS tones (ferrite-app's `slot::CTCSS`, which this crate doesn't depend on).
 fn ferrite_app_ctcss() -> [u16; 50] {
     [
-        670, 693, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974, 1000, 1035, 1072, 1109, 1148, 1188, 1230, 1273, 1318,
-        1365, 1413, 1462, 1514, 1567, 1598, 1622, 1655, 1679, 1713, 1738, 1773, 1799, 1835, 1862, 1899, 1928, 1966, 1995,
-        2035, 2065, 2107, 2181, 2257, 2291, 2336, 2418, 2503, 2541,
+        670, 693, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974, 1000, 1035, 1072, 1109, 1148,
+        1188, 1230, 1273, 1318, 1365, 1413, 1462, 1514, 1567, 1598, 1622, 1655, 1679, 1713, 1738,
+        1773, 1799, 1835, 1862, 1899, 1928, 1966, 1995, 2035, 2065, 2107, 2181, 2257, 2291, 2336,
+        2418, 2503, 2541,
     ]
 }
 
@@ -506,7 +800,11 @@ fn heard_dcs_matches_the_full_search() {
     let all: Vec<u16> = (0..0o1000).collect();
     let reference = |w: u32| {
         for inverted in [false, true] {
-            let mut x = if inverted { !w & 0x7F_FFFF } else { w & 0x7F_FFFF };
+            let mut x = if inverted {
+                !w & 0x7F_FFFF
+            } else {
+                w & 0x7F_FFFF
+            };
             for _ in 0..23 {
                 if let Some(&c) = all.iter().find(|&&c| bk4829::dcs_codeword(c, false) == x) {
                     return Some(0x8000 | if inverted { 0x4000 } else { 0 } | c);
@@ -520,7 +818,11 @@ fn heard_dcs_matches_the_full_search() {
         for inv in [false, true] {
             let mut w = bk4829::dcs_codeword(c, inv);
             for _ in 0..23 {
-                assert_eq!(chip::heard_tone(None, Some(w), &[], &all), reference(w), "code {c:o} inv {inv} word {w:06x}");
+                assert_eq!(
+                    chip::heard_tone(None, Some(w), &[], &all),
+                    reference(w),
+                    "code {c:o} inv {inv} word {w:06x}"
+                );
                 w = (w >> 1) | (w & 1) << 22;
             }
         }
@@ -533,7 +835,10 @@ fn heard_dcs_matches_the_full_search() {
 fn squelch_writes_stocks_registers() {
     let mut b = bk();
     chip::squelch(&mut b, (0x5955, 0x2827));
-    assert_eq!(b.release().writes, [(reg::SQ_RSSI, 0x5955), (reg::SQ_NOISE, 0x2827)]);
+    assert_eq!(
+        b.release().writes,
+        [(reg::SQ_RSSI, 0x5955), (reg::SQ_NOISE, 0x2827)]
+    );
 }
 
 /// SQL-17, SQL-17.1: a scan step or the strip's look sets REG_4E's open delay (bits 15:12) to 0, ordinary receive
@@ -544,11 +849,19 @@ fn open_delay_fast_for_scans_stock_otherwise() {
     b.write(reg::SQ_GLITCH_OPEN, 0x3815);
     chip::open_delay(&mut b, true);
     let mut r = b.release();
-    assert_eq!(r.last(reg::SQ_GLITCH_OPEN), Some(0x0815), "the close delay kept");
+    assert_eq!(
+        r.last(reg::SQ_GLITCH_OPEN),
+        Some(0x0815),
+        "the close delay kept"
+    );
     r.writes.clear();
     let mut b = Bk4829::new(r);
     chip::open_delay(&mut b, false);
-    assert_eq!(b.release().writes, [(reg::SQ_GLITCH_OPEN, 0x3815)], "stock's start-up value again");
+    assert_eq!(
+        b.release().writes,
+        [(reg::SQ_GLITCH_OPEN, 0x3815)],
+        "stock's start-up value again"
+    );
 }
 
 /// TSRCH-10.1: the counter's chips sit mid-band, chip 0 below 300 MHz and chip 1 above, each in its own front end,
@@ -557,12 +870,18 @@ fn open_delay_fast_for_scans_stock_otherwise() {
 fn counter_uses_stocks_frequency_scan() {
     assert_eq!(Sel::rx(chip::COUNTER_TUNE[0]).chip(), 0);
     assert_eq!(Sel::rx(chip::COUNTER_TUNE[1]).chip(), 1);
-    assert!(!Sel::rx(chip::COUNTER_TUNE[0]).relay() && !Sel::rx(chip::COUNTER_TUNE[1]).relay(), "never the relay");
+    assert!(
+        !Sel::rx(chip::COUNTER_TUNE[0]).relay() && !Sel::rx(chip::COUNTER_TUNE[1]).relay(),
+        "never the relay"
+    );
     let mut b = bk();
     b.freq_scan(true);
     b.freq_scan(false);
     let mut bus = b.release();
-    assert_eq!(bus.writes, [(reg::FREQ_SCAN, 0x8245), (reg::FREQ_SCAN, 0x8244)]);
+    assert_eq!(
+        bus.writes,
+        [(reg::FREQ_SCAN, 0x8245), (reg::FREQ_SCAN, 0x8244)]
+    );
     bus.regs[reg::SCAN_HI as usize] = 0x0001;
     bus.regs[reg::SCAN_LO as usize] = 0x6550;
     let mut b = Bk4829::new(bus);
@@ -576,10 +895,21 @@ fn same_modem_setup() {
     let mut b = bk();
     chip::same_arm(&mut b);
     let bus = b.release();
-    assert_eq!(bus.first(reg::FSK_MODE).map(|i| bus.writes[i].1), Some(0x03C4 | 1), "0x03C4 with the modem enable");
-    assert_eq!((chip::SAME_FSK.tone_word, bus.last(reg::TONE2_FREQ)), (5377, Some(5377)));
+    assert_eq!(
+        bus.first(reg::FSK_MODE).map(|i| bus.writes[i].1),
+        Some(0x03C4 | 1),
+        "0x03C4 with the modem enable"
+    );
+    assert_eq!(
+        (chip::SAME_FSK.tone_word, bus.last(reg::TONE2_FREQ)),
+        (5377, Some(5377))
+    );
     let sync = [bus.last(reg::FSK_SYNC01), bus.last(reg::FSK_SYNC23)];
-    assert_eq!(sync, [Some(0x5AC2), Some(0x5AC2)], "ZCZC as the chip wants it");
+    assert_eq!(
+        sync,
+        [Some(0x5AC2), Some(0x5AC2)],
+        "ZCZC as the chip wants it"
+    );
     assert!(chip::WX.contains(&(mhz(162) + 55_000)) && !chip::WX.contains(&(mhz(162) + 56_000)));
 }
 
@@ -594,12 +924,23 @@ fn key_reads_back_before_the_pa() {
         let bus = b.release();
         assert_eq!(bus.last(reg::POWER), Some(chip::REG30_TX_MIC));
         assert_eq!(bus.last(reg::PA), Some(r36));
-        assert!(bus.first(reg::PA).unwrap() > bus.writes.iter().rposition(|w| w.0 == reg::POWER).unwrap());
+        assert!(
+            bus.first(reg::PA).unwrap()
+                > bus.writes.iter().rposition(|w| w.0 == reg::POWER).unwrap()
+        );
     }
 }
 
 fn setup(freq: Freq10, narrow: bool, tone: u16) -> chip::TxSetup {
-    chip::TxSetup { freq, narrow, tone, tone_dev: 0x46, mic: 0x24, pre: ferrite_core::vox::PRE_STOCK, voice_off: 0 }
+    chip::TxSetup {
+        freq,
+        narrow,
+        tone,
+        tone_dev: 0x46,
+        mic: 0x24,
+        pre: ferrite_core::vox::PRE_STOCK,
+        voice_off: 0,
+    }
 }
 
 /// TX-45 (TX audit M7): the TX set-up writes stock's REG_43 with every TX frequency (0x3028 wide, 0x4008 narrow), over
@@ -613,9 +954,24 @@ fn tx_setup_writes_the_bandwidth() {
         chip::tx_setup(&mut b, &setup(VHF, narrow, 885));
         let bus = b.release();
         assert_eq!(bus.last(reg::RF_FILTER), Some(r43));
-        assert_eq!(bus.regs[reg::FREQ_LO as usize] as u32 | (bus.regs[reg::FREQ_HI as usize] as u32) << 16, VHF);
-        assert!(bus.first(reg::POWER).unwrap() < bus.writes.iter().rposition(|w| w.0 == reg::RF_FILTER).unwrap(), "out of receive first");
-        assert_eq!(bus.regs[reg::SUBTONE as usize] & 0x8000, 0x8000, "CTCSS sent");
+        assert_eq!(
+            bus.regs[reg::FREQ_LO as usize] as u32 | (bus.regs[reg::FREQ_HI as usize] as u32) << 16,
+            VHF
+        );
+        assert!(
+            bus.first(reg::POWER).unwrap()
+                < bus
+                    .writes
+                    .iter()
+                    .rposition(|w| w.0 == reg::RF_FILTER)
+                    .unwrap(),
+            "out of receive first"
+        );
+        assert_eq!(
+            bus.regs[reg::SUBTONE as usize] & 0x8000,
+            0x8000,
+            "CTCSS sent"
+        );
     }
     let mut b = bk();
     chip::tx_setup(&mut b, &setup(UHF, false, 0));
@@ -637,15 +993,41 @@ fn tx_setup_writes_stocks_registers() {
     assert_eq!(bus.last(reg::DEVIATION), Some(0x350A));
     assert_eq!(bus.last(reg::AF_OUT), Some(0x6142));
     assert_eq!(bus.last(reg::SUBTONE), Some(0x9046));
-    assert_eq!(bus.first(reg::POWER), bus.writes.iter().position(|w| w.0 == reg::POWER));
-    let p0 = bus.writes.iter().position(|w| *w == (reg::POWER, 0)).unwrap();
-    assert!(p0 < bus.first(reg::AF_OUT).unwrap() && p0 < bus.first(reg::FREQ_LO).unwrap(), "REG_30 0 first, as stock");
+    assert_eq!(
+        bus.first(reg::POWER),
+        bus.writes.iter().position(|w| w.0 == reg::POWER)
+    );
+    let p0 = bus
+        .writes
+        .iter()
+        .position(|w| *w == (reg::POWER, 0))
+        .unwrap();
+    assert!(
+        p0 < bus.first(reg::AF_OUT).unwrap() && p0 < bus.first(reg::FREQ_LO).unwrap(),
+        "REG_30 0 first, as stock"
+    );
     let mut b = bk();
     b.write(reg::MIC, 0xE912);
-    chip::tx_setup(&mut b, &chip::TxSetup { tone: 0x8000 | 0o23, tone_dev: 0x3E, mic: ferrite_core::vox::MIC_DATA, ..setup(UHF, false, 0) });
+    chip::tx_setup(
+        &mut b,
+        &chip::TxSetup {
+            tone: 0x8000 | 0o23,
+            tone_dev: 0x3E,
+            mic: ferrite_core::vox::MIC_DATA,
+            ..setup(UHF, false, 0)
+        },
+    );
     let bus = b.release();
-    assert_eq!(bus.last(reg::SUBTONE).map(|v| v & 0x7F), Some(0x3E), "the DCS byte");
-    assert_eq!(bus.last(reg::MIC), Some(0xE934), "a data key-up: V0.29's 0x34");
+    assert_eq!(
+        bus.last(reg::SUBTONE).map(|v| v & 0x7F),
+        Some(0x3E),
+        "the DCS byte"
+    );
+    assert_eq!(
+        bus.last(reg::MIC),
+        Some(0xE934),
+        "a data key-up: V0.29's 0x34"
+    );
 }
 
 /// VOX-15.3: up to Mic gain 9 the key-up leaves REG_2C alone (stock writes it only at start-up); 10 to 12 raise its
@@ -654,16 +1036,31 @@ fn tx_setup_writes_stocks_registers() {
 fn mic_gain_past_9_raises_the_pre_emphasis_gain() {
     let mut b = bk();
     chip::tx_setup(&mut b, &setup(VHF, false, 0));
-    assert_eq!(b.release().last(0x2C), None, "stock's pre-emphasis gain: not written");
+    assert_eq!(
+        b.release().last(0x2C),
+        None,
+        "stock's pre-emphasis gain: not written"
+    );
     for (gain, want) in [(10, 0x0025), (11, 0x0027), (12, 0x002A)] {
         let (mic, pre) = ferrite_core::vox::mic_reg_for(gain, false);
         let mut b = bk();
         b.write(reg::MIC, 0xE912);
-        chip::tx_setup(&mut b, &chip::TxSetup { mic, pre, ..setup(VHF, false, 0) });
+        chip::tx_setup(
+            &mut b,
+            &chip::TxSetup {
+                mic,
+                pre,
+                ..setup(VHF, false, 0)
+            },
+        );
         chip::pre_gain_stock(&mut b);
         let bus = b.release();
         assert_eq!(bus.last(reg::MIC), Some(0xE93F), "REG_7D at its top");
-        assert_eq!(bus.first(0x2C).map(|i| bus.writes[i].1), Some(want), "Mic gain {gain}");
+        assert_eq!(
+            bus.first(0x2C).map(|i| bus.writes[i].1),
+            Some(want),
+            "Mic gain {gain}"
+        );
         assert_eq!(bus.last(0x2C), Some(chip::REG2C_STOCK), "put back");
     }
 }
@@ -677,11 +1074,22 @@ fn dcs_tx_polarity_is_stocks() {
     for (inverted, r51) in [(false, 0xA03E), (true, 0x803E)] {
         let mut b = bk();
         let tone = 0x8000 | if inverted { 0x4000 } else { 0 } | 0o23;
-        chip::tx_setup(&mut b, &chip::TxSetup { tone, tone_dev: 0x3E, ..setup(VHF, false, 0) });
+        chip::tx_setup(
+            &mut b,
+            &chip::TxSetup {
+                tone,
+                tone_dev: 0x3E,
+                ..setup(VHF, false, 0)
+            },
+        );
         let bus = b.release();
         assert_eq!(bus.last(reg::SUBTONE), Some(r51), "inverted {inverted}");
         let at = bus.first(reg::SUBTONE).unwrap();
-        assert_eq!(bus.writes[at + 1..at + 4], [(0x07, 0x0AD7), (0x08, 0x0813), (0x08, 0x8763)], "inverted {inverted}");
+        assert_eq!(
+            bus.writes[at + 1..at + 4],
+            [(0x07, 0x0AD7), (0x08, 0x0813), (0x08, 0x8763)],
+            "inverted {inverted}"
+        );
     }
 }
 
@@ -694,11 +1102,26 @@ fn dcs_rx_polarity_is_stocks() {
     for (inverted, r51) in [(false, 0xA000 | 51), (true, 0x8000 | 51)] {
         let mut b = bk();
         let tone = 0x8000 | if inverted { 0x4000 } else { 0 } | 0o23;
-        chip::tune(&mut b, &RxSetup { freq: VHF, narrow: false, am: false, rx_tone: tone, rx_tail: false, data: false, voice_off: 0 });
+        chip::tune(
+            &mut b,
+            &RxSetup {
+                freq: VHF,
+                narrow: false,
+                am: false,
+                rx_tone: tone,
+                rx_tail: false,
+                data: false,
+                voice_off: 0,
+            },
+        );
         let bus = b.release();
         assert_eq!(bus.last(reg::SUBTONE), Some(r51), "inverted {inverted}");
         let at = bus.first(reg::SUBTONE).unwrap();
-        assert_eq!(bus.writes[at + 1..at + 4], [(0x07, 0x0AD7), (0x08, 0x0813), (0x08, 0x8763)], "inverted {inverted}");
+        assert_eq!(
+            bus.writes[at + 1..at + 4],
+            [(0x07, 0x0AD7), (0x08, 0x0813), (0x08, 0x8763)],
+            "inverted {inverted}"
+        );
     }
     let st = |r0c: u16| {
         let mut b = bk();
@@ -707,10 +1130,18 @@ fn dcs_rx_polarity_is_stocks() {
     };
     let (n, i) = (0x8000 | 0o23, 0xC000 | 0o23);
     let (pos, neg, ctc, none) = (st(1 << 14), st(1 << 15), st(1 << 10), st(0));
-    assert!(chip::tone_heard(n, &pos) && !chip::tone_heard(n, &neg), "N opens on bit 14 only");
-    assert!(chip::tone_heard(i, &neg) && !chip::tone_heard(i, &pos), "I opens on bit 15 only");
+    assert!(
+        chip::tone_heard(n, &pos) && !chip::tone_heard(n, &neg),
+        "N opens on bit 14 only"
+    );
+    assert!(
+        chip::tone_heard(i, &neg) && !chip::tone_heard(i, &pos),
+        "I opens on bit 15 only"
+    );
     assert!(!chip::tone_heard(n, &ctc) && !chip::tone_heard(i, &none));
-    assert!(chip::tone_heard(885, &ctc) && !chip::tone_heard(885, &pos) && !chip::tone_heard(885, &neg));
+    assert!(
+        chip::tone_heard(885, &ctc) && !chip::tone_heard(885, &pos) && !chip::tone_heard(885, &neg)
+    );
     assert!(chip::tone_heard(0, &none));
 }
 
@@ -729,15 +1160,26 @@ fn keyed_tone_sequence_lead_in_and_deviation() {
     let bus = b.release();
     assert_eq!(
         bus.writes[n0..],
-        [(reg::TONE, 0), (reg::DEVIATION, 0x343C), (reg::POWER, 0xC3FA)],
+        [
+            (reg::TONE, 0),
+            (reg::DEVIATION, 0x343C),
+            (reg::POWER, 0xC3FA)
+        ],
         "silent, the tones' REG_40, then tone transmit"
     );
-    assert_eq!(ferrite_core::tonegen::TONE_LEAD_MS, 200, "past the swell's 90 % at about 190 ms");
+    assert_eq!(
+        ferrite_core::tonegen::TONE_LEAD_MS,
+        200,
+        "past the swell's 90 % at about 190 ms"
+    );
     let mut b = Bk4829::new(bus);
     chip::tones_end(&mut b);
     let bus = b.release();
     let n = bus.writes.len();
-    assert_eq!(bus.writes[n - 2..], [(reg::TONE, 0), (reg::DEVIATION, 0x350A)]);
+    assert_eq!(
+        bus.writes[n - 2..],
+        [(reg::TONE, 0), (reg::DEVIATION, 0x350A)]
+    );
 }
 
 /// TERM-33.9, TERM-33.11, TERM-33.12 (decision 132): a `flat` test key-up turns off the TX HPF/LPF/pre-emphasis
@@ -748,28 +1190,74 @@ fn keyed_tone_sequence_lead_in_and_deviation() {
 #[test]
 fn tx_test_filters_and_restore() {
     use ferrite_core::txfilters::Filters;
-    for (f, r2b, want2b) in [(Filters::Flat, 0x0000, 0x0007), (Filters::Data, 0x0000, 0x0004), (Filters::Data, 0x0702, 0x0704), (Filters::Flat, 0x0702, 0x0707)] {
+    for (f, r2b, want2b) in [
+        (Filters::Flat, 0x0000, 0x0007),
+        (Filters::Data, 0x0000, 0x0004),
+        (Filters::Data, 0x0702, 0x0704),
+        (Filters::Flat, 0x0702, 0x0707),
+    ] {
         let mut b = bk();
-        for (r, v) in [(reg::AF_FILTERS, r2b), (0x19, 0x1041), (reg::MIC, 0xE912), (0x50, 0xBB18)] {
+        for (r, v) in [
+            (reg::AF_FILTERS, r2b),
+            (0x19, 0x1041),
+            (reg::MIC, 0xE912),
+            (0x50, 0xBB18),
+        ] {
             b.write(r, v);
         }
-        chip::tx_setup(&mut b, &chip::TxSetup { mic: ferrite_core::vox::MIC_DATA, ..setup(VHF, false, 0) });
+        chip::tx_setup(
+            &mut b,
+            &chip::TxSetup {
+                mic: ferrite_core::vox::MIC_DATA,
+                ..setup(VHF, false, 0)
+            },
+        );
         let n0 = b.release();
         let n = n0.writes.len();
         let mut b = Bk4829::new(n0);
         let was = chip::tx_test_filters(&mut b, f);
-        assert_eq!(was, chip::TestRegs { r2b, r19: 0x1041, r7d: 0xE934, r50: chip::REG50_TX }, "tx_setup wrote V0.29's REG_50 (TX-46.1)");
+        assert_eq!(
+            was,
+            chip::TestRegs {
+                r2b,
+                r19: 0x1041,
+                r7d: 0xE934,
+                r50: chip::REG50_TX
+            },
+            "tx_setup wrote V0.29's REG_50 (TX-46.1)"
+        );
         let bus = b.release();
-        assert_eq!(bus.last(reg::AF_FILTERS), Some(want2b), "{f:?} from {r2b:#06x}");
+        assert_eq!(
+            bus.last(reg::AF_FILTERS),
+            Some(want2b),
+            "{f:?} from {r2b:#06x}"
+        );
         assert_eq!(bus.last(0x19), Some(0x9041));
         assert_eq!(bus.last(reg::MIC), Some(0xE974), "ALC off, 0x34 kept");
-        assert_eq!(bus.last(0x50), Some(0x3B18), "never muted: the DAC rides the mic input");
+        assert_eq!(
+            bus.last(0x50),
+            Some(0x3B18),
+            "never muted: the DAC rides the mic input"
+        );
         let touched: Vec<u8> = bus.writes[n..].iter().map(|w| w.0).collect();
-        assert!(touched.iter().all(|r| [reg::AF_FILTERS, 0x19, reg::MIC, 0x50].contains(r)), "{touched:?}");
+        assert!(
+            touched
+                .iter()
+                .all(|r| [reg::AF_FILTERS, 0x19, reg::MIC, 0x50].contains(r)),
+            "{touched:?}"
+        );
         let mut b = Bk4829::new(bus);
         chip::tx_test_restore(&mut b, &was);
         let bus = b.release();
-        assert_eq!([bus.last(reg::AF_FILTERS), bus.last(0x19), bus.last(reg::MIC), bus.last(0x50)], [Some(r2b), Some(0x1041), Some(0xE934), Some(chip::REG50_TX)]);
+        assert_eq!(
+            [
+                bus.last(reg::AF_FILTERS),
+                bus.last(0x19),
+                bus.last(reg::MIC),
+                bus.last(0x50)
+            ],
+            [Some(r2b), Some(0x1041), Some(0xE934), Some(chip::REG50_TX)]
+        );
     }
 }
 
@@ -781,29 +1269,80 @@ fn tx_test_filters_and_restore() {
 #[test]
 fn tx_test_extra_and_restore() {
     use ferrite_core::txeq::Eq;
-    for (bypass, eq) in [(true, Eq::Off), (true, Eq::Eq), (false, Eq::Eq), (true, Eq::Eq8)] {
+    for (bypass, eq) in [
+        (true, Eq::Off),
+        (true, Eq::Eq),
+        (false, Eq::Eq),
+        (true, Eq::Eq8),
+    ] {
         let mut b = bk();
         b.write(0x2F, 0x9890);
-        chip::tx_setup(&mut b, &chip::TxSetup { mic: ferrite_core::vox::MIC_DATA, ..setup(VHF, false, 0) });
+        chip::tx_setup(
+            &mut b,
+            &chip::TxSetup {
+                mic: ferrite_core::vox::MIC_DATA,
+                ..setup(VHF, false, 0)
+            },
+        );
         chip::tx_test_filters(&mut b, ferrite_core::txfilters::Filters::Data);
         let bus = b.release();
         let n = bus.writes.len();
-        let (r47, r40, r7d) = (bus.last(reg::AF_OUT).unwrap(), bus.last(reg::DEVIATION).unwrap(), bus.last(reg::MIC).unwrap());
+        let (r47, r40, r7d) = (
+            bus.last(reg::AF_OUT).unwrap(),
+            bus.last(reg::DEVIATION).unwrap(),
+            bus.last(reg::MIC).unwrap(),
+        );
         assert_eq!((r47, r40 & 0x0FFF, r7d & 0x7F), (0x6142, 0x50A, 0x74));
         let mut b = Bk4829::new(bus);
-        let was = chip::tx_test_extra(&mut b, bypass, eq.mic_steps(), (eq != Eq::Off).then(|| eq.deviation()));
-        assert_eq!(was, chip::ExtraRegs { r47, r2f: 0x9890, r40, r7d });
+        let was = chip::tx_test_extra(
+            &mut b,
+            bypass,
+            eq.mic_steps(),
+            (eq != Eq::Off).then(|| eq.deviation()),
+        );
+        assert_eq!(
+            was,
+            chip::ExtraRegs {
+                r47,
+                r2f: 0x9890,
+                r40,
+                r7d
+            }
+        );
         let bus = b.release();
-        assert_eq!(bus.last(reg::AF_OUT), Some(if bypass { 0x6143 } else { 0x6142 }));
+        assert_eq!(
+            bus.last(reg::AF_OUT),
+            Some(if bypass { 0x6143 } else { 0x6142 })
+        );
         assert_eq!(bus.last(0x2F), Some(if bypass { 0x9810 } else { 0x9890 }));
-        let mic = match eq { Eq::Off => 0x34, Eq::Eq | Eq::Eq8 => 0x3F };
+        let mic = match eq {
+            Eq::Off => 0x34,
+            Eq::Eq | Eq::Eq8 => 0x3F,
+        };
         assert_eq!(bus.last(reg::MIC), Some((r7d & !0x3F) | mic), "{eq:?}");
-        assert_eq!(bus.last(reg::DEVIATION), Some((r40 & 0xF000) | if eq == Eq::Eq8 { 0x57A } else { 0x50A }));
-        assert!(bus.writes[n..].iter().all(|w| [reg::AF_OUT, 0x2F, reg::MIC, reg::DEVIATION].contains(&w.0)), "{:?}", &bus.writes[n..]);
+        assert_eq!(
+            bus.last(reg::DEVIATION),
+            Some((r40 & 0xF000) | if eq == Eq::Eq8 { 0x57A } else { 0x50A })
+        );
+        assert!(
+            bus.writes[n..]
+                .iter()
+                .all(|w| [reg::AF_OUT, 0x2F, reg::MIC, reg::DEVIATION].contains(&w.0)),
+            "{:?}",
+            &bus.writes[n..]
+        );
         let mut b = Bk4829::new(bus);
         chip::tx_test_extra_restore(&mut b, &was);
         let bus = b.release();
-        assert_eq!([bus.last(reg::AF_OUT), bus.last(0x2F), bus.last(reg::DEVIATION), bus.last(reg::MIC)], [Some(r47), Some(0x9890), Some(r40), Some(r7d)]);
+        assert_eq!(
+            [
+                bus.last(reg::AF_OUT),
+                bus.last(0x2F),
+                bus.last(reg::DEVIATION),
+                bus.last(reg::MIC)
+            ],
+            [Some(r47), Some(0x9890), Some(r40), Some(r7d)]
+        );
     }
 }
 
@@ -814,18 +1353,44 @@ fn tx_test_extra_and_restore() {
 fn aprs_burst_takes_the_data_set_up() {
     let f = ferrite_core::txfilters::aprs_filters(true).expect("an APRS burst changes the set-up");
     let mut b = bk();
-    for (r, v) in [(reg::AF_FILTERS, 0x0000), (0x19, 0x1041), (reg::MIC, 0xE924), (0x50, 0x3B18)] {
+    for (r, v) in [
+        (reg::AF_FILTERS, 0x0000),
+        (0x19, 0x1041),
+        (reg::MIC, 0xE924),
+        (0x50, 0x3B18),
+    ] {
         b.write(r, v);
     }
-    chip::tx_setup(&mut b, &chip::TxSetup { mic: ferrite_core::vox::MIC_DATA, ..setup(VHF, false, 0) });
+    chip::tx_setup(
+        &mut b,
+        &chip::TxSetup {
+            mic: ferrite_core::vox::MIC_DATA,
+            ..setup(VHF, false, 0)
+        },
+    );
     let was = chip::tx_test_filters(&mut b, f);
     let bus = b.release();
-    assert_eq!((bus.last(reg::AF_FILTERS), bus.last(0x19), bus.last(reg::MIC)), (Some(0x0004), Some(0x9041), Some(0xE974)));
+    assert_eq!(
+        (
+            bus.last(reg::AF_FILTERS),
+            bus.last(0x19),
+            bus.last(reg::MIC)
+        ),
+        (Some(0x0004), Some(0x9041), Some(0xE974))
+    );
     assert_eq!(bus.last(0x50), Some(0x3B18));
     let mut b = Bk4829::new(bus);
     chip::tx_test_restore(&mut b, &was);
     let bus = b.release();
-    assert_eq!([bus.last(reg::AF_FILTERS), bus.last(0x19), bus.last(reg::MIC), bus.last(0x50)], [Some(0), Some(0x1041), Some(0xE934), Some(0x3B18)]);
+    assert_eq!(
+        [
+            bus.last(reg::AF_FILTERS),
+            bus.last(0x19),
+            bus.last(reg::MIC),
+            bus.last(0x50)
+        ],
+        [Some(0), Some(0x1041), Some(0xE934), Some(0x3B18)]
+    );
     // A voice key-up changes none of it.
     assert_eq!(ferrite_core::txfilters::aprs_filters(false), None);
 }
@@ -846,7 +1411,13 @@ fn afsk_bk_registers() {
         let step = if narrow { 0 } else { 0x0200 };
         assert_eq!(
             bus.writes,
-            [(reg::POWER, step), (reg::POWER, 0xC3FA), (reg::TONE1_FREQ, bk4829::tone_word(2200)), (reg::TONE2_FREQ, 0), (reg::TONE, 0x8000 | 66 << 8)],
+            [
+                (reg::POWER, step),
+                (reg::POWER, 0xC3FA),
+                (reg::TONE1_FREQ, bk4829::tone_word(2200)),
+                (reg::TONE2_FREQ, 0),
+                (reg::TONE, 0x8000 | 66 << 8)
+            ],
             "narrow {narrow}"
         );
         assert_eq!(bk4829::tone_word(2200), 22714);
@@ -854,13 +1425,26 @@ fn afsk_bk_registers() {
         chip::afsk_bk_tone(&mut b, BK_MARK_HZ);
         chip::afsk_bk_tone(&mut b, BK_SPACE_HZ);
         let bus = b.release();
-        assert_eq!(bus.writes[5..], [(reg::TONE1_FREQ, 12389), (reg::TONE1_FREQ, 22714)]);
+        assert_eq!(
+            bus.writes[5..],
+            [(reg::TONE1_FREQ, 12389), (reg::TONE1_FREQ, 22714)]
+        );
         let mut b = Bk4829::new(bus);
         chip::afsk_bk_end(&mut b);
         let bus = b.release();
         assert_eq!(bus.writes[7..], [(reg::TONE, 0)]);
-        assert_eq!(bus.last(reg::POWER), Some(0xC3FA), "the mic stays off until the unkey");
-        assert!(bus.writes.iter().all(|w| [reg::POWER, reg::TONE, reg::TONE1_FREQ, reg::TONE2_FREQ].contains(&w.0)), "{:?}", bus.writes);
+        assert_eq!(
+            bus.last(reg::POWER),
+            Some(0xC3FA),
+            "the mic stays off until the unkey"
+        );
+        assert!(
+            bus.writes
+                .iter()
+                .all(|w| [reg::POWER, reg::TONE, reg::TONE1_FREQ, reg::TONE2_FREQ].contains(&w.0)),
+            "{:?}",
+            bus.writes
+        );
     }
     // LEVEL scales the gain into REG_70[14:8].
     let mut b = bk();
@@ -874,7 +1458,14 @@ fn keyed_ready() -> (Bk4829<RecBus>, chip::TxExpect) {
     let mut b = bk();
     b.set_freq(f * 10);
     b.write(0x3B, 0x1234);
-    (b, chip::TxExpect { freq: f, reg3b: 0x1234, narrow: false })
+    (
+        b,
+        chip::TxExpect {
+            freq: f,
+            reg3b: 0x1234,
+            narrow: false,
+        },
+    )
 }
 
 /// TX-7.2: any one register wrong refuses the key-up, naming it, before REG_36's level is left standing: REG_30 not
@@ -891,7 +1482,10 @@ fn any_wrong_read_back_refuses() {
     };
     let (mut b, want) = stuck(reg::POWER, 0x0200);
     assert_eq!(chip::key_mic(&mut b, true, &want), Err(ReadBack::Power));
-    assert!(b.release().last(reg::PA).is_none(), "no REG_36 after a failed read-back");
+    assert!(
+        b.release().last(reg::PA).is_none(),
+        "no REG_36 after a failed read-back"
+    );
     let (mut b, want) = stuck(reg::FREQ_LO, 0x0001);
     assert_eq!(chip::key_mic(&mut b, true, &want), Err(ReadBack::Freq));
     assert!(b.release().last(reg::PA).is_none());
@@ -912,32 +1506,68 @@ fn any_wrong_read_back_refuses() {
 #[test]
 fn keyed_tones_switch_the_source() {
     let mut b = bk();
-    assert_eq!(chip::keyed_tone(&mut b, Some(1750), None, true), (true, true));
+    assert_eq!(
+        chip::keyed_tone(&mut b, Some(1750), None, true),
+        (true, true)
+    );
     let bus = b.release();
     let tone = bus.last(reg::POWER).unwrap();
-    assert_ne!(tone, chip::REG30_TX_MIC, "tone transmit, not the microphone");
+    assert_ne!(
+        tone,
+        chip::REG30_TX_MIC,
+        "tone transmit, not the microphone"
+    );
     assert_eq!(bus.last(reg::TONE1_FREQ), Some(bk4829::tone_word(1750)));
     // TX audit M8: the burst (and the end tone and CW ID, through the same tone_tx) at V0.29's gain 0x17, REG_70
     // 0x9700, not V0.27's 0xBC00; DTMF pairs keep 0xC5C5 (both versions).
     assert_eq!(bus.last(reg::TONE), Some(0x9700));
-    assert_eq!(bus.last(reg::DEVIATION).map(|v| v & 0xFFF), Some(bk4829::tx::TONE_DEVIATION), "TONE-19: the tones' REG_40");
+    assert_eq!(
+        bus.last(reg::DEVIATION).map(|v| v & 0xFFF),
+        Some(bk4829::tx::TONE_DEVIATION),
+        "TONE-19: the tones' REG_40"
+    );
     for d in ['5', 'A', 'D', '#'] {
         let mut b = bk();
-        assert_eq!(chip::keyed_tone(&mut b, None, Some(d), false), (true, true), "{d}");
+        assert_eq!(
+            chip::keyed_tone(&mut b, None, Some(d), false),
+            (true, true),
+            "{d}"
+        );
         let bus = b.release();
         assert_eq!(bus.last(reg::POWER), Some(tone));
         assert_eq!(bus.last(reg::TONE), Some(0xC5C5));
         let pair = bk4829::tx::dtmf_pair(d).unwrap();
-        assert_eq!((bus.last(reg::TONE1_FREQ), bus.last(reg::TONE2_FREQ)), (Some(bk4829::tone_word(pair.0)), Some(bk4829::tone_word(pair.1))));
+        assert_eq!(
+            (bus.last(reg::TONE1_FREQ), bus.last(reg::TONE2_FREQ)),
+            (
+                Some(bk4829::tone_word(pair.0)),
+                Some(bk4829::tone_word(pair.1))
+            )
+        );
     }
     let mut b = bk();
     assert_eq!(chip::keyed_tone(&mut b, None, None, false), (false, true));
     let bus = b.release();
-    assert_eq!((bus.last(reg::TONE), bus.last(reg::POWER)), (Some(0), Some(chip::REG30_TX_MIC)));
-    assert_eq!(bus.last(reg::DEVIATION).map(|v| v & 0xFFF), Some(bk4829::tx::TX_DEVIATION), "REG_40 back to stock's 0x50A");
-    assert_eq!(bus.last(reg::AF_OUT), Some(0x6142), "back to the key-up's AF route (F14)");
+    assert_eq!(
+        (bus.last(reg::TONE), bus.last(reg::POWER)),
+        (Some(0), Some(chip::REG30_TX_MIC))
+    );
+    assert_eq!(
+        bus.last(reg::DEVIATION).map(|v| v & 0xFFF),
+        Some(bk4829::tx::TX_DEVIATION),
+        "REG_40 back to stock's 0x50A"
+    );
+    assert_eq!(
+        bus.last(reg::AF_OUT),
+        Some(0x6142),
+        "back to the key-up's AF route (F14)"
+    );
     let n = bus.writes.len();
-    assert_eq!(bus.writes[n - 2..], [(reg::AF_OUT, 0x6142), (reg::POWER, chip::REG30_TX_MIC)], "straight back, no step (TX-46, ferrite#354)");
+    assert_eq!(
+        bus.writes[n - 2..],
+        [(reg::AF_OUT, 0x6142), (reg::POWER, chip::REG30_TX_MIC)],
+        "straight back, no step (TX-46, ferrite#354)"
+    );
 }
 
 /// TONE-6, TONE-8 (tail elimination at the unkey): no tone sends the 55 Hz tail, DCS the 134.4 Hz turn-off code
@@ -972,10 +1602,22 @@ fn gps_pb10_while_keyed() {
 fn gps_pb10_before_the_key_up() {
     let mut g = GpsPower::default();
     g.forced_low();
-    assert_eq!(g.step(0, true, true, true).pb10_low, None, "keyed: already low");
-    assert_eq!(g.step(10, true, true, false).pb10_low, Some(false), "back after the unkey");
+    assert_eq!(
+        g.step(0, true, true, true).pb10_low,
+        None,
+        "keyed: already low"
+    );
+    assert_eq!(
+        g.step(10, true, true, false).pb10_low,
+        Some(false),
+        "back after the unkey"
+    );
     g.forced_low();
-    assert_eq!(g.step(20, true, true, false).pb10_low, Some(false), "a refused key-up: back at once");
+    assert_eq!(
+        g.step(20, true, true, false).pb10_low,
+        Some(false),
+        "a refused key-up: back at once"
+    );
     assert_eq!(g.step(30, true, true, false).pb10_low, None);
 }
 
@@ -996,9 +1638,16 @@ fn gps_power_around_signals() {
     let mut g = GpsPower::default();
     assert_eq!(g.step(5_000, true, true, false).power, Some(true));
     assert_eq!(g.step(5_100, true, false, false).power, Some(false));
-    assert_eq!(g.step(5_200, true, true, false).power, None, "not straight back");
+    assert_eq!(
+        g.step(5_200, true, true, false).power,
+        None,
+        "not straight back"
+    );
     assert_eq!(g.step(5_100 + QUIET_MS - 1, true, true, false).power, None);
-    assert_eq!(g.step(5_100 + QUIET_MS, true, true, false).power, Some(true));
+    assert_eq!(
+        g.step(5_100 + QUIET_MS, true, true, false).power,
+        Some(true)
+    );
     assert_eq!(g.step(9_000, false, true, false).power, Some(false));
     assert_eq!(g.step(20_000, false, true, false).power, None);
 }
@@ -1012,7 +1661,11 @@ fn gps_on_powers_at_once() {
     assert_eq!(g.step(5_000, true, true, false).power, Some(true));
     assert_eq!(g.step(6_000, false, false, false).power, Some(false));
     assert_eq!(g.step(9_000, false, false, false).power, None);
-    assert_eq!(g.step(9_010, true, true, false).power, Some(true), "On: powered on the first look");
+    assert_eq!(
+        g.step(9_010, true, true, false).power,
+        Some(true),
+        "On: powered on the first look"
+    );
 }
 
 /// LINK-14, LINK-25 (decision 76): PB9 follows 0 9 2 1, and while Bluetooth is on it is set again after each
@@ -1037,22 +1690,38 @@ fn bluetooth_pb9() {
 fn spi_flash_guard() {
     use crate::flash::{erase_ok, program_ok, PAGE, SECTOR};
     use ferrite_core::layout::{CALIBRATION, UPDATE_AREA, WRITABLE};
-    assert_eq!((PAGE as usize, SECTOR as usize), (ferrite_store::PAGE as usize, ferrite_store::SECTOR as usize));
+    assert_eq!(
+        (PAGE as usize, SECTOR as usize),
+        (ferrite_store::PAGE as usize, ferrite_store::SECTOR as usize)
+    );
     let ok = &WRITABLE[..];
-    for a in [CALIBRATION.start, CALIBRATION.start + 0x800, UPDATE_AREA.start, UPDATE_AREA.end - SECTOR] {
+    for a in [
+        CALIBRATION.start,
+        CALIBRATION.start + 0x800,
+        UPDATE_AREA.start,
+        UPDATE_AREA.end - SECTOR,
+    ] {
         assert!(!program_ok(ok, a, 16), "program at 0x{a:06X}");
         assert!(!erase_ok(ok, a & !(SECTOR - 1)), "erase at 0x{a:06X}");
     }
-    assert!(erase_ok(ok, CALIBRATION.start - SECTOR) && erase_ok(ok, CALIBRATION.end), "the sectors either side of calibration are layout 3's");
+    assert!(
+        erase_ok(ok, CALIBRATION.start - SECTOR) && erase_ok(ok, CALIBRATION.end),
+        "the sectors either side of calibration are layout 3's"
+    );
     assert!(!erase_ok(ok, 0x02_D800), "unaligned: refused, not rounded");
     assert!(!program_ok(ok, 0x02_D0F8, 16), "across a page boundary");
     assert!(!program_ok(ok, 0x02_D000, 0) && !program_ok(ok, 0x02_D000, PAGE + 1));
     assert!(!program_ok(ok, u32::MAX - 4, 8), "no wrap-around");
     for r in ok {
-        assert!(erase_ok(ok, r.start) && erase_ok(ok, r.end - SECTOR) && program_ok(ok, r.start, PAGE));
+        assert!(
+            erase_ok(ok, r.start) && erase_ok(ok, r.end - SECTOR) && program_ok(ok, r.start, PAGE)
+        );
         assert!(!erase_ok(ok, r.end) || ok.iter().any(|o| o.start == r.end));
     }
-    assert!(!program_ok(&[], 0x02_D000, 16) && !erase_ok(&[], 0x02_D000), "bring-up: nowhere");
+    assert!(
+        !program_ok(&[], 0x02_D000, 16) && !erase_ok(&[], 0x02_D000),
+        "bring-up: nowhere"
+    );
 }
 
 /// SAFE-14.1, BOOT-3, KEY-8, TX-19, TX-42 (the released-once part): a PTT held at power-on keeps transmit shut until
@@ -1072,7 +1741,11 @@ fn ptt_held_at_power_on() {
     assert!(!g.look(PTT_A | PTT_EXT));
     assert_eq!(g.stuck(STUCK_MS), PTT_A | PTT_EXT);
     g.look(PTT_A | PTT_B);
-    assert_eq!(g.stuck(1500), PTT_A, "the side PTT let go; PTT B pressed after boot isn't stuck");
+    assert_eq!(
+        g.stuck(1500),
+        PTT_A,
+        "the side PTT let go; PTT B pressed after boot isn't stuck"
+    );
     assert!(!g.open(), "PTT A still held since boot");
     g.look(0);
     assert_eq!((g.stuck(2000), g.open()), (0, true));
@@ -1092,7 +1765,18 @@ fn sleep_and_wake_as_stock() {
     let bus = b.release();
     assert_eq!(bus.writes, [(reg::POWER, 0), (reg::LDO, 0x1D00)]);
     let mut b = bk();
-    chip::tune(&mut b, &RxSetup { freq: VHF, narrow: false, am: false, rx_tone: 0, rx_tail: false, data: false, voice_off: 0 });
+    chip::tune(
+        &mut b,
+        &RxSetup {
+            freq: VHF,
+            narrow: false,
+            am: false,
+            rx_tone: 0,
+            rx_tail: false,
+            data: false,
+            voice_off: 0,
+        },
+    );
     let bus = b.release();
     assert_eq!(bus.writes.first(), Some(&(reg::LDO, 0x9D1F)));
     assert_eq!(bus.writes.last(), Some(&(reg::POWER, 0xBFF1)));
@@ -1132,7 +1816,15 @@ impl Log {
     }
 }
 
-const RX: RxSetup = RxSetup { freq: VHF, narrow: false, am: false, rx_tone: 0, rx_tail: false, data: false, voice_off: 0 };
+const RX: RxSetup = RxSetup {
+    freq: VHF,
+    narrow: false,
+    am: false,
+    rx_tone: 0,
+    rx_tail: false,
+    data: false,
+    voice_off: 0,
+};
 
 /// PWR-21.1, PWR-21.5 (decision 119), SQL-18.9: from sleep, REG_37's supplies on, the wake settle, then the receive
 /// set-up in stock's order: the AF route muted, REG_37 for receive (0x9F1F), receive off, ..., receive on last; the
@@ -1142,13 +1834,40 @@ fn wake_settles_before_the_receive_setup() {
     use ferrite_core::settle::Settle;
     let log = Log::default();
     let (mut bk, mut d) = (Bk4829::new(log.clone()), log.clone());
-    let at = block_on(chip::tune_settled(&mut bk, &mut d, &RX, Settle { wake_ms: 2, sleep_ms: 1 }, None, 100));
+    let at = block_on(chip::tune_settled(
+        &mut bk,
+        &mut d,
+        &RX,
+        Settle {
+            wake_ms: 2,
+            sleep_ms: 1,
+        },
+        None,
+        100,
+    ));
     assert_eq!(at, 100);
     let w = log.take();
-    assert_eq!(w[..5], [(reg::LDO, 0x9D1F), (WAIT, 2), (reg::AF_OUT, 0x6042), (reg::LDO, 0x9F1F), (reg::POWER, 0)], "{w:x?}");
-    assert_eq!(w.iter().rposition(|e| e.0 == reg::POWER && e.1 == 0), Some(4), "receive on only at the end");
+    assert_eq!(
+        w[..5],
+        [
+            (reg::LDO, 0x9D1F),
+            (WAIT, 2),
+            (reg::AF_OUT, 0x6042),
+            (reg::LDO, 0x9F1F),
+            (reg::POWER, 0)
+        ],
+        "{w:x?}"
+    );
+    assert_eq!(
+        w.iter().rposition(|e| e.0 == reg::POWER && e.1 == 0),
+        Some(4),
+        "receive on only at the end"
+    );
     // Stock's 50 us between the two REG_30 writes (decision 119, the TX audit).
-    assert_eq!(w[w.len() - 3..], [(reg::POWER, 0x0200), (WAIT_US, 50), (reg::POWER, 0xBFF1)]);
+    assert_eq!(
+        w[w.len() - 3..],
+        [(reg::POWER, 0x0200), (WAIT_US, 50), (reg::POWER, 0xBFF1)]
+    );
     assert_eq!(w.iter().filter(|e| e.0 == WAIT).count(), 1);
 }
 
@@ -1158,16 +1877,38 @@ fn wake_settles_before_the_receive_setup() {
 #[test]
 fn wake_settle_counts_from_the_early_wake() {
     use ferrite_core::settle::Settle;
-    let s = Settle { wake_ms: 2, sleep_ms: 1 };
+    let s = Settle {
+        wake_ms: 2,
+        sleep_ms: 1,
+    };
     let log = Log::default();
     let (mut bk, mut d) = (Bk4829::new(log.clone()), log.clone());
-    assert_eq!(block_on(chip::tune_settled(&mut bk, &mut d, &RX, s, Some(90), 100)), 90);
+    assert_eq!(
+        block_on(chip::tune_settled(&mut bk, &mut d, &RX, s, Some(90), 100)),
+        90
+    );
     let w = log.take();
-    assert!(!w.iter().any(|e| e.0 == WAIT || *e == (reg::LDO, 0x9D1F)), "{w:x?}");
+    assert!(
+        !w.iter().any(|e| e.0 == WAIT || *e == (reg::LDO, 0x9D1F)),
+        "{w:x?}"
+    );
     assert!(w.contains(&(reg::LDO, 0x9F1F)), "receive's REG_37");
     block_on(chip::tune_settled(&mut bk, &mut d, &RX, s, Some(99), 100));
-    assert_eq!(log.take().iter().filter(|e| e.0 == WAIT).collect::<Vec<_>>(), [&(WAIT, 1)]);
-    block_on(chip::tune_settled(&mut bk, &mut d, &RX, Settle::STOCK, None, 100));
+    assert_eq!(
+        log.take()
+            .iter()
+            .filter(|e| e.0 == WAIT)
+            .collect::<Vec<_>>(),
+        [&(WAIT, 1)]
+    );
+    block_on(chip::tune_settled(
+        &mut bk,
+        &mut d,
+        &RX,
+        Settle::STOCK,
+        None,
+        100,
+    ));
     let w = log.take();
     assert_eq!(w[0], (reg::LDO, 0x9D1F));
     assert!(!w.iter().any(|e| e.0 == WAIT), "stock's: back to back");
@@ -1180,10 +1921,28 @@ fn sleep_mutes_then_settles() {
     use ferrite_core::settle::Settle;
     let log = Log::default();
     let (mut bk, mut d) = (Bk4829::new(log.clone()), log.clone());
-    block_on(chip::sleep_settled(&mut bk, &mut d, Settle { wake_ms: 2, sleep_ms: 1 }));
-    assert_eq!(log.take(), [(reg::AF_OUT, 0x6042), (reg::POWER, 0), (WAIT, 1), (reg::LDO, 0x1D00)]);
+    block_on(chip::sleep_settled(
+        &mut bk,
+        &mut d,
+        Settle {
+            wake_ms: 2,
+            sleep_ms: 1,
+        },
+    ));
+    assert_eq!(
+        log.take(),
+        [
+            (reg::AF_OUT, 0x6042),
+            (reg::POWER, 0),
+            (WAIT, 1),
+            (reg::LDO, 0x1D00)
+        ]
+    );
     block_on(chip::sleep_settled(&mut bk, &mut d, Settle::STOCK));
-    assert_eq!(log.take(), [(reg::AF_OUT, 0x6042), (reg::POWER, 0), (reg::LDO, 0x1D00)]);
+    assert_eq!(
+        log.take(),
+        [(reg::AF_OUT, 0x6042), (reg::POWER, 0), (reg::LDO, 0x1D00)]
+    );
 }
 
 /// PWR-21.1: a receiving chip retuned (scan, a new frequency) is muted before its frequency changes.
@@ -1203,12 +1962,22 @@ fn light_retune_keeps_the_chip_on() {
     let mut bk = Bk4829::new(log.clone());
     chip::retune_light(&mut bk, &RX, None, false);
     let w = log.take();
-    assert!(w.iter().all(|&(r, v)| !(r == 0x30 && v == 0)), "REG_30 never 0: {w:x?}");
+    assert!(
+        w.iter().all(|&(r, v)| !(r == 0x30 && v == 0)),
+        "REG_30 never 0: {w:x?}"
+    );
     assert!(w.iter().all(|&(r, _)| r != 0x37), "REG_37 untouched");
-    assert!(w.iter().all(|&(r, _)| r != reg::AF_OUT), "same slot: its audio kept");
+    assert!(
+        w.iter().all(|&(r, _)| r != reg::AF_OUT),
+        "same slot: its audio kept"
+    );
     assert_eq!(w.last(), Some(&(0x30, 0xBFF1)), "receive on last");
     chip::retune_light(&mut bk, &RX, None, true);
-    assert_eq!(log.take()[0], (reg::AF_OUT, 0x6042), "another slot: muted first");
+    assert_eq!(
+        log.take()[0],
+        (reg::AF_OUT, 0x6042),
+        "another slot: muted first"
+    );
 }
 
 /// One watch turn on a chip already receiving beside the broadcast, as the Radio task's `tune_finish` picks it
@@ -1224,10 +1993,23 @@ fn hop_beside_bcast(bk: &mut Bk4829<Log>, was: &RxSetup, to: &RxSetup) {
 /// Nothing a hop writes touches what the broadcast shares (ferrite#179): REG_30 never 0 (the AF DAC stays on),
 /// REG_37 and REG_48 untouched, REG_47 only muted, and receiving (0xBFF1) at the end.
 fn assert_quiet(w: &[(u8, u16)], what: &str) {
-    assert!(w.iter().all(|&(r, v)| !(r == reg::POWER && v == 0)), "{what}: REG_30 never 0: {w:x?}");
-    assert!(w.iter().all(|&(r, _)| r != reg::LDO && r != reg::AF_GAIN), "{what}: REG_37, REG_48 untouched: {w:x?}");
-    assert!(w.iter().all(|&(r, v)| r != reg::AF_OUT || v == 0x6042), "{what}: REG_47 only muted: {w:x?}");
-    assert_eq!(w.last(), Some(&(reg::POWER, 0xBFF1)), "{what}: receive on last");
+    assert!(
+        w.iter().all(|&(r, v)| !(r == reg::POWER && v == 0)),
+        "{what}: REG_30 never 0: {w:x?}"
+    );
+    assert!(
+        w.iter().all(|&(r, _)| r != reg::LDO && r != reg::AF_GAIN),
+        "{what}: REG_37, REG_48 untouched: {w:x?}"
+    );
+    assert!(
+        w.iter().all(|&(r, v)| r != reg::AF_OUT || v == 0x6042),
+        "{what}: REG_47 only muted: {w:x?}"
+    );
+    assert_eq!(
+        w.last(),
+        Some(&(reg::POWER, 0xBFF1)),
+        "{what}: receive on last"
+    );
 }
 
 /// BCR-23.1, BCR-23.2 (ferrite#179): broadcast FM on A, the watch on A+B+C, B and C on AM airband (118.000 and
@@ -1235,7 +2017,11 @@ fn assert_quiet(w: &[(u8, u16)], what: &str) {
 /// retune has no AM path), and none on the shared audio path.
 #[test]
 fn hop_between_am_slots_beside_broadcast_is_quiet() {
-    let am = |f: Freq10| RxSetup { freq: f, am: true, ..RX };
+    let am = |f: Freq10| RxSetup {
+        freq: f,
+        am: true,
+        ..RX
+    };
     let fm = |f: Freq10| RxSetup { freq: f, ..RX };
     let regs = |b: RxSetup, c: RxSetup| {
         let log = Log::default();
@@ -1251,8 +2037,15 @@ fn hop_between_am_slots_beside_broadcast_is_quiet() {
         assert_quiet(&w, if b.am { "AM" } else { "FM" });
         w.into_iter().map(|(r, _)| r).collect::<Vec<_>>()
     };
-    assert!(chip::light_ok(&am(mhz(118)), &am(mhz(121) + 50_000)), "two AM slots set up alike: light");
-    assert_eq!(regs(am(mhz(118)), am(mhz(121) + 50_000)), regs(fm(mhz(145) + 49_500), fm(mhz(145) + 57_500)), "AM hops as FM does");
+    assert!(
+        chip::light_ok(&am(mhz(118)), &am(mhz(121) + 50_000)),
+        "two AM slots set up alike: light"
+    );
+    assert_eq!(
+        regs(am(mhz(118)), am(mhz(121) + 50_000)),
+        regs(fm(mhz(145) + 49_500), fm(mhz(145) + 57_500)),
+        "AM hops as FM does"
+    );
 }
 
 /// BCR-23.2 (ferrite#179): beside the broadcast a hop between slots set up otherwise (AM against NAM, a CTCSS, tail
@@ -1260,12 +2053,21 @@ fn hop_between_am_slots_beside_broadcast_is_quiet() {
 /// click) never comes.
 #[test]
 fn hop_between_slots_set_up_otherwise_beside_broadcast_is_quiet() {
-    let b = RxSetup { freq: mhz(118), am: true, ..RX };
+    let b = RxSetup {
+        freq: mhz(118),
+        am: true,
+        ..RX
+    };
     let others = [
-        RxSetup { narrow: true, ..b },                                 // NAM (decision 447)
-        RxSetup { rx_tone: 1000, ..b },                                // a CTCSS
-        RxSetup { rx_tail: true, ..b },                                // tail elimination
-        RxSetup { freq: mhz(144) + 39_000, am: false, data: true, ..b }, // APRS C on 144.39
+        RxSetup { narrow: true, ..b },  // NAM (decision 447)
+        RxSetup { rx_tone: 1000, ..b }, // a CTCSS
+        RxSetup { rx_tail: true, ..b }, // tail elimination
+        RxSetup {
+            freq: mhz(144) + 39_000,
+            am: false,
+            data: true,
+            ..b
+        }, // APRS C on 144.39
     ];
     for c in others {
         assert!(!chip::light_ok(&b, &c), "{c:?}: not light");
@@ -1282,12 +2084,29 @@ fn hop_between_slots_set_up_otherwise_beside_broadcast_is_quiet() {
             assert_eq!(w[0], (reg::AF_OUT, 0x6042), "muted first");
         }
         let wrote = |w: &[(u8, u16)], r: u8| w.iter().any(|e| e.0 == r);
-        assert_eq!(wrote(&there, reg::RF_FILTER), c.narrow != b.narrow, "REG_43 only for a bandwidth change");
-        assert_eq!(wrote(&there, reg::AF_FILTERS), c.am != b.am, "the demodulator only for a mode change");
-        assert!(there.contains(&(reg::RF_FILTER, 0x4008)) == c.narrow && back.contains(&(reg::RF_FILTER, 0x3028)) == c.narrow);
+        assert_eq!(
+            wrote(&there, reg::RF_FILTER),
+            c.narrow != b.narrow,
+            "REG_43 only for a bandwidth change"
+        );
+        assert_eq!(
+            wrote(&there, reg::AF_FILTERS),
+            c.am != b.am,
+            "the demodulator only for a mode change"
+        );
+        assert!(
+            there.contains(&(reg::RF_FILTER, 0x4008)) == c.narrow
+                && back.contains(&(reg::RF_FILTER, 0x3028)) == c.narrow
+        );
         if c.data {
-            assert!(there.contains(&(reg::AF_FILTERS, chip::DATA_RX_AF)), "APRS's data REG_2B");
-            assert!(back.contains(&(reg::AF_FILTERS, 0x0500)), "AM's REG_2B back");
+            assert!(
+                there.contains(&(reg::AF_FILTERS, chip::DATA_RX_AF)),
+                "APRS's data REG_2B"
+            );
+            assert!(
+                back.contains(&(reg::AF_FILTERS, 0x0500)),
+                "AM's REG_2B back"
+            );
         }
     }
 }
@@ -1310,10 +2129,22 @@ fn suite_steps_and_restore() {
     let (ctcss_dev, dcs_dev) = (0x3C, 0x2E);
     for tone in [0, 885, 0x8000 | 0o152] {
         let mut b = bk();
-        for (r, v) in [(reg::AF_FILTERS, 0x0700), (0x19, 0x1041), (reg::MIC, 0xE912), (0x50, 0xBB18), (reg::DEVIATION, 0x7123), (reg::CTCSS_THRESH, 0x0292)] {
+        for (r, v) in [
+            (reg::AF_FILTERS, 0x0700),
+            (0x19, 0x1041),
+            (reg::MIC, 0xE912),
+            (0x50, 0xBB18),
+            (reg::DEVIATION, 0x7123),
+            (reg::CTCSS_THRESH, 0x0292),
+        ] {
             b.write(r, v);
         }
-        let s = chip::TxSetup { tone, tone_dev: 0x46, mic: ferrite_core::vox::MIC_DATA, ..setup(VHF, false, 0) };
+        let s = chip::TxSetup {
+            tone,
+            tone_dev: 0x46,
+            mic: ferrite_core::vox::MIC_DATA,
+            ..setup(VHF, false, 0)
+        };
         chip::tx_setup(&mut b, &s);
         b.tx_on(bk4829::tx::Source::Mic, true);
         let before = b.release();
@@ -1322,20 +2153,44 @@ fn suite_steps_and_restore() {
         let mut b = Bk4829::new(before);
         let was = chip::suite_begin(&mut b, s.tone, s.tone_dev);
         assert_eq!(was.r40, 0x750A);
-        assert_eq!(b.read(reg::SUBTONE), 0, "the slot's sub-tone off for the suite");
+        assert_eq!(
+            b.read(reg::SUBTONE),
+            0,
+            "the slot's sub-tone off for the suite"
+        );
         let mut prev = None;
         for (i, st) in STEPS.iter().chain([HOLD].iter()).enumerate() {
-            let dev = if st.src.subtone() & 0x8000 != 0 { dcs_dev } else { ctcss_dev };
+            let dev = if st.src.subtone() & 0x8000 != 0 {
+                dcs_dev
+            } else {
+                ctcss_dev
+            };
             chip::suite_step(&mut b, &was, prev.as_ref(), st, false, dev);
             let r = |b: &mut Bk4829<RecBus>, x| b.read(x);
-            let want30 = if st.src.tones() { 0xC3FA } else { chip::REG30_TX_MIC };
+            let want30 = if st.src.tones() {
+                0xC3FA
+            } else {
+                chip::REG30_TX_MIC
+            };
             assert_eq!(r(&mut b, reg::POWER), want30, "step {i}");
             let low = r(&mut b, reg::AF_FILTERS);
             match st.filters {
-                Filters::Voice => assert_eq!((low, r(&mut b, 0x19), r(&mut b, reg::MIC), r(&mut b, 0x50)), (0x0700, 0x1041, 0xE934, chip::REG50_TX), "step {i}"), // TX-46.1: the key-up's REG_50
+                Filters::Voice => assert_eq!(
+                    (low, r(&mut b, 0x19), r(&mut b, reg::MIC), r(&mut b, 0x50)),
+                    (0x0700, 0x1041, 0xE934, chip::REG50_TX),
+                    "step {i}"
+                ), // TX-46.1: the key-up's REG_50
                 f => {
-                    assert_eq!(low, if f == Filters::Flat { 0x0707 } else { 0x0704 }, "step {i}");
-                    assert_eq!((r(&mut b, 0x19), r(&mut b, reg::MIC), r(&mut b, 0x50)), (0x9041, 0xE974, 0x3B18), "step {i}");
+                    assert_eq!(
+                        low,
+                        if f == Filters::Flat { 0x0707 } else { 0x0704 },
+                        "step {i}"
+                    );
+                    assert_eq!(
+                        (r(&mut b, 0x19), r(&mut b, reg::MIC), r(&mut b, 0x50)),
+                        (0x9041, 0xE974, 0x3B18),
+                        "step {i}"
+                    );
                 }
             }
             assert_eq!(r(&mut b, reg::DEVIATION), 0x7000 | st.reg40, "step {i}");
@@ -1343,7 +2198,11 @@ fn suite_steps_and_restore() {
             match st.src {
                 Src::Sub(t) => {
                     assert_eq!(r51 & 0x8000, 0x8000, "step {i}");
-                    assert_eq!(r51 & 0x7F, if t & 0x8000 != 0 { dcs_dev } else { ctcss_dev } as u16, "step {i}");
+                    assert_eq!(
+                        r51 & 0x7F,
+                        if t & 0x8000 != 0 { dcs_dev } else { ctcss_dev } as u16,
+                        "step {i}"
+                    );
                 }
                 _ => assert_eq!(r51 & 0x8000, 0, "step {i}: a sub-tone outside section 6"),
             }
@@ -1351,8 +2210,16 @@ fn suite_steps_and_restore() {
             match st.src {
                 Src::BkFlags => assert_eq!(r70, 0x8000 | 66 << 8, "step {i}"),
                 Src::BkTone(hz) => {
-                    assert_eq!(r70, 0x8000 | (bk4829::tx::TONE_TX_GAIN as u16) << 8, "step {i}");
-                    assert_eq!(r(&mut b, reg::TONE1_FREQ), bk4829::tone_word(hz as u32), "step {i}");
+                    assert_eq!(
+                        r70,
+                        0x8000 | (bk4829::tx::TONE_TX_GAIN as u16) << 8,
+                        "step {i}"
+                    );
+                    assert_eq!(
+                        r(&mut b, reg::TONE1_FREQ),
+                        bk4829::tone_word(hz as u32),
+                        "step {i}"
+                    );
                 }
                 _ => assert_eq!(r70 & 0x8000, 0, "step {i}: the generator on"),
             }
@@ -1360,11 +2227,35 @@ fn suite_steps_and_restore() {
         }
         chip::suite_end(&mut b, &was);
         let bus = b.release();
-        let allowed = [reg::AF_FILTERS, 0x19, reg::MIC, 0x50, reg::DEVIATION, reg::POWER, reg::SUBTONE, reg::CTC, reg::CDCSS, reg::CTCSS_THRESH, reg::TONE, reg::TONE1_FREQ, reg::TONE2_FREQ];
-        assert!(bus.writes[n0..].iter().all(|w| allowed.contains(&w.0)), "{:x?}", bus.writes[n0..].iter().find(|w| !allowed.contains(&w.0)));
+        let allowed = [
+            reg::AF_FILTERS,
+            0x19,
+            reg::MIC,
+            0x50,
+            reg::DEVIATION,
+            reg::POWER,
+            reg::SUBTONE,
+            reg::CTC,
+            reg::CDCSS,
+            reg::CTCSS_THRESH,
+            reg::TONE,
+            reg::TONE1_FREQ,
+            reg::TONE2_FREQ,
+        ];
+        assert!(
+            bus.writes[n0..].iter().all(|w| allowed.contains(&w.0)),
+            "{:x?}",
+            bus.writes[n0..].iter().find(|w| !allowed.contains(&w.0))
+        );
         for r in 0..128u8 {
-            if r != reg::TONE1_FREQ && r != reg::TONE2_FREQ && !(r == reg::CDCSS && tone & 0x8000 == 0) {
-                assert_eq!(bus.regs[r as usize], keyed[r as usize], "tone {tone:#x}: register {r:#04x} not back");
+            if r != reg::TONE1_FREQ
+                && r != reg::TONE2_FREQ
+                && !(r == reg::CDCSS && tone & 0x8000 == 0)
+            {
+                assert_eq!(
+                    bus.regs[r as usize], keyed[r as usize],
+                    "tone {tone:#x}: register {r:#04x} not back"
+                );
             }
         }
     }
@@ -1381,28 +2272,56 @@ fn aprs_slot_tune_writes_the_data_rx_setup() {
         (bus.regs[0x28], bus.regs[0x73]) = (0x0B40, 0x4682); // the start-up's REG_28, REG_73's reset value
         Bk4829::new(bus)
     };
-    let fm = |data| RxSetup { freq: mhz(144) + 39_000, narrow: false, am: false, rx_tone: 0, rx_tail: false, data, voice_off: 0 };
+    let fm = |data| RxSetup {
+        freq: mhz(144) + 39_000,
+        narrow: false,
+        am: false,
+        rx_tone: 0,
+        rx_tail: false,
+        data,
+        voice_off: 0,
+    };
     let mut b = fresh();
     chip::tune(&mut b, &fm(true));
     chip::rx_data(&mut b, true);
     let bus = b.release();
-    assert_eq!((bus.last(reg::AF_FILTERS), bus.last(0x28), bus.last(0x73)), (Some(0x0500), Some(0x0A40), Some(0x4692)));
+    assert_eq!(
+        (bus.last(reg::AF_FILTERS), bus.last(0x28), bus.last(0x73)),
+        (Some(0x0500), Some(0x0A40), Some(0x4692))
+    );
     // Back to a voice slot on the same chip: everything as before.
     let mut b = Bk4829::new(bus);
     chip::tune(&mut b, &fm(false));
     chip::rx_data(&mut b, false);
     let bus = b.release();
-    assert_eq!((bus.last(reg::AF_FILTERS), bus.regs[0x28], bus.regs[0x73]), (Some(0), 0x0B40, 0x4682));
+    assert_eq!(
+        (bus.last(reg::AF_FILTERS), bus.regs[0x28], bus.regs[0x73]),
+        (Some(0), 0x0B40, 0x4682)
+    );
     // A voice tune on a chip already set for voice writes neither REG_28 nor REG_73.
     let mut b = fresh();
     chip::tune(&mut b, &fm(false));
     chip::rx_data(&mut b, false);
     let bus = b.release();
-    assert_eq!((bus.last(reg::AF_FILTERS), bus.last(0x28), bus.last(0x73)), (Some(0), None, None));
+    assert_eq!(
+        (bus.last(reg::AF_FILTERS), bus.last(0x28), bus.last(0x73)),
+        (Some(0), None, None)
+    );
     let mut b = fresh();
-    chip::tune(&mut b, &RxSetup { am: true, ..fm(true) });
+    chip::tune(
+        &mut b,
+        &RxSetup {
+            am: true,
+            ..fm(true)
+        },
+    );
     let bus = b.release();
-    let r2b: Vec<u16> = bus.writes.iter().filter(|w| w.0 == reg::AF_FILTERS).map(|w| w.1).collect();
+    let r2b: Vec<u16> = bus
+        .writes
+        .iter()
+        .filter(|w| w.0 == reg::AF_FILTERS)
+        .map(|w| w.1)
+        .collect();
     assert_eq!(r2b, [0x0500], "AM: stock's mode 6 only");
 }
 
@@ -1411,7 +2330,18 @@ fn aprs_slot_tune_writes_the_data_rx_setup() {
 #[test]
 fn rx_af_override_after_fm_tune() {
     let mut b = bk();
-    chip::tune(&mut b, &RxSetup { freq: mhz(145) + 49_500, narrow: false, am: false, rx_tone: 0, rx_tail: false, data: false, voice_off: 0 });
+    chip::tune(
+        &mut b,
+        &RxSetup {
+            freq: mhz(145) + 49_500,
+            narrow: false,
+            am: false,
+            rx_tone: 0,
+            rx_tail: false,
+            data: false,
+            voice_off: 0,
+        },
+    );
     assert_eq!(b.read(reg::AF_FILTERS), 0x0000);
     b.write(reg::AF_FILTERS, 0x0005);
     chip::rx_af_override(&mut b, 0x0700);
@@ -1431,11 +2361,23 @@ fn fsk_bench_rx_registers() {
     let mut b = bk();
     chip::fsk_bench_rx(&mut b, &c);
     let bus = b.release();
-    for (r, v) in [(reg::FSK_MODE, 0x00C9), (reg::TONE2_FREQ, 0x60CA), (reg::TONE, 0x00AC), (reg::FSK_CRC, 0x5665), (reg::FSK_LEN, 0x1F00), (reg::FSK_SYNC01, 0x85CF), (reg::FSK_SYNC23, 0xAB45)] {
+    for (r, v) in [
+        (reg::FSK_MODE, 0x00C9),
+        (reg::TONE2_FREQ, 0x60CA),
+        (reg::TONE, 0x00AC),
+        (reg::FSK_CRC, 0x5665),
+        (reg::FSK_LEN, 0x1F00),
+        (reg::FSK_SYNC01, 0x85CF),
+        (reg::FSK_SYNC23, 0xAB45),
+    ] {
         assert_eq!(bus.last(r), Some(v), "REG_{r:02X}");
     }
     let n = bus.writes.len();
-    assert_eq!(bus.writes[n - 3..n - 1], [(reg::FSK_CTRL, 0x4078), (reg::FSK_CTRL, 0x1078)], "clear, then receive");
+    assert_eq!(
+        bus.writes[n - 3..n - 1],
+        [(reg::FSK_CTRL, 0x4078), (reg::FSK_CTRL, 0x1078)],
+        "clear, then receive"
+    );
     let mut b = bk();
     chip::fsk_bench_rx(&mut b, &Cfg { crc: false, ..c });
     assert_eq!(b.release().last(reg::FSK_CRC), Some(0x5625));
@@ -1451,16 +2393,35 @@ fn fsk_bench_tx_registers() {
     let mut b = bk();
     chip::fsk_bench_tx_begin(&mut b, &c, false, 0);
     let bus = b.release();
-    assert_eq!(bus.writes[..2], [(reg::POWER, 0x0200), (reg::POWER, 0xC3FA)]);
+    assert_eq!(
+        bus.writes[..2],
+        [(reg::POWER, 0x0200), (reg::POWER, 0xC3FA)]
+    );
     assert_eq!(bus.last(reg::FSK_MODE), Some(0x3FC3));
-    let fifo: Vec<u16> = bus.writes.iter().filter(|w| w.0 == reg::FSK_FIFO).map(|w| w.1).collect();
+    let fifo: Vec<u16> = bus
+        .writes
+        .iter()
+        .filter(|w| w.0 == reg::FSK_FIFO)
+        .map(|w| w.1)
+        .collect();
     assert_eq!(fifo, words(&payload(0)));
     let n = bus.writes.len();
-    assert_eq!(bus.writes[n - 1], (reg::FSK_CTRL, 0x0878), "transmit on last");
+    assert_eq!(
+        bus.writes[n - 1],
+        (reg::FSK_CTRL, 0x0878),
+        "transmit on last"
+    );
     let mut b = Bk4829::new(bus);
     chip::fsk_bench_tx_end(&mut b, &c);
     let bus = b.release();
-    assert_eq!((bus.last(reg::FSK_CTRL), bus.last(reg::TONE), bus.last(reg::FSK_MODE)), (Some(0x0078), Some(0), Some(0)));
+    assert_eq!(
+        (
+            bus.last(reg::FSK_CTRL),
+            bus.last(reg::TONE),
+            bus.last(reg::FSK_MODE)
+        ),
+        (Some(0x0078), Some(0), Some(0))
+    );
 }
 
 /// TX-49.1: a receive decoder's set-up left on the keyed chip (the pager's FSK modem, with tone generator 2 on in
@@ -1481,13 +2442,34 @@ fn tx_setup_turns_the_tone_generators_and_the_modem_off() {
 #[test]
 fn hf_36_same_mode_retune_keeps_the_speaker() {
     use chip::{hf_keeps_speaker as keep, SiUp};
-    assert!(keep(true, true, SiUp::Am, false), "AM to AM on the SI4732: no click");
-    assert!(keep(true, true, SiUp::Ssb, true), "SSB/CW to SSB/CW with the patch up: no click");
-    assert!(!keep(true, true, SiUp::Am, true), "AM to SSB: the patch loads, quiet first");
-    assert!(!keep(true, true, SiUp::Ssb, false), "SSB to AM: quiet first");
-    assert!(!keep(true, true, SiUp::Other, false), "the SI4732 powering up (or in FM): quiet first");
-    assert!(!keep(true, false, SiUp::Am, false), "from a BK4829 onto the SI4732: quiet first");
-    assert!(!keep(false, true, SiUp::Am, false), "onto a BK4829 (18 MHz and up in AM): quiet first");
+    assert!(
+        keep(true, true, SiUp::Am, false),
+        "AM to AM on the SI4732: no click"
+    );
+    assert!(
+        keep(true, true, SiUp::Ssb, true),
+        "SSB/CW to SSB/CW with the patch up: no click"
+    );
+    assert!(
+        !keep(true, true, SiUp::Am, true),
+        "AM to SSB: the patch loads, quiet first"
+    );
+    assert!(
+        !keep(true, true, SiUp::Ssb, false),
+        "SSB to AM: quiet first"
+    );
+    assert!(
+        !keep(true, true, SiUp::Other, false),
+        "the SI4732 powering up (or in FM): quiet first"
+    );
+    assert!(
+        !keep(true, false, SiUp::Am, false),
+        "from a BK4829 onto the SI4732: quiet first"
+    );
+    assert!(
+        !keep(false, true, SiUp::Am, false),
+        "onto a BK4829 (18 MHz and up in AM): quiet first"
+    );
 }
 
 /// DEC-23.2: 512 baud is the 1.2K mode (REG_58 0x00C1 with the enable bit) with the bit clock (REG_72, tone 2's
@@ -1499,7 +2481,11 @@ fn pager_512_is_the_slow_mode_at_its_own_clock() {
         chip::pager_arm(&mut b, baud);
         let bus = b.release();
         assert_eq!(bus.last(reg::FSK_MODE), Some(mode), "{baud}");
-        assert_eq!(bus.last(reg::TONE2_FREQ), Some(chip::pager_fsk(baud).tone_word), "{baud}");
+        assert_eq!(
+            bus.last(reg::TONE2_FREQ),
+            Some(chip::pager_fsk(baud).tone_word),
+            "{baud}"
+        );
     }
     assert_eq!(chip::pager_fsk(512).tone_word, 5286, "512 x 10.32444");
 }
@@ -1516,25 +2502,102 @@ fn snd_15_receive_filters_off_on_voice() {
         b.release().regs[reg::AF_FILTERS as usize]
     };
     let both = chip::RX_HPF_OFF | chip::RX_DEEMPH_OFF;
-    let off = RxSetup { freq: VHF, narrow: false, am: false, rx_tone: 0, rx_tail: false, data: false, voice_off: both };
-    let stock = RxSetup { voice_off: 0, ..off };
+    let off = RxSetup {
+        freq: VHF,
+        narrow: false,
+        am: false,
+        rx_tone: 0,
+        rx_tail: false,
+        data: false,
+        voice_off: both,
+    };
+    let stock = RxSetup {
+        voice_off: 0,
+        ..off
+    };
     assert_eq!(r2b(off), both);
-    assert_eq!(r2b(RxSetup { voice_off: chip::RX_HPF_OFF, ..off }), chip::RX_HPF_OFF, "the high-pass alone");
-    assert_eq!(r2b(RxSetup { voice_off: chip::RX_DEEMPH_OFF, ..off }), chip::RX_DEEMPH_OFF, "de-emphasis alone");
+    assert_eq!(
+        r2b(RxSetup {
+            voice_off: chip::RX_HPF_OFF,
+            ..off
+        }),
+        chip::RX_HPF_OFF,
+        "the high-pass alone"
+    );
+    assert_eq!(
+        r2b(RxSetup {
+            voice_off: chip::RX_DEEMPH_OFF,
+            ..off
+        }),
+        chip::RX_DEEMPH_OFF,
+        "de-emphasis alone"
+    );
     assert_eq!(r2b(stock), 0x0000, "every filter in: the demodulator's");
-    assert_eq!(r2b(RxSetup { rx_tone: 885, ..off }), chip::RX_DEEMPH_OFF, "CTCSS: the high-pass stays in");
-    assert_eq!(r2b(RxSetup { rx_tone: 0x8000 | 0o23, ..off }), chip::RX_DEEMPH_OFF, "DCS: the high-pass stays in");
-    assert_eq!(r2b(RxSetup { rx_tone: 0xC000 | 0o23, ..off }), chip::RX_DEEMPH_OFF, "inverted DCS: the high-pass stays in");
-    assert_eq!(r2b(RxSetup { rx_tail: true, ..off }), chip::RX_DEEMPH_OFF, "tail elimination: the high-pass stays in");
-    assert_eq!(r2b(RxSetup { rx_tone: 885, voice_off: chip::RX_HPF_OFF, ..off }), 0x0000, "CTCSS, only the high-pass asked");
-    assert_eq!(r2b(RxSetup { freq: mhz(118), am: true, ..off }), 0x0500, "AM: its own");
-    assert_eq!(r2b(RxSetup { data: true, ..off }), chip::DATA_RX_AF, "APRS data: its own");
+    assert_eq!(
+        r2b(RxSetup {
+            rx_tone: 885,
+            ..off
+        }),
+        chip::RX_DEEMPH_OFF,
+        "CTCSS: the high-pass stays in"
+    );
+    assert_eq!(
+        r2b(RxSetup {
+            rx_tone: 0x8000 | 0o23,
+            ..off
+        }),
+        chip::RX_DEEMPH_OFF,
+        "DCS: the high-pass stays in"
+    );
+    assert_eq!(
+        r2b(RxSetup {
+            rx_tone: 0xC000 | 0o23,
+            ..off
+        }),
+        chip::RX_DEEMPH_OFF,
+        "inverted DCS: the high-pass stays in"
+    );
+    assert_eq!(
+        r2b(RxSetup {
+            rx_tail: true,
+            ..off
+        }),
+        chip::RX_DEEMPH_OFF,
+        "tail elimination: the high-pass stays in"
+    );
+    assert_eq!(
+        r2b(RxSetup {
+            rx_tone: 885,
+            voice_off: chip::RX_HPF_OFF,
+            ..off
+        }),
+        0x0000,
+        "CTCSS, only the high-pass asked"
+    );
+    assert_eq!(
+        r2b(RxSetup {
+            freq: mhz(118),
+            am: true,
+            ..off
+        }),
+        0x0500,
+        "AM: its own"
+    );
+    assert_eq!(
+        r2b(RxSetup { data: true, ..off }),
+        chip::DATA_RX_AF,
+        "APRS data: its own"
+    );
     assert!(!chip::light_ok(&stock, &off), "a filter changed: not light");
     for (was, to, want) in [(stock, off, both), (off, stock, 0x0000)] {
         let mut b = bk();
         chip::tune(&mut b, &was);
         chip::retune_changed(&mut b, &was, &to, None);
-        assert_eq!(b.release().regs[reg::AF_FILTERS as usize], want, "{was:?} to {to:?}");
+        assert_eq!(
+            b.release().regs[reg::AF_FILTERS as usize],
+            want,
+            "{was:?} to {to:?}"
+        );
     }
 }
 
@@ -1548,21 +2611,55 @@ fn snd_15_transmit_filters_off_on_voice() {
     let r2b = |off: u16, tone: u16, before: u16| {
         let mut b = bk();
         b.write(reg::AF_FILTERS, before);
-        chip::tx_setup(&mut b, &chip::TxSetup { tone, tone_dev: 0x46, voice_off: off, ..setup(VHF, false, 0) });
+        chip::tx_setup(
+            &mut b,
+            &chip::TxSetup {
+                tone,
+                tone_dev: 0x46,
+                voice_off: off,
+                ..setup(VHF, false, 0)
+            },
+        );
         b.release().regs[reg::AF_FILTERS as usize]
     };
     assert_eq!(r2b(hpf | pre, 0, 0), hpf | pre);
     assert_eq!(r2b(hpf, 0, 0), hpf, "the high-pass alone");
     assert_eq!(r2b(pre, 0, 0), pre, "pre-emphasis alone");
     assert_eq!(r2b(hpf | pre, 885, 0), pre, "CTCSS: the high-pass stays in");
-    assert_eq!(r2b(hpf | pre, 0x8000 | 0o23, 0), pre, "DCS: the high-pass stays in");
+    assert_eq!(
+        r2b(hpf | pre, 0x8000 | 0o23, 0),
+        pre,
+        "DCS: the high-pass stays in"
+    );
     assert_eq!(r2b(0, 0, 0), 0);
-    assert_eq!(r2b(0, 0, hpf | pre), 0, "every filter in after off: back in");
-    assert_eq!(r2b(hpf, 885, hpf | 0b010 | chip::RX_HPF_OFF), 0b010 | chip::RX_HPF_OFF, "only bits 2 and 0 move");
-    assert_eq!(r2b(hpf | pre, 0, chip::RX_DEEMPH_OFF), chip::RX_DEEMPH_OFF | hpf | pre, "the receive bits stay");
+    assert_eq!(
+        r2b(0, 0, hpf | pre),
+        0,
+        "every filter in after off: back in"
+    );
+    assert_eq!(
+        r2b(hpf, 885, hpf | 0b010 | chip::RX_HPF_OFF),
+        0b010 | chip::RX_HPF_OFF,
+        "only bits 2 and 0 move"
+    );
+    assert_eq!(
+        r2b(hpf | pre, 0, chip::RX_DEEMPH_OFF),
+        chip::RX_DEEMPH_OFF | hpf | pre,
+        "the receive bits stay"
+    );
     let mut b = bk();
-    chip::tx_setup(&mut b, &chip::TxSetup { voice_off: 0, ..setup(VHF, false, 0) });
-    assert_eq!(b.release().first(reg::AF_FILTERS), None, "every filter in, already in: REG_2B not written");
+    chip::tx_setup(
+        &mut b,
+        &chip::TxSetup {
+            voice_off: 0,
+            ..setup(VHF, false, 0)
+        },
+    );
+    assert_eq!(
+        b.release().first(reg::AF_FILTERS),
+        None,
+        "every filter in, already in: REG_2B not written"
+    );
 }
 
 /// SND-15.2: 0 8 8 8 or 0 8 8 9 changed while a chip receives: only REG_2B's bits 10 and 8 move, live, the rest of the
@@ -1570,30 +2667,96 @@ fn snd_15_transmit_filters_off_on_voice() {
 /// the high-pass with a receive tone or tail, or the bits already as asked).
 #[test]
 fn snd_15_2_receive_filters_switch_live() {
-    let voice = RxSetup { freq: VHF, narrow: false, am: false, rx_tone: 0, rx_tail: false, data: false, voice_off: 0 };
+    let voice = RxSetup {
+        freq: VHF,
+        narrow: false,
+        am: false,
+        rx_tone: 0,
+        rx_tail: false,
+        data: false,
+        voice_off: 0,
+    };
     let switch = |was: RxSetup, off: u16, before: u16| {
         let mut b = bk();
         b.write(reg::AF_FILTERS, before);
         let now = chip::rx_voice_switch(&mut b, &was, off);
         let bus = b.release();
-        (now, bus.regs[reg::AF_FILTERS as usize], bus.writes.iter().filter(|w| w.0 == reg::AF_FILTERS).count())
+        (
+            now,
+            bus.regs[reg::AF_FILTERS as usize],
+            bus.writes.iter().filter(|w| w.0 == reg::AF_FILTERS).count(),
+        )
     };
     let hpf = chip::RX_HPF_OFF;
-    assert_eq!(switch(voice, hpf, 0x0001), (RxSetup { voice_off: hpf, ..voice }, 0x0401, 2), "on: bit 10 only");
-    let on = RxSetup { voice_off: hpf, ..voice };
-    assert_eq!(switch(on, 0, 0x0401), (voice, 0x0001, 2), "off: bit 10 only");
+    assert_eq!(
+        switch(voice, hpf, 0x0001),
+        (
+            RxSetup {
+                voice_off: hpf,
+                ..voice
+            },
+            0x0401,
+            2
+        ),
+        "on: bit 10 only"
+    );
+    let on = RxSetup {
+        voice_off: hpf,
+        ..voice
+    };
+    assert_eq!(
+        switch(on, 0, 0x0401),
+        (voice, 0x0001, 2),
+        "off: bit 10 only"
+    );
     assert_eq!(switch(on, hpf, 0x0401).2, 1, "already off: no write");
-    assert_eq!(switch(on, chip::RX_DEEMPH_OFF, 0x0401).1, 0x0101, "one swapped for the other");
-    let toned = RxSetup { rx_tone: 885, ..voice };
-    assert_eq!(switch(toned, hpf | chip::RX_DEEMPH_OFF, 0).1, chip::RX_DEEMPH_OFF, "CTCSS: de-emphasis only");
+    assert_eq!(
+        switch(on, chip::RX_DEEMPH_OFF, 0x0401).1,
+        0x0101,
+        "one swapped for the other"
+    );
+    let toned = RxSetup {
+        rx_tone: 885,
+        ..voice
+    };
+    assert_eq!(
+        switch(toned, hpf | chip::RX_DEEMPH_OFF, 0).1,
+        chip::RX_DEEMPH_OFF,
+        "CTCSS: de-emphasis only"
+    );
     for (what, s, r2b) in [
         ("AM", RxSetup { am: true, ..voice }, 0x0500),
-        ("APRS data", RxSetup { data: true, ..voice }, chip::DATA_RX_AF),
-        ("CTCSS", RxSetup { rx_tone: 885, ..voice }, 0x0000),
-        ("tail", RxSetup { rx_tail: true, ..voice }, 0x0000),
+        (
+            "APRS data",
+            RxSetup {
+                data: true,
+                ..voice
+            },
+            chip::DATA_RX_AF,
+        ),
+        (
+            "CTCSS",
+            RxSetup {
+                rx_tone: 885,
+                ..voice
+            },
+            0x0000,
+        ),
+        (
+            "tail",
+            RxSetup {
+                rx_tail: true,
+                ..voice
+            },
+            0x0000,
+        ),
     ] {
         let (now, after, writes) = switch(s, hpf, r2b);
-        assert_eq!((now.voice_off, after, writes), (hpf, r2b, 1), "{what}: the set-up notes it, REG_2B untouched");
+        assert_eq!(
+            (now.voice_off, after, writes),
+            (hpf, r2b, 1),
+            "{what}: the set-up notes it, REG_2B untouched"
+        );
     }
 }
 
@@ -1602,11 +2765,22 @@ fn snd_15_2_receive_filters_switch_live() {
 #[test]
 fn snd_15_1_hpf_back_in_for_a_sub_tone_while_keyed() {
     let mut b = bk();
-    b.write(reg::AF_FILTERS, chip::TX_HPF_OFF | chip::TX_PRE_OFF | chip::RX_HPF_OFF);
+    b.write(
+        reg::AF_FILTERS,
+        chip::TX_HPF_OFF | chip::TX_PRE_OFF | chip::RX_HPF_OFF,
+    );
     chip::tx_hpf_in(&mut b);
     let bus = b.release();
-    assert_eq!(bus.regs[reg::AF_FILTERS as usize], chip::TX_PRE_OFF | chip::RX_HPF_OFF, "bit 2 only");
+    assert_eq!(
+        bus.regs[reg::AF_FILTERS as usize],
+        chip::TX_PRE_OFF | chip::RX_HPF_OFF,
+        "bit 2 only"
+    );
     let mut b = bk();
     chip::tx_hpf_in(&mut b);
-    assert_eq!(b.release().first(reg::AF_FILTERS), None, "already in: no write");
+    assert_eq!(
+        b.release().first(reg::AF_FILTERS),
+        None,
+        "already in: no write"
+    );
 }

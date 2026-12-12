@@ -4,7 +4,11 @@ use super::*;
 use crate::chan::channel;
 use crate::slot::{DEFAULT_CFG, SQ_GLOBAL};
 
-const CX: Ctx<'static> = Ctx { zones: 3, region: None, room: &crate::chfield::any_room };
+const CX: Ctx<'static> = Ctx {
+    zones: 3,
+    region: None,
+    room: &crate::chfield::any_room,
+};
 
 fn ch(rx: Freq10) -> Channel {
     channel(7, 0, rx, "Test", DEFAULT_CFG)
@@ -28,7 +32,9 @@ fn zone_wraps_through_none() {
     assert_eq!(seen, [1, 2, NO_ZONE, 0, 1]);
     assert_eq!(step(ChField::Zone, ch(mhz(146)), -1).unwrap().zone, NO_ZONE);
     let mut r = c;
-    ChField::Zone.change(&mut r, &mut None, Op::Reset, CX).unwrap();
+    ChField::Zone
+        .change(&mut r, &mut None, Op::Reset, CX)
+        .unwrap();
     assert_eq!(r, c, "a zone has no default");
 }
 
@@ -36,19 +42,52 @@ fn zone_wraps_through_none() {
 /// 630-756 MHz, which no chip receives; a simplex channel goes up to 1300 MHz (receive only above 1000, VFO-21).
 #[test]
 fn rx_steps_by_band_and_range() {
-    assert_eq!(step(ChField::Rx, ch(mhz(146) + 52_000), 1).unwrap().rx, mhz(146) + 53_250, "12.5 kHz with no region");
-    let us = Ctx { region: Some(Region::Us), ..CX };
+    assert_eq!(
+        step(ChField::Rx, ch(mhz(146) + 52_000), 1).unwrap().rx,
+        mhz(146) + 53_250,
+        "12.5 kHz with no region"
+    );
+    let us = Ctx {
+        region: Some(Region::Us),
+        ..CX
+    };
     let mut c = ch(mhz(146) + 52_000);
-    ChField::Rx.change(&mut c, &mut None, Op::Step(1), us).unwrap();
+    ChField::Rx
+        .change(&mut c, &mut None, Op::Step(1), us)
+        .unwrap();
     assert_eq!(c.rx, mhz(146) + 52_500, "5 kHz in the US");
-    assert_eq!(step(ChField::Rx, ch(mhz(64)), -1).unwrap().rx, mhz(64), "never onto HF");
-    assert_eq!(step(ChField::Rx, ch(mhz(630)), 1).unwrap().rx, mhz(756), "over the gap");
-    assert_eq!(step(ChField::Rx, ch(mhz(756)), -1).unwrap().rx, mhz(630), "and back");
-    assert_eq!(step(ChField::Rx, ch(mhz(1300)), 1).unwrap().rx, mhz(1300), "the top");
-    assert_eq!(step(ChField::Rx, ch(mhz(999) + 99_000), 1).unwrap().rx, mhz(1000) + 250, "simplex above 1000 MHz");
+    assert_eq!(
+        step(ChField::Rx, ch(mhz(64)), -1).unwrap().rx,
+        mhz(64),
+        "never onto HF"
+    );
+    assert_eq!(
+        step(ChField::Rx, ch(mhz(630)), 1).unwrap().rx,
+        mhz(756),
+        "over the gap"
+    );
+    assert_eq!(
+        step(ChField::Rx, ch(mhz(756)), -1).unwrap().rx,
+        mhz(630),
+        "and back"
+    );
+    assert_eq!(
+        step(ChField::Rx, ch(mhz(1300)), 1).unwrap().rx,
+        mhz(1300),
+        "the top"
+    );
+    assert_eq!(
+        step(ChField::Rx, ch(mhz(999) + 99_000), 1).unwrap().rx,
+        mhz(1000) + 250,
+        "simplex above 1000 MHz"
+    );
     let mut hf = ch(mhz(28) + 40_000);
     hf.cfg.mode = 2;
-    assert_eq!(step(ChField::Rx, hf, 10_000).unwrap().rx, crate::chan::HF_TOP - 1, "an HF channel stays HF");
+    assert_eq!(
+        step(ChField::Rx, hf, 10_000).unwrap().rx,
+        crate::chan::HF_TOP - 1,
+        "an HF channel stays HF"
+    );
 }
 
 /// CHAN-32, CHAN-22: a TX apart from RX stays within 64-1000 MHz, by the knob or typed.
@@ -58,11 +97,24 @@ fn tx_range_refused() {
     c.cfg.offset = 500_000;
     assert_eq!(check_edit(&c), Err(Refusal::TxRange));
     c.cfg.offset = 60_000;
-    let near = Channel { rx: mhz(999) + 30_000, ..c };
-    assert_eq!(step(ChField::Rx, near, 10), Err(Refusal::TxRange), "+600k past 1000 MHz");
+    let near = Channel {
+        rx: mhz(999) + 30_000,
+        ..c
+    };
+    assert_eq!(
+        step(ChField::Rx, near, 10),
+        Err(Refusal::TxRange),
+        "+600k past 1000 MHz"
+    );
     let mut t = ch(mhz(446));
-    assert_eq!(ChField::Tx.change(&mut t, &mut None, Op::Typed(b"1200"), CX), Err(Refusal::TxRange));
-    assert_eq!(ChField::Tx.change(&mut t, &mut None, Op::Typed(b"abc"), CX), Err(Refusal::TxRange));
+    assert_eq!(
+        ChField::Tx.change(&mut t, &mut None, Op::Typed(b"1200"), CX),
+        Err(Refusal::TxRange)
+    );
+    assert_eq!(
+        ChField::Tx.change(&mut t, &mut None, Op::Typed(b"abc"), CX),
+        Err(Refusal::TxRange)
+    );
     assert!(!t.cfg.split, "unchanged");
 }
 
@@ -70,15 +122,29 @@ fn tx_range_refused() {
 #[test]
 fn rx_typed() {
     let mut c = ch(mhz(146));
-    assert_eq!(ChField::Rx.change(&mut c, &mut None, Op::Typed(b"700"), CX), Err(Refusal::RxRange));
-    assert_eq!(ChField::Rx.change(&mut c, &mut None, Op::Typed(b"x"), CX), Err(Refusal::RxRange));
-    ChField::Rx.change(&mut c, &mut None, Op::Typed(b"446.0125"), CX).unwrap();
+    assert_eq!(
+        ChField::Rx.change(&mut c, &mut None, Op::Typed(b"700"), CX),
+        Err(Refusal::RxRange)
+    );
+    assert_eq!(
+        ChField::Rx.change(&mut c, &mut None, Op::Typed(b"x"), CX),
+        Err(Refusal::RxRange)
+    );
+    ChField::Rx
+        .change(&mut c, &mut None, Op::Typed(b"446.0125"), CX)
+        .unwrap();
     assert_eq!(c.rx, mhz(446) + 1_250);
     // HF from the terminal: HF mode's rules (CHAN-26), NFM isn't one.
-    assert_eq!(ChField::Rx.change(&mut c, &mut None, Op::Typed(b"7.1"), CX), Err(Refusal::HfMode));
+    assert_eq!(
+        ChField::Rx.change(&mut c, &mut None, Op::Typed(b"7.1"), CX),
+        Err(Refusal::HfMode)
+    );
     let mut b = Buf::<64>::new();
     Refusal::RxRange.line(&mut b);
-    assert_eq!(b.as_bytes(), b"RX: 0.15-64 MHz (HF), 64-630 or 756-1300 MHz");
+    assert_eq!(
+        b.as_bytes(),
+        b"RX: 0.15-64 MHz (HF), 64-630 or 756-1300 MHz"
+    );
 }
 
 /// CHAN-32, VFO-16, TX-37: Offset's 4th choice is Split on today's TX; typed TX turns split on; a split that needs the
@@ -87,18 +153,38 @@ fn rx_typed() {
 fn offset_and_split() {
     let c = ch(mhz(146) + 52_000);
     let plus = step(ChField::It(Item::Offset), c, 1).unwrap();
-    assert_eq!(plus.cfg.offset, crate::slot::BANDS[band_near(c.rx)].shift, "the band's shift");
+    assert_eq!(
+        plus.cfg.offset,
+        crate::slot::BANDS[band_near(c.rx)].shift,
+        "the band's shift"
+    );
     let split = step(ChField::It(Item::Offset), plus, 2).unwrap();
     assert!(split.cfg.split);
     assert_eq!(split.cfg.offset as Freq10, c.rx + 60_000, "today's TX");
-    assert!(!step(ChField::It(Item::Offset), split, 1).unwrap().cfg.split, "and on to simplex");
+    assert!(
+        !step(ChField::It(Item::Offset), split, 1).unwrap().cfg.split,
+        "and on to simplex"
+    );
     let mut t = c;
-    ChField::Tx.change(&mut t, &mut None, Op::Typed(b"446.0"), CX).unwrap();
+    ChField::Tx
+        .change(&mut t, &mut None, Op::Typed(b"446.0"), CX)
+        .unwrap();
     assert!(t.cfg.split && t.cfg.offset == mhz(446) as i32);
-    assert_eq!(step(ChField::Tx, t, 1).unwrap().cfg.offset, (mhz(446) + 1_250) as i32, "TX steps while split");
-    assert_eq!(step(ChField::Tx, c, 1).unwrap(), c, "typed only while not split");
+    assert_eq!(
+        step(ChField::Tx, t, 1).unwrap().cfg.offset,
+        (mhz(446) + 1_250) as i32,
+        "TX steps while split"
+    );
+    assert_eq!(
+        step(ChField::Tx, c, 1).unwrap(),
+        c,
+        "typed only while not split"
+    );
     let mut r = c;
-    assert_eq!(ChField::Tx.change(&mut r, &mut None, Op::Typed(b"50.125"), CX), Err(Refusal::Relay));
+    assert_eq!(
+        ChField::Tx.change(&mut r, &mut None, Op::Typed(b"50.125"), CX),
+        Err(Refusal::Relay)
+    );
     assert_eq!(Refusal::Relay.field(), None, "a sentence of its own");
 }
 
@@ -106,7 +192,10 @@ fn offset_and_split() {
 #[test]
 fn power_free_on_125m() {
     let c = ch(mhz(223) + 50_000);
-    assert_eq!(step(ChField::It(Item::Power), c, 1).unwrap().cfg.power, c.cfg.power + 1);
+    assert_eq!(
+        step(ChField::It(Item::Power), c, 1).unwrap().cfg.power,
+        c.cfg.power + 1
+    );
     let mut h = c;
     h.cfg.power = 2;
     assert_eq!(check(&h), Ok(()));
@@ -121,7 +210,10 @@ fn rx_only_power_refused() {
     let mut b = Buf::<64>::new();
     Refusal::RxOnly.line(&mut b);
     assert_eq!(b.as_bytes(), b"Power: this channel is RX only");
-    assert_eq!(step(ChField::Flag(FLAG_RX_ONLY), c, 1).unwrap().flags & FLAG_RX_ONLY, 0);
+    assert_eq!(
+        step(ChField::Flag(FLAG_RX_ONLY), c, 1).unwrap().flags & FLAG_RX_ONLY,
+        0
+    );
 }
 
 /// CHAN-32, CHAN-4, CHAN-24, decision 63: flags toggle and reset off; Scan is in scans, Skip or Priority, never both.
@@ -131,7 +223,9 @@ fn flags_and_scan() {
         let on = step(ChField::Flag(bit), ch(mhz(146)), 1).unwrap();
         assert_ne!(on.flags & bit, 0);
         let mut off = on;
-        ChField::Flag(bit).change(&mut off, &mut None, Op::Reset, CX).unwrap();
+        ChField::Flag(bit)
+            .change(&mut off, &mut None, Op::Reset, CX)
+            .unwrap();
         assert_eq!(off.flags & bit, 0);
     }
     let mut c = ch(mhz(146));
@@ -147,7 +241,9 @@ fn flags_and_scan() {
     assert_eq!(c.scan(), 2, "both (an old record) reads as Priority");
     c.set_scan(1);
     assert_eq!(c.flags & (FLAG_SKIP | FLAG_PRIORITY), FLAG_SKIP);
-    ChField::Scan.change(&mut c, &mut None, Op::Reset, CX).unwrap();
+    ChField::Scan
+        .change(&mut c, &mut None, Op::Reset, CX)
+        .unwrap();
     assert_eq!(c.scan(), 0);
 }
 
@@ -156,12 +252,18 @@ fn flags_and_scan() {
 fn home_toggles() {
     let mut c = ch(mhz(146));
     let mut home = Some(3);
-    ChField::Home.change(&mut c, &mut home, Op::Step(1), CX).unwrap();
+    ChField::Home
+        .change(&mut c, &mut home, Op::Step(1), CX)
+        .unwrap();
     assert_eq!(home, Some(7), "this one now, the old one off");
-    ChField::Home.change(&mut c, &mut home, Op::Step(-1), CX).unwrap();
+    ChField::Home
+        .change(&mut c, &mut home, Op::Step(-1), CX)
+        .unwrap();
     assert_eq!(home, None);
     home = Some(3);
-    ChField::Home.change(&mut c, &mut home, Op::Reset, CX).unwrap();
+    ChField::Home
+        .change(&mut c, &mut home, Op::Reset, CX)
+        .unwrap();
     assert_eq!(home, Some(3), "another channel's stays");
     let mut b = Buf::new();
     ChField::Home.text(&c, Some(7), false, &mut b);
@@ -175,12 +277,21 @@ fn item_defaults() {
     c.cfg.squelch = 7;
     c.cfg.mode = 2;
     c.cfg.offset = 60_000;
-    for f in [ChField::It(Item::Squelch), ChField::It(Item::Mode), ChField::It(Item::Offset)] {
+    for f in [
+        ChField::It(Item::Squelch),
+        ChField::It(Item::Mode),
+        ChField::It(Item::Offset),
+    ] {
         f.change(&mut c, &mut None, Op::Reset, CX).unwrap();
     }
-    assert_eq!((c.cfg.squelch, c.cfg.mode, c.cfg.offset), (SQ_GLOBAL, DEFAULT_CFG.mode, 0));
+    assert_eq!(
+        (c.cfg.squelch, c.cfg.mode, c.cfg.offset),
+        (SQ_GLOBAL, DEFAULT_CFG.mode, 0)
+    );
     let mut n = c;
-    ChField::Rx.change(&mut n, &mut None, Op::Reset, CX).unwrap();
+    ChField::Rx
+        .change(&mut n, &mut None, Op::Reset, CX)
+        .unwrap();
     assert_eq!(n, c, "a frequency has no default");
 }
 
@@ -188,11 +299,23 @@ fn item_defaults() {
 #[test]
 fn name_typed() {
     let mut c = ch(mhz(146));
-    assert_eq!(ChField::Name.change(&mut c, &mut None, Op::Typed(b"Tab\there"), CX), Err(Refusal::NameChars));
-    assert_eq!(ChField::Name.change(&mut c, &mut None, Op::Typed(b"seventeen chars!!"), CX), Err(Refusal::NameLong));
-    ChField::Name.change(&mut c, &mut None, Op::Typed(b"Club {2m}"), CX).unwrap();
+    assert_eq!(
+        ChField::Name.change(&mut c, &mut None, Op::Typed(b"Tab\there"), CX),
+        Err(Refusal::NameChars)
+    );
+    assert_eq!(
+        ChField::Name.change(&mut c, &mut None, Op::Typed(b"seventeen chars!!"), CX),
+        Err(Refusal::NameLong)
+    );
+    ChField::Name
+        .change(&mut c, &mut None, Op::Typed(b"Club {2m}"), CX)
+        .unwrap();
     assert_eq!(c.name(), b"Club -2m-");
-    assert_eq!(step(ChField::Name, c, 1).unwrap(), c, "the knob leaves a name");
+    assert_eq!(
+        step(ChField::Name, c, 1).unwrap(),
+        c,
+        "the knob leaves a name"
+    );
 }
 
 /// CHAN-32, CHAN-26, CHAN-23: an HF channel is HF mode's mode, simplex below 18 MHz; USB, LSB and CW only below 64 MHz.
@@ -233,12 +356,20 @@ fn hf_repeaters() {
     c.cfg.offset = (mhz(14) + 20_000) as i32;
     assert_eq!(check_edit(&c), Err(Refusal::HfTxRange), "TX below 18 MHz");
     (c.rx, c.cfg.split, c.cfg.offset) = (mhz(18) + 5_000, false, -10_000);
-    assert_eq!(check_edit(&c), Err(Refusal::HfTxRange), "a shift down past 18 MHz");
+    assert_eq!(
+        check_edit(&c),
+        Err(Refusal::HfTxRange),
+        "a shift down past 18 MHz"
+    );
     c.cfg.offset = 10_000;
     c.cfg.reverse = true;
     assert_eq!(check_edit(&c), Ok(()));
     (c.rx, c.cfg.offset) = (mhz(63) + 95_000, 10_000);
-    assert_eq!(check_edit(&c), Err(Refusal::Relay), "a shift up past 64 MHz");
+    assert_eq!(
+        check_edit(&c),
+        Err(Refusal::Relay),
+        "a shift up past 64 MHz"
+    );
     let mut h = ch(mhz(7) + 10_000);
     (h.cfg.mode, h.cfg.offset) = (2, -10_000);
     assert_eq!(check_edit(&h), Err(Refusal::HfSimplex), "below 18 MHz");
@@ -281,5 +412,9 @@ fn cb_channel_modes() {
     assert_eq!(back, [0, 2, 1], "and back the other way, over WFM and NAM");
     let mut low = ch(mhz(7) + 10_000);
     low.cfg.mode = 2;
-    assert_eq!(step(ChField::It(Item::Mode), low, 1), Err(Refusal::HfMode), "below 18 MHz: HF mode's AM, no NFM");
+    assert_eq!(
+        step(ChField::It(Item::Mode), low, 1),
+        Err(Refusal::HfMode),
+        "below 18 MHz: HF mode's AM, no NFM"
+    );
 }

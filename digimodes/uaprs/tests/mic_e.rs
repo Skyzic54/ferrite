@@ -30,7 +30,13 @@ fn encode(r: &Report, status: u8) -> ([u8; 6], Vec<u8>) {
 fn round(r: &Report, status: u8) -> (Position, MicEStatus, Vec<u8>) {
     let (dest, info) = encode(r, status);
     match parse(&dest, &info) {
-        Ok(Packet::Position { pos, messaging: true, mic_e: Some(m), comment, .. }) => {
+        Ok(Packet::Position {
+            pos,
+            messaging: true,
+            mic_e: Some(m),
+            comment,
+            ..
+        }) => {
             assert_eq!(pos.format, Format::MicE);
             (pos, m, comment.bytes().collect())
         }
@@ -57,9 +63,26 @@ fn spec_examples() {
     assert_eq!(&dest, b"S32U6T");
     // the decoding example, with the +100 offset in the destination
     let spec = b"`(_fn\"Oj/";
-    let Ok(Packet::Position { pos, .. }) = parse(b"S32UVT", spec) else { panic!() };
-    assert_eq!((pos.lon, pos.speed, pos.course, pos.table, pos.code), (-(112_000_000 + 774 * 1000 / 6), Some(20), Some(251), b'/', b'j'));
-    r = Report { lon: pos.lon, course_speed: Some((251, 20)), table: b'/', code: b'j', ..r };
+    let Ok(Packet::Position { pos, .. }) = parse(b"S32UVT", spec) else {
+        panic!()
+    };
+    assert_eq!(
+        (pos.lon, pos.speed, pos.course, pos.table, pos.code),
+        (
+            -(112_000_000 + 774 * 1000 / 6),
+            Some(20),
+            Some(251),
+            b'/',
+            b'j'
+        )
+    );
+    r = Report {
+        lon: pos.lon,
+        course_speed: Some((251, 20)),
+        table: b'/',
+        code: b'j',
+        ..r
+    };
     let (dest, info) = encode(&r, build::MIC_E_RETURNING);
     assert_eq!(&dest, b"S32UVT");
     assert_eq!(&info[..4], b"`(_f");
@@ -70,7 +93,12 @@ fn spec_examples() {
     r.altitude = Some(200);
     assert_eq!(&encode(&r, build::MIC_E_RETURNING).1[9..], b"\"4T}");
     // ambiguity 2: ZZ, and the longitude's last two digits not sent
-    let r = Report { lat: 44_000_000 + 3100 * 1000 / 6, ambiguity: 2, altitude: None, ..r };
+    let r = Report {
+        lat: 44_000_000 + 3100 * 1000 / 6,
+        ambiguity: 2,
+        altitude: None,
+        ..r
+    };
     let (dest, info) = encode(&r, build::MIC_E_IN_SERVICE);
     assert_eq!(&dest, b"T4SQZZ");
     assert_eq!(&info[1..4], &[b'(', b'_', 28]);
@@ -86,7 +114,11 @@ fn longitude_folds_and_hemispheres() {
                 let lon = ew * (deg * 1_000_000 + min_h * 1000 / 6 + 1);
                 let lat = ns * (45_000_000 + min_h * 1000 / 6 + 1);
                 let (p, _, _) = round(&report(lat, lon), build::MIC_E_EN_ROUTE);
-                assert_eq!((p.lat, p.lon), (hmin(lat), hmin(lon)), "{deg} {min_h} {ns} {ew}");
+                assert_eq!(
+                    (p.lat, p.lon),
+                    (hmin(lat), hmin(lon)),
+                    "{deg} {min_h} {ns} {ew}"
+                );
             }
         }
     }
@@ -97,7 +129,16 @@ fn longitude_folds_and_hemispheres() {
     let (p, _, _) = round(&report(89_999_999, 0), build::MIC_E_EN_ROUTE);
     assert_eq!(p.lat, 89_000_000 + (5999 * 1000 + 3) / 6);
     // 90 00.00 exactly (the pole, as another encoder rounds 89.999999) reads; past it doesn't
-    assert!(matches!(parse(b"YP0PP0", b"`vX\x1c\x1c\x1c\x1c>/"), Ok(Packet::Position { pos: Position { lat: 90_000_000, .. }, .. })));
+    assert!(matches!(
+        parse(b"YP0PP0", b"`vX\x1c\x1c\x1c\x1c>/"),
+        Ok(Packet::Position {
+            pos: Position {
+                lat: 90_000_000,
+                ..
+            },
+            ..
+        })
+    ));
     assert!(parse(b"YP0PP1", b"`vX\x1c\x1c\x1c\x1c>/").is_err());
     let mut d = [0; 6];
     assert!(build::mic_e(&report(90_000_001, 0), 7, &mut d, &mut [0; 64]).is_none());
@@ -110,9 +151,18 @@ fn longitude_folds_and_hemispheres() {
 #[test]
 fn ambiguity() {
     let (lat, lon) = (45_425_511, -75_690_211); // 45 25.53 N, 75 41.41 W
-    let want = [(45_425_500, -75_690_167), (45_425_833, -75_690_833), (45_425_000, -75_691_667), (45_416_667, -75_750_000), (45_500_000, -75_500_000)];
+    let want = [
+        (45_425_500, -75_690_167),
+        (45_425_833, -75_690_833),
+        (45_425_000, -75_691_667),
+        (45_416_667, -75_750_000),
+        (45_500_000, -75_500_000),
+    ];
     for amb in 0..=4u8 {
-        let r = Report { ambiguity: amb, ..report(lat, lon) };
+        let r = Report {
+            ambiguity: amb,
+            ..report(lat, lon)
+        };
         let (dest, _) = encode(&r, build::MIC_E_OFF_DUTY);
         let blank = dest.iter().filter(|&&c| c == b'L' || c == b'Z').count();
         assert_eq!(blank, amb as usize);
@@ -121,7 +171,10 @@ fn ambiguity() {
         assert_eq!((p.lat, p.lon), want[amb as usize], "{amb}");
     }
     // south and east blank as L (0 bits)
-    let r = Report { ambiguity: 4, ..report(-lat, -lon) };
+    let r = Report {
+        ambiguity: 4,
+        ..report(-lat, -lon)
+    };
     assert_eq!(&encode(&r, build::MIC_E_OFF_DUTY).0, b"TUZLLL");
 }
 
@@ -130,10 +183,23 @@ fn ambiguity() {
 fn statuses() {
     for bits in 0..8u8 {
         let (_, m, _) = round(&report(45_000_000, -75_000_000), bits);
-        assert_eq!(m, MicEStatus { bits, custom: false, device: None });
+        assert_eq!(
+            m,
+            MicEStatus {
+                bits,
+                custom: false,
+                device: None
+            }
+        );
     }
-    assert_eq!(&encode(&report(45_000_000, -75_000_000), build::MIC_E_EMERGENCY).0[..3], b"450");
-    assert_eq!(&encode(&report(45_000_000, -75_000_000), build::MIC_E_OFF_DUTY).0[..3], b"TUP");
+    assert_eq!(
+        &encode(&report(45_000_000, -75_000_000), build::MIC_E_EMERGENCY).0[..3],
+        b"450"
+    );
+    assert_eq!(
+        &encode(&report(45_000_000, -75_000_000), build::MIC_E_OFF_DUTY).0[..3],
+        b"TUP"
+    );
 }
 
 /// APRS-52.1: speed and course: none is 0 and 0 (course unknown); 360 is north and stays 360; 0 is unknown, as in
@@ -143,8 +209,24 @@ fn speed_and_course() {
     let r = report(45_000_000, -75_000_000);
     let (p, _, _) = round(&r, build::MIC_E_EN_ROUTE);
     assert_eq!((p.speed, p.course), (Some(0), None));
-    for (cs, want) in [((360, 0), (0, Some(360))), ((0, 5), (5, None)), ((361, 5), (5, Some(1))), ((720, 5), (5, Some(360))), ((1, 799), (799, Some(1))), ((359, 800), (799, Some(359))), ((99, 9), (9, Some(99))), ((200, 10), (10, Some(200))), ((721, 65), (65, Some(1)))] {
-        let (p, _, _) = round(&Report { course_speed: Some(cs), ..r }, build::MIC_E_EN_ROUTE);
+    for (cs, want) in [
+        ((360, 0), (0, Some(360))),
+        ((0, 5), (5, None)),
+        ((361, 5), (5, Some(1))),
+        ((720, 5), (5, Some(360))),
+        ((1, 799), (799, Some(1))),
+        ((359, 800), (799, Some(359))),
+        ((99, 9), (9, Some(99))),
+        ((200, 10), (10, Some(200))),
+        ((721, 65), (65, Some(1))),
+    ] {
+        let (p, _, _) = round(
+            &Report {
+                course_speed: Some(cs),
+                ..r
+            },
+            build::MIC_E_EN_ROUTE,
+        );
         assert_eq!((p.speed, p.course), (Some(want.0), want.1), "{cs:?}");
     }
 }
@@ -155,9 +237,17 @@ fn speed_and_course() {
 fn altitude() {
     for ft in [-1000, -1, 0, 1, 200, 1234, 29_029, 100_000] {
         for comment in [&b""[..], b"hi}"] {
-            let r = Report { altitude: Some(ft), comment, ..report(45_000_000, -75_000_000) };
+            let r = Report {
+                altitude: Some(ft),
+                comment,
+                ..report(45_000_000, -75_000_000)
+            };
             let (p, _, c) = round(&r, build::MIC_E_EN_ROUTE);
-            assert!((p.altitude.unwrap() - ft).abs() <= 2, "{ft} {:?}", p.altitude);
+            assert!(
+                (p.altitude.unwrap() - ft).abs() <= 2,
+                "{ft} {:?}",
+                p.altitude
+            );
             assert_eq!(c, comment);
         }
     }
@@ -167,13 +257,38 @@ fn altitude() {
 /// the parser gives it back as written.
 #[test]
 fn comments_protected() {
-    for comment in [&b"Ferrite"[..], b"`x", b"'x", b">x", b"]x", b"abc}", b"xabc} later", b"!x}y", b"]abc}=", b"} ok", b"Ferrite 73 }"] {
-        let r = Report { comment, ..report(45_000_000, -75_000_000) };
+    for comment in [
+        &b"Ferrite"[..],
+        b"`x",
+        b"'x",
+        b">x",
+        b"]x",
+        b"abc}",
+        b"xabc} later",
+        b"!x}y",
+        b"]abc}=",
+        b"} ok",
+        b"Ferrite 73 }",
+    ] {
+        let r = Report {
+            comment,
+            ..report(45_000_000, -75_000_000)
+        };
         let (p, _, c) = round(&r, build::MIC_E_EN_ROUTE);
-        assert_eq!((c.as_slice(), p.altitude), (comment, None), "{:?}", core::str::from_utf8(comment));
+        assert_eq!(
+            (c.as_slice(), p.altitude),
+            (comment, None),
+            "{:?}",
+            core::str::from_utf8(comment)
+        );
         let (_, info) = encode(&r, build::MIC_E_EN_ROUTE);
         let pad = info[9..].iter().take_while(|&&b| b == b' ').count();
-        let risky = comment[0] == b'`' || comment[0] == b'\'' || comment[0] == b'>' || comment[0] == b']' || comment.get(3) == Some(&b'}') || comment.get(4) == Some(&b'}');
+        let risky = comment[0] == b'`'
+            || comment[0] == b'\''
+            || comment[0] == b'>'
+            || comment[0] == b']'
+            || comment.get(3) == Some(&b'}')
+            || comment.get(4) == Some(&b'}');
         assert_eq!(pad > 0, risky, "{:?}", core::str::from_utf8(comment));
     }
 }
@@ -193,17 +308,52 @@ fn heard_frames_rebuilt() {
         (b"STPYVU", b"'._wlzzv/]Stopped"),
     ];
     for (dest, info) in heard {
-        let Ok(Packet::Position { pos, mic_e: Some(m), .. }) = parse(dest, info) else { panic!("{dest:?}") };
+        let Ok(Packet::Position {
+            pos,
+            mic_e: Some(m),
+            ..
+        }) = parse(dest, info)
+        else {
+            panic!("{dest:?}")
+        };
         let cs = (pos.course.unwrap_or(0), pos.speed.unwrap());
-        let r = Report { course_speed: Some(cs), table: pos.table, code: pos.code, ambiguity: pos.ambiguity, ..report(pos.lat, pos.lon) };
+        let r = Report {
+            course_speed: Some(cs),
+            table: pos.table,
+            code: pos.code,
+            ambiguity: pos.ambiguity,
+            ..report(pos.lat, pos.lon)
+        };
         let (d, i) = encode(&r, m.bits);
         assert_eq!(&d, dest);
         if pos.ambiguity == 0 {
             assert_eq!(&i[1..4], &info[1..4], "{dest:?}");
         }
         assert_eq!(&i[7..9], &info[7..9]);
-        let Ok(Packet::Position { pos: back, mic_e, .. }) = parse(&d, &i) else { panic!() };
-        assert_eq!((back.lat, back.lon, back.speed, back.course, back.ambiguity, mic_e), (pos.lat, pos.lon, pos.speed, pos.course, pos.ambiguity, Some(MicEStatus { device: None, ..m })));
+        let Ok(Packet::Position {
+            pos: back, mic_e, ..
+        }) = parse(&d, &i)
+        else {
+            panic!()
+        };
+        assert_eq!(
+            (
+                back.lat,
+                back.lon,
+                back.speed,
+                back.course,
+                back.ambiguity,
+                mic_e
+            ),
+            (
+                pos.lat,
+                pos.lon,
+                pos.speed,
+                pos.course,
+                pos.ambiguity,
+                Some(MicEStatus { device: None, ..m })
+            )
+        );
     }
 }
 
@@ -229,7 +379,18 @@ fn device_codes() {
         assert_eq!((t, name(d)), (text, dev), "{:?}", core::str::from_utf8(c));
     }
     // In a frame: the altitude after the type byte, the model at the end, neither in the comment.
-    let Ok(Packet::Position { pos, mic_e: Some(m), comment, .. }) = parse(b"S4QVYV", b"`.4&l-/k/`\"7q}Hi_3") else { panic!() };
+    let Ok(Packet::Position {
+        pos,
+        mic_e: Some(m),
+        comment,
+        ..
+    }) = parse(b"S4QVYV", b"`.4&l-/k/`\"7q}Hi_3")
+    else {
+        panic!()
+    };
     assert!(pos.altitude.is_some());
-    assert_eq!((comment.bytes().collect::<Vec<u8>>(), name(m.device)), (b"Hi".to_vec(), Some("Yaesu FT5D")));
+    assert_eq!(
+        (comment.bytes().collect::<Vec<u8>>(), name(m.device)),
+        (b"Hi".to_vec(), Some("Yaesu FT5D"))
+    );
 }

@@ -43,29 +43,64 @@ fn on_and_off_restore_everything() {
     assert_eq!(t.app.screen, Screen::Home, "home on entering");
     let c = t.cmds();
     assert!(c.contains(&RadioCmd::LowPower(true)), "{c:?}");
-    assert!(c.contains(&RadioCmd::Watch(0)), "the active slot alone: {c:?}");
-    assert!(!t.app.aprs_on() && !t.app.aprs_c() && !t.app.bt_on() && !t.app.gps_cfg().on && !t.app.kiss_on());
+    assert!(
+        c.contains(&RadioCmd::Watch(0)),
+        "the active slot alone: {c:?}"
+    );
+    assert!(
+        !t.app.aprs_on()
+            && !t.app.aprs_c()
+            && !t.app.bt_on()
+            && !t.app.gps_cfg().on
+            && !t.app.kiss_on()
+    );
     assert_eq!(t.app.pager_slot(&t.live), None);
     assert_eq!(t.app.backlight_duty(), LPM_BACKLIGHT, "at most 25 %");
     assert_eq!(t.app.keypad_duty(), 0);
     assert!(t.app.status_bar(&t.live, &Device::default()).lpm, "SBAR-24");
-    assert_eq!(Settings { lpm: 0, ..*t.app.set }, Settings { lpm: 0, ..before }, "nothing stored changed but 0 7 7 2");
+    assert_eq!(
+        Settings {
+            lpm: 0,
+            ..*t.app.set
+        },
+        Settings { lpm: 0, ..before },
+        "nothing stored changed but 0 7 7 2"
+    );
     // Scan and the mode screens are refused with a toast.
     t.tap(Key::Side(2));
     assert_eq!(t.app.screen, Screen::Home, "no scan");
     crate::screens::entry::tune_vfo(&mut t.app, 0, ferrite_core::freq::mhz(100) + 50_000);
     t.wait(100);
-    assert!(!t.app.radio.fm_on, "no broadcast: a slot in the band doesn't play it (BCR-21)");
+    assert!(
+        !t.app.radio.fm_on,
+        "no broadcast: a slot in the band doesn't play it (BCR-21)"
+    );
     t.app.open(Dest::Crossband);
     assert_eq!(t.app.screen, Screen::Home, "no crossband (two VFOs)");
     t.app.open(Dest::BandScope);
-    assert_eq!(t.app.screen, Screen::Home, "no band scope (a sweeping receiver)");
+    assert_eq!(
+        t.app.screen,
+        Screen::Home,
+        "no band scope (a sweeping receiver)"
+    );
     t.app.open(Dest::Counter);
-    assert_eq!(t.app.screen, Screen::Home, "no counter (a listening receiver)");
+    assert_eq!(
+        t.app.screen,
+        Screen::Home,
+        "no counter (a listening receiver)"
+    );
     t.app.open(Dest::ToneSearch);
-    assert_eq!(t.app.screen, Screen::Home, "no tone search (its chip awake throughout, as the counter's; ferrite#142)");
+    assert_eq!(
+        t.app.screen,
+        Screen::Home,
+        "no tone search (its chip awake throughout, as the counter's; ferrite#142)"
+    );
     t.app.open(Dest::Satellites);
-    assert_eq!(t.app.screen, Screen::Home, "no satellite mode (both chips awake; ferrite#133)");
+    assert_eq!(
+        t.app.screen,
+        Screen::Home,
+        "no satellite mode (both chips awake; ferrite#133)"
+    );
     t.app.open(Dest::Group(7));
     assert_ne!(t.app.screen, Screen::Home, "the menus stay");
     t.app.go_home();
@@ -98,7 +133,13 @@ fn side_keys_leave_only() {
     t.app.key_down(Key::Side(2), t.t, &s);
     t.t += LPM_COMBO_MS / 2;
     t.app.tick(t.t, &t.live, &s);
-    assert!(t.app.lpm_leave_progress().is_some_and(|p| (400..=600).contains(&p)), "{:?}", t.app.lpm_leave_progress());
+    assert!(
+        t.app
+            .lpm_leave_progress()
+            .is_some_and(|p| (400..=600).contains(&p)),
+        "{:?}",
+        t.app.lpm_leave_progress()
+    );
     t.t += LPM_COMBO_MS / 2 + 20;
     t.app.tick(t.t, &t.live, &s);
     assert!(!t.app.low_power(), "left at 1 s, still held");
@@ -106,7 +147,11 @@ fn side_keys_leave_only() {
     t.app.key_up(Key::Side(1), t.t, &s);
     assert_eq!(t.app.set.lpm, 0, "On became Off");
     assert_eq!(t.app.lpm_leave_progress(), None);
-    assert_eq!(t.app.screen, Screen::Home, "neither key did its own thing (no counter, no scan)");
+    assert_eq!(
+        t.app.screen,
+        Screen::Home,
+        "neither key did its own thing (no counter, no scan)"
+    );
 }
 
 /// PWR-24.3: Auto enters below its level (once per crossing), leaves by itself at 80 %; left by the keys it
@@ -140,7 +185,10 @@ fn auto_follows_the_battery() {
     t.wait(200);
     t.app.battery(19);
     t.wait(200);
-    assert!(t.app.low_power(), "back above 30 and down again: a new crossing");
+    assert!(
+        t.app.low_power(),
+        "back above 30 and down again: a new crossing"
+    );
     t.app.battery(79);
     t.wait(200);
     assert!(t.app.low_power(), "79 %: still in");
@@ -197,10 +245,18 @@ fn auto_is_chosen_without_passing_on() {
 /// PWR-24.1: an older record (zeros where the two bytes now are) loads as Off and 20 %.
 #[test]
 fn older_record_reads_off_and_twenty() {
-    let mut s = Settings { lpm: 0, lpm_below: 0, ..Settings::DEFAULT };
+    let mut s = Settings {
+        lpm: 0,
+        lpm_below: 0,
+        ..Settings::DEFAULT
+    };
     s.sanitize();
     assert_eq!((s.lpm, s.lpm_below), (0, 20));
-    let mut s = Settings { lpm: 7, lpm_below: 35, ..Settings::DEFAULT };
+    let mut s = Settings {
+        lpm: 7,
+        lpm_below: 35,
+        ..Settings::DEFAULT
+    };
     s.sanitize();
     assert_eq!((s.lpm, s.lpm_below), (0, 20));
 }
@@ -222,12 +278,19 @@ fn last_heard_is_kept() {
     t.wait(100);
     let (slot, from, to, peak) = t.app.last_rx;
     assert_eq!(slot as usize, a);
-    assert!(to > from && (1900..=2300).contains(&(to - from)), "about 2 s: {}", to - from);
+    assert!(
+        to > from && (1900..=2300).contains(&(to - from)),
+        "about 2 s: {}",
+        to - from
+    );
     assert_eq!(peak, -80, "the peak");
     let other = (a + 1) % 3;
     t.live.slots[other].squelch_open = true;
     t.wait(500);
     t.live.slots[other].squelch_open = false;
     t.wait(100);
-    assert_eq!(t.app.last_rx.0 as usize, a, "another slot's reception doesn't replace it");
+    assert_eq!(
+        t.app.last_rx.0 as usize, a,
+        "another slot's reception doesn't replace it"
+    );
 }

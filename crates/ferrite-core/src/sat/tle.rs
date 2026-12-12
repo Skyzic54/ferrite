@@ -51,7 +51,8 @@ fn exp_field(s: &[u8]) -> Option<f32> {
         return None;
     }
     let (m, e) = s.split_at(s.len() - 2);
-    let p10 = |n: i32| (0..n.unsigned_abs()).fold(1f32, |a, _| if n < 0 { a * 0.1 } else { a * 10.0 });
+    let p10 =
+        |n: i32| (0..n.unsigned_abs()).fold(1f32, |a, _| if n < 0 { a * 0.1 } else { a * 10.0 });
     let mant = fixed(m, 0)? as f32 * p10(-(m.len() as i32));
     let ev = match e {
         [b'-', d] => -((d - b'0') as i32),
@@ -89,7 +90,12 @@ pub fn parse_l1(l1: &[u8]) -> Option<Elements> {
     }
     let ms = frac * 86_400_000 / 100_000_000;
     let epoch = (days_to_year(2000 + yy) + day - 1) * 86_400 + (ms / 1000) as u32;
-    Some(Elements { epoch, epoch_ms: (ms % 1000) as u16, bstar: F32::new(exp_field(&l1[53..61])?), ..Default::default() })
+    Some(Elements {
+        epoch,
+        epoch_ms: (ms % 1000) as u16,
+        bstar: F32::new(exp_field(&l1[53..61])?),
+        ..Default::default()
+    })
 }
 
 /// Line 2 on what line 1 gave.
@@ -130,7 +136,10 @@ fn sci(s: &[u8]) -> Option<f32> {
         Some(b'+') => (false, &m[1..]),
         _ => (false, m),
     };
-    let places = m.iter().position(|&c| c == b'.').map_or(0, |k| m.len() - k - 1) as i32;
+    let places = m
+        .iter()
+        .position(|&c| c == b'.')
+        .map_or(0, |k| m.len() - k - 1) as i32;
     let mant = fixed64(m, places as u32)? as f32;
     let ev = match e {
         [] => 0,
@@ -156,7 +165,11 @@ pub fn parse_csv(line: &[u8]) -> Option<(u32, &[u8], Elements)> {
     if ep.len() < 19 || ep[4] != b'-' || ep[7] != b'-' || ep[10] != b'T' {
         return None;
     }
-    let days = days_of(fixed(&ep[0..4], 0)?, fixed(&ep[5..7], 0)?, fixed(&ep[8..10], 0)?)?;
+    let days = days_of(
+        fixed(&ep[0..4], 0)?,
+        fixed(&ep[5..7], 0)?,
+        fixed(&ep[8..10], 0)?,
+    )?;
     let (h, mi) = (fixed(&ep[11..13], 0)?, fixed(&ep[14..16], 0)?);
     let sec_ms = fixed(&ep[17..ep.len().min(23)], 3)?; // seconds with 3 decimals
     let epoch = days * 86_400 + h * 3_600 + mi * 60 + sec_ms / 1000;
@@ -186,7 +199,17 @@ mod tests {
     #[test]
     fn the_iss() {
         let e = parse(L1, L2).unwrap();
-        assert_eq!((e.incl, e.raan, e.ecc, e.argp, e.ma, e.n), (516_332_000, 3_442_755_000, 7028, 3_325_119_000, 275_497_000, 1_549_131_714));
+        assert_eq!(
+            (e.incl, e.raan, e.ecc, e.argp, e.ma, e.n),
+            (
+                516_332_000,
+                3_442_755_000,
+                7028,
+                3_325_119_000,
+                275_497_000,
+                1_549_131_714
+            )
+        );
         assert!((e.bstar.get() - 1.2291e-4).abs() < 1e-9);
         // 2026-10-31 18:10:07.723 UTC (the fixture's OMM epoch 2026-10-31T18:10:07.723776)
         assert_eq!(e.epoch_unix(), 1_793_470_207);
@@ -200,11 +223,18 @@ mod tests {
         let (id, name, e) = parse_csv(l).unwrap();
         assert_eq!((id, name), (25_544, &b"ISS (ZARYA)"[..]));
         let t = parse(L1, L2).unwrap();
-        assert_eq!((e.epoch, e.epoch_ms, e.incl, e.raan, e.ecc, e.argp, e.ma, e.n), (t.epoch, t.epoch_ms, t.incl, t.raan, t.ecc, t.argp, t.ma, t.n));
+        assert_eq!(
+            (e.epoch, e.epoch_ms, e.incl, e.raan, e.ecc, e.argp, e.ma, e.n),
+            (t.epoch, t.epoch_ms, t.incl, t.raan, t.ecc, t.argp, t.ma, t.n)
+        );
         assert!((e.bstar.get() - t.bstar.get()).abs() < 1e-9);
         assert!(parse_csv(b"OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,MEAN_MOTION_DOT,MEAN_MOTION_DDOT").is_none());
         assert_eq!(sci(b"-.5E-4").map(|v| (v * 1e5).round()), Some(-5.0));
-        assert_eq!(days_of(2024, 3, 1), Some(days_of(2024, 2, 28).unwrap() + 2), "a leap day");
+        assert_eq!(
+            days_of(2024, 3, 1),
+            Some(days_of(2024, 2, 28).unwrap() + 2),
+            "a leap day"
+        );
     }
 
     #[test]

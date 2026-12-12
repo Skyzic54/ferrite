@@ -64,13 +64,39 @@ fn key_of(code: u32) -> Option<Key> {
 
 fn event_of(id: u32) -> Option<Event> {
     use Event::*;
-    [Message, Alert, Gps, Bluetooth, Battery, PowerSwitch, EmptyBattery, SsbPatch, LinkWrite, Crossband, Layout, Beacon, ScreenOff, ToneHint, FmStation, SpeakerMic]
-        .get(id as usize)
-        .copied()
+    [
+        Message,
+        Alert,
+        Gps,
+        Bluetooth,
+        Battery,
+        PowerSwitch,
+        EmptyBattery,
+        SsbPatch,
+        LinkWrite,
+        Crossband,
+        Layout,
+        Beacon,
+        ScreenOff,
+        ToneHint,
+        FmStation,
+        SpeakerMic,
+    ]
+    .get(id as usize)
+    .copied()
 }
 
 fn start(sim: SimCore) {
-    WEB.with(|w| *w.borrow_mut() = Some(Web { sim, rgba: Vec::new(), text: Vec::new(), flash: false, term_in: Vec::new(), image: Vec::new() }));
+    WEB.with(|w| {
+        *w.borrow_mut() = Some(Web {
+            sim,
+            rgba: Vec::new(),
+            text: Vec::new(),
+            flash: false,
+            term_in: Vec::new(),
+            image: Vec::new(),
+        })
+    });
 }
 
 /// Switches the radio on: the boot screen, the panel at whole `scale` (1-6); `owner_card` != 0 boots with the
@@ -79,7 +105,11 @@ fn start(sim: SimCore) {
 #[no_mangle]
 pub extern "C" fn init(scale: u32, owner_card: u32) {
     let img = STAGE.with(|s| core::mem::take(&mut *s.borrow_mut()));
-    let stored = if img.is_empty() { Stored::Sample } else { Stored::Image(img) };
+    let stored = if img.is_empty() {
+        Stored::Sample
+    } else {
+        Stored::Image(img)
+    };
     start(SimCore::with_flash(scale as usize, owner_card != 0, stored));
 }
 
@@ -318,7 +348,12 @@ pub extern "C" fn term_read() -> usize {
 /// question (ESC [ 6 n) as any terminal does.
 #[no_mangle]
 pub extern "C" fn term_size(cols: u32, rows: u32) {
-    with(|w| w.sim.term_size(cols.min(u16::MAX as u32) as u16, rows.min(u16::MAX as u32) as u16))
+    with(|w| {
+        w.sim.term_size(
+            cols.min(u16::MAX as u32) as u16,
+            rows.min(u16::MAX as u32) as u16,
+        )
+    })
 }
 
 // ---- Dump and load as files (manual chapter 37, TERM-13) ----
@@ -353,4 +388,3 @@ pub extern "C" fn load(len: u32) -> usize {
         text(w, &r)
     })
 }
-

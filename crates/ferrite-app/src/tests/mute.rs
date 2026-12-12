@@ -5,7 +5,16 @@ use crate::persist::{Persist, Sink};
 
 /// The App's commands of one kind: the quick mute masks sent.
 fn mutes(t: &mut T) -> Vec<u8> {
-    t.cmds().into_iter().filter_map(|c| if let RadioCmd::Mute(m) = c { Some(m) } else { None }).collect()
+    t.cmds()
+        .into_iter()
+        .filter_map(|c| {
+            if let RadioCmd::Mute(m) = c {
+                Some(m)
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 /// HOME-15, HOME-15.1: \* mutes the active slot, \* again turns off and a third \* on again; the mask goes to
@@ -31,7 +40,11 @@ fn star_mutes_the_active_slot() {
     t.tap(Key::Slot);
     t.tap(Key::Slot);
     t.tap(Key::Star);
-    assert_eq!(mutes(&mut t), [0b010], "A off (no longer muted), B still muted");
+    assert_eq!(
+        mutes(&mut t),
+        [0b010],
+        "A off (no longer muted), B still muted"
+    );
     assert_eq!(t.app.state(0, &t.live).0, "Off");
     t.tap(Key::Star);
     assert_eq!(mutes(&mut t), [0b010], "A on again");
@@ -78,13 +91,22 @@ fn star_keeps_skip_and_hold_star_is_the_quick_menu() {
     t.hold(Key::Star);
     assert!(t.app.qmenu.is_none(), "no quick menu while scanning");
     assert_eq!(t.app.slot(0).cfg().reverse, rev, "and no reverse");
-    assert!(!t.cmds().iter().any(|c| matches!(c, RadioCmd::ScanSkip { .. })), "a hold skips nothing");
+    assert!(
+        !t.cmds()
+            .iter()
+            .any(|c| matches!(c, RadioCmd::ScanSkip { .. })),
+        "a hold skips nothing"
+    );
     t.live.slots[0].scanning = false;
     t.live.slots[0].squelch_open = false;
     t.wait(100);
     t.hold(Key::Star);
     assert!(t.app.qmenu.is_some(), "the quick menu");
-    assert_eq!(t.app.slot(0).cfg().reverse, rev, "hold * alone doesn't toggle reverse any more");
+    assert_eq!(
+        t.app.slot(0).cfg().reverse,
+        rev,
+        "hold * alone doesn't toggle reverse any more"
+    );
     assert!(mutes(&mut t).is_empty());
 }
 

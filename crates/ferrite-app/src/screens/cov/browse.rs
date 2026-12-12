@@ -16,7 +16,14 @@ fn br(t: &T) -> Browse {
 fn view(t: &mut T, k: u16) {
     t.open(Dest::Browse);
     let z = t.s.zones();
-    t.app.screen = Screen::Browse(Browse { view: PICKER, cur: crate::screens::lists::Cursor { sel: z + k, top: z + k - 8.min(z + k) }, ..Browse::new() });
+    t.app.screen = Screen::Browse(Browse {
+        view: PICKER,
+        cur: crate::screens::lists::Cursor {
+            sel: z + k,
+            top: z + k - 8.min(z + k),
+        },
+        ..Browse::new()
+    });
     t.draw();
 }
 
@@ -72,12 +79,17 @@ fn renumber_and_move() {
     t.knob(3); // Renumber
     t.tap(Key::Menu);
     assert_eq!(br(&t).mode, Mode::Renumber);
-    let free = (c.num + 1..1000).find(|&n| t.s.by_num(n).is_none()).unwrap();
+    let free = (c.num + 1..1000)
+        .find(|&n| t.s.by_num(n).is_none())
+        .unwrap();
     for _ in c.num..free {
         t.knob(1);
     }
     t.tap(Key::Menu);
-    assert_eq!(t.toast(), std::format!("{} / CH {:03}", String::from_utf8_lossy(c.name()), free + 1));
+    assert_eq!(
+        t.toast(),
+        std::format!("{} / CH {:03}", String::from_utf8_lossy(c.name()), free + 1)
+    );
     assert!(t.s.by_num(free).is_some(), "renumbered");
     // Move to the zone it is in: nothing changes
     t.tap(Key::Menu);
@@ -85,7 +97,14 @@ fn renumber_and_move() {
     t.tap(Key::Menu);
     t.app.toast = None;
     let z = t.s.by_num(free).unwrap().0.zone;
-    t.app.screen = Screen::Browse(Browse { mode: Mode::Move, cur: crate::screens::lists::Cursor { top: z, ..br(&t).cur }, ..br(&t) });
+    t.app.screen = Screen::Browse(Browse {
+        mode: Mode::Move,
+        cur: crate::screens::lists::Cursor {
+            top: z,
+            ..br(&t).cur
+        },
+        ..br(&t)
+    });
     t.tap(Key::Menu);
     assert_eq!(t.toast(), "", "the same zone: no move");
     assert_eq!(br(&t).mode, Mode::List);

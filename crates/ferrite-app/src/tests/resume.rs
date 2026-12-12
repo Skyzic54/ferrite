@@ -2,7 +2,7 @@
 //! reset or a failed check; crossband at its ready screen.
 
 use super::*;
-use crate::persist::{Persist, SliceSource, Sink};
+use crate::persist::{Persist, Sink, SliceSource};
 use crate::screens::activity::Mode;
 use crate::screens::nav::Dest;
 use ferrite_core::txplan::Region;
@@ -24,14 +24,22 @@ fn cycle(t: &mut T) -> T {
     set.load(&mut SliceSource(&v.0));
     let mut app = App::new(set, crate::tests::alert());
     while app.pop_cmd().is_some() {}
-    T { app, t: 1000, live: LiveAll::default() }
+    T {
+        app,
+        t: 1000,
+        live: LiveAll::default(),
+    }
 }
 
 /// BOOT-19: the band scope, HF mode and ACARS open again at power on, each starting its radio mode; HF mode sends
 /// its start (the SSB patch loads as on any opening).
 #[test]
 fn power_on_resumes_the_tool() {
-    for (d, mode) in [(Dest::BandScope, Mode::Scope), (Dest::HfMode, Mode::Hf), (Dest::Acars, Mode::Acars)] {
+    for (d, mode) in [
+        (Dest::BandScope, Mode::Scope),
+        (Dest::HfMode, Mode::Hf),
+        (Dest::Acars, Mode::Acars),
+    ] {
         let mut t = T::new();
         t.open(d);
         assert_eq!(t.app.radio.mode, mode);
@@ -39,10 +47,19 @@ fn power_on_resumes_the_tool() {
         let mut t = cycle(&mut t);
         assert_ne!(t.app.set.resume_tool, 0, "{d:?}: stored");
         t.app.power_on(true);
-        assert_eq!(core::mem::discriminant(&t.app.screen()), want, "{d:?}: opened again");
+        assert_eq!(
+            core::mem::discriminant(&t.app.screen()),
+            want,
+            "{d:?}: opened again"
+        );
         assert_eq!(t.app.radio.mode, mode, "{d:?}: its mode runs");
         if d == Dest::HfMode {
-            assert!(t.cmds().iter().any(|c| matches!(c, RadioCmd::Hf { on: true, .. })), "HF mode starts");
+            assert!(
+                t.cmds()
+                    .iter()
+                    .any(|c| matches!(c, RadioCmd::Hf { on: true, .. })),
+                "HF mode starts"
+            );
         }
         t.tap(Key::Exit);
         assert_eq!(t.app.screen(), Screen::Home, "BACK from it is home");
@@ -75,7 +92,10 @@ fn crossband_resumes_ready_not_running() {
     t.app.power_on(true);
     assert!(matches!(t.app.screen(), Screen::Crossband(_)));
     assert_ne!(t.app.radio.mode, Mode::Xb, "ready, not running");
-    assert!(!t.cmds().iter().any(|c| matches!(c, RadioCmd::Crossband(Some(_)) | RadioCmd::Transmit { on: true, .. })));
+    assert!(!t.cmds().iter().any(|c| matches!(
+        c,
+        RadioCmd::Crossband(Some(_)) | RadioCmd::Transmit { on: true, .. }
+    )));
 }
 
 /// BOOT-19, BOOT-17: with a PIN at power on the tool opens only once the PIN is right; a wrong one keeps the PIN.
@@ -92,12 +112,19 @@ fn resume_comes_after_the_pin() {
         t.tap(Key::Digit(d));
     }
     t.tap(Key::Menu);
-    assert!(matches!(t.app.screen(), Screen::Pin(_)), "a wrong PIN opens nothing");
+    assert!(
+        matches!(t.app.screen(), Screen::Pin(_)),
+        "a wrong PIN opens nothing"
+    );
     for d in [1, 2, 3, 4] {
         t.tap(Key::Digit(d));
     }
     t.tap(Key::Menu);
-    assert!(matches!(t.app.screen(), Screen::Scope(_)), "then the scope: {:?}", t.app.screen());
+    assert!(
+        matches!(t.app.screen(), Screen::Scope(_)),
+        "then the scope: {:?}",
+        t.app.screen()
+    );
     assert_eq!(t.app.radio.mode, Mode::Scope);
 }
 
@@ -119,7 +146,11 @@ fn no_resume_after_reset_or_failed_check() {
         t.tap(Key::Digit(d));
     }
     t.tap(Key::Menu);
-    assert_eq!(t.app.screen(), Screen::Home, "the reset, then the PIN: home");
+    assert_eq!(
+        t.app.screen(),
+        Screen::Home,
+        "the reset, then the PIN: home"
+    );
     // A failed check: home.
     t.app.set.pin_mode = 0;
     t.app.power_on(false);
@@ -152,7 +183,13 @@ fn closed_tool_clears_and_old_record_reads_home() {
     let mut v = V(Vec::new());
     s.save(&mut v);
     let mut old = crate::settings::Settings::DEFAULT;
-    old.load(&mut SliceSource(&v.0[..v.0.len() - 3 - 20 - crate::persist::PERMIT_BYTES - crate::persist::KEYS_DIM_AF_BYTES])); // before the tool, 0 7 1 2's colour, 0 7 3 4, the e-mail's rest (20) and the talk permit
+    old.load(&mut SliceSource(
+        &v.0[..v.0.len()
+            - 5
+            - 20
+            - crate::persist::PERMIT_BYTES
+            - crate::persist::KEYS_DIM_AF_BYTES],
+    )); // before the tool, 0 7 1 2's colour, 0 7 3 4, the e-mail's rest (20) and the talk permit
     assert_eq!(old.resume_tool, 0);
 }
 
@@ -167,12 +204,20 @@ fn refused_tool_stays_home() {
     t.app.power_on(true);
     assert_eq!(t.app.screen(), Screen::Home);
     assert_ne!(t.app.radio.mode, Mode::Scope);
-    assert_eq!(t.app.toast.map(|x| std::string::String::from_utf8_lossy(x.head.as_bytes()).into_owned()).as_deref(), Some("Low Power Mode"));
+    assert_eq!(
+        t.app
+            .toast
+            .map(|x| std::string::String::from_utf8_lossy(x.head.as_bytes()).into_owned())
+            .as_deref(),
+        Some("Low Power Mode")
+    );
 }
 
 /// The line under the PIN boxes (PIN-2, PIN-3): the attempts left or the wait.
 fn pin_note(t: &T) -> std::string::String {
-    let Screen::Pin(p) = t.app.screen() else { panic!("not the PIN: {:?}", t.app.screen()) };
+    let Screen::Pin(p) = t.app.screen() else {
+        panic!("not the PIN: {:?}", t.app.screen())
+    };
     std::string::String::from_utf8_lossy(p.shown(&t.app).2.as_bytes()).into_owned()
 }
 
@@ -211,13 +256,21 @@ fn pin_wait_ends_and_stays_ended() {
     }
     assert_eq!(pin_note(&t), "Wait 30 s");
     t.wait(30_100);
-    assert_eq!((t.app.set.pin_wait, t.app.pin_wait_at), (0, 0), "a wait that has run is cleared (no wrap brings it back)");
+    assert_eq!(
+        (t.app.set.pin_wait, t.app.pin_wait_at),
+        (0, 0),
+        "a wait that has run is cleared (no wrap brings it back)"
+    );
     t.wake();
     pin(&mut t, "1234");
     t.tap(Key::Menu);
     assert!(!t.app.locked(), "unlocked after the wait");
     let mut t = pin_cycle(&mut t);
-    assert_eq!(pin_note(&t), "3 attempts left", "nothing owed after the wait ran");
+    assert_eq!(
+        pin_note(&t),
+        "3 attempts left",
+        "nothing owed after the wait ran"
+    );
     pin(&mut t, "0000");
     t.tap(Key::Menu);
     assert_eq!(pin_note(&t), "2 attempts left");
@@ -227,7 +280,11 @@ fn pin_wait_ends_and_stays_ended() {
     // relock: the right PIN unlocks at once, with the full count
     t.hold(Key::Hash);
     t.hold(Key::Hash);
-    assert_eq!(pin_note(&t), "3 attempts left", "the right PIN cleared the count");
+    assert_eq!(
+        pin_note(&t),
+        "3 attempts left",
+        "the right PIN cleared the count"
+    );
     pin(&mut t, "1234");
     t.tap(Key::Menu);
     assert!(!t.app.locked());
@@ -248,10 +305,17 @@ fn pin_lockout_survives_a_power_cycle() {
     t.wait(10_000);
     assert_eq!(pin_note(&t), "Wait 20 s");
     let mut t = pin_cycle(&mut t);
-    assert_eq!(pin_note(&t), "Wait 30 s", "owed again in full after the power cycle");
+    assert_eq!(
+        pin_note(&t),
+        "Wait 30 s",
+        "owed again in full after the power cycle"
+    );
     pin(&mut t, "1234");
     t.tap(Key::Menu);
-    assert!(matches!(t.app.screen(), Screen::Pin(_)), "the right PIN waits too");
+    assert!(
+        matches!(t.app.screen(), Screen::Pin(_)),
+        "the right PIN waits too"
+    );
     t.wait(20_000);
     assert_eq!(pin_note(&t), "Wait 10 s", "counted down while on");
     t.wait(10_100);
@@ -260,7 +324,11 @@ fn pin_lockout_survives_a_power_cycle() {
     pin(&mut t, "0000");
     t.tap(Key::Menu);
     let mut t = pin_cycle(&mut t);
-    assert_eq!(pin_note(&t), "2 attempts left", "a power cycle doesn't reset the count");
+    assert_eq!(
+        pin_note(&t),
+        "2 attempts left",
+        "a power cycle doesn't reset the count"
+    );
     // a record from before 0.9.9: its end time in seconds of uptime owes 30 s, not 800
     t.app.set.pin_wait = 803;
     let mut t = pin_cycle(&mut t);

@@ -11,12 +11,25 @@ use ufmt::uwrite;
 pub(crate) const OPTIONS: [(&str, crate::text::Txt, &[u8]); 4] = [
     ("Step", txt!("Tuning step: 50, 100 or 200 kHz."), &[2, 6, 1]),
     ("AGC", txt!("Automatic gain, or a fixed gain."), &[2, 6, 2]),
-    ("Radio monitor", txt!("Slots keep watching; one opening interrupts."), &[2, 6, 3]),
-    ("Sleep timer", txt!("End the broadcast after a time."), &[2, 6, 4]),
+    (
+        "Radio monitor",
+        txt!("Slots keep watching; one opening interrupts."),
+        &[2, 6, 3],
+    ),
+    (
+        "Sleep timer",
+        txt!("End the broadcast after a time."),
+        &[2, 6, 4],
+    ),
 ];
 
 /// An option's value text, and whether it differs from its default.
-pub(crate) fn option_text(app: &App, cx_dev: &ferrite_core::msg::Device, row: u8, b: &mut Buf<24>) -> bool {
+pub(crate) fn option_text(
+    app: &App,
+    cx_dev: &ferrite_core::msg::Device,
+    row: u8,
+    b: &mut Buf<24>,
+) -> bool {
     super::groups::wired(app, cx_dev, OPTIONS[row as usize % OPTIONS.len()].2, b).unwrap_or(false)
 }
 

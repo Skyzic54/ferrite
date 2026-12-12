@@ -29,7 +29,10 @@ pub struct Value {
 
 impl Value {
     pub fn new(item: Item, app: &App) -> Self {
-        Value { item, old: cur(app, item).0 }
+        Value {
+            item,
+            old: cur(app, item).0,
+        }
     }
 }
 
@@ -39,7 +42,10 @@ impl Value {
 pub(crate) fn split_entry(app: &mut App) {
     let tx = app.slot(app.active).cfg().offset.max(0) as ferrite_core::freq::Freq10;
     app.open(super::nav::Dest::Entry(0));
-    app.screen = crate::Screen::Entry(super::entry::Entry::with_freq(super::entry::EntryFor::SplitTx, tx));
+    app.screen = crate::Screen::Entry(super::entry::Entry::with_freq(
+        super::entry::EntryFor::SplitTx,
+        tx,
+    ));
 }
 
 pub(crate) fn cur(app: &App, item: Item) -> (i32, i32) {
@@ -62,7 +68,8 @@ pub(crate) fn text_of(app: &App, item: Item, i: i32, b: &mut Buf<16>) {
         Item::Offset if i == 3 => b.set(b"Split"), // VFO-16: its TX frequency is typed (OK)
         _ => {
             let mut c = *app.slots[app.active as usize].cfg();
-            let shift = crate::slot::shift_at(app.slots[app.active as usize].freq(), app.set.region());
+            let shift =
+                crate::slot::shift_at(app.slots[app.active as usize].freq(), app.set.region());
             item.set(&mut c, i, shift);
             item.text(&c, true, b);
         }
@@ -115,11 +122,15 @@ impl View for Value {
         use Press::*;
         let item = self.item;
         match (e.key, e.press) {
-            (Key::Digit(d), Short) if item == Item::Squelch => app.change(item, d as i32 + 1 - cur(app, item).0), // MENU-17: level d (index d + 1)
+            (Key::Digit(d), Short) if item == Item::Squelch => {
+                app.change(item, d as i32 + 1 - cur(app, item).0)
+            } // MENU-17: level d (index d + 1)
             (Key::Hash, Short) => app.reset(item), // MENU-18
             (Key::Star, Short) => app.do_undo(),   // MENU-22
             // VFO-16: OK on Split sets its TX frequency (entry, prefilled); entry's OK or BACK returns here.
-            (Key::Menu, Short) if item == Item::Offset && app.slot(app.active).cfg().split => split_entry(app),
+            (Key::Menu, Short) if item == Item::Offset && app.slot(app.active).cfg().split => {
+                split_entry(app)
+            }
             (Key::Menu, Short) => app.back(), // MENU-20: OK keeps
             (Key::Exit, Short) => {
                 // MENU-20: BACK restores the old value
@@ -175,12 +186,34 @@ impl View for Value {
                     let _ = uwrite!(h, "{} ", (i + 1) % 10);
                 }
                 h.push(item.name().as_bytes());
-                let hw = w::field(b, 14, 120, BOX_Y + 6, BOX_Y + 24, BOX_Y + 19, h.as_bytes(), const { &w::st(&UI_12B, TEXT, BG, Align::Left) });
+                let hw = w::field(
+                    b,
+                    14,
+                    120,
+                    BOX_Y + 6,
+                    BOX_Y + 24,
+                    BOX_Y + 19,
+                    h.as_bytes(),
+                    const { &w::st(&UI_12B, TEXT, BG, Align::Left) },
+                );
                 // "default " goes when the whole doesn't fit beside the name ("5 Offset" with "default Simplex ·
                 // channel" was 175 px in 148): the value and whose still read as the default there
                 let d = def.as_bytes();
-                let d = if text4_width(d, &UI_12) > 204 - hw { d.strip_prefix(b"default ".as_slice()).unwrap_or(d) } else { d };
-                w::field(b, 22 + hw, 204 - hw, BOX_Y + 6, BOX_Y + 24, BOX_Y + 19, d, const { &w::st(&UI_12, SUB, BG, Align::Right) });
+                let d = if text4_width(d, &UI_12) > 204 - hw {
+                    d.strip_prefix(b"default ".as_slice()).unwrap_or(d)
+                } else {
+                    d
+                };
+                w::field(
+                    b,
+                    22 + hw,
+                    204 - hw,
+                    BOX_Y + 6,
+                    BOX_Y + 24,
+                    BOX_Y + 19,
+                    d,
+                    const { &w::st(&UI_12, SUB, BG, Align::Right) },
+                );
             });
             for r in [R_FREQ, R_SUB, R_INFO] {
                 app.drawn.hash[r] = 0; // inside the box just cleared
@@ -194,20 +227,51 @@ impl View for Value {
         if app.dirty(R_FREQ, Mix::new().h(&vt).h(&grey).h(&txl).get()) {
             let (y0, y1) = (BOX_Y + 28, BOX_Y + 70);
             // Squelch's level bars start at BOX_Y + 68: the band stops above them, as they draw only when they change.
-            let bot = if item == Item::Squelch { BOX_Y + 68 } else { y1 };
+            let bot = if item == Item::Squelch {
+                BOX_Y + 68
+            } else {
+                y1
+            };
             ferrite_ui::canvas::banded(lcd, 12, y0, 216, bot - y0, BG, |b| {
                 let col = if grey.is_some() { DIM } else { TEXT };
                 let numeric = vt.as_bytes().iter().all(|c| c.is_ascii_digit());
                 let tw = if numeric {
                     let tw = text4_width(vt.as_bytes(), &DIG_46);
-                    b.text4_rows(120 - tw / 2, y1 - 4, vt.as_bytes(), &DIG_46, col, BG, y0, y1);
+                    b.text4_rows(
+                        120 - tw / 2,
+                        y1 - 4,
+                        vt.as_bytes(),
+                        &DIG_46,
+                        col,
+                        BG,
+                        y0,
+                        y1,
+                    );
                     tw
                 } else {
-                    w::field(b, 40, 160, y0 + 10, y0 + 30, y0 + 25, vt.as_bytes(), &w::st(&UI_12B, col, BG, Align::Center));
+                    w::field(
+                        b,
+                        40,
+                        160,
+                        y0 + 10,
+                        y0 + 30,
+                        y0 + 25,
+                        vt.as_bytes(),
+                        &w::st(&UI_12B, col, BG, Align::Center),
+                    );
                     text4_width(vt.as_bytes(), &UI_12B)
                 };
                 if !txl.is_empty() {
-                    w::field(b, 40, 160, y0 + 30, y0 + 42, y0 + 40, txl.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Center) });
+                    w::field(
+                        b,
+                        40,
+                        160,
+                        y0 + 30,
+                        y0 + 42,
+                        y0 + 40,
+                        txl.as_bytes(),
+                        const { &w::st(&UI_12, SUB, BG, Align::Center) },
+                    );
                 }
                 let ax = (tw / 2 + 22).min(96);
                 b.tri(120 - ax - 10, y0 + 14, 12, 2, SUB);
@@ -222,10 +286,30 @@ impl View for Value {
             match grey {
                 Some(why) => {
                     ferrite_ui::canvas::banded(lcd, 12, y, 216, 82, BG, |b| {
-                        w::field(b, 14, 212, y + 4, y + 21, y + 17, why.as_bytes(), const { &w::st(&UI_12, AMBER, BG, Align::Center) });
+                        w::field(
+                            b,
+                            14,
+                            212,
+                            y + 4,
+                            y + 21,
+                            y + 17,
+                            why.as_bytes(),
+                            const { &w::st(&UI_12, AMBER, BG, Align::Center) },
+                        );
                     });
                 }
-                None => picker(lcd, 40, y, 160, 5, 16, v, n, |i, b| text_of(app, item, i, b), BG),
+                None => picker(
+                    lcd,
+                    40,
+                    y,
+                    160,
+                    5,
+                    16,
+                    v,
+                    n,
+                    |i, b| text_of(app, item, i, b),
+                    BG,
+                ),
             }
         }
         // The next quick rows, under the box (the mock-up's 2-5).
@@ -266,13 +350,31 @@ impl Value {
                 for i in 0..10 {
                     let x = 15 + i * 22;
                     b.fill_r(x, y, 14, 5, 1, if i <= v { BLUE } else { LINE });
-                    w::field(b, x - 4, 22, y + 7, y + 22, y + 19, &[b'0' + i as u8], const { &w::st(&UI_12, SUB, BG, Align::Center) });
+                    w::field(
+                        b,
+                        x - 4,
+                        22,
+                        y + 7,
+                        y + 22,
+                        y + 19,
+                        &[b'0' + i as u8],
+                        const { &w::st(&UI_12, SUB, BG, Align::Center) },
+                    );
                 }
-                w::field(b, 15, 200, y + 23, y + 40, y + 36, b"Signal now", const { &w::st(&UI_12, SUB, BG, Align::Left) });
+                w::field(
+                    b,
+                    15,
+                    200,
+                    y + 23,
+                    y + 40,
+                    y + 36,
+                    b"Signal now",
+                    const { &w::st(&UI_12, SUB, BG, Align::Left) },
+                );
             });
         }
         let rssi = cx.live.slots[app.active as usize].rssi_raw; // SQL-12.1, SQL-12.4: the level as read, open or closed
-        // Where audio opens: the levels spread over the bar (the level table has no values yet: SQL-1).
+                                                                // Where audio opens: the levels spread over the bar (the level table has no values yet: SQL-1).
         let open = 15 + 10 + v * 19;
         let level = (w::meter_level(rssi) as i32 * 210 / w::METER_SEGS as i32).clamp(0, 210);
         let st = w::s_text(rssi);

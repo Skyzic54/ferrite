@@ -40,12 +40,22 @@ pub struct Members {
 }
 
 impl Members {
-    pub const EMPTY: Members = Members { zone: FREE, n: 0, over: false, nums: [0; ZONE_CAP as usize] };
+    pub const EMPTY: Members = Members {
+        zone: FREE,
+        n: 0,
+        over: false,
+        nums: [0; ZONE_CAP as usize],
+    };
 
     /// An empty list for `zone`, built as all zeros and then given its zone: copied from [`Members::EMPTY`] it was a
     /// 518-byte constant in slow flash (flash audit, Nov 1, 2026).
     pub fn empty(zone: ZoneId) -> Members {
-        let mut m = Members { zone: 0, n: 0, over: false, nums: [0; ZONE_CAP as usize] };
+        let mut m = Members {
+            zone: 0,
+            n: 0,
+            over: false,
+            nums: [0; ZONE_CAP as usize],
+        };
         m.zone = zone;
         m
     }
@@ -97,12 +107,20 @@ pub struct At {
 }
 
 impl At {
-    pub const NONE: At = At { key: FREE, i: 0, num: 0 };
+    pub const NONE: At = At {
+        key: FREE,
+        i: 0,
+        num: 0,
+    };
 }
 
 /// What a zone key means for a channel record's zone: a zone past the last there can be counts as none.
 pub fn zkey(z: ZoneId) -> ZoneId {
-    if z < MAX_ZONES { z } else { NO_ZONE }
+    if z < MAX_ZONES {
+        z
+    } else {
+        NO_ZONE
+    }
 }
 
 impl<N: Nor, D: Data> FlashStore<N, D> {
@@ -137,13 +155,19 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
             return FREE;
         }
         let b = self.read_ch(num);
-        if ch_valid(&b) { zkey(ch_zone(&b)) } else { FREE }
+        if ch_valid(&b) {
+            zkey(ch_zone(&b))
+        } else {
+            FREE
+        }
     }
 
     /// Channels under `key` by one pass over the records (a zone's when its count isn't known).
     pub(crate) fn tally(&self, key: ZoneId) -> u16 {
         ferrite_core::flashstats::add(&ferrite_core::flashstats::PASSES, 1);
-        (0..MAX_CHANNELS).filter(|&n| self.member(key, n).is_some()).count() as u16
+        (0..MAX_CHANNELS)
+            .filter(|&n| self.member(key, n).is_some())
+            .count() as u16
     }
 
     /// CHAN-36.1: the counts of up to [`ZCACHE`] zones (`keys`, [`FREE`] for none) by one pass over the records, not
@@ -186,7 +210,11 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
         if i >= len {
             return None;
         }
-        let cur = if key == ALL { &self.at_all } else { &self.at_zone };
+        let cur = if key == ALL {
+            &self.at_all
+        } else {
+            &self.at_zone
+        };
         let c = cur.get();
         // (index, number) to walk from, the nearest to `i`: index -1 before number 0, `len` after the last number,
         // or the cursor
@@ -215,7 +243,11 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
             if let Some(b) = self.member(key, n as u16) {
                 j += if up { 1 } else { -1 };
                 if j == i as i32 {
-                    cur.set(At { key, i, num: n as u16 });
+                    cur.set(At {
+                        key,
+                        i,
+                        num: n as u16,
+                    });
                     return Some((n as u16, b));
                 }
             }
@@ -317,7 +349,10 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
     /// The first zone whose record waits for its count.
     pub(crate) fn first_dirty(&self) -> Option<ZoneId> {
         let d = self.dirty.get();
-        d.iter().enumerate().find(|(_, w)| **w != 0).map(|(i, w)| (i * 32) as ZoneId + w.trailing_zeros() as ZoneId)
+        d.iter()
+            .enumerate()
+            .find(|(_, w)| **w != 0)
+            .map(|(i, w)| (i * 32) as ZoneId + w.trailing_zeros() as ZoneId)
     }
 
     /// One zone's count moved by `d` (a channel in or out): in RAM now, in its record later.
@@ -325,7 +360,19 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
         if z >= MAX_ZONES {
             return;
         }
-        let known = self.zcache.get().iter().find(|e| e.0 == z).map(|e| e.1).or_else(|| if self.dirty(z) { None } else { self.stored_count(z) });
+        let known = self
+            .zcache
+            .get()
+            .iter()
+            .find(|e| e.0 == z)
+            .map(|e| e.1)
+            .or_else(|| {
+                if self.dirty(z) {
+                    None
+                } else {
+                    self.stored_count(z)
+                }
+            });
         match known {
             Some(n) => self.cache_count(z, (n as i32 + d).clamp(0, u16::MAX as i32) as u16),
             // not known (marked, and its RAM count let go): counted again when asked
@@ -383,7 +430,13 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
     /// Lists for the zones the slots are on (see the module comment): a list no slot's zone has is let go; a zone
     /// no list holds gets a free one, built by one pass ([`FlashStore::build`]).
     pub fn set_slot_zones(&self, zones: [ZoneId; 3]) {
-        if zones == self.slot_zones.get() && self.lists.borrow().iter().all(|l| l.zone == FREE || zones.contains(&l.zone)) {
+        if zones == self.slot_zones.get()
+            && self
+                .lists
+                .borrow()
+                .iter()
+                .all(|l| l.zone == FREE || zones.contains(&l.zone))
+        {
             return;
         }
         self.slot_zones.set(zones);
@@ -459,7 +512,11 @@ impl<N: Nor, D: Data> FlashStore<N, D> {
             }
         }
         // CHAN-36.1: a channel naming a zone past the last one
-        self.orphans.set(per[self.zones.get().min(MAX_ZONES) as usize..].iter().any(|&n| n > 0));
+        self.orphans.set(
+            per[self.zones.get().min(MAX_ZONES) as usize..]
+                .iter()
+                .any(|&n| n > 0),
+        );
         self.hashes.borrow_mut()[..CH_SECTORS].copy_from_slice(&h);
         self.f.fresh((1u128 << CH_SECTORS) - 1);
         self.dirty.set([0; DIRTY_WORDS]);
@@ -489,16 +546,25 @@ mod tests {
     /// A list keeps its numbers in order, once each; a 257th makes it over (no zone only: CHAN-35).
     #[test]
     fn a_list_stays_in_order() {
-        let mut l = Members { zone: 3, ..Members::EMPTY };
+        let mut l = Members {
+            zone: 3,
+            ..Members::EMPTY
+        };
         for n in [9, 2, 5, 2, 7] {
             l.insert(n);
         }
         assert_eq!(&l.nums[..l.n as usize], &[2, 5, 7, 9]);
-        assert_eq!((l.pos(7), l.pos(8), l.get(0), l.get(4)), (Some(2), None, Some(2), None));
+        assert_eq!(
+            (l.pos(7), l.pos(8), l.get(0), l.get(4)),
+            (Some(2), None, Some(2), None)
+        );
         l.remove(5);
         l.remove(6);
         assert_eq!(&l.nums[..l.n as usize], &[2, 7, 9]);
-        let mut full = Members { zone: NO_ZONE, ..Members::EMPTY };
+        let mut full = Members {
+            zone: NO_ZONE,
+            ..Members::EMPTY
+        };
         for n in 0..ZONE_CAP {
             full.insert(n * 2);
         }

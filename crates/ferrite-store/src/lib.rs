@@ -95,7 +95,11 @@ const fn crc32_table() -> [u32; 256] {
         let mut c = i as u32;
         let mut k = 0;
         while k < 8 {
-            c = if c & 1 != 0 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 };
+            c = if c & 1 != 0 {
+                (c >> 1) ^ 0xEDB8_8320
+            } else {
+                c >> 1
+            };
             k += 1;
         }
         t[i] = c;
@@ -144,7 +148,11 @@ pub fn crc16(data: &[u8]) -> u16 {
     for &b in data {
         c ^= (b as u16) << 8;
         for _ in 0..8 {
-            c = if c & 0x8000 != 0 { (c << 1) ^ 0x1021 } else { c << 1 };
+            c = if c & 0x8000 != 0 {
+                (c << 1) ^ 0x1021
+            } else {
+                c << 1
+            };
         }
     }
     c
@@ -179,18 +187,24 @@ mod tests {
             for &b in data {
                 c ^= b as u32;
                 for _ in 0..8 {
-                    c = if c & 1 != 0 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 };
+                    c = if c & 1 != 0 {
+                        (c >> 1) ^ 0xEDB8_8320
+                    } else {
+                        c >> 1
+                    };
                 }
             }
             !c
         }
         let mut x = 0x1234_5678u32;
-        let data: Vec<u8> = (0..1000).map(|_| {
-            x ^= x << 13;
-            x ^= x >> 17;
-            x ^= x << 5;
-            x as u8
-        }).collect();
+        let data: Vec<u8> = (0..1000)
+            .map(|_| {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                x as u8
+            })
+            .collect();
         for n in [0, 1, 2, 7, 64, 255, 256, 1000] {
             let mut c = super::Crc32::new();
             let (a, b) = data[..n].split_at(n / 3);
@@ -209,7 +223,11 @@ mod tests {
             n += 1;
             let w = cx.waker().clone(); // a timer keeps its own copy
             w.wake_by_ref();
-            if n < 3 { core::task::Poll::Pending } else { core::task::Poll::Ready(n * 10) }
+            if n < 3 {
+                core::task::Poll::Pending
+            } else {
+                core::task::Poll::Ready(n * 10)
+            }
         }));
         assert_eq!(v, 30);
     }

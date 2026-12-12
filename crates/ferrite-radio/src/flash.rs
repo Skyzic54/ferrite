@@ -9,7 +9,8 @@ pub const SECTOR: u32 = 4096;
 
 /// Wholly inside one of the writable ranges (`ferrite_core::layout::WRITABLE`, or none in the bring-up build).
 pub fn writable(ok: &[Range<u32>], addr: u32, len: u32) -> bool {
-    addr.checked_add(len).is_some_and(|end| ok.iter().any(|r| r.start <= addr && end <= r.end))
+    addr.checked_add(len)
+        .is_some_and(|end| ok.iter().any(|r| r.start <= addr && end <= r.end))
 }
 
 /// A page program: not empty, writable, and inside one page (writable first: its sum can't overflow).

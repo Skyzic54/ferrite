@@ -39,7 +39,9 @@ pub enum Stop {
 
 impl Stop {
     pub fn from_code(c: u8) -> Option<Stop> {
-        [Stop::Hf, Stop::OneChip, Stop::Relay, Stop::NoTx].into_iter().find(|s| *s as u8 == c)
+        [Stop::Hf, Stop::OneChip, Stop::Relay, Stop::NoTx]
+            .into_iter()
+            .find(|s| *s as u8 == c)
     }
 
     pub fn text(self) -> &'static str {
@@ -160,7 +162,9 @@ impl Repeater {
     }
 
     fn id_due(&mut self, now: u32) -> bool {
-        let due = self.cfg.flags & XbCfg::ID != 0 && self.unided && self.last_id.is_none_or(|t| now.wrapping_sub(t) >= ID_MS);
+        let due = self.cfg.flags & XbCfg::ID != 0
+            && self.unided
+            && self.last_id.is_none_or(|t| now.wrapping_sub(t) >= ID_MS);
         if due {
             (self.last_id, self.unided) = (Some(now), false);
         }
@@ -169,7 +173,9 @@ impl Repeater {
 
     fn end(&mut self, now: u32) -> Cmd {
         (self.st, self.end_t, self.rf_t) = (St::Ready, Some(now), Some(now));
-        Cmd::Unkey { id: self.id_due(now) }
+        Cmd::Unkey {
+            id: self.id_due(now),
+        }
     }
 
     /// One tick: what each side heard (squelch, and the tone with the tone gate on), None for a side not
@@ -182,7 +188,11 @@ impl Repeater {
                     if self.open[i].is_none() {
                         self.open[i] = Some(now);
                         // XB-11: opening on the heels of our own key-up or unkey is self-hold.
-                        if self.rf_t.is_some_and(|t| now.wrapping_sub(t) < SELF_HOLD_MS) && self.from() != Some(i as u8) {
+                        if self
+                            .rf_t
+                            .is_some_and(|t| now.wrapping_sub(t) < SELF_HOLD_MS)
+                            && self.from() != Some(i as u8)
+                        {
                             self.lock[i] = true;
                         }
                     }
@@ -201,12 +211,25 @@ impl Repeater {
             return None;
         }
         let cmd = match self.st {
-            St::Ready => (0..2u8).find(|&i| !self.lock[i as usize] && self.open[i as usize].is_some_and(|t| now.wrapping_sub(t) >= DETECT_MS)).map(|from| {
-                (self.st, self.pass_t, self.rf_t, self.unided) = (St::Pass { from, last_open: now }, now, Some(now), true);
-                self.live.passes = self.live.passes.saturating_add(1);
-                self.live.last_dir = from + 1;
-                Cmd::Key { from }
-            }),
+            St::Ready => (0..2u8)
+                .find(|&i| {
+                    !self.lock[i as usize]
+                        && self.open[i as usize].is_some_and(|t| now.wrapping_sub(t) >= DETECT_MS)
+                })
+                .map(|from| {
+                    (self.st, self.pass_t, self.rf_t, self.unided) = (
+                        St::Pass {
+                            from,
+                            last_open: now,
+                        },
+                        now,
+                        Some(now),
+                        true,
+                    );
+                    self.live.passes = self.live.passes.saturating_add(1);
+                    self.live.last_dir = from + 1;
+                    Cmd::Key { from }
+                }),
             St::Pass { from, last_open } | St::Hang { from, last_open } => {
                 let open = self.open[from as usize].is_some();
                 let last_open = if open { now } else { last_open };
@@ -219,7 +242,9 @@ impl Repeater {
                     let was_hang = matches!(self.st, St::Hang { .. });
                     self.st = St::Pass { from, last_open };
                     was_hang.then_some(Cmd::Reopen)
-                } else if now.wrapping_sub(last_open) >= DROP_MS + self.cfg.hang_ds.min(30) as u32 * 100 {
+                } else if now.wrapping_sub(last_open)
+                    >= DROP_MS + self.cfg.hang_ds.min(30) as u32 * 100
+                {
                     Some(self.end(now))
                 } else if now.wrapping_sub(last_open) >= DROP_MS {
                     let was_pass = matches!(self.st, St::Pass { .. });
@@ -305,11 +330,17 @@ impl Repeater {
             x.pass_s = (now.wrapping_sub(self.pass_t) / 1000) as u16;
             x.idle_s = 0;
         } else {
-            x.idle_s = self.end_t.map_or(x.run_s, |t| now.wrapping_sub(t) / 1000).min(u16::MAX as u32) as u16;
+            x.idle_s = self
+                .end_t
+                .map_or(x.run_s, |t| now.wrapping_sub(t) / 1000)
+                .min(u16::MAX as u32) as u16;
         }
         x.busy_s = (self.busy_ms / 1000).min(u16::MAX as u32) as u16;
         // XB-17: duty over the last 10 minutes (20 columns of 30 s).
-        let busy: u32 = x.strip[XB_COLS - 20..].iter().map(|&s| s.unsigned_abs() as u32).sum();
+        let busy: u32 = x.strip[XB_COLS - 20..]
+            .iter()
+            .map(|&s| s.unsigned_abs() as u32)
+            .sum();
         x.duty = (busy * 100 / 600).min(100) as u8;
         x.next_id_s = match self.last_id {
             _ if self.cfg.flags & XbCfg::ID == 0 => 0,
@@ -335,14 +366,29 @@ mod tests {
     use std::vec::Vec;
 
     /// Key-ups and unkeys only.
-    fn run(r: &mut Repeater, t: &mut u32, until: u32, heard: [Option<bool>; 2], out: &mut Vec<(u32, Cmd)>) {
+    fn run(
+        r: &mut Repeater,
+        t: &mut u32,
+        until: u32,
+        heard: [Option<bool>; 2],
+        out: &mut Vec<(u32, Cmd)>,
+    ) {
         let mut all = Vec::new();
         run_all(r, t, until, heard, &mut all);
-        out.extend(all.into_iter().filter(|(_, c)| matches!(c, Cmd::Key { .. } | Cmd::Unkey { .. })));
+        out.extend(
+            all.into_iter()
+                .filter(|(_, c)| matches!(c, Cmd::Key { .. } | Cmd::Unkey { .. })),
+        );
     }
 
     /// Every command, the drop and reopen (decision 95) too.
-    fn run_all(r: &mut Repeater, t: &mut u32, until: u32, heard: [Option<bool>; 2], out: &mut Vec<(u32, Cmd)>) {
+    fn run_all(
+        r: &mut Repeater,
+        t: &mut u32,
+        until: u32,
+        heard: [Option<bool>; 2],
+        out: &mut Vec<(u32, Cmd)>,
+    ) {
         while *t < until {
             if let Some(c) = r.tick(*t, heard) {
                 out.push((*t, c));
@@ -363,7 +409,11 @@ mod tests {
     /// keyed, and it ends after the hang time.
     #[test]
     fn a_pass_with_hang_and_id() {
-        let cfg = XbCfg { hang_ds: 10, flags: XbCfg::TONE_GATE | XbCfg::ID, ..XbCfg::DEFAULT };
+        let cfg = XbCfg {
+            hang_ds: 10,
+            flags: XbCfg::TONE_GATE | XbCfg::ID,
+            ..XbCfg::DEFAULT
+        };
         let mut r = Repeater::new(cfg, 0);
         let (mut t, mut out) = (0, Vec::new());
         run(&mut r, &mut t, 1_000, [Some(false); 2], &mut out);
@@ -379,16 +429,27 @@ mod tests {
         let mut drop = Vec::new();
         run_all(&mut r, &mut t, 6_500, [Some(false), None], &mut drop);
         assert_eq!(r.live.state, 3, "hang");
-        assert_eq!(drop, [(6_090, Cmd::Drop)], "the mic back at the drop, still keyed (decision 95)");
+        assert_eq!(
+            drop,
+            [(6_090, Cmd::Drop)],
+            "the mic back at the drop, still keyed (decision 95)"
+        );
         run(&mut r, &mut t, 8_000, [Some(false), None], &mut out);
-        assert_eq!(out[1], (7_090, Cmd::Unkey { id: true }), "last open 5 990 + 100 ms + 1 s hang");
+        assert_eq!(
+            out[1],
+            (7_090, Cmd::Unkey { id: true }),
+            "last open 5 990 + 100 ms + 1 s hang"
+        );
         // A reopening in the hang continues the same pass.
         let mut r2 = Repeater::new(cfg, 0);
         let (mut t2, mut o2) = (0, Vec::new());
         run_all(&mut r2, &mut t2, 1_000, [Some(true), Some(false)], &mut o2);
         run_all(&mut r2, &mut t2, 1_500, [Some(false), Some(false)], &mut o2);
         run_all(&mut r2, &mut t2, 2_000, [Some(true), Some(false)], &mut o2);
-        assert_eq!(o2.iter().map(|o| o.1).collect::<Vec<_>>(), [Cmd::Key { from: 0 }, Cmd::Drop, Cmd::Reopen]);
+        assert_eq!(
+            o2.iter().map(|o| o.1).collect::<Vec<_>>(),
+            [Cmd::Key { from: 0 }, Cmd::Drop, Cmd::Reopen]
+        );
         assert_eq!(r2.live.passes, 1);
         // Side 1 again soon: no ID until 10 min have passed (XB-12).
         run(&mut r, &mut t, 9_000, [Some(false), Some(true)], &mut out);
@@ -397,8 +458,20 @@ mod tests {
         run(&mut r, &mut t, 11_000, [Some(false), Some(false)], &mut out);
         assert_eq!(out[3].1, Cmd::Unkey { id: false });
         t = ID_MS + 20_000;
-        run(&mut r, &mut t, ID_MS + 21_000, [Some(true), Some(false)], &mut out);
-        run(&mut r, &mut t, ID_MS + 24_000, [Some(false), Some(false)], &mut out);
+        run(
+            &mut r,
+            &mut t,
+            ID_MS + 21_000,
+            [Some(true), Some(false)],
+            &mut out,
+        );
+        run(
+            &mut r,
+            &mut t,
+            ID_MS + 24_000,
+            [Some(false), Some(false)],
+            &mut out,
+        );
         assert_eq!(out.last().unwrap().1, Cmd::Unkey { id: true });
     }
 
@@ -406,29 +479,60 @@ mod tests {
     #[test]
     fn id_off_never_ids() {
         assert_eq!(XbCfg::DEFAULT.flags & XbCfg::ID, 0, "off by default");
-        let mut r = Repeater::new(XbCfg { hang_ds: 0, ..XbCfg::DEFAULT }, 0);
+        let mut r = Repeater::new(
+            XbCfg {
+                hang_ds: 0,
+                ..XbCfg::DEFAULT
+            },
+            0,
+        );
         let (mut t, mut out) = (0, Vec::new());
         for k in 0..4u32 {
             let start = k * (ID_MS + 30_000);
             t = t.max(start);
-            run(&mut r, &mut t, start + 3_000, [Some(true), Some(false)], &mut out);
-            run(&mut r, &mut t, start + 6_000, [Some(false), Some(false)], &mut out);
+            run(
+                &mut r,
+                &mut t,
+                start + 3_000,
+                [Some(true), Some(false)],
+                &mut out,
+            );
+            run(
+                &mut r,
+                &mut t,
+                start + 6_000,
+                [Some(false), Some(false)],
+                &mut out,
+            );
         }
-        let unkeys: Vec<_> = out.iter().filter(|(_, c)| matches!(c, Cmd::Unkey { .. })).collect();
+        let unkeys: Vec<_> = out
+            .iter()
+            .filter(|(_, c)| matches!(c, Cmd::Unkey { .. }))
+            .collect();
         assert_eq!(unkeys.len(), 4);
-        assert!(unkeys.iter().all(|(_, c)| *c == Cmd::Unkey { id: false }), "{unkeys:?}");
+        assert!(
+            unkeys.iter().all(|(_, c)| *c == Cmd::Unkey { id: false }),
+            "{unkeys:?}"
+        );
     }
 
     /// XB-9: each pass has its own timeout; a timed-out side can't pass again until its squelch closes.
     #[test]
     fn timeout_locks_until_it_drops() {
-        let cfg = XbCfg { timeout_10s: 3, ..XbCfg::DEFAULT };
+        let cfg = XbCfg {
+            timeout_10s: 3,
+            ..XbCfg::DEFAULT
+        };
         let mut r = Repeater::new(cfg, 0);
         let (mut t, mut out) = (0, Vec::new());
         run(&mut r, &mut t, 40_000, [Some(true), Some(false)], &mut out);
         assert_eq!(out[0].1, Cmd::Key { from: 0 });
         assert!(matches!(out[1], (_, Cmd::Unkey { .. })));
-        assert_eq!(out.len(), 2, "a timed-out side doesn't pass again while it stays open (XB-9)");
+        assert_eq!(
+            out.len(),
+            2,
+            "a timed-out side doesn't pass again while it stays open (XB-9)"
+        );
         assert_eq!(r.live.state, 4);
         run(&mut r, &mut t, 40_100, [Some(false), Some(false)], &mut out);
         assert_eq!(r.live.state, 0);
@@ -447,7 +551,11 @@ mod tests {
         assert_eq!(out.len(), 2, "the pass ended; side 2 is held: {out:?}");
         run(&mut r, &mut t, 3_100, [Some(false), Some(false)], &mut out);
         run(&mut r, &mut t, 3_500, [Some(false), Some(true)], &mut out);
-        assert_eq!(out.last().unwrap().1, Cmd::Key { from: 1 }, "once it closed, a real signal passes");
+        assert_eq!(
+            out.last().unwrap().1,
+            Cmd::Key { from: 1 },
+            "once it closed, a real signal passes"
+        );
         // A refused key-up locks that side until it drops; nothing is asked again meanwhile.
         r.refused(t);
         let n = out.len();
@@ -467,17 +575,31 @@ mod tests {
         assert_eq!(out.len(), 1, "held: no key-ups");
         r.hold(false, t);
         run(&mut r, &mut t, 2_100, [Some(true), Some(false)], &mut out);
-        assert_eq!(out.last().unwrap().1, Cmd::Key { from: 0 }, "carries on after (XB-14)");
+        assert_eq!(
+            out.last().unwrap().1,
+            Cmd::Key { from: 0 },
+            "carries on after (XB-14)"
+        );
     }
 
     #[test]
     fn strip_and_duty() {
-        let mut r = Repeater::new(XbCfg { hang_ds: 0, ..XbCfg::DEFAULT }, 0);
+        let mut r = Repeater::new(
+            XbCfg {
+                hang_ds: 0,
+                ..XbCfg::DEFAULT
+            },
+            0,
+        );
         let (mut t, mut out) = (0, Vec::new());
         run(&mut r, &mut t, 10_000, [Some(true), Some(false)], &mut out);
         run(&mut r, &mut t, 30_000, [Some(false), Some(false)], &mut out);
         run(&mut r, &mut t, 35_000, [Some(false), Some(true)], &mut out);
-        assert_eq!(r.live.strip[XB_COLS - 2], 10, "side 1 to 2 about 10 s in the first column");
+        assert_eq!(
+            r.live.strip[XB_COLS - 2],
+            10,
+            "side 1 to 2 about 10 s in the first column"
+        );
         assert!(r.live.strip[XB_COLS - 1] < 0, "side 2 to 1 below the line");
         assert!(r.live.duty > 0 && r.live.busy_s >= 13);
     }
@@ -492,7 +614,12 @@ mod tests {
         let texts = [Stop::Hf, Stop::OneChip, Stop::Relay, Stop::NoTx].map(Stop::text);
         assert_eq!(
             texts,
-            ["A side on HF needs the relay", "Both sides on one chip", "Relay on HF: leave HF first", "No transmit in this build"]
+            [
+                "A side on HF needs the relay",
+                "Both sides on one chip",
+                "Relay on HF: leave HF first",
+                "No transmit in this build"
+            ]
         );
     }
 
@@ -517,7 +644,13 @@ mod tests {
     #[test]
     fn demo_past_shows_on_the_next_tick() {
         let now = 10_000_000;
-        let mut r = Repeater::new(XbCfg { flags: XbCfg::ID, ..XbCfg::DEFAULT }, now);
+        let mut r = Repeater::new(
+            XbCfg {
+                flags: XbCfg::ID,
+                ..XbCfg::DEFAULT
+            },
+            now,
+        );
         let mut strip = [0i8; XB_COLS];
         strip[XB_COLS - 2] = 20;
         strip[XB_COLS - 3] = -10;

@@ -23,7 +23,16 @@ pub(super) struct SondeRx {
 
 impl SondeRx {
     pub(super) const fn new() -> Self {
-        SondeRx { chip: None, at: None, armed: false, variant: 0, buf: [0; LEN], n: 0, inv: false, taking: false }
+        SondeRx {
+            chip: None,
+            at: None,
+            armed: false,
+            variant: 0,
+            buf: [0; LEN],
+            n: 0,
+            inv: false,
+            taking: false,
+        }
     }
 
     fn push(&mut self, w: u16) {
@@ -48,18 +57,40 @@ impl Radio {
         let active = self.active;
         let on = self.sonde_on && self.path.keyed().is_none();
         // 0.9.8: the chip's modem is the pager's on its slot (DEC-23, slot C in Pager mode): never both on one chip
-        let pager = if self.pager.baud != 0 { self.aprs_slots } else { 0 };
-        let chip = if on { (0..2u8).find(|&n| self.has(n) && self.tuned[n as usize].is_some_and(|(s, f)| s == active && BAND.contains(&f) && pager & 1 << s == 0)) } else { None };
+        let pager = if self.pager.baud != 0 {
+            self.aprs_slots
+        } else {
+            0
+        };
+        let chip = if on {
+            (0..2u8).find(|&n| {
+                self.has(n)
+                    && self.tuned[n as usize].is_some_and(|(s, f)| {
+                        s == active && BAND.contains(&f) && pager & 1 << s == 0
+                    })
+            })
+        } else {
+            None
+        };
         let at = chip.and_then(|n| self.tuned[n as usize]);
-        if chip != self.sonde.chip || at != self.sonde.at || self.sonde.variant != self.sonde_variant {
+        if chip != self.sonde.chip
+            || at != self.sonde.at
+            || self.sonde.variant != self.sonde_variant
+        {
             self.sonde.variant = self.sonde_variant;
-            if let Some(old) = self.sonde.chip.filter(|&o| self.tuned[o as usize].is_some()) {
+            if let Some(old) = self
+                .sonde
+                .chip
+                .filter(|&o| self.tuned[o as usize].is_some())
+            {
                 self.chip(old).fsk_off();
             }
             (self.sonde.chip, self.sonde.at) = (chip, at);
             (self.sonde.armed, self.sonde.taking) = (false, false);
         }
-        let (Some(n), Some((_, freq))) = (chip, at) else { return };
+        let (Some(n), Some((_, freq))) = (chip, at) else {
+            return;
+        };
         let variant = self.sonde.variant;
         if !self.sonde.armed {
             radio_chip::sonde_arm(&mut self.chip(n), variant);
@@ -73,12 +104,22 @@ impl Radio {
             let (flags, inv, k) = {
                 let mut bk = self.chip(n);
                 let flags = bk.interrupts();
-                let inv = (flags & int::FSK_SYNC != 0).then(|| bk.read(bk4829::reg::DTMF_CODE) & 0x80 != 0); // REG_0B bit 7
+                let inv = (flags & int::FSK_SYNC != 0)
+                    .then(|| bk.read(bk4829::reg::DTMF_CODE) & 0x80 != 0); // REG_0B bit 7
                 let k = if flags & int::FSK_RX_DONE != 0 {
                     // almost full's 4 if it is also set, then the rest (at most the FIFO's 8 in all)
-                    let have = got + if flags & int::FSK_FIFO_FULL != 0 { 8 } else { 0 };
+                    let have = got
+                        + if flags & int::FSK_FIFO_FULL != 0 {
+                            8
+                        } else {
+                            0
+                        };
                     let rest = (LEN.saturating_sub(have)).div_ceil(2).min(8);
-                    (if flags & int::FSK_FIFO_FULL != 0 { 4 } else { 0 }) + rest
+                    (if flags & int::FSK_FIFO_FULL != 0 {
+                        4
+                    } else {
+                        0
+                    }) + rest
                 } else if flags & int::FSK_FIFO_FULL != 0 {
                     4
                 } else {
@@ -99,7 +140,12 @@ impl Radio {
             if flags & int::FSK_RX_DONE != 0 {
                 crate::chan::SONDE_DONES.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
                 if self.sonde.taking && self.sonde.n == LEN {
-                    let _ = SONDES.try_send(Raw { bytes: self.sonde.buf, inv: self.sonde.inv, freq, variant });
+                    let _ = SONDES.try_send(Raw {
+                        bytes: self.sonde.buf,
+                        inv: self.sonde.inv,
+                        freq,
+                        variant,
+                    });
                 }
                 (self.sonde.taking, self.sonde.n) = (false, 0);
                 radio_chip::sonde_arm(&mut self.chip(n), variant);

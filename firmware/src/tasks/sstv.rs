@@ -25,8 +25,15 @@ const STORE_WAIT_MS: u32 = 5_000;
 
 enum Tx {
     Idle,
-    Keying { at_ms: u32, send: ferrite_core::sstv::Send, slot: u8 },
-    Playing { at_ms: u32, slot: u8 },
+    Keying {
+        at_ms: u32,
+        send: ferrite_core::sstv::Send,
+        slot: u8,
+    },
+    Playing {
+        at_ms: u32,
+        slot: u8,
+    },
 }
 
 pub struct Sstv {
@@ -41,23 +48,37 @@ pub struct Sstv {
 
 impl Sstv {
     pub const fn new() -> Self {
-        Sstv { on: None, watch: false, tx: Tx::Idle, wait_ms: None }
+        Sstv {
+            on: None,
+            watch: false,
+            tx: Tx::Idle,
+            wait_ms: None,
+        }
     }
 
     /// Whether the next turn has anything to do (the screen open, a picture going out, news waiting).
     pub fn due(&self, app: &App) -> bool {
-        app.sat_sstv_watch() || self.watch || app.sstv.open || !matches!(self.tx, Tx::Idle) || app.sstv.send.is_some() || !SSTV_EV.is_empty()
+        app.sat_sstv_watch()
+            || self.watch
+            || app.sstv.open
+            || !matches!(self.tx, Tx::Idle)
+            || app.sstv.send.is_some()
+            || !SSTV_EV.is_empty()
     }
 
     /// One turn of the UI task's loop.
     pub fn poll(&mut self, app: &mut App, store: &Store, live: &LiveAll, now_ms: u32) {
         // SSTV-1: the screen gone (BACK, or something took its place) and nothing going out: the decoders back
-        if app.sstv.open && !matches!(app.screen(), Screen::Sstv(_)) && matches!(self.tx, Tx::Idle) && app.sstv.send.is_none() {
+        if app.sstv.open
+            && !matches!(app.screen(), Screen::Sstv(_))
+            && matches!(self.tx, Tx::Idle)
+            && app.sstv.send.is_none()
+        {
             app.sstv_close(store);
         }
         app.sstv_prepare(store); // SSTV-1: the slots read once the screen opened
-        // SAT-SSTV: a leader heard on a satellite's downlink: the SSTV screen over the pass page (its decoder asked
-        // for just below, this same turn); listened for while satellite mode has a downlink and SSTV is closed
+                                 // SAT-SSTV: a leader heard on a satellite's downlink: the SSTV screen over the pass page (its decoder asked
+                                 // for just below, this same turn); listened for while satellite mode has a downlink and SSTV is closed
         if crate::chan::SSTV_LEADER.swap(false, Relaxed) {
             app.sat_sstv_leader(store);
         }
@@ -76,7 +97,9 @@ impl Sstv {
         }
         while let Ok(ev) = SSTV_EV.try_receive() {
             let row = match ev {
-                ferrite_core::sstv::Event::Line(_, i) => SSTV_ROWS.lock(|r| r.borrow()[i as usize % 4]),
+                ferrite_core::sstv::Event::Line(_, i) => {
+                    SSTV_ROWS.lock(|r| r.borrow()[i as usize % 4])
+                }
                 _ => [0; ferrite_core::sstv::WIDTH],
             };
             app.sstv_event(ev, &row, store);
@@ -86,7 +109,10 @@ impl Sstv {
                 if let Some(send) = app.sstv.send {
                     // the store busy (an erase): its reads fail meanwhile and the rows would go out grey
                     let since = *self.wait_ms.get_or_insert(now_ms);
-                    if store.has_jobs() && !app.sstv.stop && now_ms.wrapping_sub(since) < STORE_WAIT_MS {
+                    if store.has_jobs()
+                        && !app.sstv.stop
+                        && now_ms.wrapping_sub(since) < STORE_WAIT_MS
+                    {
                         return;
                     }
                     self.wait_ms = None;
@@ -95,7 +121,11 @@ impl Sstv {
                     if app.sstv.stop || !transmit::sstv_key(app, slot, power) {
                         app.sstv.send = None;
                     } else {
-                        self.tx = Tx::Keying { at_ms: now_ms, send, slot };
+                        self.tx = Tx::Keying {
+                            at_ms: now_ms,
+                            send,
+                            slot,
+                        };
                     }
                 }
             }
@@ -105,7 +135,10 @@ impl Sstv {
                     SSTV_TX.signal(send);
                     app.sstv.send = None;
                     app.sstv_sending(&send);
-                    self.tx = Tx::Playing { at_ms: now_ms, slot };
+                    self.tx = Tx::Playing {
+                        at_ms: now_ms,
+                        slot,
+                    };
                 } else if app.sstv.stop || now_ms.wrapping_sub(at_ms) > KEY_WAIT_MS {
                     transmit::data_unkey(app, slot); // refused by the Radio task (its toast says why)
                     app.sstv.send = None;

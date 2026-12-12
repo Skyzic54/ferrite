@@ -11,7 +11,11 @@ use ferrite_ui::gfx::RED;
 
 /// The text items drawn in the status bar (rows 0-19).
 fn bar(r: &mut Radio) -> Vec<TextItem> {
-    r.sim.screen_texts().into_iter().filter(|t| t.y1 < 20).collect()
+    r.sim
+        .screen_texts()
+        .into_iter()
+        .filter(|t| t.y1 < 20)
+        .collect()
 }
 
 /// Every screen of the jump list in turn (0 = home), from a fresh radio each time.
@@ -32,10 +36,16 @@ fn each_screen(mut f: impl FnMut(&mut Radio, &str)) {
 fn bar_is_device_wide() {
     let mut r = Radio::new();
     for t in r.sim.screen_texts() {
-        assert!(t.y1 < 20 || t.y0 >= 20, "{:?} straddles the bar's edge", t.s);
+        assert!(
+            t.y1 < 20 || t.y0 >= 20,
+            "{:?} straddles the bar's edge",
+            t.s
+        );
     }
     for t in bar(&mut r) {
-        for slot_word in ["LOW", "MID", "HIGH", "FM", "NFM", "AM", "T 100.0", "-600k", "+5M"] {
+        for slot_word in [
+            "LOW", "MID", "HIGH", "FM", "NFM", "AM", "T 100.0", "-600k", "+5M",
+        ] {
             assert_ne!(t.s, slot_word, "per-slot state in the bar");
         }
     }
@@ -46,16 +56,26 @@ fn bar_is_device_wide() {
 #[test]
 fn bar_clock() {
     let mut r = Radio::new();
-    let clock = bar(&mut r).into_iter().find(|t| t.s.contains(':')).expect("a clock");
+    let clock = bar(&mut r)
+        .into_iter()
+        .find(|t| t.s.contains(':'))
+        .expect("a clock");
     assert_eq!(clock.s, "19:06Z", "UTC by default (decision 71)");
     let mid = (clock.x0 + clock.x1) / 2;
     assert!((mid - 120).abs() <= 3, "centred: {mid}");
     r.sim.app_mut().settings_mut().tz = 9; // UTC-4
     r.wait(1500);
-    assert!(bar(&mut r).iter().any(|t| t.s == "15:06"), "local time, no Z: {:?}", bar(&mut r).iter().map(|t| &t.s).collect::<Vec<_>>());
+    assert!(
+        bar(&mut r).iter().any(|t| t.s == "15:06"),
+        "local time, no Z: {:?}",
+        bar(&mut r).iter().map(|t| &t.s).collect::<Vec<_>>()
+    );
     r.run("menu 0 0; expect text \"Clock\"");
     let src = r.text();
-    assert!(src.contains("From GPS") || src.contains("Manual"), "the clock's source on Status:\n{src}");
+    assert!(
+        src.contains("From GPS") || src.contains("Manual"),
+        "the clock's source on Status:\n{src}"
+    );
 }
 
 /// Items appear only when they apply and keep their places: turning Bluetooth on doesn't move the clock or the
@@ -67,7 +87,11 @@ fn bar_items_keep_their_places() {
     r.event(Event::Bluetooth).wait(300);
     let after = bar(&mut r);
     for t in &before {
-        assert!(after.iter().any(|a| a.s == t.s && a.x0 == t.x0), "{:?} moved or went when Bluetooth came on", t.s);
+        assert!(
+            after.iter().any(|a| a.s == t.s && a.x0 == t.x0),
+            "{:?} moved or went when Bluetooth came on",
+            t.s
+        );
     }
 }
 
@@ -75,14 +99,23 @@ fn bar_items_keep_their_places() {
 #[test]
 fn bar_screen_name() {
     let mut r = Radio::new();
-    assert!(bar(&mut r).iter().all(|t| t.x0 > 8 || t.s == "TW" || t.s == "SCN" || t.s == "DW"), "a name on home");
+    assert!(
+        bar(&mut r)
+            .iter()
+            .all(|t| t.x0 > 8 || t.s == "TW" || t.s == "SCN" || t.s == "DW"),
+        "a name on home"
+    );
     each_screen(|r, name| {
         if name == "Home" {
             return;
         }
         if let Some(first) = bar(r).into_iter().find(|t| t.x0 == 8) {
             if !first.s.contains(':') {
-                assert!(first.s.chars().count() <= 8, "{name}: bar name {:?} longer than 8", first.s);
+                assert!(
+                    first.s.chars().count() <= 8,
+                    "{name}: bar name {:?} longer than 8",
+                    first.s
+                );
             }
         }
     });
@@ -93,19 +126,27 @@ fn bar_screen_name() {
 #[test]
 fn bar_inbox() {
     let mut r = Radio::new();
-    let count = |r: &mut Radio| bar(r).into_iter().find(|t| t.s.chars().all(|c| c.is_ascii_digit()) && t.x0 < 100);
+    let count = |r: &mut Radio| {
+        bar(r)
+            .into_iter()
+            .find(|t| t.s.chars().all(|c| c.is_ascii_digit()) && t.x0 < 100)
+    };
     let c = count(&mut r).expect("the sample has unread messages");
     assert_eq!(c.s, "2", "the sample's one unread message and its one unread page (DEC-22), not its other log entries");
     let red = |r: &mut Radio, t: &TextItem| {
         let px = r.sim.screen_rgb();
-        (t.y0..=t.y1).any(|y| (t.x0..=t.x1).any(|x| px[(y * 240 + x) as usize] == rgb565_to_rgb(RED)))
+        (t.y0..=t.y1)
+            .any(|y| (t.x0..=t.x1).any(|x| px[(y * 240 + x) as usize] == rgb565_to_rgb(RED)))
     };
     assert!(!red(&mut r, &c), "not red without an alert");
     r.event(Event::Alert).wait(300);
     r.press(Key::Menu).wait(300); // OK acknowledges the alert screen
     r.home();
     let c = count(&mut r).expect("count after the alert");
-    assert_eq!(c.s, "2", "an alert is the log's: the count stays the messages' and pages'");
+    assert_eq!(
+        c.s, "2",
+        "an alert is the log's: the count stays the messages' and pages'"
+    );
     assert!(red(&mut r, &c), "red while the alert is unread");
 }
 
@@ -126,9 +167,21 @@ fn toast_replaces_the_hint_bar() {
     r.hold(Key::Digit(9)); // copy to VFO: asked, then a toast (KEY-23)
     r.press(Key::Menu);
     let items = r.sim.screen_texts();
-    let toast = items.iter().find(|t| t.s.contains("Copied")).expect("the toast");
-    assert!(toast.y0 >= 300, "the toast is in the hint bar's rows: {}", toast.y0);
-    assert!(items.iter().any(|t| t.s.contains("443.475") || t.s.contains("146.520")), "frequencies still shown");
+    let toast = items
+        .iter()
+        .find(|t| t.s.contains("Copied"))
+        .expect("the toast");
+    assert!(
+        toast.y0 >= 300,
+        "the toast is in the hint bar's rows: {}",
+        toast.y0
+    );
+    assert!(
+        items
+            .iter()
+            .any(|t| t.s.contains("443.475") || t.s.contains("146.520")),
+        "frequencies still shown"
+    );
     r.wait(3200);
     r.expect_no_text("Copied").expect_text("Hold ABC"); // the hint bar back
 }
@@ -157,17 +210,41 @@ fn quick_menu_on_hold_star() {
     use ferrite_core::msg::RadioCmd;
     let mut r = Radio::new();
     r.home();
-    let keyed = |r: &mut Radio| r.take_cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. }));
+    let keyed = |r: &mut Radio| {
+        r.take_cmds()
+            .iter()
+            .any(|c| matches!(c, RadioCmd::Transmit { on: true, .. }))
+    };
     r.hold(Key::Star);
-    for t in ["PTT A", "Reverse", "PTT B", "Marine/day", "PF1", "GPS", "PF2", "Bluetooth", "Knob", "Brightness"] {
+    for t in [
+        "PTT A",
+        "Reverse",
+        "PTT B",
+        "Marine/day",
+        "PF1",
+        "GPS",
+        "PF2",
+        "Bluetooth",
+        "Knob",
+        "Brightness",
+    ] {
         r.expect_text(t);
     }
     let rows = |r: &mut Radio| {
-        let mut v: Vec<_> = r.sim.screen_texts().into_iter().filter(|t| t.y0 > 100 && t.y1 < 220 && t.x0 >= 170 && t.x1 <= 200).collect();
+        let mut v: Vec<_> = r
+            .sim
+            .screen_texts()
+            .into_iter()
+            .filter(|t| t.y0 > 100 && t.y1 < 220 && t.x0 >= 170 && t.x1 <= 200)
+            .collect();
         v.sort_by_key(|t| t.y0);
         v.into_iter().map(|t| t.s).collect::<Vec<_>>()
     };
-    assert_eq!(rows(&mut r), ["7", "off", "off", "on", "off"], "brightness, reverse, night red, GPS, Bluetooth (HOME-17.1)");
+    assert_eq!(
+        rows(&mut r),
+        ["7", "off", "off", "on", "off"],
+        "brightness, reverse, night red, GPS, Bluetooth (HOME-17.1)"
+    );
     r.take_cmds();
     r.down(Key::Ptt(ferrite_core::keys::PTT_A)).wait(1500);
     r.expect_screen("Home");
@@ -178,16 +255,22 @@ fn quick_menu_on_hold_star() {
     // PTT B: night red, then daylight, then back (HOME-17).
     r.down(Key::Ptt(ferrite_core::keys::PTT_B)).wait(300);
     assert_eq!(r.sim.app().settings().theme, 2, "night red");
-    r.up(Key::Ptt(ferrite_core::keys::PTT_B)).press(Key::Ptt(ferrite_core::keys::PTT_B)).wait(300);
+    r.up(Key::Ptt(ferrite_core::keys::PTT_B))
+        .press(Key::Ptt(ferrite_core::keys::PTT_B))
+        .wait(300);
     assert_eq!(r.sim.app().settings().theme, 1, "daylight");
     r.press(Key::Ptt(ferrite_core::keys::PTT_B)).wait(300);
     assert_eq!(r.sim.app().settings().theme, 0);
     assert!(!keyed(&mut r));
     // BACK closes it and does nothing else; the card shows the reverse.
     r.press(Key::Exit).wait(300);
-    r.expect_no_text("Brightness").expect_screen("Home").expect_text("R-600k");
+    r.expect_no_text("Brightness")
+        .expect_screen("Home")
+        .expect_text("R-600k");
     // Held through the 5 s close: never keys; pressed again: keys.
-    r.hold(Key::Star).down(Key::Ptt(ferrite_core::keys::PTT_A)).wait(7000);
+    r.hold(Key::Star)
+        .down(Key::Ptt(ferrite_core::keys::PTT_A))
+        .wait(7000);
     r.expect_no_text("Brightness");
     assert!(!keyed(&mut r), "held through the close: never keys");
     r.up(Key::Ptt(ferrite_core::keys::PTT_A)).wait(200);
@@ -228,11 +311,26 @@ fn layout_grid_on_every_screen() {
         let texts = r.sim.screen_texts();
         for t in &texts {
             let band = |a: i32, b: i32| t.y0 >= a && t.y1 <= b;
-            assert!(band(0, 19) || band(20, 299) || band(300, 319), "{name}: {:?} at y {}-{} crosses a band", t.s, t.y0, t.y1);
-            assert!(t.x0 >= 8 && t.x1 <= 232, "{name}: {:?} at x {}-{} outside the margins", t.s, t.x0, t.x1);
+            assert!(
+                band(0, 19) || band(20, 299) || band(300, 319),
+                "{name}: {:?} at y {}-{} crosses a band",
+                t.s,
+                t.y0,
+                t.y1
+            );
+            assert!(
+                t.x0 >= 8 && t.x1 <= 232,
+                "{name}: {:?} at x {}-{} outside the margins",
+                t.s,
+                t.x0,
+                t.x1
+            );
         }
         // The power-off and empty-battery screens take no keys, so their hint bar is rightly empty.
-        assert!(name == "Power" || texts.iter().any(|t| t.y0 >= 300), "{name}: an empty hint bar");
+        assert!(
+            name == "Power" || texts.iter().any(|t| t.y0 >= 300),
+            "{name}: an empty hint bar"
+        );
     });
 }
 
@@ -251,7 +349,11 @@ fn idle_screen_is_still() {
     let changed = a.iter().zip(&b).filter(|(x, y)| x != y).count();
     assert_eq!(changed, 0, "{changed} pixels changed on an idle screen");
     r.knob(1).wait(100); // tune: only the frequency's rectangles are redrawn
-    assert!(r.sim.last_px() < 240 * 320 / 4, "a tuning step redrew {} pixels", r.sim.last_px());
+    assert!(
+        r.sim.last_px() < 240 * 320 / 4,
+        "a tuning step redrew {} pixels",
+        r.sim.last_px()
+    );
 }
 
 /// A key's meaning doesn't depend on a setting, the theme or the layout: hold 1 opens the band scope and #
@@ -299,7 +401,10 @@ fn change_undo_and_save() {
     r.knob(1).wait(5200);
     r.expect_no_text("Undo");
     r.home().wait(2100);
-    r.event(Event::PowerSwitch).wait(2000).event(Event::PowerSwitch).wait(4000);
+    r.event(Event::PowerSwitch)
+        .wait(2000)
+        .event(Event::PowerSwitch)
+        .wait(4000);
     assert_eq!(sq(&r), before + 1, "kept across a power cycle");
 }
 
@@ -326,7 +431,10 @@ fn compose_lists_repaint_by_row() {
     let book = per_step(&mut r);
     r.run("press OK; wait 300ms; expect text \"Quick messages\"");
     let quick = per_step(&mut r);
-    assert!(book <= channels * 5 / 4 && quick <= channels * 5 / 4, "book {book}, quick {quick}, channels {channels} px a step");
+    assert!(
+        book <= channels * 5 / 4 && quick <= channels * 5 / 4,
+        "book {book}, quick {quick}, channels {channels} px a step"
+    );
 }
 
 /// SAT-12.1, SAT-17.1: the alarm picker stays whole while the page under it ticks (the countdown before the rise, the live
@@ -337,11 +445,18 @@ fn sat_alarm_picker_stays_whole() {
     use ferrite_core::keys::Key;
     let box_px = |r: &Radio| -> Vec<u32> {
         let px = r.sim.screen_rgb();
-        (84..234).flat_map(|y| (40..200).map(move |x| (x, y))).map(|(x, y)| px[y * 240 + x]).collect()
+        (84..234)
+            .flat_map(|y| (40..200).map(move |x| (x, y)))
+            .map(|(x, y)| px[y * 240 + x])
+            .collect()
     };
     let (mut a, mut b) = (Radio::new(), Radio::new());
     for r in [&mut a, &mut b] {
-        r.sim.jump(ferrite_sim::simcore::jump_names().position(|n| n == "B22 Satellites").expect("the satellites page"));
+        r.sim.jump(
+            ferrite_sim::simcore::jump_names()
+                .position(|n| n == "B22 Satellites")
+                .expect("the satellites page"),
+        );
         r.wait(1000);
         r.press(Key::Menu).wait(800); // the pass page, ISS an hour away
         r.press(Key::Digit(0)).wait(800); // the pointing page: "rises 1h02"
@@ -361,10 +476,16 @@ fn sat_alarm_picker_stays_whole() {
         for _ in 0..5 {
             a.wait(1000);
             b.wait(1000);
-            assert!(box_px(&a) == open, "up={up}: the picker changed while the page ticked");
+            assert!(
+                box_px(&a) == open,
+                "up={up}: the picker changed while the page ticked"
+            );
         }
         a.press(Key::Exit).wait(300);
         b.wait(500);
-        assert!(a.sim.screen_rgb() == b.sim.screen_rgb(), "up={up}: closing it left something behind");
+        assert!(
+            a.sim.screen_rgb() == b.sim.screen_rgb(),
+            "up={up}: closing it left something behind"
+        );
     }
 }

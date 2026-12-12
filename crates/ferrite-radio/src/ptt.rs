@@ -19,7 +19,11 @@ impl PttGuard {
     /// One look at the PTT inputs: `pressed` the [`PTT_A`], [`PTT_B`], [`PTT_EXT`] bits pressed now. True from the
     /// first look with all of them released, for the rest of the power-on.
     pub fn look(&mut self, pressed: u8) -> bool {
-        self.held = if self.looked { self.held & pressed } else { pressed };
+        self.held = if self.looked {
+            self.held & pressed
+        } else {
+            pressed
+        };
         self.looked = true;
         self.ok |= pressed == 0;
         self.ok
@@ -69,8 +73,16 @@ mod mic_tests {
         assert_eq!(mic_src(true, PTT_EXT), MIC_SRC_SPK, "the speaker mic's PTT");
         assert_eq!(mic_src(true, PTT_A), MIC_SRC_RADIO, "the radio's PTT");
         assert_eq!(mic_src(true, PTT_B), MIC_SRC_RADIO, "the radio's PTT B");
-        assert_eq!(mic_src(true, PTT_A | PTT_EXT), MIC_SRC_SPK, "the speaker mic's PTT held too");
-        assert_eq!(mic_src(true, 0), MIC_SRC_SPK, "no PTT (VOX, the link, data): stock's, the speaker mic");
+        assert_eq!(
+            mic_src(true, PTT_A | PTT_EXT),
+            MIC_SRC_SPK,
+            "the speaker mic's PTT held too"
+        );
+        assert_eq!(
+            mic_src(true, 0),
+            MIC_SRC_SPK,
+            "no PTT (VOX, the link, data): stock's, the speaker mic"
+        );
     }
 
     /// SND-12.7 (ferrite#475: both mics live with a MIC950 when keying on the radio): with a speaker mic plugged in,
@@ -82,11 +94,21 @@ mod mic_tests {
     #[test]
     fn snd_12_7_one_mic_for_every_ptt_with_a_speaker_mic() {
         for pressed in 0..8u8 {
-            let p = (if pressed & 1 != 0 { PTT_A } else { 0 }) | (if pressed & 2 != 0 { PTT_B } else { 0 }) | (if pressed & 4 != 0 { PTT_EXT } else { 0 });
+            let p = (if pressed & 1 != 0 { PTT_A } else { 0 })
+                | (if pressed & 2 != 0 { PTT_B } else { 0 })
+                | (if pressed & 4 != 0 { PTT_EXT } else { 0 });
             assert_eq!(mic_src(false, p), MIC_SRC_NONE, "unplugged, {p:#b}");
             let src = mic_src(true, p);
             let radio_ptt = p & (PTT_A | PTT_B) != 0 && p & PTT_EXT == 0;
-            assert_eq!(src, if radio_ptt { MIC_SRC_RADIO } else { MIC_SRC_SPK }, "plugged, {p:#b}");
+            assert_eq!(
+                src,
+                if radio_ptt {
+                    MIC_SRC_RADIO
+                } else {
+                    MIC_SRC_SPK
+                },
+                "plugged, {p:#b}"
+            );
             let route_spk = src == MIC_SRC_SPK; // PE1, as the Radio task sets it (`mic_route`)
             assert_ne!(route_spk, src == MIC_SRC_RADIO, "exactly one mic, {p:#b}");
         }

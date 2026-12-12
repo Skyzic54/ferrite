@@ -30,7 +30,14 @@ impl Chip {
     fn new(align: Align) -> Self {
         let mut regs = [0u16; 128];
         regs[0] = ID;
-        Chip { selected: false, align, regs, bits: 0, shift: 0, out: None }
+        Chip {
+            selected: false,
+            align,
+            regs,
+            bits: 0,
+            shift: 0,
+            out: None,
+        }
     }
     fn sda(&self) -> Option<bool> {
         let (v, n) = self.out?;
@@ -53,12 +60,22 @@ impl Sim {
             if !rising {
                 continue;
             }
-            assert!(self.mcu_drives, "chip latched a bit while the MCU released SDATA");
+            assert!(
+                self.mcu_drives,
+                "chip latched a bit while the MCU released SDATA"
+            );
             c.shift = c.shift << 1 | sda as u32;
             c.bits += 1;
             if c.bits == 8 && c.shift & 0x80 != 0 {
                 let v = c.regs[(c.shift & 0x7F) as usize];
-                c.out = Some((v, if c.align == Align::BeforeFall { 0 } else { u32::MAX }));
+                c.out = Some((
+                    v,
+                    if c.align == Align::BeforeFall {
+                        0
+                    } else {
+                        u32::MAX
+                    },
+                ));
             }
             if c.bits == 24 {
                 c.regs[(c.shift >> 16 & 0x7F) as usize] = c.shift as u16;
@@ -66,7 +83,12 @@ impl Sim {
         }
     }
     fn sda(&self) -> bool {
-        let driven: Vec<bool> = self.chips.iter().filter(|c| c.selected).filter_map(|c| c.sda()).collect();
+        let driven: Vec<bool> = self
+            .chips
+            .iter()
+            .filter(|c| c.selected)
+            .filter_map(|c| c.sda())
+            .collect();
         if self.mcu_drives {
             assert!(driven.is_empty(), "bus fight");
             return self.mcu_sda;

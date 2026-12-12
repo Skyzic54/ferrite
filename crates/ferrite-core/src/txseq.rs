@@ -14,7 +14,11 @@ use crate::txplan::{self, Refusal, Region};
 /// on in a `tx` build (TX-48). The firmware's one PA choke point (`hal::pa::set`) goes through it, on every
 /// key-up and every ramp step.
 pub const fn pa_drive(v: u8, dry: bool) -> u8 {
-    if dry { 0 } else { v }
+    if dry {
+        0
+    } else {
+        v
+    }
 }
 
 /// What is being sent: the end tone follows voice only (TONE-11).
@@ -77,7 +81,14 @@ pub struct Cfg {
 
 impl Default for Cfg {
     fn default() -> Self {
-        Cfg { timeout_s: 180, prealert_s: 10, end_tone: false, cw_id: false, cw_each: false, tail: false }
+        Cfg {
+            timeout_s: 180,
+            prealert_s: 10,
+            end_tone: false,
+            cw_id: false,
+            cw_each: false,
+            tail: false,
+        }
     }
 }
 
@@ -134,7 +145,17 @@ pub struct TxSeq {
 
 impl TxSeq {
     pub const fn new() -> Self {
-        TxSeq { since: None, alerted: false, held: false, last_id: None, duty: 0, duty_at: 0, hot: false, weight: 4, batt_low: None }
+        TxSeq {
+            since: None,
+            alerted: false,
+            held: false,
+            last_id: None,
+            duty: 0,
+            duty_at: 0,
+            hot: false,
+            weight: 4,
+            batt_low: None,
+        }
     }
 
     pub fn keyed(&self) -> bool {
@@ -190,19 +211,33 @@ impl TxSeq {
     }
 
     /// Key up: the checks, then the path machine's key-up into `out`.
-    pub fn key(&mut self, r: &Req, path: &mut Path, now: u32, out: &mut Steps) -> Result<(), Refusal> {
+    pub fn key(
+        &mut self,
+        r: &Req,
+        path: &mut Path,
+        now: u32,
+        out: &mut Steps,
+    ) -> Result<(), Refusal> {
         self.key_gated(r, false, path, now, out)
     }
 
     /// [`TxSeq::key`] with the microphone kept off for a talk permit (TONE-21.1, TONE-21.3: a person's voice key-up
     /// only; anything else keys as [`TxSeq::key`]). The same checks, in the same order.
-    pub fn key_gated(&mut self, r: &Req, mic_off: bool, path: &mut Path, now: u32, out: &mut Steps) -> Result<(), Refusal> {
+    pub fn key_gated(
+        &mut self,
+        r: &Req,
+        mic_off: bool,
+        path: &mut Path,
+        now: u32,
+        out: &mut Steps,
+    ) -> Result<(), Refusal> {
         let mic_off = mic_off && r.person && r.kind == Kind::Voice;
         self.check(r, path, now)?;
-        path.key_up_gated(Sel::tx(r.tx), mic_off, now, out).map_err(|b| match b {
-            Blocked::Keyed => Refusal::InProgress,
-            Blocked::NeedsRelay | Blocked::TooOften => Refusal::RelayMismatch,
-        })?;
+        path.key_up_gated(Sel::tx(r.tx), mic_off, now, out)
+            .map_err(|b| match b {
+                Blocked::Keyed => Refusal::InProgress,
+                Blocked::NeedsRelay | Blocked::TooOften => Refusal::RelayMismatch,
+            })?;
         // TX audit F6: a data burst (APRS, KISS: AFSK from DAC1) with the audio stage on, as stock sets PB8 before
         // its AFSK (0x080091BC); it stays on to the unkey.
         if r.kind == Kind::Data {
@@ -219,12 +254,19 @@ impl TxSeq {
     /// `r.rx` is the receiving side's frequency, its receiver selected first (XB-5, decision 163).
     /// Send it as voice that no person keyed (`person: false`): it relays voice, gets the CW ID when the
     /// repeater asks for it, and is refused on an emergency frequency.
-    pub fn key_xb(&mut self, r: &Req, path: &mut Path, now: u32, out: &mut Steps) -> Result<(), Refusal> {
+    pub fn key_xb(
+        &mut self,
+        r: &Req,
+        path: &mut Path,
+        now: u32,
+        out: &mut Steps,
+    ) -> Result<(), Refusal> {
         self.check(r, path, now)?;
-        path.key_up_xb(Sel::rx(r.rx), Sel::tx(r.tx), now, out).map_err(|b| match b {
-            Blocked::Keyed => Refusal::InProgress,
-            Blocked::NeedsRelay | Blocked::TooOften => Refusal::RelayMismatch,
-        })?;
+        path.key_up_xb(Sel::rx(r.rx), Sel::tx(r.tx), now, out)
+            .map_err(|b| match b {
+                Blocked::Keyed => Refusal::InProgress,
+                Blocked::NeedsRelay | Blocked::TooOften => Refusal::RelayMismatch,
+            })?;
         self.since = Some((now, r.kind));
         self.weight = DUTY_WEIGHT[r.power.min(2) as usize] as u8;
         (self.alerted, self.batt_low) = (false, None);
@@ -233,12 +275,19 @@ impl TxSeq {
 
     /// Satellite mode's full-duplex key-up (SAT-11): the same checks, then the path machine's full-duplex key-up,
     /// the downlink's chip left receiving (`r.rx`, its receiver selected first). A person's voice key-up.
-    pub fn key_fd(&mut self, r: &Req, path: &mut Path, now: u32, out: &mut Steps) -> Result<(), Refusal> {
+    pub fn key_fd(
+        &mut self,
+        r: &Req,
+        path: &mut Path,
+        now: u32,
+        out: &mut Steps,
+    ) -> Result<(), Refusal> {
         self.check(r, path, now)?;
-        path.key_up_fd(Sel::rx(r.rx), Sel::tx(r.tx), now, out).map_err(|b| match b {
-            Blocked::Keyed => Refusal::InProgress,
-            Blocked::NeedsRelay | Blocked::TooOften => Refusal::RelayMismatch,
-        })?;
+        path.key_up_fd(Sel::rx(r.rx), Sel::tx(r.tx), now, out)
+            .map_err(|b| match b {
+                Blocked::Keyed => Refusal::InProgress,
+                Blocked::NeedsRelay | Blocked::TooOften => Refusal::RelayMismatch,
+            })?;
         self.since = Some((now, r.kind));
         self.weight = DUTY_WEIGHT[r.power.min(2) as usize] as u8;
         (self.alerted, self.batt_low) = (false, None);
@@ -264,7 +313,9 @@ impl TxSeq {
     /// → the path machine's unkey.
     fn unkey(&mut self, cfg: &Cfg, normal: bool, path: &mut Path, now: u32, out: &mut Steps) {
         self.heat(now);
-        let Some((_, kind)) = self.since.take() else { return };
+        let Some((_, kind)) = self.since.take() else {
+            return;
+        };
         let voice = kind == Kind::Voice && normal;
         // Crossband (decision 95): stock's RX end first, while still keyed: the mic back and the receive select
         // off, then the roger and tail, then the carrier held (path::UNKEY_HOLD_MS) before the PA goes to 0.
@@ -275,7 +326,10 @@ impl TxSeq {
         if voice && cfg.end_tone {
             out.push(Act::EndTone);
         }
-        if voice && cfg.cw_id && (cfg.cw_each || self.last_id.is_none_or(|t| now.wrapping_sub(t) >= CW_ID_MS)) {
+        if voice
+            && cfg.cw_id
+            && (cfg.cw_each || self.last_id.is_none_or(|t| now.wrapping_sub(t) >= CW_ID_MS))
+        {
             out.push(Act::CwId);
             self.last_id = Some(now);
         }
@@ -306,9 +360,11 @@ impl TxSeq {
         self.duty_at = now;
         // Quarter ms: High's weight 4 is a ms a ms, and the drain a half of that (DUTY_DRAIN_DIV) is two.
         self.duty = if self.since.is_some() {
-            self.duty.saturating_add(dt.saturating_mul(self.weight as u32))
+            self.duty
+                .saturating_add(dt.saturating_mul(self.weight as u32))
         } else {
-            self.duty.saturating_sub(dt.saturating_mul(4 / DUTY_DRAIN_DIV))
+            self.duty
+                .saturating_sub(dt.saturating_mul(4 / DUTY_DRAIN_DIV))
         };
         if self.duty >= DUTY_FULL_MS * 4 {
             self.hot = true;
@@ -320,11 +376,24 @@ impl TxSeq {
     /// Time passing while keyed: the pre-alert, then the timeout (PTT must be released after), the duty limit and
     /// the battery under load (low for [`BATT_LOW_MS`] without a break, TX-32) each unkey without the end tone
     /// (TONE-11).
-    pub fn tick(&mut self, cfg: &Cfg, batt_ok: bool, path: &mut Path, now: u32, out: &mut Steps) -> Option<Event> {
+    pub fn tick(
+        &mut self,
+        cfg: &Cfg,
+        batt_ok: bool,
+        path: &mut Path,
+        now: u32,
+        out: &mut Steps,
+    ) -> Option<Event> {
         self.heat(now);
         let (t0, _) = self.since?;
-        self.batt_low = if batt_ok { None } else { Some(self.batt_low.unwrap_or(now)) };
-        let batt_cut = self.batt_low.is_some_and(|t| now.wrapping_sub(t) >= BATT_LOW_MS);
+        self.batt_low = if batt_ok {
+            None
+        } else {
+            Some(self.batt_low.unwrap_or(now))
+        };
+        let batt_cut = self
+            .batt_low
+            .is_some_and(|t| now.wrapping_sub(t) >= BATT_LOW_MS);
         let on = now.wrapping_sub(t0);
         let limit = cfg.timeout_s.clamp(30, 600) as u32 * 1000;
         let ev = if on >= limit {
@@ -385,7 +454,13 @@ mod tests {
 
     fn rx_on(f: Freq10) -> Path {
         let mut p = Path::new();
-        p.rx(Rx::Bk(Sel::rx(f)), Cause::ActiveSlot, 0, &mut Steps::default()).unwrap();
+        p.rx(
+            Rx::Bk(Sel::rx(f)),
+            Cause::ActiveSlot,
+            0,
+            &mut Steps::default(),
+        )
+        .unwrap();
         p
     }
 
@@ -397,21 +472,57 @@ mod tests {
         let order = |s: &Steps| {
             let a = s.as_slice();
             let at = |x: Act| a.iter().position(|y| *y == x);
-            (at(Act::ChipTx(Sel::tx(f).chip())), at(Act::MicOff(Sel::tx(f).chip())), at(Act::PaRamp))
+            (
+                at(Act::ChipTx(Sel::tx(f).chip())),
+                at(Act::MicOff(Sel::tx(f).chip())),
+                at(Act::PaRamp),
+            )
         };
         let (mut t, mut p, mut s) = (TxSeq::new(), rx_on(mhz(146)), Steps::default());
         t.key_gated(&req(f), true, &mut p, 0, &mut s).unwrap();
         let (key, off, ramp) = order(&s);
-        assert!(key < off && off < ramp, "key, mic off, PA ramp: {:?}", s.as_slice());
+        assert!(
+            key < off && off < ramp,
+            "key, mic off, PA ramp: {:?}",
+            s.as_slice()
+        );
         // Not asked, or not a person's voice key-up: no gate.
-        for (r, gate) in [(req(f), false), (Req { person: false, ..req(f) }, true), (Req { kind: Kind::Data, ..req(f) }, true)] {
+        for (r, gate) in [
+            (req(f), false),
+            (
+                Req {
+                    person: false,
+                    ..req(f)
+                },
+                true,
+            ),
+            (
+                Req {
+                    kind: Kind::Data,
+                    ..req(f)
+                },
+                true,
+            ),
+        ] {
             let (mut t, mut p, mut s) = (TxSeq::new(), rx_on(mhz(146)), Steps::default());
             t.key_gated(&r, gate, &mut p, 0, &mut s).unwrap();
             assert_eq!(order(&s).1, None, "{r:?}");
         }
         // The same refusals.
         let (mut t, mut p, mut s) = (TxSeq::new(), rx_on(mhz(146)), Steps::default());
-        assert_eq!(t.key_gated(&Req { batt_ok: false, ..req(f) }, true, &mut p, 0, &mut s), Err(Refusal::Battery));
+        assert_eq!(
+            t.key_gated(
+                &Req {
+                    batt_ok: false,
+                    ..req(f)
+                },
+                true,
+                &mut p,
+                0,
+                &mut s
+            ),
+            Err(Refusal::Battery)
+        );
         assert!(s.as_slice().is_empty());
     }
 
@@ -419,14 +530,27 @@ mod tests {
     #[test]
     fn permit_released_early_is_a_cut() {
         let f = mhz(146) + 52_000;
-        let cfg = Cfg { end_tone: true, cw_id: true, ..Cfg::default() };
+        let cfg = Cfg {
+            end_tone: true,
+            cw_id: true,
+            ..Cfg::default()
+        };
         let (mut t, mut p, mut s) = (TxSeq::new(), rx_on(mhz(146)), Steps::default());
         t.key_gated(&req(f), true, &mut p, 0, &mut s).unwrap();
         let mut s = Steps::default();
         t.cut(&cfg, &mut p, 100, &mut s);
         let a = s.as_slice();
-        assert!(!a.iter().any(|x| matches!(x, Act::EndTone | Act::CwId | Act::TailElim)), "{a:?}");
-        assert!(!a.iter().take_while(|x| **x != Act::PaZero).any(|x| matches!(x, Act::Wait(_))), "no hold: {a:?}");
+        assert!(
+            !a.iter()
+                .any(|x| matches!(x, Act::EndTone | Act::CwId | Act::TailElim)),
+            "{a:?}"
+        );
+        assert!(
+            !a.iter()
+                .take_while(|x| **x != Act::PaZero)
+                .any(|x| matches!(x, Act::Wait(_))),
+            "no hold: {a:?}"
+        );
         assert!(a.contains(&Act::PaZero) && p.keyed().is_none());
     }
 
@@ -436,63 +560,253 @@ mod tests {
         let p = rx_on(mhz(146));
         let ok = req(mhz(146) + 52_000);
         assert_eq!(t.check(&ok, &p, 0), Ok(()));
-        assert_eq!(t.check(&Req { am: true, ..ok }, &p, 0), Err(Refusal::AmRxOnly));
+        assert_eq!(
+            t.check(&Req { am: true, ..ok }, &p, 0),
+            Err(Refusal::AmRxOnly)
+        );
         // TX audit F11: the UI's refusals made again in the Radio task (TX-20.1, TX-21, TX-24, HF-24, CHAN-4).
-        assert_eq!(t.check(&Req { rx_only: true, ..ok }, &p, 0), Err(Refusal::RxOnlyChannel));
-        assert_eq!(t.check(&Req { busy: true, ..ok }, &p, 0), Err(Refusal::Busy));
-        assert_eq!(t.check(&Req { hf_si: true, ..req(mhz(28) + 40_000) }, &p, 0), Err(Refusal::ReceiveOnlyHere));
-        assert_eq!(t.check(&Req { si_on: true, ..ok }, &p, 0), Err(Refusal::Broadcast));
-        assert_eq!(t.check(&Req { cal_ok: false, ..ok }, &p, 0), Err(Refusal::Locked));
-        assert_eq!(t.check(&Req { cal_window: false, ..ok }, &p, 0), Err(Refusal::NotCalibrated), "CAL-11");
-        assert_eq!(t.check(&Req { cal_window: false, ..req(mhz(162) + 55_000) }, &p, 0), Err(Refusal::OutOfBand), "the plan first");
-        assert_eq!(t.check(&Req { batt_ok: false, ..ok }, &p, 0), Err(Refusal::Battery));
-        assert_eq!(t.check(&req(mhz(162) + 55_000), &p, 0), Err(Refusal::OutOfBand));
-        assert_eq!(t.check(&Req { extend: true, ..req(mhz(162) + 55_000) }, &p, 0), Ok(()));
-        assert_eq!(t.check(&req(mhz(223) + 50_000), &p, 0), Ok(()), "TX-10.4: 1.25 m as any band");
+        assert_eq!(
+            t.check(
+                &Req {
+                    rx_only: true,
+                    ..ok
+                },
+                &p,
+                0
+            ),
+            Err(Refusal::RxOnlyChannel)
+        );
+        assert_eq!(
+            t.check(&Req { busy: true, ..ok }, &p, 0),
+            Err(Refusal::Busy)
+        );
+        assert_eq!(
+            t.check(
+                &Req {
+                    hf_si: true,
+                    ..req(mhz(28) + 40_000)
+                },
+                &p,
+                0
+            ),
+            Err(Refusal::ReceiveOnlyHere)
+        );
+        assert_eq!(
+            t.check(&Req { si_on: true, ..ok }, &p, 0),
+            Err(Refusal::Broadcast)
+        );
+        assert_eq!(
+            t.check(
+                &Req {
+                    cal_ok: false,
+                    ..ok
+                },
+                &p,
+                0
+            ),
+            Err(Refusal::Locked)
+        );
+        assert_eq!(
+            t.check(
+                &Req {
+                    cal_window: false,
+                    ..ok
+                },
+                &p,
+                0
+            ),
+            Err(Refusal::NotCalibrated),
+            "CAL-11"
+        );
+        assert_eq!(
+            t.check(
+                &Req {
+                    cal_window: false,
+                    ..req(mhz(162) + 55_000)
+                },
+                &p,
+                0
+            ),
+            Err(Refusal::OutOfBand),
+            "the plan first"
+        );
+        assert_eq!(
+            t.check(
+                &Req {
+                    batt_ok: false,
+                    ..ok
+                },
+                &p,
+                0
+            ),
+            Err(Refusal::Battery)
+        );
+        assert_eq!(
+            t.check(&req(mhz(162) + 55_000), &p, 0),
+            Err(Refusal::OutOfBand)
+        );
+        assert_eq!(
+            t.check(
+                &Req {
+                    extend: true,
+                    ..req(mhz(162) + 55_000)
+                },
+                &p,
+                0
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            t.check(&req(mhz(223) + 50_000), &p, 0),
+            Ok(()),
+            "TX-10.4: 1.25 m as any band"
+        );
         assert_eq!(t.check(&req(mhz(52) + 52_500), &p, 0), Ok(()), "TX-4: 6 m");
-        assert_eq!(t.check(&Req { extend: true, ..req(mhz(27) + 18_500) }, &p, 0), Ok(()), "TX-41: CB with Extend TX");
-        assert_eq!(t.check(&Req { rx: mhz(28) + 40_000, ..ok }, &p, 0), Err(Refusal::RelayMismatch));
-        let sos = Req { extend: true, ..req(mhz(121) + 50_000) };
-        assert_eq!(t.check(&sos, &p, 0), Err(Refusal::NotCalibrated), "airband is outside the TX hardware");
-        let sos = Req { extend: true, ..req(mhz(406) + 2_500) };
+        assert_eq!(
+            t.check(
+                &Req {
+                    extend: true,
+                    ..req(mhz(27) + 18_500)
+                },
+                &p,
+                0
+            ),
+            Ok(()),
+            "TX-41: CB with Extend TX"
+        );
+        assert_eq!(
+            t.check(
+                &Req {
+                    rx: mhz(28) + 40_000,
+                    ..ok
+                },
+                &p,
+                0
+            ),
+            Err(Refusal::RelayMismatch)
+        );
+        let sos = Req {
+            extend: true,
+            ..req(mhz(121) + 50_000)
+        };
+        assert_eq!(
+            t.check(&sos, &p, 0),
+            Err(Refusal::NotCalibrated),
+            "airband is outside the TX hardware"
+        );
+        let sos = Req {
+            extend: true,
+            ..req(mhz(406) + 2_500)
+        };
         assert_eq!(t.check(&sos, &p, 0), Err(Refusal::Emergency));
-        assert_eq!(t.check(&Req { confirmed: true, ..sos }, &p, 0), Ok(()));
-        assert_eq!(t.check(&Req { confirmed: true, person: false, ..sos }, &p, 0), Err(Refusal::Emergency), "TX-35");
+        assert_eq!(
+            t.check(
+                &Req {
+                    confirmed: true,
+                    ..sos
+                },
+                &p,
+                0
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            t.check(
+                &Req {
+                    confirmed: true,
+                    person: false,
+                    ..sos
+                },
+                &p,
+                0
+            ),
+            Err(Refusal::Emergency),
+            "TX-35"
+        );
         // TX-3, TX-10.5: 243.0 MHz on the open 200-300 MHz path: the double PTT, as the other emergency frequencies.
-        let sos = Req { extend: true, ..req(mhz(243)) };
+        let sos = Req {
+            extend: true,
+            ..req(mhz(243))
+        };
         assert_eq!(t.check(&sos, &p, 0), Err(Refusal::Emergency));
-        assert_eq!(t.check(&Req { confirmed: true, ..sos }, &p, 0), Ok(()));
+        assert_eq!(
+            t.check(
+                &Req {
+                    confirmed: true,
+                    ..sos
+                },
+                &p,
+                0
+            ),
+            Ok(())
+        );
     }
 
     #[test]
     fn unkey_order_and_cw_id() {
         let mut t = TxSeq::new();
         let mut p = rx_on(mhz(146));
-        let cfg = Cfg { end_tone: true, cw_id: true, tail: true, ..Cfg::default() };
+        let cfg = Cfg {
+            end_tone: true,
+            cw_id: true,
+            tail: true,
+            ..Cfg::default()
+        };
         let r = req(mhz(146) + 52_000);
         t.key(&r, &mut p, 0, &mut Steps::default()).unwrap();
-        assert_eq!(t.key(&r, &mut p, 0, &mut Steps::default()), Err(Refusal::InProgress));
+        assert_eq!(
+            t.key(&r, &mut p, 0, &mut Steps::default()),
+            Err(Refusal::InProgress)
+        );
         let mut s = Steps::default();
         t.release(&cfg, &mut p, 5_000, &mut s);
-        assert_eq!(s.as_slice()[..5], [Act::EndTone, Act::CwId, Act::Stage, Act::TailElim, Act::PaZero]);
+        assert_eq!(
+            s.as_slice()[..5],
+            [
+                Act::EndTone,
+                Act::CwId,
+                Act::Stage,
+                Act::TailElim,
+                Act::PaZero
+            ]
+        );
         // Again within ten minutes: no ID.
         t.key(&r, &mut p, 60_000, &mut Steps::default()).unwrap();
         let mut s = Steps::default();
         t.release(&cfg, &mut p, 65_000, &mut s);
-        assert_eq!(s.as_slice()[..4], [Act::EndTone, Act::Stage, Act::TailElim, Act::PaZero]);
+        assert_eq!(
+            s.as_slice()[..4],
+            [Act::EndTone, Act::Stage, Act::TailElim, Act::PaZero]
+        );
         // "On unkey": the ID every time.
-        let each = Cfg { cw_each: true, ..cfg };
+        let each = Cfg {
+            cw_each: true,
+            ..cfg
+        };
         t.key(&r, &mut p, 70_000, &mut Steps::default()).unwrap();
         let mut s = Steps::default();
         t.release(&each, &mut p, 75_000, &mut s);
         assert_eq!(s.as_slice()[..3], [Act::EndTone, Act::CwId, Act::Stage]);
         // Ten minutes after the last ID, data: no end tone, no ID; the audio stage on from the key-up (F6).
         let mut s = Steps::default();
-        t.key(&Req { kind: Kind::Data, ..r }, &mut p, 700_000, &mut s).unwrap();
+        t.key(
+            &Req {
+                kind: Kind::Data,
+                ..r
+            },
+            &mut p,
+            700_000,
+            &mut s,
+        )
+        .unwrap();
         assert_eq!(s.as_slice().last(), Some(&Act::Stage), "after the PA ramp");
         let mut s = Steps::default();
         t.release(&cfg, &mut p, 700_500, &mut s);
-        assert_eq!(s.as_slice()[..2], [Act::Stage, Act::PaZero], "no tail or hold after a data frame (TX-47.6)");
+        assert_eq!(
+            s.as_slice()[..2],
+            [Act::Stage, Act::PaZero],
+            "no tail or hold after a data frame (TX-47.6)"
+        );
         // Not keyed: release does nothing.
         let mut s = Steps::default();
         t.release(&cfg, &mut p, 701_000, &mut s);
@@ -507,25 +821,59 @@ mod tests {
         let mut t = TxSeq::new();
         let mut p = rx_on(mhz(146));
         let r = req(mhz(146) + 52_000);
-        for (kind, tail) in [(Kind::Voice, false), (Kind::Voice, true), (Kind::Data, false), (Kind::Data, true)] {
-            t.key(&Req { kind, ..r }, &mut p, 0, &mut Steps::default()).unwrap();
+        for (kind, tail) in [
+            (Kind::Voice, false),
+            (Kind::Voice, true),
+            (Kind::Data, false),
+            (Kind::Data, true),
+        ] {
+            t.key(&Req { kind, ..r }, &mut p, 0, &mut Steps::default())
+                .unwrap();
             let mut s = Steps::default();
-            t.release(&Cfg { tail, ..Cfg::default() }, &mut p, 5_000, &mut s);
+            t.release(
+                &Cfg {
+                    tail,
+                    ..Cfg::default()
+                },
+                &mut p,
+                5_000,
+                &mut s,
+            );
             let a = s.as_slice();
             let zero = a.iter().position(|x| *x == Act::PaZero).unwrap();
-            let held: u32 = a[..zero].iter().map(|x| if let Act::Wait(ms) = x { *ms as u32 } else { 0 }).sum();
+            let held: u32 = a[..zero]
+                .iter()
+                .map(|x| if let Act::Wait(ms) = x { *ms as u32 } else { 0 })
+                .sum();
             // With the tail on, the tail itself is the 400 ms hold (the Radio task plays it for TAIL_MS).
             let want = if kind == Kind::Data || tail { 0 } else { 100 };
             assert_eq!(held, want, "{kind:?} tail {tail}");
-            assert_eq!(a.contains(&Act::TailElim), kind == Kind::Voice && tail, "{kind:?} tail {tail}");
-            assert!(kind == Kind::Voice || !a.contains(&Act::TailElim), "no tail after a data frame");
-            assert_eq!(a[zero + 1], Act::Wait(crate::path::UNKEY_WAIT_MS), "then the unkey wait (F4)");
+            assert_eq!(
+                a.contains(&Act::TailElim),
+                kind == Kind::Voice && tail,
+                "{kind:?} tail {tail}"
+            );
+            assert!(
+                kind == Kind::Voice || !a.contains(&Act::TailElim),
+                "no tail after a data frame"
+            );
+            assert_eq!(
+                a[zero + 1],
+                Act::Wait(crate::path::UNKEY_WAIT_MS),
+                "then the unkey wait (F4)"
+            );
             assert_eq!(a[zero + 2], Act::ChipRx(0), "then the chip out of transmit");
         }
         t.key(&r, &mut p, 0, &mut Steps::default()).unwrap();
         let mut s = Steps::default();
         t.tick(&Cfg::default(), false, &mut p, 1_000, &mut s);
-        assert!(!s.as_slice().iter().take_while(|x| **x != Act::PaZero).any(|x| matches!(x, Act::Wait(_))), "a cut: no hold");
+        assert!(
+            !s.as_slice()
+                .iter()
+                .take_while(|x| **x != Act::PaZero)
+                .any(|x| matches!(x, Act::Wait(_))),
+            "a cut: no hold"
+        );
     }
 
     /// LINK-20.4, LINK-20.5, TX-47.3, TX-47.4: a remote key-up lost (no keepalive, the session gone) is a cut: no end
@@ -535,14 +883,26 @@ mod tests {
     fn remote_loss_is_a_cut() {
         let mut t = TxSeq::new();
         let mut p = rx_on(mhz(146));
-        let cfg = Cfg { end_tone: true, cw_id: true, ..Cfg::default() };
+        let cfg = Cfg {
+            end_tone: true,
+            cw_id: true,
+            ..Cfg::default()
+        };
         let r = req(mhz(146));
         t.key(&r, &mut p, 0, &mut Steps::default()).unwrap();
         let mut s = Steps::default();
         t.cut(&cfg, &mut p, 5_000, &mut s);
-        assert_eq!(s.as_slice()[..2], [Act::Stage, Act::PaZero], "no end tone, ID or hold");
+        assert_eq!(
+            s.as_slice()[..2],
+            [Act::Stage, Act::PaZero],
+            "no end tone, ID or hold"
+        );
         assert!(!t.keyed() && p.keyed().is_none());
-        assert_eq!(t.key(&r, &mut p, 6_000, &mut Steps::default()), Ok(()), "not held like a timeout");
+        assert_eq!(
+            t.key(&r, &mut p, 6_000, &mut Steps::default()),
+            Ok(()),
+            "not held like a timeout"
+        );
         let mut s = Steps::default();
         t.cut(&cfg, &mut p, 7_000, &mut s);
         t.cut(&cfg, &mut p, 7_100, &mut s);
@@ -553,17 +913,41 @@ mod tests {
     fn timeout_then_release_before_rekey() {
         let mut t = TxSeq::new();
         let mut p = rx_on(mhz(446));
-        let cfg = Cfg { timeout_s: 30, prealert_s: 5, end_tone: true, ..Cfg::default() };
+        let cfg = Cfg {
+            timeout_s: 30,
+            prealert_s: 5,
+            end_tone: true,
+            ..Cfg::default()
+        };
         let r = req(mhz(446));
         t.key(&r, &mut p, 0, &mut Steps::default()).unwrap();
-        assert_eq!(t.tick(&cfg, true, &mut p, 20_000, &mut Steps::default()), None);
-        assert_eq!(t.tick(&cfg, true, &mut p, 25_000, &mut Steps::default()), Some(Event::PreAlert));
-        assert_eq!(t.tick(&cfg, true, &mut p, 26_000, &mut Steps::default()), None);
+        assert_eq!(
+            t.tick(&cfg, true, &mut p, 20_000, &mut Steps::default()),
+            None
+        );
+        assert_eq!(
+            t.tick(&cfg, true, &mut p, 25_000, &mut Steps::default()),
+            Some(Event::PreAlert)
+        );
+        assert_eq!(
+            t.tick(&cfg, true, &mut p, 26_000, &mut Steps::default()),
+            None
+        );
         let mut s = Steps::default();
-        assert_eq!(t.tick(&cfg, true, &mut p, 30_000, &mut s), Some(Event::Timeout));
-        assert_eq!(s.as_slice()[..2], [Act::Stage, Act::PaZero], "no end tone at a timeout (TONE-11), no hold (TX-47)");
+        assert_eq!(
+            t.tick(&cfg, true, &mut p, 30_000, &mut s),
+            Some(Event::Timeout)
+        );
+        assert_eq!(
+            s.as_slice()[..2],
+            [Act::Stage, Act::PaZero],
+            "no end tone at a timeout (TONE-11), no hold (TX-47)"
+        );
         assert!(!t.keyed() && p.keyed().is_none());
-        assert_eq!(t.key(&r, &mut p, 31_000, &mut Steps::default()), Err(Refusal::ReleasePtt));
+        assert_eq!(
+            t.key(&r, &mut p, 31_000, &mut Steps::default()),
+            Err(Refusal::ReleasePtt)
+        );
         t.release(&cfg, &mut p, 32_000, &mut Steps::default());
         assert_eq!(t.key(&r, &mut p, 33_000, &mut Steps::default()), Ok(()));
     }
@@ -575,29 +959,76 @@ mod tests {
         let mut t = TxSeq::new();
         let mut p = rx_on(mhz(446));
         let cfg = Cfg::default();
-        t.key(&req(mhz(446)), &mut p, 0, &mut Steps::default()).unwrap();
-        assert_eq!(t.tick(&cfg, false, &mut p, 1_000, &mut Steps::default()), None, "one low sample");
-        assert_eq!(t.tick(&cfg, true, &mut p, 1_020, &mut Steps::default()), None);
-        assert_eq!(t.tick(&cfg, false, &mut p, 1_040, &mut Steps::default()), None, "the run starts again");
-        assert_eq!(t.tick(&cfg, false, &mut p, 1_040 + BATT_LOW_MS - 1, &mut Steps::default()), None);
+        t.key(&req(mhz(446)), &mut p, 0, &mut Steps::default())
+            .unwrap();
+        assert_eq!(
+            t.tick(&cfg, false, &mut p, 1_000, &mut Steps::default()),
+            None,
+            "one low sample"
+        );
+        assert_eq!(
+            t.tick(&cfg, true, &mut p, 1_020, &mut Steps::default()),
+            None
+        );
+        assert_eq!(
+            t.tick(&cfg, false, &mut p, 1_040, &mut Steps::default()),
+            None,
+            "the run starts again"
+        );
+        assert_eq!(
+            t.tick(
+                &cfg,
+                false,
+                &mut p,
+                1_040 + BATT_LOW_MS - 1,
+                &mut Steps::default()
+            ),
+            None
+        );
         assert!(t.keyed());
-        assert_eq!(t.tick(&cfg, false, &mut p, 1_040 + BATT_LOW_MS, &mut Steps::default()), Some(Event::Battery));
+        assert_eq!(
+            t.tick(
+                &cfg,
+                false,
+                &mut p,
+                1_040 + BATT_LOW_MS,
+                &mut Steps::default()
+            ),
+            Some(Event::Battery)
+        );
         assert!(!t.keyed());
         // A new key-up starts with no low run.
-        t.key(&req(mhz(446)), &mut p, 10_000, &mut Steps::default()).unwrap();
-        assert_eq!(t.tick(&cfg, false, &mut p, 10_010, &mut Steps::default()), None);
+        t.key(&req(mhz(446)), &mut p, 10_000, &mut Steps::default())
+            .unwrap();
+        assert_eq!(
+            t.tick(&cfg, false, &mut p, 10_010, &mut Steps::default()),
+            None
+        );
     }
 
     #[test]
     fn duty_limit() {
         let mut t = TxSeq::new();
         let mut p = rx_on(mhz(446));
-        let cfg = Cfg { timeout_s: 600, prealert_s: 0, ..Cfg::default() };
+        let cfg = Cfg {
+            timeout_s: 600,
+            prealert_s: 0,
+            ..Cfg::default()
+        };
         let r = req(mhz(446));
         t.key(&r, &mut p, 0, &mut Steps::default()).unwrap();
-        assert_eq!(t.tick(&cfg, true, &mut p, DUTY_FULL_MS - 1, &mut Steps::default()), None);
-        assert_eq!(t.tick(&cfg, true, &mut p, DUTY_FULL_MS, &mut Steps::default()), Some(Event::Hot));
-        assert_eq!(t.key(&r, &mut p, DUTY_FULL_MS + 1000, &mut Steps::default()), Err(Refusal::Hot));
+        assert_eq!(
+            t.tick(&cfg, true, &mut p, DUTY_FULL_MS - 1, &mut Steps::default()),
+            None
+        );
+        assert_eq!(
+            t.tick(&cfg, true, &mut p, DUTY_FULL_MS, &mut Steps::default()),
+            Some(Event::Hot)
+        );
+        assert_eq!(
+            t.key(&r, &mut p, DUTY_FULL_MS + 1000, &mut Steps::default()),
+            Err(Refusal::Hot)
+        );
         // Half empty: 60 s drained at a quarter rate is 240 s.
         let cool = DUTY_FULL_MS + DUTY_FULL_MS / 2 * DUTY_DRAIN_DIV;
         assert_eq!(t.key(&r, &mut p, cool, &mut Steps::default()), Ok(()));
@@ -606,23 +1037,53 @@ mod tests {
     /// TX-38: the power level weights the duty bucket: Low lasts four times as long as High from cold.
     #[test]
     fn duty_by_power() {
-        let cfg = Cfg { timeout_s: 1200, prealert_s: 0, ..Cfg::default() };
+        let cfg = Cfg {
+            timeout_s: 1200,
+            prealert_s: 0,
+            ..Cfg::default()
+        };
         for (power, full) in [(2u8, DUTY_FULL_MS), (1, DUTY_FULL_MS * 2)] {
             let mut t = TxSeq::new();
             let mut p = rx_on(mhz(446));
-            let r = Req { power, ..req(mhz(446)) };
+            let r = Req {
+                power,
+                ..req(mhz(446))
+            };
             t.key(&r, &mut p, 0, &mut Steps::default()).unwrap();
-            assert_eq!(t.tick(&cfg, true, &mut p, full - 4, &mut Steps::default()), None, "power {power}");
-            assert_eq!(t.tick(&cfg, true, &mut p, full, &mut Steps::default()), Some(Event::Hot), "power {power}");
+            assert_eq!(
+                t.tick(&cfg, true, &mut p, full - 4, &mut Steps::default()),
+                None,
+                "power {power}"
+            );
+            assert_eq!(
+                t.tick(&cfg, true, &mut p, full, &mut Steps::default()),
+                Some(Event::Hot),
+                "power {power}"
+            );
         }
         // Low's 16 min is past the longest timeout (10 min, TX-30), so it is reached over key-ups: one of 590 s
         // leaves the bucket at a quarter of High's fill, not hot.
         let mut t = TxSeq::new();
         let mut p = rx_on(mhz(446));
-        t.key(&Req { power: 0, ..req(mhz(446)) }, &mut p, 0, &mut Steps::default()).unwrap();
-        assert_eq!(t.tick(&cfg, true, &mut p, 590_000, &mut Steps::default()), None);
+        t.key(
+            &Req {
+                power: 0,
+                ..req(mhz(446))
+            },
+            &mut p,
+            0,
+            &mut Steps::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            t.tick(&cfg, true, &mut p, 590_000, &mut Steps::default()),
+            None
+        );
         assert_eq!(t.duty, 590_000);
-        const _: () = assert!(DUTY_FULL_MS * 4 > 600_000, "Low outlasts the longest timeout");
+        const _: () = assert!(
+            DUTY_FULL_MS * 4 > 600_000,
+            "Low outlasts the longest timeout"
+        );
     }
 
     /// TX-38 at the Radio task's keyed tick (10 ms, or any odd interval): the weights hold whatever the tick, so Low
@@ -630,11 +1091,22 @@ mod tests {
     /// at half rate over any number of short calls.
     #[test]
     fn duty_rates_hold_at_any_tick() {
-        let cfg = Cfg { timeout_s: 1200, prealert_s: 0, ..Cfg::default() };
-        for (power, full, tick) in [(1u8, DUTY_FULL_MS * 2, 10u32), (1, DUTY_FULL_MS * 2, 13), (2, DUTY_FULL_MS, 7)] {
+        let cfg = Cfg {
+            timeout_s: 1200,
+            prealert_s: 0,
+            ..Cfg::default()
+        };
+        for (power, full, tick) in [
+            (1u8, DUTY_FULL_MS * 2, 10u32),
+            (1, DUTY_FULL_MS * 2, 13),
+            (2, DUTY_FULL_MS, 7),
+        ] {
             let mut t = TxSeq::new();
             let mut p = rx_on(mhz(446));
-            let r = Req { power, ..req(mhz(446)) };
+            let r = Req {
+                power,
+                ..req(mhz(446))
+            };
             t.key(&r, &mut p, 0, &mut Steps::default()).unwrap();
             let mut now = 0;
             let hot = loop {
@@ -644,13 +1116,26 @@ mod tests {
                 }
             };
             assert_eq!(hot.0, Event::Hot, "power {power}, every {tick} ms");
-            assert!(hot.1 >= full && hot.1 < full + tick, "power {power}, every {tick} ms: hot at {} ms, want {full}", hot.1);
+            assert!(
+                hot.1 >= full && hot.1 < full + tick,
+                "power {power}, every {tick} ms: hot at {} ms, want {full}",
+                hot.1
+            );
         }
         // Low at odd ticks: exactly a quarter ms a ms keyed, whatever the tick.
         for tick in [10u32, 13] {
             let mut t = TxSeq::new();
             let mut p = rx_on(mhz(446));
-            t.key(&Req { power: 0, ..req(mhz(446)) }, &mut p, 0, &mut Steps::default()).unwrap();
+            t.key(
+                &Req {
+                    power: 0,
+                    ..req(mhz(446))
+                },
+                &mut p,
+                0,
+                &mut Steps::default(),
+            )
+            .unwrap();
             let mut now = 0;
             while now + tick < 590_000 {
                 now += tick;
@@ -671,26 +1156,72 @@ mod tests {
         let f = [mhz(145) + 49_500, mhz(446) + 47_500];
         let mut path = rx_on(f[0]);
         let mut t = TxSeq::new();
-        let mut rep = Repeater::new(XbCfg { hang_ds: 0, flags: 0, ..XbCfg::DEFAULT }, 0);
+        let mut rep = Repeater::new(
+            XbCfg {
+                hang_ds: 0,
+                flags: 0,
+                ..XbCfg::DEFAULT
+            },
+            0,
+        );
         assert_eq!(rep.tick(0, [Some(true), None]), None, "side A opens");
-        path.rx(Rx::Bk(Sel::rx(f[1])), Cause::Auto, 10, &mut Steps::default()).unwrap(); // the hop to B
+        path.rx(
+            Rx::Bk(Sel::rx(f[1])),
+            Cause::Auto,
+            10,
+            &mut Steps::default(),
+        )
+        .unwrap(); // the hop to B
         assert_eq!(rep.tick(10, [None, Some(false)]), None);
-        assert_eq!(rep.tick(DETECT_MS + 10, [None, Some(false)]), Some(Cmd::Key { from: 0 }), "A's open, remembered");
-        assert_eq!(path.rx_now(), Rx::Bk(Sel::UhfRx), "listening to B, whose chip transmits");
-        let r = Req { tx: f[1], rx: f[0], person: false, power: 0, ..req(f[1]) };
+        assert_eq!(
+            rep.tick(DETECT_MS + 10, [None, Some(false)]),
+            Some(Cmd::Key { from: 0 }),
+            "A's open, remembered"
+        );
+        assert_eq!(
+            path.rx_now(),
+            Rx::Bk(Sel::UhfRx),
+            "listening to B, whose chip transmits"
+        );
+        let r = Req {
+            tx: f[1],
+            rx: f[0],
+            person: false,
+            power: 0,
+            ..req(f[1])
+        };
         let mut s = Steps::default();
         assert_eq!(t.key_xb(&r, &mut path, 40, &mut s), Ok(()));
-        assert_eq!((path.rx_now(), path.keyed(), path.keyed_xb()), (Rx::Bk(Sel::VhfRx), Some(Sel::UhfTx), true));
+        assert_eq!(
+            (path.rx_now(), path.keyed(), path.keyed_xb()),
+            (Rx::Bk(Sel::VhfRx), Some(Sel::UhfTx), true)
+        );
         // The pass follows A's squelch (XB-7): it closes, the pass ends, and the hop to B works again.
         let mut now = 50;
         while !matches!(rep.tick(now, [Some(false), None]), Some(Cmd::Unkey { .. })) {
             assert!(now < 1_000, "the pass never ended");
             now += 10;
         }
-        let cfg = Cfg { timeout_s: 0, prealert_s: 0, end_tone: false, cw_id: false, cw_each: true, tail: false };
+        let cfg = Cfg {
+            timeout_s: 0,
+            prealert_s: 0,
+            end_tone: false,
+            cw_id: false,
+            cw_each: true,
+            tail: false,
+        };
         t.release(&cfg, &mut path, now, &mut Steps::default());
         assert!(path.keyed().is_none() && rep.from().is_none());
-        assert_eq!(path.rx(Rx::Bk(Sel::rx(f[1])), Cause::Auto, now, &mut Steps::default()), Ok(()), "hopping resumes");
+        assert_eq!(
+            path.rx(
+                Rx::Bk(Sel::rx(f[1])),
+                Cause::Auto,
+                now,
+                &mut Steps::default()
+            ),
+            Ok(()),
+            "hopping resumes"
+        );
     }
 
     /// XB-6: a crossband key-up with both sides on one chip passes the checks but not the path: refused as
@@ -700,10 +1231,22 @@ mod tests {
         let f = mhz(446) + 47_500;
         let mut path = rx_on(f);
         let mut t = TxSeq::new();
-        let r = Req { rx: mhz(440), person: false, power: 0, ..req(f) };
+        let r = Req {
+            rx: mhz(440),
+            person: false,
+            power: 0,
+            ..req(f)
+        };
         let mut s = Steps::default();
-        assert_eq!(t.key_xb(&r, &mut path, 0, &mut s), Err(Refusal::RelayMismatch));
+        assert_eq!(
+            t.key_xb(&r, &mut path, 0, &mut s),
+            Err(Refusal::RelayMismatch)
+        );
         assert!(s.is_empty() && path.keyed().is_none());
-        assert_eq!(t.check(&r, &path, 10), Ok(()), "not left keyed: the next key-up is checked afresh");
+        assert_eq!(
+            t.check(&r, &path, 10),
+            Ok(()),
+            "not left keyed: the next key-up is checked afresh"
+        );
     }
 }

@@ -42,7 +42,12 @@ pub struct KeyTest {
 
 impl KeyTest {
     pub fn new() -> Self {
-        KeyTest { key: None, got: Got::Nothing, code: 0xFF, seen: [0; 3] }
+        KeyTest {
+            key: None,
+            got: Got::Nothing,
+            code: 0xFF,
+            seen: [0; 3],
+        }
     }
 }
 
@@ -50,14 +55,30 @@ impl KeyTest {
 /// label of one arrow byte draws as a triangle.
 const KNOB: usize = 8;
 const MAP: [(&str, Option<Key>); 24] = [
-    ("MENU", Some(Key::Menu)), ("\x18", Some(Key::Up)), ("BACK", Some(Key::Exit)),
-    ("\x1b", Some(Key::Left)), ("\x19", Some(Key::Down)), ("\x1a", Some(Key::Right)),
-    ("SLOT", Some(Key::Slot)), ("V/M", Some(Key::VfoMem)), ("Knob", None),
-    ("PTT", Some(Key::Ptt(0))), ("S1", Some(Key::Side(1))), ("S2", Some(Key::Side(2))),
-    ("1", Some(Key::Digit(1))), ("2", Some(Key::Digit(2))), ("3", Some(Key::Digit(3))),
-    ("4", Some(Key::Digit(4))), ("5", Some(Key::Digit(5))), ("6", Some(Key::Digit(6))),
-    ("7", Some(Key::Digit(7))), ("8", Some(Key::Digit(8))), ("9", Some(Key::Digit(9))),
-    ("*", Some(Key::Star)), ("0", Some(Key::Digit(0))), ("#", Some(Key::Hash)),
+    ("MENU", Some(Key::Menu)),
+    ("\x18", Some(Key::Up)),
+    ("BACK", Some(Key::Exit)),
+    ("\x1b", Some(Key::Left)),
+    ("\x19", Some(Key::Down)),
+    ("\x1a", Some(Key::Right)),
+    ("SLOT", Some(Key::Slot)),
+    ("V/M", Some(Key::VfoMem)),
+    ("Knob", None),
+    ("PTT", Some(Key::Ptt(0))),
+    ("S1", Some(Key::Side(1))),
+    ("S2", Some(Key::Side(2))),
+    ("1", Some(Key::Digit(1))),
+    ("2", Some(Key::Digit(2))),
+    ("3", Some(Key::Digit(3))),
+    ("4", Some(Key::Digit(4))),
+    ("5", Some(Key::Digit(5))),
+    ("6", Some(Key::Digit(6))),
+    ("7", Some(Key::Digit(7))),
+    ("8", Some(Key::Digit(8))),
+    ("9", Some(Key::Digit(9))),
+    ("*", Some(Key::Star)),
+    ("0", Some(Key::Digit(0))),
+    ("#", Some(Key::Hash)),
 ];
 
 fn cell(key: Key) -> Option<usize> {
@@ -92,7 +113,9 @@ impl KeyTest {
     fn saw(mut self, key: Option<Key>, got: Got) -> Self {
         if key != self.key {
             // a code comes before its key (App::raw_key); a different key without one has no known code
-            self.code = key.and_then(|k| (0..k::CODES as u8).find(|&c| k::key(c) == Some(k))).unwrap_or(0xFF);
+            self.code = key
+                .and_then(|k| (0..k::CODES as u8).find(|&c| k::key(c) == Some(k)))
+                .unwrap_or(0xFF);
         }
         self.key = key;
         self.got = got;
@@ -186,10 +209,31 @@ impl View for KeyTest {
             }
         }
         if app.dirty(R_TOP, Mix::new().h(&name).h(&line).get()) {
-            w::field(lcd, 10, 220, 28, 54, 48, name.as_bytes(), const { &w::st(&UI_15B, TEXT, BG, Align::Center) });
-            w::field(lcd, 10, 220, 58, 76, 72, line.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Center) });
+            w::field(
+                lcd,
+                10,
+                220,
+                28,
+                54,
+                48,
+                name.as_bytes(),
+                const { &w::st(&UI_15B, TEXT, BG, Align::Center) },
+            );
+            w::field(
+                lcd,
+                10,
+                220,
+                58,
+                76,
+                72,
+                line.as_bytes(),
+                const { &w::st(&UI_12, SUB, BG, Align::Center) },
+            );
         }
-        let now = self.key.and_then(cell).or(matches!(self.got, Got::KnobUp | Got::KnobDown).then_some(KNOB));
+        let now = self
+            .key
+            .and_then(cell)
+            .or(matches!(self.got, Got::KnobUp | Got::KnobDown).then_some(KNOB));
         if app.dirty(R_ROW, Mix::new().h(&self.seen).h(&now).get()) {
             for (i, (label, _)) in MAP.iter().enumerate() {
                 draw_key(lcd, i, label, self.is_seen(i), now == Some(i));
@@ -199,8 +243,29 @@ impl View for KeyTest {
         if app.dirty(R_HELP, Mix::new().h(&count).get()) {
             let mut t = Buf::<40>::new();
             let _ = uwrite!(t, "{} of {} keys seen", count, MAP.len());
-            w::field(lcd, 10, 220, 222, 240, 236, t.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Center) });
-            w::wrap(lcd, 16, 208, 248, 296, 262, 15, b"PTT is tested here, not transmitted. Codes without a name show as Unmapped.", &UI_12, DIM, BG);
+            w::field(
+                lcd,
+                10,
+                220,
+                222,
+                240,
+                236,
+                t.as_bytes(),
+                const { &w::st(&UI_12, SUB, BG, Align::Center) },
+            );
+            w::wrap(
+                lcd,
+                16,
+                208,
+                248,
+                296,
+                262,
+                15,
+                b"PTT is tested here, not transmitted. Codes without a name show as Unmapped.",
+                &UI_12,
+                DIM,
+                BG,
+            );
         }
     }
 
@@ -214,7 +279,13 @@ fn draw_key(lcd: &mut impl Panel, i: usize, label: &str, seen: bool, lit: bool) 
     let (col, row) = ((i % 12) % 3, (i % 12) / 3);
     let x = if i < 12 { 8 } else { 126 } + 36 * col as i32;
     let y = 96 + 30 * row as i32;
-    let (bg, edge, fg) = if lit { (BLUE, BLUE, BLUE_FG) } else if seen { (BG, GREEN, TEXT) } else { (BG, LINE, SUB) };
+    let (bg, edge, fg) = if lit {
+        (BLUE, BLUE, BLUE_FG)
+    } else if seen {
+        (BG, GREEN, TEXT)
+    } else {
+        (BG, LINE, SUB)
+    };
     // 25 px tall: the 9 px label and the arrows centre (DISP-19)
     ferrite_ui::canvas::banded(lcd, x, y, 34, 26, BG, |lcd| {
         lcd.fill_r(x, y, 34, 25, 1, bg);

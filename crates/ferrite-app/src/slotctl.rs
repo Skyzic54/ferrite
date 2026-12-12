@@ -49,7 +49,10 @@ impl SlotChange {
     }
 
     fn touches_slot(&self) -> bool {
-        SlotChange { active: false, ..*self } != SlotChange::default()
+        SlotChange {
+            active: false,
+            ..*self
+        } != SlotChange::default()
     }
 }
 
@@ -109,16 +112,27 @@ impl App {
     }
 
     /// Changes slot `s` as the keypad would, or refuses the whole change with the reason (nothing changed).
-    pub fn slot_apply(&mut self, s: u8, ch: &SlotChange, _store: &impl ChannelStore) -> Result<(), &'static str> {
+    pub fn slot_apply(
+        &mut self,
+        s: u8,
+        ch: &SlotChange,
+        _store: &impl ChannelStore,
+    ) -> Result<(), &'static str> {
         if s as usize >= SLOTS {
             return Err("no such slot: A, B or C");
         }
         if ch.mode.is_some_and(|m| !crate::slot::slot_mode_ok(m)) {
             return Err("mode: fm, nfm, am, nam or wfm");
         }
-        if let Some(m) = ch.mode.filter(|_| !ch.vfo && ch.freq.is_none() && self.slots[s as usize].on_channel()) {
+        if let Some(m) = ch
+            .mode
+            .filter(|_| !ch.vfo && ch.freq.is_none() && self.slots[s as usize].on_channel())
+        {
             let mut c = *self.slots[s as usize].cfg();
-            let at = crate::slot::SLOT_MODE_IDS.iter().position(|&x| x == m).unwrap_or(0) as i32;
+            let at = crate::slot::SLOT_MODE_IDS
+                .iter()
+                .position(|&x| x == m)
+                .unwrap_or(0) as i32;
             let _ = Item::Mode.set(&mut c, at, 0);
             if self.channel_ok(s, c).is_err() {
                 return Err("mode: not on this channel's frequency (CHAN-26)");
@@ -181,7 +195,12 @@ impl App {
         }
         if let Some(m) = ch.mode {
             // the knob's steps are positions in SLOT_MODE_IDS, not stored numbers (WFM is 6, NAM 7)
-            let at = |m: u8| crate::slot::SLOT_MODE_IDS.iter().position(|&x| x == m).unwrap_or(0) as i32;
+            let at = |m: u8| {
+                crate::slot::SLOT_MODE_IDS
+                    .iter()
+                    .position(|&x| x == m)
+                    .unwrap_or(0) as i32
+            };
             let d = at(m) - at(self.slots[s as usize].cfg().mode);
             self.change(Item::Mode, d);
         }
@@ -220,7 +239,12 @@ impl App {
 
     /// LINK-68: tunes slot `s` as home's keys would with it active, or refuses with the reason (nothing changed).
     /// The active slot stays as it was, except for a scan's start: the scanned slot becomes the active one.
-    pub fn slot_tune(&mut self, s: u8, t: Tune, store: &impl ChannelStore) -> Result<(), &'static str> {
+    pub fn slot_tune(
+        &mut self,
+        s: u8,
+        t: Tune,
+        store: &impl ChannelStore,
+    ) -> Result<(), &'static str> {
         use crate::screens::home;
         if s as usize >= SLOTS {
             return Err("no such slot: A, B or C");
@@ -254,12 +278,20 @@ impl App {
         let target = match t {
             Tune::Channel(num) => match store.by_num(num) {
                 None => return Err("no channel by that number"),
-                Some((c, _)) if c.hf_mode_only() => return Err("below 18 MHz: HF mode recalls it (CHAN-26)"),
+                Some((c, _)) if c.hf_mode_only() => {
+                    return Err("below 18 MHz: HF mode recalls it (CHAN-26)")
+                }
                 Some(found) => Some(found),
             },
-            Tune::Step(_) if sl.on_channel() && self.zlen(store, sl.zone) == 0 => return Err("the slot's zone is empty"),
+            Tune::Step(_) if sl.on_channel() && self.zlen(store, sl.zone) == 0 => {
+                return Err("the slot's zone is empty")
+            }
             Tune::Zone(z) => {
-                let known = if z == crate::local::LOCAL { crate::local::on(self) } else { z < store.zones() };
+                let known = if z == crate::local::LOCAL {
+                    crate::local::on(self)
+                } else {
+                    z < store.zones()
+                };
                 if !known {
                     return Err("no such zone");
                 }

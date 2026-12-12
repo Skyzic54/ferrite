@@ -20,5 +20,15 @@ pub fn add(c: &AtomicU32, n: u32) {
 
 /// Every counter, in the order above.
 pub fn all() -> [u32; 8] {
-    [&READS, &READ_BYTES, &PROGRAMS, &ERASES, &SUSPENDS, &WAIT_US, &PASSES, &LOCAL_FINDS].map(|c| c.load(Relaxed))
+    [
+        &READS,
+        &READ_BYTES,
+        &PROGRAMS,
+        &ERASES,
+        &SUSPENDS,
+        &WAIT_US,
+        &PASSES,
+        &LOCAL_FINDS,
+    ]
+    .map(|c| c.load(Relaxed))
 }

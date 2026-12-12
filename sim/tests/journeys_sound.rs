@@ -38,5 +38,9 @@ fn about_shows_version_and_build() {
     let mut r = Radio::new();
     r.run("menu 0 9 8; wait 300ms; expect screen \"About\"");
     r.expect_text(ferrite_core::VERSION).expect_text("0000000");
-    r.expect_text(if ferrite_core::OFFICIAL { "Version" } else { "Unofficial" });
+    r.expect_text(if ferrite_core::OFFICIAL {
+        "Version"
+    } else {
+        "Unofficial"
+    });
 }

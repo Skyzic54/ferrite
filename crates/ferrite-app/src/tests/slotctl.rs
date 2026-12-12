@@ -6,7 +6,8 @@ use ferrite_core::freq::mhz;
 use std::format;
 
 fn run(app: &mut App, line: &str) -> Result<Done, std::string::String> {
-    cmd::run(app, &store(), &Device::default(), line.as_bytes(), false).map_err(|m| std::string::String::from_utf8_lossy(m.as_bytes()).into())
+    cmd::run(app, &store(), &Device::default(), line.as_bytes(), false)
+        .map_err(|m| std::string::String::from_utf8_lossy(m.as_bytes()).into())
 }
 
 fn said(app: &mut App, line: &str) -> std::string::String {
@@ -17,26 +18,55 @@ fn said(app: &mut App, line: &str) -> std::string::String {
 }
 
 fn refused(app: &mut App, line: &str) -> std::string::String {
-    run(app, line).err().unwrap_or_else(|| panic!("{line}: not refused"))
+    run(app, line)
+        .err()
+        .unwrap_or_else(|| panic!("{line}: not refused"))
 }
 
 fn drain(app: &mut App) -> (Vec<RadioCmd>, Vec<ChanWrite>) {
-    (core::iter::from_fn(|| app.pop_cmd()).collect(), core::iter::from_fn(|| app.pop_write()).collect())
+    (
+        core::iter::from_fn(|| app.pop_cmd()).collect(),
+        core::iter::from_fn(|| app.pop_write()).collect(),
+    )
 }
 
 /// TERM-35: `slot` lists the three, `slot A` shows one; neither changes anything (TERM-25's reads).
 #[test]
 fn slot_lists_and_shows() {
     let mut t = T::new();
-    assert!(matches!(run(&mut t.app, "slot"), Ok(Done::List(List::Slots))));
+    assert!(matches!(
+        run(&mut t.app, "slot"),
+        Ok(Done::List(List::Slots))
+    ));
     let mut l = Line::new();
     let lines: Vec<_> = (0..4)
-        .map_while(|i| cmd::list_line(&t.app, &store(), &Device::default(), &ferrite_core::msg::LiveAll::default(), List::Slots, i, &mut l).then(|| std::string::String::from_utf8_lossy(l.as_bytes()).into_owned()))
+        .map_while(|i| {
+            cmd::list_line(
+                &t.app,
+                &store(),
+                &Device::default(),
+                &ferrite_core::msg::LiveAll::default(),
+                List::Slots,
+                i,
+                &mut l,
+            )
+            .then(|| std::string::String::from_utf8_lossy(l.as_bytes()).into_owned())
+        })
         .collect();
     assert_eq!(lines.len(), 3);
-    assert!(lines[0].starts_with("A* vfo ") && lines[1].starts_with("B  ") && lines[2].starts_with("C  "), "{lines:?}");
+    assert!(
+        lines[0].starts_with("A* vfo ")
+            && lines[1].starts_with("B  ")
+            && lines[2].starts_with("C  "),
+        "{lines:?}"
+    );
     assert!(said(&mut t.app, "slot b").starts_with("B  vfo "));
-    assert!(!cmd::writes(b"slot") && !cmd::writes(b"slot A") && cmd::writes(b"slot A nfm") && cmd::writes(b"slot B active"));
+    assert!(
+        !cmd::writes(b"slot")
+            && !cmd::writes(b"slot A")
+            && cmd::writes(b"slot A nfm")
+            && cmd::writes(b"slot B active")
+    );
     assert_eq!(drain(&mut t.app), (Vec::new(), Vec::new()));
 }
 
@@ -48,7 +78,10 @@ fn slot_power_on_125m() {
     let p = t.app.slot_state(0).power;
     let other = ["low", "mid", "high"][(p as usize + 1) % 3];
     let s = said(&mut t.app, &format!("slot A {other}"));
-    assert!(s.contains(&format!("power={other}")), "1.25 m takes the level: {s}");
+    assert!(
+        s.contains(&format!("power={other}")),
+        "1.25 m takes the level: {s}"
+    );
     let back = ["low", "mid", "high"][p as usize];
     let s = said(&mut t.app, &format!("slot A 145.495 fm {back}"));
     assert!(s.contains(&format!("power={back}")), "{s}");
@@ -62,12 +95,26 @@ fn slot_power_on_125m() {
 fn slot_sets_a_vfo_as_the_keypad() {
     let mut t = T::new();
     let s = said(&mut t.app, "slot B 146.94 nfm low tone 100.0");
-    assert!(s.starts_with("B  vfo 146.94000 mode=NFM power=low tone=100.0"), "{s}");
+    assert!(
+        s.starts_with("B  vfo 146.94000 mode=NFM power=low tone=100.0"),
+        "{s}"
+    );
     let g = t.app.slot_state(1);
-    assert_eq!((g.freq, g.mode, g.power, g.rx_tone, g.tx_tone, g.active), (mhz(146) + 94_000, 1, 0, 1000, 1000, false));
+    assert_eq!(
+        (g.freq, g.mode, g.power, g.rx_tone, g.tx_tone, g.active),
+        (mhz(146) + 94_000, 1, 0, 1000, 1000, false)
+    );
     let (c, w) = drain(&mut t.app);
-    assert!(c.contains(&RadioCmd::SlotParam { slot: 1, param: Param::Mode, value: 1 }));
-    assert!(c.contains(&RadioCmd::SlotParam { slot: 1, param: Param::TxTone, value: 1000 }));
+    assert!(c.contains(&RadioCmd::SlotParam {
+        slot: 1,
+        param: Param::Mode,
+        value: 1
+    }));
+    assert!(c.contains(&RadioCmd::SlotParam {
+        slot: 1,
+        param: Param::TxTone,
+        value: 1000
+    }));
     assert!(w.is_empty(), "a VFO's change writes no channel");
     assert_eq!(t.app.active(), 0, "the active slot stays A");
     // the active slot, as SLOT does
@@ -83,7 +130,10 @@ fn slot_sets_a_vfo_as_the_keypad() {
 #[test]
 fn slot_tone_as_mode_and_value() {
     let mut t = T::new();
-    assert!(said(&mut t.app, "slot B txtone ctcss 88.5 rxtone dcs-i 754").contains("txtone=88.5 rxtone=D754I"));
+    assert!(
+        said(&mut t.app, "slot B txtone ctcss 88.5 rxtone dcs-i 754")
+            .contains("txtone=88.5 rxtone=D754I")
+    );
     assert!(said(&mut t.app, "slot B tone DCS-N 023").contains("tone=D023N"));
     assert!(said(&mut t.app, "slot B rxtone off").contains("rxtone=off"));
     let before = t.app.slot_state(1);
@@ -103,23 +153,50 @@ fn slot_offset_and_split() {
     let s = said(&mut t.app, "slot B 146.94 offset -0.6");
     assert!(s.contains("offset=-0.60000"), "{s}");
     let (c, w) = drain(&mut t.app);
-    assert!(c.contains(&RadioCmd::SlotParam { slot: 1, param: Param::Offset, value: -60_000 }), "{c:?}");
+    assert!(
+        c.contains(&RadioCmd::SlotParam {
+            slot: 1,
+            param: Param::Offset,
+            value: -60_000
+        }),
+        "{c:?}"
+    );
     assert!(w.is_empty());
     let s = said(&mut t.app, "slot B offset off");
     assert!(!s.contains("offset="), "simplex: {s}");
     assert_eq!(t.app.slot_state(1).offset, 0);
-    assert!(drain(&mut t.app).0.contains(&RadioCmd::SlotParam { slot: 1, param: Param::Offset, value: 0 }));
+    assert!(drain(&mut t.app).0.contains(&RadioCmd::SlotParam {
+        slot: 1,
+        param: Param::Offset,
+        value: 0
+    }));
     said(&mut t.app, "slot B offset +1.6");
-    assert_eq!((t.app.slot_state(1).offset, t.app.slot_state(1).split), (160_000, false));
+    assert_eq!(
+        (t.app.slot_state(1).offset, t.app.slot_state(1).split),
+        (160_000, false)
+    );
     let s = said(&mut t.app, "slot B split 147.5");
     assert!(s.contains("tx=147.50000"), "{s}");
-    assert!(drain(&mut t.app).0.contains(&RadioCmd::SlotParam { slot: 1, param: Param::Split, value: (mhz(147) + 50_000) as i32 }));
+    assert!(drain(&mut t.app).0.contains(&RadioCmd::SlotParam {
+        slot: 1,
+        param: Param::Split,
+        value: (mhz(147) + 50_000) as i32
+    }));
     // a shift back ends the split
     said(&mut t.app, "slot B offset -0.6");
     let g = t.app.slot_state(1);
     assert_eq!((g.offset, g.split), (-60_000, false));
-    assert!(drain(&mut t.app).0.contains(&RadioCmd::SlotParam { slot: 1, param: Param::Split, value: 0 }));
-    for bad in ["slot B split 52.0", "slot B offset +300", "slot B split 5.0", "slot B offset +100"] {
+    assert!(drain(&mut t.app).0.contains(&RadioCmd::SlotParam {
+        slot: 1,
+        param: Param::Split,
+        value: 0
+    }));
+    for bad in [
+        "slot B split 52.0",
+        "slot B offset +300",
+        "slot B split 5.0",
+        "slot B offset +100",
+    ] {
         let r = refused(&mut t.app, bad);
         assert!(!r.is_empty(), "{bad}");
         let g = t.app.slot_state(1);
@@ -130,7 +207,10 @@ fn slot_offset_and_split() {
     drain(&mut t.app);
     said(&mut t.app, "slot A offset +0.6");
     let (_, w) = drain(&mut t.app);
-    assert!(matches!(w[..], [ChanWrite::Put { ch, .. }] if ch.cfg.offset == 60_000 && !ch.cfg.split), "{w:?}");
+    assert!(
+        matches!(w[..], [ChanWrite::Put { ch, .. }] if ch.cfg.offset == 60_000 && !ch.cfg.split),
+        "{w:?}"
+    );
 }
 
 /// TERM-35: a channel slot isn't retuned: a frequency needs `vfo` (V/M first); its mode, power and tones change
@@ -147,10 +227,16 @@ fn slot_on_a_channel() {
     assert!(c.is_empty() && w.is_empty());
     said(&mut t.app, "slot A high");
     let (_, w) = drain(&mut t.app);
-    assert!(matches!(w[..], [ChanWrite::Put { ch, .. }] if ch.cfg.power == 2), "the channel saved, as the keypad does");
+    assert!(
+        matches!(w[..], [ChanWrite::Put { ch, .. }] if ch.cfg.power == 2),
+        "the channel saved, as the keypad does"
+    );
     let s = said(&mut t.app, "slot A vfo 147.00");
     assert!(s.starts_with("A* vfo 147.00000"), "{s}");
-    assert!(drain(&mut t.app).1.is_empty(), "V/M and the VFO write no channel");
+    assert!(
+        drain(&mut t.app).1.is_empty(),
+        "V/M and the VFO write no channel"
+    );
 }
 
 /// TERM-35: refusals change nothing and say why: frequencies no chip tunes, bad words, the APRS slot,

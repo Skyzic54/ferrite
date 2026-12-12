@@ -19,9 +19,12 @@ fn rows_change_and_type() {
     t.shows("10 s");
     assert!(!t.app.aprs_cfg().reply_on());
     t.tap(Key::Menu);
-    assert!(t.app.aprs_cfg().reply_on(), "OK on the first row turns it on");
+    assert!(
+        t.app.aprs_cfg().reply_on(),
+        "OK on the first row turns it on"
+    );
     t.shows("On, but no message yet"); // on with nothing to send says so
-    // the delay: 30 s, then back round to 2 min with ◀ from 10 s
+                                       // the delay: 30 s, then back round to 2 min with ◀ from 10 s
     t.tap(Key::Down);
     t.tap(Key::Down);
     t.tap(Key::Right);
@@ -31,7 +34,11 @@ fn rows_change_and_type() {
     assert_eq!(t.app.aprs_cfg().reply_delay_s(), 120, "round the four");
     // Reply to: the text editor; * types the wildcard (APRS-57.1)
     t.knob(1);
-    assert_eq!(t.app.aprs_cfg().reply_delay_s(), 10, "the knob steps it too");
+    assert_eq!(
+        t.app.aprs_cfg().reply_delay_s(),
+        10,
+        "the knob steps it too"
+    );
     t.tap(Key::Up);
     t.tap(Key::Menu);
     assert_eq!(t.name(), "Text entry");
@@ -64,7 +71,9 @@ fn menu_row() {
     let mut c = *t.app.aprs_cfg();
     c.reply_text[..4].copy_from_slice(b"Away");
     t.app.set_aprs(c);
-    assert!(!crate::screens::groups::change(&mut t.app, &[5, 9, 9], 1) || t.app.aprs_cfg().reply_on());
+    assert!(
+        !crate::screens::groups::change(&mut t.app, &[5, 9, 9], 1) || t.app.aprs_cfg().reply_on()
+    );
     assert!(t.app.aprs_cfg().reply_on(), "the knob turned it on");
     crate::screens::groups::change(&mut t.app, &[5, 9, 9], 1);
     assert!(!t.app.aprs_cfg().reply_on(), "and off");

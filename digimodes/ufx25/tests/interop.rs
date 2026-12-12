@@ -15,7 +15,6 @@ use uafsk::hdlc::Deframer;
 use udsp::trig::{cos_sin_phase, phase_step};
 use ufx25::{Encoder, Receiver};
 
-
 fn read_wav(path: &Path) -> (Vec<i16>, u32) {
     let d = std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut i = 12;
@@ -25,7 +24,14 @@ fn read_wav(path: &Path) -> (Vec<i16>, u32) {
         let body = &d[i + 8..(i + 8 + len).min(d.len())];
         match &d[i..i + 4] {
             b"fmt " => rate = u32::from_le_bytes(body[4..8].try_into().unwrap()),
-            b"data" => data = body.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect(),
+            b"data" => {
+                data = body
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| i16::from_le_bytes(*c))
+                    .collect()
+            }
             _ => {}
         }
         i += 8 + len + (len & 1);
@@ -80,7 +86,10 @@ fn decode(samples: &[i16], rate: u32) -> Result {
             last[i] = mark;
             let was = rx[i].busy();
             if let Some(d) = rx[i].push(bit) {
-                if !seen_fx.iter().any(|&(f, at)| f == d.fcs && t - at < rate as usize) {
+                if !seen_fx
+                    .iter()
+                    .any(|&(f, at)| f == d.fcs && t - at < rate as usize)
+                {
                     seen_fx.push((d.fcs, t));
                     out.fx25.push((d.frame.to_vec(), d.corrected));
                 }
@@ -88,7 +97,10 @@ fn decode(samples: &[i16], rate: u32) -> Result {
                 out.tags.push((t, 0));
             }
             if let Some((f, fcs)) = df[i].push_fcs(bit) {
-                if !seen_plain.iter().any(|&(c, at)| c == fcs && t - at < rate as usize) {
+                if !seen_plain
+                    .iter()
+                    .any(|&(c, at)| c == fcs && t - at < rate as usize)
+                {
                     seen_plain.push((fcs, t));
                     out.plain.push(f.to_vec());
                 }
@@ -101,9 +113,16 @@ fn decode(samples: &[i16], rate: u32) -> Result {
 /// AX.25 UI frame (no FCS): addresses, control 0x03, PID 0xF0, information.
 fn ax25(dst: &str, src: &str, path: &[&str], info: &[u8]) -> Vec<u8> {
     let mut f = Vec::new();
-    let calls: Vec<&str> = [dst, src].iter().copied().chain(path.iter().copied()).collect();
+    let calls: Vec<&str> = [dst, src]
+        .iter()
+        .copied()
+        .chain(path.iter().copied())
+        .collect();
     for (n, c) in calls.iter().enumerate() {
-        let (call, ssid) = c.split_once('-').map(|(a, b)| (a, b.parse::<u8>().unwrap())).unwrap_or((c, 0));
+        let (call, ssid) = c
+            .split_once('-')
+            .map(|(a, b)| (a, b.parse::<u8>().unwrap()))
+            .unwrap_or((c, 0));
         let mut b = [b' ' << 1; 6];
         for (i, ch) in call.bytes().enumerate() {
             b[i] = ch << 1;
@@ -119,8 +138,11 @@ fn ax25(dst: &str, src: &str, path: &[&str], info: &[u8]) -> Vec<u8> {
 /// Bell 202 audio for a bit sequence (NRZI here: a 0 changes the tone), phase-continuous, as uafsk's Modulator.
 fn modulate(bits: impl Iterator<Item = u8>, rate: u32, out: &mut Vec<i16>) {
     let rate_mhz = rate as u64 * 1000;
-    let (mark_step, space_step, bit_step) =
-        (phase_step(1_200_000, rate_mhz), phase_step(2_200_000, rate_mhz), phase_step(1_200_000, rate_mhz));
+    let (mark_step, space_step, bit_step) = (
+        phase_step(1_200_000, rate_mhz),
+        phase_step(2_200_000, rate_mhz),
+        phase_step(1_200_000, rate_mhz),
+    );
     let (mut phase, mut bit_phase, mut mark) = (0u32, 0u32, true);
     for b in bits {
         if b == 0 {
@@ -143,7 +165,12 @@ fn frames() -> Vec<Vec<u8>> {
     let long = b"=4903.50N/07201.75W-Ferrite FX.25 test: a longer comment so the frame needs a bigger block than the short ones do";
     vec![
         ax25("APRS", "N0CALL", &[], b">short"),
-        ax25("APZFER", "N0CALL-9", &["WIDE1-1", "WIDE2-1"], b"!4237.14NS07120.83W#"),
+        ax25(
+            "APZFER",
+            "N0CALL-9",
+            &["WIDE1-1", "WIDE2-1"],
+            b"!4237.14NS07120.83W#",
+        ),
         ax25("APZFER", "N0CALL-9", &["WIDE1-1", "WIDE2-1"], long),
         ax25("APZFER", "N0CALL-9", &["WIDE2-2"], &[b'~'; 60]),
     ]
@@ -165,13 +192,23 @@ impl Rng {
 fn dire_wolf_to_us() {
     let msgs = 4; // FX.25 frames in msgs.txt that fit a block of every size (the fifth is too long for 32 and 64)
     for name in ["fx16", "fx32", "fx64", "fx1"] {
-        let Some(wav) = testdata_file(&format!("fx25/{name}.wav")) else { return };
+        let Some(wav) = testdata_file(&format!("fx25/{name}.wav")) else {
+            return;
+        };
         let (s, rate) = read_wav(&wav);
         let r = decode(&s, rate);
-        println!("{name}: {} FX.25 frames (corrected {:?}), {} plain AX.25", r.fx25.len(), r.fx25.iter().map(|f| f.1).collect::<Vec<_>>(), r.plain.len());
+        println!(
+            "{name}: {} FX.25 frames (corrected {:?}), {} plain AX.25",
+            r.fx25.len(),
+            r.fx25.iter().map(|f| f.1).collect::<Vec<_>>(),
+            r.plain.len()
+        );
         assert!(r.fx25.len() >= msgs, "{name}");
         for (f, c) in &r.fx25 {
-            assert!(r.plain.contains(f), "{name}: an FX.25 frame the plain deframer did not see on clean audio");
+            assert!(
+                r.plain.contains(f),
+                "{name}: an FX.25 frame the plain deframer did not see on clean audio"
+            );
             assert_eq!(*c, 0);
         }
 
@@ -189,22 +226,41 @@ fn dire_wolf_to_us() {
         }
         let n = decode(&noisy, rate);
         let fixed: Vec<u8> = n.fx25.iter().map(|f| f.1).collect();
-        println!("{name} with noise bursts: {} FX.25 frames (corrected {:?}), {} plain AX.25", n.fx25.len(), fixed, n.plain.len());
+        println!(
+            "{name} with noise bursts: {} FX.25 frames (corrected {:?}), {} plain AX.25",
+            n.fx25.len(),
+            fixed,
+            n.plain.len()
+        );
         assert_eq!(n.fx25.len(), r.fx25.len(), "{name}: every block repaired");
-        assert!(n.fx25.iter().all(|(f, _)| r.fx25.iter().any(|(g, _)| g == f)));
+        assert!(n
+            .fx25
+            .iter()
+            .all(|(f, _)| r.fx25.iter().any(|(g, _)| g == f)));
         assert!(n.plain.len() < r.plain.len());
     }
 
     // gen_packets -n 100: the built-in frame 100 times with rising noise. Dire Wolf's atest decodes 44, 42 and 41
     // of them (16, 32, 64 check bytes; see the README).
     for name in ["noise16", "noise32", "noise64"] {
-        let Some(wav) = testdata_file(&format!("fx25/{name}.wav")) else { continue };
+        let Some(wav) = testdata_file(&format!("fx25/{name}.wav")) else {
+            continue;
+        };
         let (s, rate) = read_wav(&wav);
         let r = decode(&s, rate);
         let fixed = r.fx25.iter().filter(|f| f.1 > 0).count();
-        let both: usize = r.plain.len() + r.fx25.iter().filter(|(f, _)| !r.plain.contains(f)).count();
-        println!("{name}: {} FX.25 ({fixed} with corrections), {} plain AX.25, {both} together", r.fx25.len(), r.plain.len());
-        println!("RESULT fx25.{name} {} {fixed} {} {both}", r.fx25.len(), r.plain.len());
+        let both: usize =
+            r.plain.len() + r.fx25.iter().filter(|(f, _)| !r.plain.contains(f)).count();
+        println!(
+            "{name}: {} FX.25 ({fixed} with corrections), {} plain AX.25, {both} together",
+            r.fx25.len(),
+            r.plain.len()
+        );
+        println!(
+            "RESULT fx25.{name} {} {fixed} {} {both}",
+            r.fx25.len(),
+            r.plain.len()
+        );
 
         // uafsk's Demodulator as a firmware runs it: blocks taken after each batch of samples and decoded apart; the
         // slicers share one block buffer (a tag found while it is busy is skipped). As many frames as one receiver
@@ -223,7 +279,11 @@ fn dire_wolf_to_us() {
             }
         }
         println!("{name} through uafsk::Demodulator: {plain} plain, {fx} more from FX.25 ({fixed} blocks corrected), {} together; {} tags skipped (buffer busy)", plain + fx, d.fx25_skipped());
-        assert_eq!(plain + fx, both, "{name}: the shared block buffer loses nothing");
+        assert_eq!(
+            plain + fx,
+            both,
+            "{name}: the shared block buffer loses nothing"
+        );
         println!("RESULT fx25.demod.{name} {plain} {fx} {}", plain + fx);
     }
 }
@@ -233,7 +293,9 @@ fn dire_wolf_to_us() {
 fn write_wavs() {
     let rate = 12_000;
     // into the test data checkout (testdata_dir's rule), only when it is there
-    let Some(dir) = testdata_file("fx25") else { return };
+    let Some(dir) = testdata_file("fx25") else {
+        return;
+    };
     let dir = dir.join("ours");
     std::fs::create_dir_all(&dir).unwrap();
     let gap = |out: &mut Vec<i16>| out.extend(std::iter::repeat_n(0, rate as usize / 2));
@@ -244,7 +306,9 @@ fn write_wavs() {
             let mut audio = Vec::new();
             let mut sizes = Vec::new();
             for f in frames() {
-                let Ok(mut enc) = Encoder::new(&f, check) else { continue };
+                let Ok(mut enc) = Encoder::new(&f, check) else {
+                    continue;
+                };
                 sizes.push(enc.mode().n);
                 if let Some(e) = extra {
                     let n = enc.block().len();
@@ -270,7 +334,11 @@ fn write_wavs() {
                 "t1" => 0,
                 _ => sizes.len(),
             };
-            println!("x{check}_{label}: blocks {sizes:?}; we decode {} FX.25 frames, corrected {:?}", r.fx25.len(), r.fx25.iter().map(|f| f.1).collect::<Vec<_>>());
+            println!(
+                "x{check}_{label}: blocks {sizes:?}; we decode {} FX.25 frames, corrected {:?}",
+                r.fx25.len(),
+                r.fx25.iter().map(|f| f.1).collect::<Vec<_>>()
+            );
             if label == "t1" {
                 assert!(r.fx25.len() <= expect + 1);
             } else {

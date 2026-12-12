@@ -15,7 +15,13 @@ impl<'a> Ring<'a> {
     pub const fn new(buf: &'a [AtomicU8]) -> Self {
         assert!(buf.len().is_power_of_two() && buf.len() <= 1 << 15);
         let mask = (buf.len() - 1) as u16;
-        Ring { buf, mask, head: AtomicU16::new(0), tail: AtomicU16::new(0), dropped: AtomicU32::new(0) }
+        Ring {
+            buf,
+            mask,
+            head: AtomicU16::new(0),
+            tail: AtomicU16::new(0),
+            dropped: AtomicU32::new(0),
+        }
     }
 
     /// Empty, nothing dropped (only while the producer is stopped).
@@ -50,7 +56,10 @@ impl<'a> Ring<'a> {
     }
 
     pub fn count(&self) -> u16 {
-        self.head.load(Relaxed).wrapping_sub(self.tail.load(Relaxed)) & self.mask
+        self.head
+            .load(Relaxed)
+            .wrapping_sub(self.tail.load(Relaxed))
+            & self.mask
     }
 
     /// Consumer side: drop everything waiting.

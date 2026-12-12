@@ -21,6 +21,7 @@
 //! patch at boot, F11 a write from the web app (a fake write session, LINK-9), K a speaker mic in or out. Each calls
 //! the App hook the firmware calls.
 
+use ferrite_core::keys::Key;
 use ferrite_sim::face::Face;
 use ferrite_sim::simcore::{fit_scale, to_panel, Event, SimCore, Stored, KEYMAP, MAX_SCALE};
 use ferrite_ui::panel::{H, W};
@@ -28,7 +29,6 @@ use minifb::{Key as K, KeyRepeat, MouseButton, MouseMode, ScaleMode, Window, Win
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use ferrite_core::keys::Key;
 
 fn map_key(k: K) -> Option<Key> {
     Some(match k {
@@ -95,7 +95,8 @@ fn load_mockup(path: &Path) -> Option<Vec<u32>> {
         for x in 0..W {
             let (sx, sy) = (x * w / W, y * h / H);
             let i = ((sy * w + sx) as usize) * ch;
-            out[(y * W + x) as usize] = (buf[i] as u32) << 16 | (buf[i + 1] as u32) << 8 | buf[i + 2] as u32;
+            out[(y * W + x) as usize] =
+                (buf[i] as u32) << 16 | (buf[i + 1] as u32) << 8 | buf[i + 2] as u32;
         }
     }
     Some(out)
@@ -106,7 +107,13 @@ fn load_mockup(path: &Path) -> Option<Vec<u32>> {
 ///
 /// The flash is kept in `target/sim/flash.bin` between runs (no file: the sample data; `fresh`: blank, so setup
 /// runs), written about a second after it changes and at quit.
-pub fn run(scale: usize, bus_mbps: Option<f64>, owner_card: bool, term_tcp: Option<u16>, fresh: bool) {
+pub fn run(
+    scale: usize,
+    bus_mbps: Option<f64>,
+    owner_card: bool,
+    term_tcp: Option<u16>,
+    fresh: bool,
+) {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let shots = repo.join("../docs/img/screens");
     let image_path = repo.join("target/sim/flash.bin");
@@ -115,7 +122,15 @@ pub fn run(scale: usize, bus_mbps: Option<f64>, owner_card: bool, term_tcp: Opti
         Ok(img) => Stored::Image(img),
         Err(_) => Stored::Sample,
     };
-    println!("Flash: {} ({})", image_path.display(), if fresh { "blank: setup runs" } else { "kept between runs; --fresh for a blank one" });
+    println!(
+        "Flash: {} ({})",
+        image_path.display(),
+        if fresh {
+            "blank: setup runs"
+        } else {
+            "kept between runs; --fresh for a blank one"
+        }
+    );
     let mut sim = SimCore::with_flash(scale, owner_card, flash);
     let save_image = |sim: &SimCore| {
         let _ = std::fs::create_dir_all(image_path.parent().unwrap());
@@ -123,12 +138,18 @@ pub fn run(scale: usize, bus_mbps: Option<f64>, owner_card: bool, term_tcp: Opti
     };
     save_image(&sim);
     let mut changed_at: Option<Instant> = None;
-    let utc = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let utc = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
     sim.set_clock(utc);
 
     let sizes: Vec<(usize, usize)> = (1..=MAX_SCALE).map(Face::size).collect();
     let (mut ww, mut wh) = sim.size();
-    let opts = WindowOptions { resize: true, scale_mode: ScaleMode::Center, ..WindowOptions::default() };
+    let opts = WindowOptions {
+        resize: true,
+        scale_mode: ScaleMode::Center,
+        ..WindowOptions::default()
+    };
     let mut win = Window::new("Ferrite sim", ww, wh, opts).expect("open window");
     // Input is polled every ~2 ms so a quick trackpad tap (down and up inside one 16 ms frame) is never missed;
     // the window is redrawn at 60 Hz.
@@ -181,7 +202,9 @@ pub fn run(scale: usize, bus_mbps: Option<f64>, owner_card: bool, term_tcp: Opti
         }
         // The mouse on the front panel: down and up are the key's down and up.
         let down = win.get_mouse_down(MouseButton::Left);
-        let pos = win.get_unscaled_mouse_pos(MouseMode::Pass).map(|m| to_panel(m, win.get_size(), (ww, wh)));
+        let pos = win
+            .get_unscaled_mouse_pos(MouseMode::Pass)
+            .map(|m| to_panel(m, win.get_size(), (ww, wh)));
         let (mx, my) = pos.unwrap_or((-1, -1));
         sim.mouse(mx, my, down);
         // The knob: [ and ] (with the PC's auto-repeat), or the mouse wheel.
@@ -220,18 +243,24 @@ pub fn run(scale: usize, bus_mbps: Option<f64>, owner_card: bool, term_tcp: Opti
 
         let mockup = if overlay {
             let name = sim.mockup_name();
-            mockups.entry(name).or_insert_with(|| load_mockup(&shots.join(name))).as_deref()
+            mockups
+                .entry(name)
+                .or_insert_with(|| load_mockup(&shots.join(name)))
+                .as_deref()
         } else {
             None
         };
-        let bus = bus_mbps.map(|m| format!(" ≈ {:.1} ms", sim.last_px() as f64 * 2.0 / (m * 1e6) * 1e3)).unwrap_or_default();
+        let bus = bus_mbps
+            .map(|m| format!(" ≈ {:.1} ms", sim.last_px() as f64 * 2.0 / (m * 1e6) * 1e3))
+            .unwrap_or_default();
         let title = format!(
             "Ferrite sim · {}{bus}{}{}",
             sim.status(),
             if show_flash { " · F2" } else { "" },
             if overlay { " · F3 mock-up" } else { "" }
         );
-        win.update_with_buffer(sim.compose(show_flash, mockup), ww, wh).expect("draw");
+        win.update_with_buffer(sim.compose(show_flash, mockup), ww, wh)
+            .expect("draw");
         win.set_title(&title);
         // The flash image to disk a second after the last change.
         if sim.flash_changed() {

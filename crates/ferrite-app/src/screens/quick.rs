@@ -44,13 +44,28 @@ impl View for Quick {
         if bcast(app) {
             let n = FM_ROWS + 2;
             // BCR-31 (decision 352): the saved stations, the channel browser's Broadcast view
-            let stations = |app: &mut App| app.open_screen(Screen::Browse(super::browse::broadcast_view(store, app.set.show_hidden)));
+            let stations = |app: &mut App| {
+                app.open_screen(Screen::Browse(super::browse::broadcast_view(
+                    store,
+                    app.set.show_hidden,
+                )))
+            };
             match (e.key, e.press) {
-                (Key::Up, Short | Repeat) => app.screen = Screen::Quick(Quick { row: (row % n + n - 1) % n }),
-                (Key::Down, Short | Repeat) => app.screen = Screen::Quick(Quick { row: (row + 1) % n }),
-                (Key::Left | Key::Right, Short | Repeat) if row < FM_ROWS => fm::option_change(app, row, if e.key == Key::Right { 1 } else { -1 }),
+                (Key::Up, Short | Repeat) => {
+                    app.screen = Screen::Quick(Quick {
+                        row: (row % n + n - 1) % n,
+                    })
+                }
+                (Key::Down, Short | Repeat) => {
+                    app.screen = Screen::Quick(Quick { row: (row + 1) % n })
+                }
+                (Key::Left | Key::Right, Short | Repeat) if row < FM_ROWS => {
+                    fm::option_change(app, row, if e.key == Key::Right { 1 } else { -1 })
+                }
                 (Key::Digit(0), Short) => to_advanced(app),
-                (Key::Digit(d @ 1..=FM_ROWS), Short) => app.screen = Screen::Quick(Quick { row: d - 1 }),
+                (Key::Digit(d @ 1..=FM_ROWS), Short) => {
+                    app.screen = Screen::Quick(Quick { row: d - 1 })
+                }
                 (Key::Digit(STATIONS_KEY), Short) => stations(app),
                 (Key::Menu, Short) if row == FM_ROWS => stations(app),
                 (Key::Menu, Short) if row > FM_ROWS => to_advanced(app),
@@ -62,8 +77,16 @@ impl View for Quick {
         }
         let item = QUICK[row as usize];
         match (e.key, e.press) {
-            (Key::Up, Short | Repeat) => app.screen = Screen::Quick(Quick { row: (row + 9) % 10 }),
-            (Key::Down, Short | Repeat) => app.screen = Screen::Quick(Quick { row: (row + 1) % 10 }),
+            (Key::Up, Short | Repeat) => {
+                app.screen = Screen::Quick(Quick {
+                    row: (row + 9) % 10,
+                })
+            }
+            (Key::Down, Short | Repeat) => {
+                app.screen = Screen::Quick(Quick {
+                    row: (row + 1) % 10,
+                })
+            }
             (Key::Digit(0), Short) => to_advanced(app),
             (Key::Digit(d), Short) => app.screen = Screen::Quick(Quick { row: d - 1 }), // MENU-5
             (Key::Menu, Short) => match item {
@@ -75,7 +98,9 @@ impl View for Quick {
                     super::confirm::ask(app, super::confirm::Ask::ToneTx(t));
                 }
                 // MENU 8: save the VFO as a channel, or edit the channel.
-                Item::Channel if app.slots[app.active as usize].on_channel() => app.open(Dest::ChannelEdit),
+                Item::Channel if app.slots[app.active as usize].on_channel() => {
+                    app.open(Dest::ChannelEdit)
+                }
                 Item::Channel => app.open(Dest::SaveChannel),
                 // VFO-26: on Split, OK types its TX frequency at once, as its toast says
                 Item::Offset if app.slot(app.active).cfg().split => super::value::split_entry(app),
@@ -115,20 +140,58 @@ impl View for Quick {
         let mut m = Buf::<16>::new();
         mode_chip(sl.cfg(), &mut m);
         let f = sl.freq();
-        if let Some(clear) = app.dirty_shape(R_TOP, Mix::new().h(&a).h(&head).h(&m).h(&f).get(), false) {
+        if let Some(clear) =
+            app.dirty_shape(R_TOP, Mix::new().h(&a).h(&head).h(&m).h(&f).get(), false)
+        {
             if clear {
                 body_relayout(app, lcd);
             }
             // MENU-13: whose settings these are.
             w::badge(lcd, 8, 23, a, true, BG);
-            w::field(lcd, 22, 4, 21, 39, 35, b"", const { &w::st(&UI_12, SUB, BG, Align::Left) });
+            w::field(
+                lcd,
+                22,
+                4,
+                21,
+                39,
+                35,
+                b"",
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
             // a longer head ("VFO · 1.25 m") moves the frequency right: it has room to spare
             let hw = ferrite_ui::gfx::text4_width(head.as_bytes(), &UI_12).max(66);
-            w::field(lcd, 26, hw, 21, 39, 35, head.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+            w::field(
+                lcd,
+                26,
+                hw,
+                21,
+                39,
+                35,
+                head.as_bytes(),
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
             let mut fb = [0u8; 16];
             let n = ferrite_core::freq::format(f, &mut fb);
-            w::field(lcd, 26 + hw, 174 - hw, 21, 39, 35, &fb[..n], const { &w::st(&UI_12B, TEXT, BG, Align::Left) });
-            w::field(lcd, 200, 32, 21, 39, 35, m.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Right) });
+            w::field(
+                lcd,
+                26 + hw,
+                174 - hw,
+                21,
+                39,
+                35,
+                &fb[..n],
+                const { &w::st(&UI_12B, TEXT, BG, Align::Left) },
+            );
+            w::field(
+                lcd,
+                200,
+                32,
+                21,
+                39,
+                35,
+                m.as_bytes(),
+                const { &w::st(&UI_12, SUB, BG, Align::Right) },
+            );
             lcd.fill(0, 40, 240, 1, LINE);
         }
         for (i, item) in QUICK.into_iter().enumerate() {
@@ -219,21 +282,65 @@ fn render_fm(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>, ro
             body_relayout(app, lcd);
         }
         w::badge(lcd, 8, 23, a, true, BG);
-        w::field(lcd, 22, 4, 21, 39, 35, b"", const { &w::st(&UI_12, SUB, BG, Align::Left) });
-        w::field(lcd, 26, 66, 21, 39, 35, fb.as_bytes(), const { &w::st(&UI_12B, TEXT, BG, Align::Left) });
-        w::field(lcd, 92, 140, 21, 39, 35, "Broadcast FM".as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Right) });
+        w::field(
+            lcd,
+            22,
+            4,
+            21,
+            39,
+            35,
+            b"",
+            const { &w::st(&UI_12, SUB, BG, Align::Left) },
+        );
+        w::field(
+            lcd,
+            26,
+            66,
+            21,
+            39,
+            35,
+            fb.as_bytes(),
+            const { &w::st(&UI_12B, TEXT, BG, Align::Left) },
+        );
+        w::field(
+            lcd,
+            92,
+            140,
+            21,
+            39,
+            35,
+            "Broadcast FM".as_bytes(),
+            const { &w::st(&UI_12, SUB, BG, Align::Right) },
+        );
         lcd.fill(0, 40, 240, 1, LINE);
     }
     for i in 0..=FM_ROWS + 1 {
         let mut v = Buf::<24>::new();
         let (name, dot) = if i < FM_ROWS {
-            (fm::OPTIONS[i as usize].0, fm::option_text(app, cx.dev, i, &mut v))
+            (
+                fm::OPTIONS[i as usize].0,
+                fm::option_text(app, cx.dev, i, &mut v),
+            )
         } else {
             v.set(b">");
-            (if i == FM_ROWS { "Saved stations" } else { "More" }, false)
+            (
+                if i == FM_ROWS {
+                    "Saved stations"
+                } else {
+                    "More"
+                },
+                false,
+            )
         };
         let num = if i <= FM_ROWS { i + 1 } else { 0 };
-        let r = Row { num: Some(num), name: name.as_bytes(), value: v.as_bytes(), dot, selected: i == row, grey: false };
+        let r = Row {
+            num: Some(num),
+            name: name.as_bytes(),
+            value: v.as_bytes(),
+            dot,
+            selected: i == row,
+            grey: false,
+        };
         app.menu_row(lcd, i as usize, 41 + 25 * i as i32, 25, &r);
     }
     let i = row.min(FM_ROWS + 1);
@@ -263,5 +370,8 @@ fn heard(app: &App) -> u16 {
 /// MENU 0 from quick settings: advanced settings, one level down (BACK returns here, MENU-24).
 fn to_advanced(app: &mut App) {
     app.push_back();
-    app.screen = Screen::Advanced(Advanced { row: 0, from_quick: true });
+    app.screen = Screen::Advanced(Advanced {
+        row: 0,
+        from_quick: true,
+    });
 }

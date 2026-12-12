@@ -40,7 +40,11 @@ const ROWS: [(&str, Val<()>); 4] = [
             b.set(b"Connected");
             BLUE
         } else {
-            b.set(if a.set.bt { b"On, waiting".as_slice() } else { b"Off" });
+            b.set(if a.set.bt {
+                b"On, waiting".as_slice()
+            } else {
+                b"Off"
+            });
             TEXT
         }
     }),
@@ -63,12 +67,22 @@ const ROWS: [(&str, Val<()>); 4] = [
     }),
     // LINK-30: Bluetooth asks for the radio's PIN while the PIN lock is on.
     ("BT access", |Ctx { app: a, .. }, b| {
-        b.set(if a.pin_required() { b"PIN".as_slice() } else { b"Open" });
+        b.set(if a.pin_required() {
+            b"PIN".as_slice()
+        } else {
+            b"Open"
+        });
         TEXT
     }),
 ];
 
-pub(crate) const STATUS: Table<()> = Table { rows: &ROWS, go: &[], y: 22, h: 20, style: w::KV_STATUS };
+pub(crate) const STATUS: Table<()> = Table {
+    rows: &ROWS,
+    go: &[],
+    y: 22,
+    h: 20,
+    style: w::KV_STATUS,
+};
 
 impl Link {
     pub fn new(page: LinkPage) -> Self {
@@ -120,16 +134,37 @@ impl View for Link {
         match self.page {
             LinkPage::Status => {
                 app.table(lcd, &STATUS, cx.live, dev, &(), None);
-                app.help_txt(lcd, 160, 48, txt!("Ferrite Console connects by cable or Bluetooth."), b"");
+                app.help_txt(
+                    lcd,
+                    160,
+                    48,
+                    txt!("Ferrite Console connects by cable or Bluetooth."),
+                    b"",
+                );
             }
             LinkPage::Progress => {
                 let pct = dev.link.write_pct.unwrap_or(100);
-                app.message(lcd, b"Writing", b"from Ferrite Console", b"Keys are ignored while Console writes. BACK cancels.", TEXT);
+                app.message(
+                    lcd,
+                    b"Writing",
+                    b"from Ferrite Console",
+                    b"Keys are ignored while Console writes. BACK cancels.",
+                    TEXT,
+                );
                 if app.dirty(R_NOTE, Mix::new().h(&pct).get()) {
                     let mut t = Buf::<8>::new();
                     let _ = uwrite!(t, "{} %", pct);
                     w::progress(lcd, 30, 210, 180, 6, pct, BLUE);
-                    w::field(lcd, 10, 220, 222, 240, 236, t.as_bytes(), &w::st(&ferrite_ui::assets::UI_12B, TEXT, BG, Align::Center));
+                    w::field(
+                        lcd,
+                        10,
+                        220,
+                        222,
+                        240,
+                        236,
+                        t.as_bytes(),
+                        &w::st(&ferrite_ui::assets::UI_12B, TEXT, BG, Align::Center),
+                    );
                 }
             }
         }

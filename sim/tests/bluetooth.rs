@@ -40,7 +40,10 @@ fn ask_bt(sim: &mut SimCore, t: &mut u32, ty: u8, seq: u8, payload: &[u8]) -> Ve
             break;
         }
     }
-    let end = out.iter().position(|&b| b == 0).expect("an answer on Bluetooth");
+    let end = out
+        .iter()
+        .position(|&b| b == 0)
+        .expect("an answer on Bluetooth");
     let f = wire::parse(&mut out[..end]).expect("a good frame");
     assert_eq!((f.ty, f.seq), (ty | wire::ANSWER, seq));
     f.payload.to_vec()
@@ -66,12 +69,18 @@ fn terminal_over_bluetooth() {
     sim.bt_feed(b"\r");
     run(&mut sim, &mut t, 200);
     let page = sim.bt_take();
-    assert!(page.windows(7).any(|w| w == b"Ferrite"), "the splash on Bluetooth");
+    assert!(
+        page.windows(7).any(|w| w == b"Ferrite"),
+        "the splash on Bluetooth"
+    );
     assert!(sim.term_take().is_empty());
     sim.term_feed(b"\r");
     run(&mut sim, &mut t, 200);
     assert!(!sim.term_take().is_empty(), "the cable wins");
     sim.bt_feed(b"x");
     run(&mut sim, &mut t, 200);
-    assert!(sim.bt_take().is_empty(), "Bluetooth's bytes dropped while the cable has the terminal");
+    assert!(
+        sim.bt_take().is_empty(),
+        "Bluetooth's bytes dropped while the cable has the terminal"
+    );
 }

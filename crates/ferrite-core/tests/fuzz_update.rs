@@ -15,7 +15,7 @@
 use ferrite_core::layout::{CALIBRATION, UPDATE_AREA, WRITABLE};
 use ferrite_core::link::data as raw;
 use ferrite_core::part::{self, Kind, HEADER, KINDS};
-use ferrite_core::reader::{self, Command, Link, LineEdit, Out, BLOCK, ZCHUNK};
+use ferrite_core::reader::{self, Command, LineEdit, Link, Out, BLOCK, ZCHUNK};
 use ferrite_core::restore::{self, Op};
 use ferrite_core::ssb;
 use ferrite_fuzzkit::{mutate, Fuzz, Rng};
@@ -41,26 +41,41 @@ fn fuzz_part_headers() {
             }
             if r.one_in(5) && v.len() > 28 {
                 // the length field lying: past the slot, zero, the edges
-                let l = [0u32, 1, u32::MAX, 0x8000_0000, KINDS[k].slot.len() as u32, KINDS[k].slot.len() as u32 - HEADER as u32 + 1][r.below(6)];
+                let l = [
+                    0u32,
+                    1,
+                    u32::MAX,
+                    0x8000_0000,
+                    KINDS[k].slot.len() as u32,
+                    KINDS[k].slot.len() as u32 - HEADER as u32 + 1,
+                ][r.below(6)];
                 v[25..29].copy_from_slice(&l.to_le_bytes());
             }
             v
         },
         |d| {
-            let Some((&k, slot)) = d.split_first() else { return };
+            let Some((&k, slot)) = d.split_first() else {
+                return;
+            };
             let kind: &Kind = &KINDS[k as usize % KINDS.len()];
             if slot.len() < HEADER {
                 return;
             }
             let h: [u8; HEADER] = slot[..HEADER].try_into().unwrap();
             if let Some((len, crc)) = part::check_header(kind, &h, build) {
-                assert!(len > 0 && HEADER as u64 + len as u64 <= kind.slot.len() as u64, "a part longer than its slot");
+                assert!(
+                    len > 0 && HEADER as u64 + len as u64 <= kind.slot.len() as u64,
+                    "a part longer than its slot"
+                );
                 let _ = crc;
             }
             // the whole check through a reader over the slot (erased past what we have)
             let reads_ok = true;
             let got = part::check(kind, build, &mut |a, buf| {
-                assert!(a >= kind.slot.start && a as u64 + buf.len() as u64 <= kind.slot.end as u64, "a read outside the part's slot");
+                assert!(
+                    a >= kind.slot.start && a as u64 + buf.len() as u64 <= kind.slot.end as u64,
+                    "a read outside the part's slot"
+                );
                 let off = (a - kind.slot.start) as usize;
                 for (i, b) in buf.iter_mut().enumerate() {
                     *b = slot.get(off + i).copied().unwrap_or(0xFF);
@@ -68,8 +83,14 @@ fn fuzz_part_headers() {
                 reads_ok
             });
             if let Some(len) = got {
-                let body: Vec<u8> = (0..len as usize).map(|i| slot.get(HEADER + i).copied().unwrap_or(0xFF)).collect();
-                assert_eq!(part::crc32(0, &body), u32::from_le_bytes(h[28..32].try_into().unwrap()), "a part used without its CRC");
+                let body: Vec<u8> = (0..len as usize)
+                    .map(|i| slot.get(HEADER + i).copied().unwrap_or(0xFF))
+                    .collect();
+                assert_eq!(
+                    part::crc32(0, &body),
+                    u32::from_le_bytes(h[28..32].try_into().unwrap()),
+                    "a part used without its CRC"
+                );
             }
         },
     );
@@ -79,8 +100,12 @@ fn fuzz_part_headers() {
 fn fuzz_ssb_headers() {
     Fuzz::new("ssb_headers", 0x55B0, 20_000).run(
         |r| {
-            let p = ssb::Patch { len: r.below(0x5000) as u32 & !7, sha: [r.byte(); 32] };
-            let mut h = ssb::store_header(&p, *r.pick(&[ssb::SOURCE_FLASHER, ssb::SOURCE_LINK])).to_vec();
+            let p = ssb::Patch {
+                len: r.below(0x5000) as u32 & !7,
+                sha: [r.byte(); 32],
+            };
+            let mut h =
+                ssb::store_header(&p, *r.pick(&[ssb::SOURCE_FLASHER, ssb::SOURCE_LINK])).to_vec();
             if r.one_in(2) {
                 h[..8].copy_from_slice(&ssb::BUNDLE_MAGIC);
             }
@@ -92,7 +117,10 @@ fn fuzz_ssb_headers() {
             let h: [u8; ssb::HEADER] = d[..ssb::HEADER].try_into().unwrap();
             let slot = ferrite_core::layout::SSB_PATCH.end - ferrite_core::layout::SSB_PATCH.start;
             for p in [ssb::bundle(&h), ssb::stored(&h)].into_iter().flatten() {
-                assert!(p.len.is_multiple_of(8) && ssb::HEADER as u64 + p.len as u64 <= slot as u64, "a patch longer than its slot");
+                assert!(
+                    p.len.is_multiple_of(8) && ssb::HEADER as u64 + p.len as u64 <= slot as u64,
+                    "a patch longer than its slot"
+                );
             }
             let _ = ssb::records_ok(&d[ssb::HEADER..]);
         },
@@ -117,10 +145,16 @@ fn addr(r: &mut Rng) -> u32 {
 fn fuzz_restore_requests() {
     Fuzz::new("restore_requests", 0x4E57, 100_000).run(
         |r| {
-            let op = if r.one_in(10) { r.byte() } else { r.below(5) as u8 };
+            let op = if r.one_in(10) {
+                r.byte()
+            } else {
+                r.below(5) as u8
+            };
             let mut v = vec![r.below(2) as u8, op];
             match op {
-                restore::ERASE => v.extend((addr(r) & if r.one_in(4) { u32::MAX } else { !0xFFF }).to_le_bytes()),
+                restore::ERASE => {
+                    v.extend((addr(r) & if r.one_in(4) { u32::MAX } else { !0xFFF }).to_le_bytes())
+                }
                 restore::PROGRAM => {
                     v.extend(addr(r).to_le_bytes());
                     let n = r.range(1, restore::CHUNK + 2);
@@ -138,21 +172,38 @@ fn fuzz_restore_requests() {
             v
         },
         |d| {
-            let Some((&all, p)) = d.split_first() else { return };
+            let Some((&all, p)) = d.split_first() else {
+                return;
+            };
             let everything = core::slice::from_ref(&(0..u32::MAX));
-            let ranges: &[core::ops::Range<u32>] = if all & 1 != 0 { everything } else { &WRITABLE };
+            let ranges: &[core::ops::Range<u32>] =
+                if all & 1 != 0 { everything } else { &WRITABLE };
             let chip = 4 << 20;
             if let Some(op) = restore::parse(p) {
                 let ok = restore::check(&op, ranges, chip).is_ok();
                 match op {
                     Op::Erase(a) if ok => {
                         let end = a as u64 + restore::SECTOR as u64;
-                        assert!(a % restore::SECTOR == 0 && !touches(a as u64, end, &CALIBRATION) && !touches(a as u64, end, &UPDATE_AREA), "erase {a:#x} allowed");
+                        assert!(
+                            a % restore::SECTOR == 0
+                                && !touches(a as u64, end, &CALIBRATION)
+                                && !touches(a as u64, end, &UPDATE_AREA),
+                            "erase {a:#x} allowed"
+                        );
                     }
                     Op::Program(a, b) if ok => {
                         let end = a as u64 + b.len() as u64;
-                        assert!(!touches(a as u64, end, &CALIBRATION) && !touches(a as u64, end, &UPDATE_AREA), "program {a:#x}+{} allowed", b.len());
-                        assert_eq!(a as u64 / restore::PAGE as u64, (end - 1) / restore::PAGE as u64, "a program across a page allowed");
+                        assert!(
+                            !touches(a as u64, end, &CALIBRATION)
+                                && !touches(a as u64, end, &UPDATE_AREA),
+                            "program {a:#x}+{} allowed",
+                            b.len()
+                        );
+                        assert_eq!(
+                            a as u64 / restore::PAGE as u64,
+                            (end - 1) / restore::PAGE as u64,
+                            "a program across a page allowed"
+                        );
                     }
                     Op::Crc(a, n) if ok => assert!(n > 0 && a as u64 + n as u64 <= chip as u64),
                     _ => {}
@@ -160,10 +211,18 @@ fn fuzz_restore_requests() {
             }
             // the link's raw range check (LINK-59, LINK-60) on the same numbers
             if p.len() >= 9 {
-                let (a, n) = (u32::from_le_bytes(p[1..5].try_into().unwrap()), u32::from_le_bytes(p[5..9].try_into().unwrap()));
+                let (a, n) = (
+                    u32::from_le_bytes(p[1..5].try_into().unwrap()),
+                    u32::from_le_bytes(p[5..9].try_into().unwrap()),
+                );
                 if raw::allowed(a, n) {
                     let end = a as u64 + n as u64;
-                    assert!(n > 0 && !touches(a as u64, end, &CALIBRATION) && end <= UPDATE_AREA.start as u64, "raw {a:#x}+{n:#x} allowed");
+                    assert!(
+                        n > 0
+                            && !touches(a as u64, end, &CALIBRATION)
+                            && end <= UPDATE_AREA.start as u64,
+                        "raw {a:#x}+{n:#x} allowed"
+                    );
                 }
             }
         },
@@ -182,7 +241,31 @@ impl Out for Sink {
 /// (`fdump`) or the MCU's main flash (`mdump`).
 #[test]
 fn fuzz_reader_console() {
-    const WORDS: &[&str] = &["help", "?", "sys", "flash", "flashcrc", "reader", "tune", "reboot", "off", "mdump", "fdump", "fdumpz", "0x08000000", "0x080FFFFF", "0x400000", "0x3FFFFF", "0", "4194304", "115200", "921600", "0xFFFFFFFF", "0x", "2"];
+    const WORDS: &[&str] = &[
+        "help",
+        "?",
+        "sys",
+        "flash",
+        "flashcrc",
+        "reader",
+        "tune",
+        "reboot",
+        "off",
+        "mdump",
+        "fdump",
+        "fdumpz",
+        "0x08000000",
+        "0x080FFFFF",
+        "0x400000",
+        "0x3FFFFF",
+        "0",
+        "4194304",
+        "115200",
+        "921600",
+        "0xFFFFFFFF",
+        "0x",
+        "2",
+    ];
     Fuzz::new("reader_console", 0x4EAD, 30_000).run(
         |r| {
             let mut v = r.words(WORDS, 5);
@@ -203,7 +286,10 @@ fn fuzz_reader_console() {
                         Command::Fdump { addr, len, .. } | Command::FdumpZ { addr, len, .. } => {
                             for chip in [0, 1 << 20, 4 << 20, u32::MAX] {
                                 if !reader::fdump_refusal(&mut o, addr, len, chip) {
-                                    assert!(len > 0 && addr as u64 + len as u64 <= chip as u64, "fdump {addr:#x}+{len:#x} on {chip:#x}");
+                                    assert!(
+                                        len > 0 && addr as u64 + len as u64 <= chip as u64,
+                                        "fdump {addr:#x}+{len:#x} on {chip:#x}"
+                                    );
                                 }
                             }
                         }
@@ -211,7 +297,10 @@ fn fuzz_reader_console() {
                             for kb in [0, 256, 1024, 4096, u32::MAX] {
                                 if !reader::mdump_refusal(&mut o, addr, len, kb) {
                                     let end = 0x0800_0000u64 + kb.min(1024) as u64 * 1024;
-                                    assert!(addr >= 0x0800_0000 && addr as u64 + len as u64 <= end, "mdump {addr:#x}+{len:#x} with {kb} KB");
+                                    assert!(
+                                        addr >= 0x0800_0000 && addr as u64 + len as u64 <= end,
+                                        "mdump {addr:#x}+{len:#x} with {kb} KB"
+                                    );
                                 }
                             }
                         }
@@ -270,7 +359,16 @@ fn fuzz_reader_dump() {
             }
             for _ in 0..r.range(1, 40) {
                 let any = r.byte();
-                v.push(*r.pick(&[reader::ACK, reader::ACK, reader::ACK, reader::NAK, reader::CAN, 0xFF, b'F', any]));
+                v.push(*r.pick(&[
+                    reader::ACK,
+                    reader::ACK,
+                    reader::ACK,
+                    reader::NAK,
+                    reader::CAN,
+                    0xFF,
+                    b'F',
+                    any,
+                ]));
             }
             v
         },
@@ -280,10 +378,21 @@ fn fuzz_reader_dump() {
             let chip = 4u32 << 20;
             let len = 1 + (l as u32 * 97) % (3 * BLOCK as u32);
             let addr = (a as u32 * 0x4_0F01) % (chip - len);
-            let mut host = Host { bytes: &d[3..], at: 0, ms: 0, sent: 0 };
+            let mut host = Host {
+                bytes: &d[3..],
+                at: 0,
+                ms: 0,
+                sent: 0,
+            };
             let read = |at: u32, buf: &mut [u8]| {
-                assert!(at >= addr && at as u64 + buf.len() as u64 <= addr as u64 + len as u64, "read {at:#x}+{} outside the dump", buf.len());
-                buf.iter_mut().enumerate().for_each(|(i, b)| *b = (at as usize + i) as u8);
+                assert!(
+                    at >= addr && at as u64 + buf.len() as u64 <= addr as u64 + len as u64,
+                    "read {at:#x}+{} outside the dump",
+                    buf.len()
+                );
+                buf.iter_mut()
+                    .enumerate()
+                    .for_each(|(i, b)| *b = (at as usize + i) as u8);
             };
             let r = if z {
                 let mut buf = Box::new([0u8; ZCHUNK]);

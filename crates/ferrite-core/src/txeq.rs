@@ -47,23 +47,24 @@ pub const MAX_TAPS: usize = 127;
 
 /// `eq`: 95 taps, Q15 ([`Eq::shift`]), +1.35 dB at 1 kHz, 59 samples' delay.
 pub static EQ_TAPS: [i16; 95] = [
-    -67, -27, 24, 68, 54, -20, -115, -158, -103, 34, 166, 196, 84, -107, -244, -214,
-    -15, 226, 329, 199, -89, -321, -291, 26, 422, 576, 293, -308, -812, -773, -66, 936,
-    1520, 1104, -290, -1896, -2590, -1628, 720, 3124, 3893, 2079, -1694, -5310, -6275, -3311, 2545, 8140,
-    9814, 5641, -3026, -11742, -15061, -9545, 3968, 20195, 31672, 32392, 20946, 1466, -18203, -30206, -30349, -19880,
-    -4543, 8484, 14083, 11339, 3379, -4758, -8912, -7724, -2833, 2515, 5450, 4926, 1935, -1412, -3244, -2891,
-    -1018, 1026, 2081, 1796, 629, -569, -1143, -933, -276, 350, 582, 427, 47, -186, -467,
+    -67, -27, 24, 68, 54, -20, -115, -158, -103, 34, 166, 196, 84, -107, -244, -214, -15, 226, 329,
+    199, -89, -321, -291, 26, 422, 576, 293, -308, -812, -773, -66, 936, 1520, 1104, -290, -1896,
+    -2590, -1628, 720, 3124, 3893, 2079, -1694, -5310, -6275, -3311, 2545, 8140, 9814, 5641, -3026,
+    -11742, -15061, -9545, 3968, 20195, 31672, 32392, 20946, 1466, -18203, -30206, -30349, -19880,
+    -4543, 8484, 14083, 11339, 3379, -4758, -8912, -7724, -2833, 2515, 5450, 4926, 1935, -1412,
+    -3244, -2891, -1018, 1026, 2081, 1796, 629, -569, -1143, -933, -276, 350, 582, 427, 47, -186,
+    -467,
 ];
 
 /// `eq8`: 127 taps, Q13, -0.65 dB at 1 kHz, 65 samples' delay.
 pub static EQ8_TAPS: [i16; 127] = [
-    29, 19, -18, -59, -36, 46, 95, 25, -107, -138, 5, 174, 147, -83, -251, -125,
-    179, 294, 50, -280, -288, 57, 347, 230, -150, -337, -127, 202, 273, 69, -127, -149,
-    -91, -37, 102, 317, 287, -215, -742, -469, 638, 1330, 392, -1488, -1977, 108, 2699, 2349,
-    -1355, -4316, -2288, 3366, 6025, 1345, -6377, -7724, 787, 10780, 9906, -3584, -16340, -12767, 7246, 25653,
-    23500, 804, -22371, -25563, -7919, 12131, 16325, 4088, -9457, -10804, -1159, 7459, 6480, -1058, -5911, -3531,
-    2074, 4308, 1525, -2242, -2786, -256, 1970, 1623, -306, -1412, -774, 472, 890, 314, -372, -479,
-    -126, 193, 234, 95, -58, -152, -147, -23, 137, 168, 12, -171, -170, 19, 177, 124,
+    29, 19, -18, -59, -36, 46, 95, 25, -107, -138, 5, 174, 147, -83, -251, -125, 179, 294, 50,
+    -280, -288, 57, 347, 230, -150, -337, -127, 202, 273, 69, -127, -149, -91, -37, 102, 317, 287,
+    -215, -742, -469, 638, 1330, 392, -1488, -1977, 108, 2699, 2349, -1355, -4316, -2288, 3366,
+    6025, 1345, -6377, -7724, 787, 10780, 9906, -3584, -16340, -12767, 7246, 25653, 23500, 804,
+    -22371, -25563, -7919, 12131, 16325, 4088, -9457, -10804, -1159, 7459, 6480, -1058, -5911,
+    -3531, 2074, 4308, 1525, -2242, -2786, -256, 1970, 1623, -306, -1412, -774, 472, 890, 314,
+    -372, -479, -126, 193, 234, 95, -58, -152, -147, -23, 137, 168, 12, -171, -170, 19, 177, 124,
     -64, -162, -68, 87, 122, 21, -80, -71, 13, 62, 35, -16, -28, -5, 19,
 ];
 
@@ -82,7 +83,9 @@ impl Eq {
     }
 
     pub fn parse(w: &[u8]) -> Option<Eq> {
-        [Eq::Eq, Eq::Eq8].into_iter().find(|e| e.name().as_bytes().eq_ignore_ascii_case(w))
+        [Eq::Eq, Eq::Eq8]
+            .into_iter()
+            .find(|e| e.name().as_bytes().eq_ignore_ascii_case(w))
     }
 
     pub fn taps(self) -> &'static [i16] {
@@ -140,7 +143,8 @@ impl Eq {
     /// generator's, Oct 13).
     #[cfg(test)]
     fn stages_cdb(self) -> f64 {
-        self.mic_steps() as f64 * 50.0 + 2000.0 * 2.76 * (self.deviation() as f64 / 0x50A as f64).log10()
+        self.mic_steps() as f64 * 50.0
+            + 2000.0 * 2.76 * (self.deviation() as f64 / 0x50A as f64).log10()
     }
 }
 
@@ -155,7 +159,11 @@ pub struct Fir {
 
 impl Fir {
     pub const fn new(eq: Eq) -> Self {
-        Fir { buf: [0; 2 * MAX_TAPS], at: 0, eq }
+        Fir {
+            buf: [0; 2 * MAX_TAPS],
+            at: 0,
+            eq,
+        }
     }
 
     pub fn eq(&self) -> Eq {
@@ -185,7 +193,11 @@ impl Fir {
         for (&t, &v) in h.iter().zip(w) {
             acc += t as i64 * v as i64;
         }
-        self.at = if at == 0 { (n - 1) as u8 } else { (at - 1) as u8 };
+        self.at = if at == 0 {
+            (n - 1) as u8
+        } else {
+            (at - 1) as u8
+        };
         (acc >> self.eq.shift()).clamp(-32767, 32767) as i16
     }
 }
@@ -228,7 +240,10 @@ mod tests {
     fn total(e: Eq, hz: f64) -> (f64, f64) {
         let (re, im) = resp(e, hz);
         let (cm, cp) = channel(hz);
-        (gain_db(e, hz) + cm - gain_db(e, 1000.0) - channel(1000.0).0, im.atan2(re) + cp)
+        (
+            gain_db(e, hz) + cm - gain_db(e, 1000.0) - channel(1000.0).0,
+            im.atan2(re) + cp,
+        )
     }
 
     /// TERM-33.16: the taps at 1 kHz and the gain stages make up the bypass's 6.84 dB loss together, REG_7D at its
@@ -254,8 +269,16 @@ mod tests {
         };
         for (e, delay) in [(Eq::Eq, 59.0), (Eq::Eq8, 65.0)] {
             assert!(e.taps().len() <= MAX_TAPS);
-            assert!((gain_db(e, 1000.0) * 100.0 - e.gain_1k_cdb() as f64).abs() < 3.0, "{e:?} 1 kHz: {:.2}", gain_db(e, 1000.0));
-            assert!((e.gain_1k_cdb() as f64 + e.stages_cdb() - BYPASS_LOSS_CDB as f64).abs() < 10.0, "{e:?}: {:.0}", e.stages_cdb());
+            assert!(
+                (gain_db(e, 1000.0) * 100.0 - e.gain_1k_cdb() as f64).abs() < 3.0,
+                "{e:?} 1 kHz: {:.2}",
+                gain_db(e, 1000.0)
+            );
+            assert!(
+                (e.gain_1k_cdb() as f64 + e.stages_cdb() - BYPASS_LOSS_CDB as f64).abs() < 10.0,
+                "{e:?}: {:.0}",
+                e.stages_cdb()
+            );
             assert!(0x34 + e.mic_steps() == 0x3F && e.stages_cdb() - 550.0 <= 210.0);
             let mut hz = 100.0;
             while hz <= 3000.0 {
@@ -264,20 +287,35 @@ mod tests {
                 hz *= 1.12;
             }
             let g1 = gd(e, 1000.0);
-            assert!((g1 - delay / 48.0 * 1000.0).abs() < 60.0, "{e:?}: {g1:.0} us at 1 kHz");
+            assert!(
+                (g1 - delay / 48.0 * 1000.0).abs() < 60.0,
+                "{e:?}: {g1:.0} us at 1 kHz"
+            );
             let mut hz = 200.0;
             while hz <= 3000.0 {
-                assert!((gd(e, hz) - g1).abs() < 150.0, "{e:?} at {hz:.0} Hz: {:.0} us against {g1:.0}", gd(e, hz));
+                assert!(
+                    (gd(e, hz) - g1).abs() < 150.0,
+                    "{e:?} at {hz:.0} Hz: {:.0} us against {g1:.0}",
+                    gd(e, hz)
+                );
                 hz *= 1.12;
             }
         }
         // Above each band the equaliser itself falls (the chip's own filter isn't counted on): with the analogue
         // channel alone, -40 dB from 7 kHz (`eq`) or 10 kHz (`eq8`) up.
         for hz in [7000.0, 9000.0, 12000.0, 16000.0, 20000.0] {
-            assert!(total(Eq::Eq, hz).0 < -40.0, "eq {hz}: {:.1}", total(Eq::Eq, hz).0);
+            assert!(
+                total(Eq::Eq, hz).0 < -40.0,
+                "eq {hz}: {:.1}",
+                total(Eq::Eq, hz).0
+            );
         }
         for hz in [10000.0, 12000.0, 16000.0, 20000.0] {
-            assert!(total(Eq::Eq8, hz).0 < -40.0, "eq8 {hz}: {:.1}", total(Eq::Eq8, hz).0);
+            assert!(
+                total(Eq::Eq8, hz).0 < -40.0,
+                "eq8 {hz}: {:.1}",
+                total(Eq::Eq8, hz).0
+            );
         }
     }
 
@@ -289,21 +327,47 @@ mod tests {
         for e in [Eq::Eq, Eq::Eq8] {
             let mut f = Fir::new(e);
             let n = e.taps().len();
-            let y: Vec<i16> = (0..n + 5).map(|i| f.run(if i == 0 { 1 << (e.shift() - 1) } else { 0 })).collect();
+            let y: Vec<i16> = (0..n + 5)
+                .map(|i| f.run(if i == 0 { 1 << (e.shift() - 1) } else { 0 }))
+                .collect();
             for (k, (&got, &t)) in y.iter().zip(e.taps()).enumerate() {
-                assert!((got as i32 - (t as i32 >> 1)).abs() <= 1, "{e:?} {k}: {got} vs {}", t >> 1);
+                assert!(
+                    (got as i32 - (t as i32 >> 1)).abs() <= 1,
+                    "{e:?} {k}: {got} vs {}",
+                    t >> 1
+                );
             }
             assert!(y[n..].iter().all(|&v| v == 0));
             let mut f = Fir::new(e);
-            let x: Vec<i16> = (0..4800).map(|i| (5000.0 * (2.0 * core::f64::consts::PI * 1000.0 * i as f64 / DAC_HZ as f64).sin()) as i16).collect();
-            let peak = x.iter().map(|&v| f.run(v)).skip(n).map(|v| v.unsigned_abs()).max().unwrap() as f64;
+            let x: Vec<i16> = (0..4800)
+                .map(|i| {
+                    (5000.0
+                        * (2.0 * core::f64::consts::PI * 1000.0 * i as f64 / DAC_HZ as f64).sin())
+                        as i16
+                })
+                .collect();
+            let peak = x
+                .iter()
+                .map(|&v| f.run(v))
+                .skip(n)
+                .map(|v| v.unsigned_abs())
+                .max()
+                .unwrap() as f64;
             let want = 5000.0 * 10f64.powf(e.gain_1k_cdb() as f64 / 2000.0);
-            assert!((peak - want).abs() < want * 0.02 + 2.0, "{e:?}: {peak} vs {want}");
+            assert!(
+                (peak - want).abs() < want * 0.02 + 2.0,
+                "{e:?}: {peak} vs {want}"
+            );
             let mut f = Fir::new(e);
-            assert!((0..400).map(|i| f.run(if i % 4 < 2 { 32767 } else { -32767 })).all(|v| v.unsigned_abs() <= 32767));
+            assert!((0..400)
+                .map(|i| f.run(if i % 4 < 2 { 32767 } else { -32767 }))
+                .all(|v| v.unsigned_abs() <= 32767));
         }
         let mut f = Fir::new(Eq::Off);
         assert_eq!([f.run(5), f.run(-7)], [5, -7]);
-        assert_eq!((Eq::parse(b"EQ8"), Eq::parse(b"eq"), Eq::parse(b"eq5")), (Some(Eq::Eq8), Some(Eq::Eq), None));
+        assert_eq!(
+            (Eq::parse(b"EQ8"), Eq::parse(b"eq"), Eq::parse(b"eq5")),
+            (Some(Eq::Eq8), Some(Eq::Eq), None)
+        );
     }
 }

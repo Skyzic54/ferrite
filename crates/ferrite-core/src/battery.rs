@@ -111,7 +111,9 @@ impl Battery {
             self.hold_until = Some(now.wrapping_add(HOLD_MS));
             self.rise_since = None;
         }
-        let held = self.hold_until.is_some_and(|t| (t.wrapping_sub(now) as i32) > 0);
+        let held = self
+            .hold_until
+            .is_some_and(|t| (t.wrapping_sub(now) as i32) > 0);
         if !held {
             self.hold_until = None;
         }
@@ -141,7 +143,12 @@ impl Battery {
         }
         let raw = self.shown?;
         let v = raw >> 4;
-        Some(Shown { raw, pct: percent(g, raw), low: v < g.0[1] as u16, cutoff: v < g.0[0] as u16 })
+        Some(Shown {
+            raw,
+            pct: percent(g, raw),
+            low: v < g.0[1] as u16,
+            cutoff: v < g.0[0] as u16,
+        })
     }
 }
 
@@ -152,7 +159,10 @@ mod tests {
     /// cut-off whatever the percentage.
     #[test]
     fn colour_tiers() {
-        assert_eq!([100, 81, 80, 31, 30, 0].map(|p| tier(p, false)), [0, 0, 1, 1, 2, 2]);
+        assert_eq!(
+            [100, 81, 80, 31, 30, 0].map(|p| tier(p, false)),
+            [0, 0, 1, 1, 2, 2]
+        );
         assert_eq!(tier(90, true), 2);
     }
     use super::*;
@@ -231,9 +241,17 @@ mod tests {
     fn averaged_held_and_slow_to_rise() {
         let g = Gauge::defaults();
         let mut b = Battery::default();
-        assert_eq!(b.update(&g, 0, 0, false), None, "nothing before the first reading");
+        assert_eq!(
+            b.update(&g, 0, 0, false),
+            None,
+            "nothing before the first reading"
+        );
         let r0 = raw_mv(7700);
-        assert_eq!(b.update(&g, r0, 0, false).unwrap().raw, r0, "the first reading shows at once");
+        assert_eq!(
+            b.update(&g, r0, 0, false).unwrap().raw,
+            r0,
+            "the first reading shows at once"
+        );
         // a single low reading moves the average only part of the way
         let s = b.update(&g, raw_mv(7100), 2000, false).unwrap();
         assert!(s.raw < r0 && s.raw > raw_mv(7400), "{}", s.raw);
@@ -248,20 +266,34 @@ mod tests {
         assert_eq!(b.update(&g, raw_mv(6500), t, true).unwrap(), before);
         for _ in 0..4 {
             t += 2000;
-            assert_eq!(b.update(&g, raw_mv(6900), t, false).unwrap(), before, "held after the unkey ({t})");
+            assert_eq!(
+                b.update(&g, raw_mv(6900), t, false).unwrap(),
+                before,
+                "held after the unkey ({t})"
+            );
         }
         t += HOLD_MS;
         b.update(&g, raw_mv(7000), t, false);
         let fell = b.update(&g, raw_mv(7000), t + 2000, false).unwrap();
-        assert!(fell.raw < before.raw, "falls once the hold ends: {fell:?} {before:?}");
+        assert!(
+            fell.raw < before.raw,
+            "falls once the hold ends: {fell:?} {before:?}"
+        );
         // charging: higher readings wait RISE_MS before they show
         t += 4000;
         let start = t;
         while t - start < RISE_MS {
-            assert!(b.update(&g, raw_mv(8200), t, false).unwrap().raw <= fell.raw, "no rise yet at {}", t - start);
+            assert!(
+                b.update(&g, raw_mv(8200), t, false).unwrap().raw <= fell.raw,
+                "no rise yet at {}",
+                t - start
+            );
             t += 2000;
         }
-        assert!(b.update(&g, raw_mv(8200), t, false).unwrap().raw > fell.raw, "a sustained rise shows");
+        assert!(
+            b.update(&g, raw_mv(8200), t, false).unwrap().raw > fell.raw,
+            "a sustained rise shows"
+        );
     }
 
     /// PWR-22.3: a first reading taken under the power-up load (low) doesn't hold for RISE_MS: within SETTLE_MS of
@@ -272,19 +304,30 @@ mod tests {
         let mut b = Battery::default();
         let low = raw_mv(6900);
         let real = raw_mv(7700);
-        assert_eq!(b.update(&g, low, 0, false).unwrap().raw, low, "the sagging first reading shows");
+        assert_eq!(
+            b.update(&g, low, 0, false).unwrap().raw,
+            low,
+            "the sagging first reading shows"
+        );
         let mut t = 0;
         let mut shown = low;
         while t < 12_000 {
             t += 2000;
             shown = b.update(&g, real, t, false).unwrap().raw;
         }
-        assert!(shown > real - (real - low) / 10, "settled close to the real level within 12 s: {shown} of {real}");
+        assert!(
+            shown > real - (real - low) / 10,
+            "settled close to the real level within 12 s: {shown} of {real}"
+        );
         // after the window, a rise waits RISE_MS again
         t = SETTLE_MS + 4000;
         let before = b.update(&g, real, t, false).unwrap().raw;
         t += 2000;
-        assert_eq!(b.update(&g, raw_mv(8100), t, false).unwrap().raw, before, "no rise yet after the window");
+        assert_eq!(
+            b.update(&g, raw_mv(8100), t, false).unwrap().raw,
+            before,
+            "no rise yet after the window"
+        );
     }
 
     /// PWR-20: the warning below t1, the cut-off below t0, from the shown reading.

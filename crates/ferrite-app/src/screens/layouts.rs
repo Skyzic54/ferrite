@@ -26,8 +26,16 @@ pub const STRIP_STEP: u16 = 400;
 /// The strip's start (MODE-2, from [`App::reconcile_mode`]): stock's 10 ms a point (dwell is in 0.1 ms; at 1 ms
 /// the strip starved the UI on the radio, Oct 12, 2026) around the active frequency.
 pub(crate) fn send_strip(app: &mut App, f: ferrite_core::freq::Freq10) {
-    app.out.push(RadioCmd::ScopeCfg { bars: scope::STRIP_BARS as u8, dwell: 100, strip: true });
-    app.out.push(RadioCmd::Sweep { centre: f, step: STRIP_STEP, on: true });
+    app.out.push(RadioCmd::ScopeCfg {
+        bars: scope::STRIP_BARS as u8,
+        dwell: 100,
+        strip: true,
+    });
+    app.out.push(RadioCmd::Sweep {
+        centre: f,
+        step: STRIP_STEP,
+        on: true,
+    });
 }
 
 /// Single + scope (HomeB).
@@ -50,36 +58,96 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         w::badge(lcd, 8, 25, a, true, BG);
         let ww = (text4_width(ht.as_bytes(), &UI_12) + 2).max(HEARD_W);
         // HOME-4.3: the header takes what the state leaves (a 16-character zone name fits), at least 140 px
-        let hw = if ht.is_empty() { (232 - 6 - super::home::head_right_w(true, state, &Buf::new()) - 26).max(140) } else { 232 - ww - 26 };
-        w::field(lcd, 26, hw, 22, 40, 36, w::fit(h.as_bytes(), &UI_12, hw), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+        let hw = if ht.is_empty() {
+            (232 - 6 - super::home::head_right_w(true, state, &Buf::new()) - 26).max(140)
+        } else {
+            232 - ww - 26
+        };
+        w::field(
+            lcd,
+            26,
+            hw,
+            22,
+            40,
+            36,
+            w::fit(h.as_bytes(), &UI_12, hw),
+            const { &w::st(&UI_12, SUB, BG, Align::Left) },
+        );
         canvas::banded(lcd, 26 + hw, 22, 240 - 26 - hw, 20, BG, |lcd| {
             if !ht.is_empty() {
-                w::field(lcd, 232 - ww, ww, 22, 40, 36, ht.as_bytes(), &w::st(&UI_12, sc, BG, Align::Right));
+                w::field(
+                    lcd,
+                    232 - ww,
+                    ww,
+                    22,
+                    40,
+                    36,
+                    ht.as_bytes(),
+                    &w::st(&UI_12, sc, BG, Align::Right),
+                );
             } else if state == "RX muted" {
                 // HOME-15.3: the RX tag, "Muted" left of it
                 w::tag(lcd, 232, 24, b"RX", GREEN, BG);
                 // to x 204, 4 px short of the tag: with the header at its 140 px least, to 200 cut "Muted" (35 px in 34)
-                w::field(lcd, 26 + hw, 204 - 26 - hw, 22, 40, 36, b"Muted", &w::st(&UI_12, sc, BG, Align::Right));
+                w::field(
+                    lcd,
+                    26 + hw,
+                    204 - 26 - hw,
+                    22,
+                    40,
+                    36,
+                    b"Muted",
+                    &w::st(&UI_12, sc, BG, Align::Right),
+                );
             } else if matches!(state, "RX" | "TX" | "MON" | "WFM") {
                 w::tag(lcd, 232, 24, state.as_bytes(), sc, BG);
             } else if state != "idle" {
-                w::field(lcd, 26 + hw, 206 - hw, 22, 40, 36, state.as_bytes(), &w::st(&UI_12, sc, BG, Align::Right));
+                w::field(
+                    lcd,
+                    26 + hw,
+                    206 - hw,
+                    22,
+                    40,
+                    36,
+                    state.as_bytes(),
+                    &w::st(&UI_12, sc, BG, Align::Right),
+                );
             }
         });
     }
     // Channel mode: the name large, the frequency small under it (HOME-4).
     let name = app.card_name(a, live, cx.store);
     // HOME-19: the channel's distance and direction right of the small frequency (only under a name)
-    let pl = if name.is_empty() { Buf::new() } else { super::home::place(app, a, live, cx.store) };
-    if let Some(clear) = app.dirty_shape(2, Mix::new().h(&fl).h(&name).h(&pl).get(), name.is_empty()) {
+    let pl = if name.is_empty() {
+        Buf::new()
+    } else {
+        super::home::place(app, a, live, cx.store)
+    };
+    if let Some(clear) =
+        app.dirty_shape(2, Mix::new().h(&fl).h(&name).h(&pl).get(), name.is_empty())
+    {
         redraw_box!(clear, lcd, (8, 42, 224, 52, BG), {
             if name.is_empty() {
-                w::freq_centred(lcd, 8, 232, 88, fl, &DIG_46, &DIG_28, FREQ, SUB, BG); // HOME-3: centred
+                w::freq_centred(lcd, 8, 232, 88, fl, &DIG_46, &DIG_28, FREQ, SUB, BG);
+            // HOME-3: centred
             } else {
                 // 26 px when the whole name fits, else 22 px (HOME-4.3).
                 let nb = name.as_bytes();
-                let (font, base) = if text4_width(nb, &NAME_26) <= 224 { (&NAME_26, 70) } else { (&NAME_22, 68) };
-                w::field(lcd, 8, 224, 43, 76, base, w::fit(nb, font, 224), &w::st(font, TEXT, BG, Align::Left));
+                let (font, base) = if text4_width(nb, &NAME_26) <= 224 {
+                    (&NAME_26, 70)
+                } else {
+                    (&NAME_22, 68)
+                };
+                w::field(
+                    lcd,
+                    8,
+                    224,
+                    43,
+                    76,
+                    base,
+                    w::fit(nb, font, 224),
+                    &w::st(font, TEXT, BG, Align::Left),
+                );
                 let pw = super::home::place_field(lcd, 232, 78, 94, 92, pl.as_bytes(), BG);
                 w::freq(lcd, 8, 232 - pw, 92, fl, &DIG_17, &DIG_17, SUB, SUB, BG);
             }
@@ -88,7 +156,14 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
     // The settings, label over value (HOME-4): mode, tone, power; step, offset, squelch.
     // as the radio has them: FM, no tone and the APRS power on the APRS slot, not what C held before (APRS-15.3)
     let cfg = app.tuned_cfg(a);
-    let mut v = [Buf::<16>::new(), Buf::<16>::new(), Buf::<16>::new(), Buf::<16>::new(), Buf::<16>::new(), Buf::<16>::new()];
+    let mut v = [
+        Buf::<16>::new(),
+        Buf::<16>::new(),
+        Buf::<16>::new(),
+        Buf::<16>::new(),
+        Buf::<16>::new(),
+        Buf::<16>::new(),
+    ];
     mode_chip(&cfg, &mut v[0]);
     card_tone(&cfg, &mut v[1]);
     if v[1].is_empty() {
@@ -114,7 +189,14 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
     let bcast = super::home::card_kind(app, a) == 2;
     // BCR-26: the broadcast slot's report (signal in dBuV, SNR, stereo pilot, RDS) while it plays.
     let (ps, rt, rssi, snr, stereo) = match live.mode {
-        ModeLive::Fm { ps, rt, rssi, snr, stereo, .. } if bcast && app.bcast_slot() == Some(a) && app.radio.fm_on => (ps, rt, rssi, snr, stereo),
+        ModeLive::Fm {
+            ps,
+            rt,
+            rssi,
+            snr,
+            stereo,
+            ..
+        } if bcast && app.bcast_slot() == Some(a) && app.radio.fm_on => (ps, rt, rssi, snr, stereo),
         _ => ([b' '; 8], [0; 64], 0, 0, false),
     };
     if bcast {
@@ -126,7 +208,16 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         }
         if app.dirty(4, Mix::new().h(&sig).h(&stereo).h(&2u8).get()) {
             canvas::banded(lcd, 8, 96, 224, 18, BG, |lcd| {
-                w::field(lcd, 8, 160, 96, 114, 110, sig.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+                w::field(
+                    lcd,
+                    8,
+                    160,
+                    96,
+                    114,
+                    110,
+                    sig.as_bytes(),
+                    const { &w::st(&UI_12, SUB, BG, Align::Left) },
+                );
                 if stereo {
                     w::tag(lcd, 232, 97, b"STEREO", SUB, BG);
                 }
@@ -136,7 +227,19 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         if app.dirty(3, Mix::new().h(&text).h(&2u8).get()) {
             canvas::banded(lcd, 8, 114, 224, 52, BG, |lcd| {
                 let t: &[u8] = if text.is_empty() { b"No RDS" } else { text };
-                w::wrap(lcd, 8, 224, 114, 166, 128, 15, t, &UI_12, if text.is_empty() { DIM } else { TEXT }, BG);
+                w::wrap(
+                    lcd,
+                    8,
+                    224,
+                    114,
+                    166,
+                    128,
+                    15,
+                    t,
+                    &UI_12,
+                    if text.is_empty() { DIM } else { TEXT },
+                    BG,
+                );
             });
         }
         for i in 5..9 {
@@ -148,20 +251,43 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
     }
     // TONE-ID: the code heard on an open slot in the Tone cell, green while heard, grey after
     let mut vc = [TEXT; 6];
-    if let Some((h, c)) = super::shared::heard_chip(&live.slots[a as usize]).filter(|_| cfg.rx_tone == 0 && cfg.tx_tone == 0) {
+    if let Some((h, c)) = super::shared::heard_chip(&live.slots[a as usize])
+        .filter(|_| cfg.rx_tone == 0 && cfg.tx_tone == 0)
+    {
         (v[1], vc[1]) = (h, c);
     }
     for (i, l) in LABELS.iter().enumerate() {
         let (x, y) = (8 + (i as i32 % 3) * 76, 96 + (i as i32 / 3) * 36);
         if !bcast && app.dirty(3 + i, Mix::new().h(&v[i]).h(&vc[i]).get()) {
-            w::field(lcd, x, 74, y, y + 16, y + 12, l.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
-            w::field(lcd, x, 74, y + 16, y + 34, y + 30, v[i].as_bytes(), &w::st(&UI_12B, vc[i], BG, Align::Left));
+            w::field(
+                lcd,
+                x,
+                74,
+                y,
+                y + 16,
+                y + 12,
+                l.as_bytes(),
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
+            w::field(
+                lcd,
+                x,
+                74,
+                y + 16,
+                y + 34,
+                y + 30,
+                v[i].as_bytes(),
+                &w::st(&UI_12B, vc[i], BG, Align::Left),
+            );
         }
     }
     // S-meter with its scale. A broadcast slot's is the SI4732's signal on the FM screen's scale (0-70 dBuV, as
     // the cards), green while it plays (BCR-26); the BK4829's RSSI means nothing there.
     let (lit, on) = if bcast {
-        ((rssi as u32 * w::METER_SEGS as u32 / 70).min(w::METER_SEGS as u32) as u8, app.bcast_heard(live) && app.bcast_slot() == Some(a))
+        (
+            (rssi as u32 * w::METER_SEGS as u32 / 70).min(w::METER_SEGS as u32) as u8,
+            app.bcast_heard(live) && app.bcast_slot() == Some(a),
+        )
     } else {
         (w::meter_level(lv.rssi), lv.squelch_open)
     };
@@ -176,13 +302,28 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         app.drawn.meter[a as usize] = None; // the bars come back whole
         let t = w::dbm_text(lv.rssi);
         if app.dirty(9, Mix::new().h(&t).h(&on).h(&true).get()) {
-            w::field(lcd, 8, 226, 166, 196, 188, t.as_bytes(), &w::st(&UI_15B, if on { GREEN } else { TEXT }, BG, Align::Left));
+            w::field(
+                lcd,
+                8,
+                226,
+                166,
+                196,
+                188,
+                t.as_bytes(),
+                &w::st(&UI_15B, if on { GREEN } else { TEXT }, BG, Align::Left),
+            );
         }
     }
     if !dbm {
         // the held peak above the bar (none on a broadcast's signal)
-        let peak = if bcast { 0 } else { app.meter_peak(a, live, lit) };
-        let old = app.drawn.meter[a as usize].filter(|&(_, o, _)| o == on).map(|(l, _, k)| (l, k));
+        let peak = if bcast {
+            0
+        } else {
+            app.meter_peak(a, live, lit)
+        };
+        let old = app.drawn.meter[a as usize]
+            .filter(|&(_, o, _)| o == on)
+            .map(|(l, _, k)| (l, k));
         if app.drawn.meter[a as usize] != Some((lit, on, peak)) {
             if old.is_none() {
                 canvas::banded(lcd, 8, 166, 226, 4, BG, |_| {}); // what the dBm number left above the bars
@@ -190,19 +331,41 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
             w::meter_peak(lcd, 8, 170, old, (lit, peak), col, BG);
             app.drawn.meter[a as usize] = Some((lit, on, peak));
         }
-        let s = if bcast { Buf::new() } else { w::s_text(lv.rssi) };
+        let s = if bcast {
+            Buf::new()
+        } else {
+            w::s_text(lv.rssi)
+        };
         if app.dirty(9, Mix::new().h(&s).h(&bcast).get()) {
             canvas::banded(lcd, 8, 178, 226, 18, BG, |lcd| {
                 if bcast {
                     for (i, t) in ["0", "10", "20", "30", "40", "50", "60"].iter().enumerate() {
-                        lcd.text4_rows(8 + i as i32 * 200 / 7, 192, t.as_bytes(), &UI_12, SUB, BG, 180, 196); // dBuV
+                        lcd.text4_rows(
+                            8 + i as i32 * 200 / 7,
+                            192,
+                            t.as_bytes(),
+                            &UI_12,
+                            SUB,
+                            BG,
+                            180,
+                            196,
+                        ); // dBuV
                     }
                 } else {
                     for (i, t) in ["1", "3", "5", "7", "9", "+20", "+40"].iter().enumerate() {
                         let x = 8 + [0, 20, 40, 60, 80, 120, 160][i];
                         lcd.text4_rows(x, 192, t.as_bytes(), &UI_12, SUB, BG, 180, 196);
                     }
-                    w::field(lcd, 208, 26, 178, 196, 192, s.as_bytes(), const { &w::st(&UI_12B, TEXT, BG, Align::Right) });
+                    w::field(
+                        lcd,
+                        208,
+                        26,
+                        178,
+                        196,
+                        192,
+                        s.as_bytes(),
+                        const { &w::st(&UI_12B, TEXT, BG, Align::Right) },
+                    );
                 }
             });
         }
@@ -232,7 +395,16 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         } else if app.strip_paused {
             scope::strip_off(app, lcd, 10, 200, 34, b"Scope paused"); // MODE-5.1: # paused it
         } else {
-            scope::strip(app, lcd, 10, 200, 34, centre, STRIP_STEP, &bars[..scope::STRIP_BARS]);
+            scope::strip(
+                app,
+                lcd,
+                10,
+                200,
+                34,
+                centre,
+                STRIP_STEP,
+                &bars[..scope::STRIP_BARS],
+            );
         }
     }
     // The other slots, a line each.
@@ -251,8 +423,12 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         }
         let y = 256 + 21 * i as i32;
         let st = if st.len() > 9 { "relay" } else { st }; // "Watch off: relay" (BCR-15) in the line's room
-        // MODE-5.1: while the strip sweeps, APRS waits: "paused" in amber (# pauses the strip to give it back)
-        let (st, c) = if holder.is_some() && app.radio.mode == super::activity::Mode::Strip { ("paused", AMBER) } else { (st, c) };
+                                                          // MODE-5.1: while the strip sweeps, APRS waits: "paused" in amber (# pauses the strip to give it back)
+        let (st, c) = if holder.is_some() && app.radio.mode == super::activity::Mode::Strip {
+            ("paused", AMBER)
+        } else {
+            (st, c)
+        };
         // TONE-ID: the code heard after the state ("RX 88.5"), the line's room being one field
         let mut stb = Buf::<16>::from(st.as_bytes());
         let heard = super::shared::heard_chip(&live.slots[o as usize]);
@@ -265,8 +441,26 @@ pub fn single(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         if !app.held(11 + i) && app.dirty(11 + i, Mix::new().h(&o).h(&t).h(&st).h(&c).get()) {
             w::badge(lcd, 8, y + 2, o, false, BG);
             // a long channel name cut on purpose, to the room the state leaves
-            w::field(lcd, 28, nw, y, y + 18, y + 14, w::fit(t.as_bytes(), &UI_12, nw), const { &w::st(&UI_12, TEXT, BG, Align::Left) });
-            w::field(lcd, 28 + nw, 204 - nw, y, y + 18, y + 14, st.as_bytes(), &w::st(&UI_12, c, BG, Align::Right)); // "scanning" whole
+            w::field(
+                lcd,
+                28,
+                nw,
+                y,
+                y + 18,
+                y + 14,
+                w::fit(t.as_bytes(), &UI_12, nw),
+                const { &w::st(&UI_12, TEXT, BG, Align::Left) },
+            );
+            w::field(
+                lcd,
+                28 + nw,
+                204 - nw,
+                y,
+                y + 18,
+                y + 14,
+                st.as_bytes(),
+                &w::st(&UI_12, c, BG, Align::Right),
+            ); // "scanning" whole
         }
     }
 }
@@ -284,7 +478,13 @@ pub fn activity(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>)
         if !active && app.held(R_FRAME + p) {
             continue;
         }
-        let border = if active { BLUE } else if matches!(state, "RX" | "RX muted") { GREEN } else { LINE }; // HOME-15.3
+        let border = if active {
+            BLUE
+        } else if matches!(state, "RX" | "RX muted") {
+            GREEN
+        } else {
+            LINE
+        }; // HOME-15.3
         let geom = Mix::new().h(&s).h(&2u8).get() | 1;
         let drawn_before = app.drawn.hash[R_FRAME + p] != 0;
         if !app.dirty(R_FRAME + p, Mix::new().h(&s).h(&border).get()) {
@@ -314,19 +514,42 @@ pub fn activity(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>)
                 stt.push(w::s_text(lv.rssi).as_bytes());
             }
         } else {
-            wide_state(state, &lv, app.slots[s as usize].cfg().rx_tone, &mut stt); // TSRCH-13, DEC-6.1: in a wider field
+            wide_state(state, &lv, app.slots[s as usize].cfg().rx_tone, &mut stt);
+            // TSRCH-13, DEC-6.1: in a wider field
         }
         if app.dirty(R_HEAD + p, Mix::new().h(&head).h(&stt).h(&active).get()) {
             w::badge(lcd, 14, y + 5, s, active, BG);
             let f = if state == "RX" { &UI_12B } else { &UI_12 };
             // HOME-4.3: the state's own width (40 px to the heard state's, "RX -127 dBm" whole), so a zone name in the header has the rest
-            let sw = if state == "heard" || state == "DTMF" || state.len() > 8 { (text4_width(stt.as_bytes(), &UI_12) + 2).max(HEARD_W) } else { (text4_width(stt.as_bytes(), f) + 6).clamp(40, HEARD_W) };
-            w::field(lcd, 34, 192 - sw, y + 4, y + 21, y + 17, w::fit(head.as_bytes(), &UI_12, 192 - sw), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
-            w::field(lcd, 226 - sw, sw, y + 4, y + 21, y + 17, stt.as_bytes(), &w::st(f, sc, SURFACE, Align::Right));
+            let sw = if state == "heard" || state == "DTMF" || state.len() > 8 {
+                (text4_width(stt.as_bytes(), &UI_12) + 2).max(HEARD_W)
+            } else {
+                (text4_width(stt.as_bytes(), f) + 6).clamp(40, HEARD_W)
+            };
+            w::field(
+                lcd,
+                34,
+                192 - sw,
+                y + 4,
+                y + 21,
+                y + 17,
+                w::fit(head.as_bytes(), &UI_12, 192 - sw),
+                const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+            );
+            w::field(
+                lcd,
+                226 - sw,
+                sw,
+                y + 4,
+                y + 21,
+                y + 17,
+                stt.as_bytes(),
+                &w::st(f, sc, SURFACE, Align::Right),
+            );
         }
         let f = app.shown_freq(s, live);
         let fl = app.label(s, f); // VFO-18.2
-        // Channel mode: the name at the left, the frequency small at the right (HOME-4).
+                                  // Channel mode: the name at the left, the frequency small at the right (HOME-4).
         let name = app.card_name(s, live, cx.store);
         let mut right = Buf::<16>::new();
         if lv.scanning {
@@ -334,7 +557,11 @@ pub fn activity(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>)
         } else if !name.is_empty() {
             right.set(w::freq3(fl).as_bytes());
         }
-        let (x, c, fo) = if name.is_empty() { (140, TEXT, &UI_12B) } else { (170, SUB, &UI_12) };
+        let (x, c, fo) = if name.is_empty() {
+            (140, TEXT, &UI_12B)
+        } else {
+            (170, SUB, &UI_12)
+        };
         let info = app.dirty(R_INFO + p, Mix::new().h(&right).get());
         if app.dirty(R_FREQ + p, Mix::new().h(&fl).h(&name).get()) {
             // Off-screen, sent once with the text at its right, which shares the rows (DISP-25).
@@ -343,19 +570,51 @@ pub fn activity(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>)
                     w::freq(b, 15, 140, y + 44, fl, &DIG_26, &DIG_17, TEXT, SUB, SURFACE);
                 } else {
                     let nb = name.as_bytes();
-                    let font = if text4_width(nb, &NAME_22) <= 150 { &NAME_22 } else { &UI_15B };
-                    w::field(b, 15, 150, y + 22, y + 46, y + 42, w::fit(nb, font, 150), &w::st(font, TEXT, SURFACE, Align::Left));
+                    let font = if text4_width(nb, &NAME_22) <= 150 {
+                        &NAME_22
+                    } else {
+                        &UI_15B
+                    };
+                    w::field(
+                        b,
+                        15,
+                        150,
+                        y + 22,
+                        y + 46,
+                        y + 42,
+                        w::fit(nb, font, 150),
+                        &w::st(font, TEXT, SURFACE, Align::Left),
+                    );
                 }
-                w::field(b, x, 226 - x, y + 26, y + 44, y + 42, right.as_bytes(), &w::st(fo, c, SURFACE, Align::Right));
+                w::field(
+                    b,
+                    x,
+                    226 - x,
+                    y + 26,
+                    y + 44,
+                    y + 42,
+                    right.as_bytes(),
+                    &w::st(fo, c, SURFACE, Align::Right),
+                );
             });
         } else if info {
-            w::field(lcd, x, 226 - x, y + 26, y + 44, y + 42, right.as_bytes(), &w::st(fo, c, SURFACE, Align::Right));
+            w::field(
+                lcd,
+                x,
+                226 - x,
+                y + 26,
+                y + 44,
+                y + 42,
+                right.as_bytes(),
+                &w::st(fo, c, SURFACE, Align::Right),
+            );
         }
         let cfg = app.tuned_cfg(s); // APRS-15.3: the APRS slot's, not what C held before
-        // The value line in fixed columns (HOME-4): mode, tone, power pinned right; a scan's mode and last hit.
+                                    // The value line in fixed columns (HOME-4): mode, tone, power pinned right; a scan's mode and last hit.
         let mut cols = [Buf::<16>::new(), Buf::<16>::new(), Buf::<16>::new()];
         if lv.scanning {
-            cols[0].set(crate::slot::MODES[cfg.mode as usize % crate::slot::MODES.len()].as_bytes());
+            cols[0]
+                .set(crate::slot::MODES[cfg.mode as usize % crate::slot::MODES.len()].as_bytes());
             if lv.hits > 0 && lv.last_hit != f {
                 cols[1].set(b"last ");
                 let hn = app.hit_name(s, live, cx.store); // HOME-4.1: a channel scan's hit by name
@@ -380,14 +639,70 @@ pub fn activity(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>)
             cols[2].set(super::transmit::power_name(app, s).as_bytes());
         }
         // HOME-19: the channel's distance and direction between the tone and the power, where it fits
+        let hc = super::shared::heard_chip(&lv);
         let pl = activity_place(app, s, live, cx.store, &cols);
-        if app.dirty(R_SUB + p, Mix::new().h(&cols).h(&pl).get()) {
+        if app.dirty(R_SUB + p, Mix::new().h(&cols).h(&pl).h(&hc).get()) {
             canvas::banded(lcd, 15, y + 46, 211, 15, SURFACE, |b| {
-                w::field(b, 15, 36, y + 46, y + 61, y + 58, cols[0].as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
-                w::field(b, 51, 120, y + 46, y + 61, y + 58, cols[1].as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
-                w::field(b, 156, 70, y + 46, y + 61, y + 58, cols[2].as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Right) });
-                // right-aligned 12 px short of the power, over the two fields' blank ends
-                super::home::place_field(b, 214 - text4_width(cols[2].as_bytes(), &UI_12), y + 46, y + 61, y + 58, pl.as_bytes(), SURFACE);
+                let beside = cols[1].is_empty();
+
+                let end = match &hc {
+                    Some((h, c)) if beside => {
+                        let bw = text4_width(h.as_bytes(), &UI_12) + 8;
+                        super::shared::heard_box(b, 51 + bw, y + 46, h.as_bytes(), *c, SURFACE);
+                        226
+                    }
+                    Some((h, c)) => {
+                        super::shared::heard_box(b, 226, y + 46, h.as_bytes(), *c, SURFACE) - 3
+                    }
+                    None => 226,
+                };
+
+                w::field(
+                    b,
+                    15,
+                    36,
+                    y + 46,
+                    y + 61,
+                    y + 58,
+                    cols[0].as_bytes(),
+                    const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+                );
+
+                if !(beside && hc.is_some()) {
+                    w::field(
+                        b,
+                        51,
+                        120.min(end - 51),
+                        y + 46,
+                        y + 61,
+                        y + 58,
+                        cols[1].as_bytes(),
+                        const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+                    );
+                }
+
+                if hc.is_none() || beside {
+                    w::field(
+                        b,
+                        156,
+                        70,
+                        y + 46,
+                        y + 61,
+                        y + 58,
+                        cols[2].as_bytes(),
+                        const { &w::st(&UI_12, SUB, SURFACE, Align::Right) },
+                    );
+                }
+
+                super::home::place_field(
+                    b,
+                    214 - text4_width(cols[2].as_bytes(), &UI_12),
+                    y + 46,
+                    y + 61,
+                    y + 58,
+                    pl.as_bytes(),
+                    SURFACE,
+                );
             });
         }
         // The last minute: a bar per 1.2 s bucket heard, newest at the right, on a dotted baseline.
@@ -410,12 +725,24 @@ pub fn activity(app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>)
 
 /// HOME-19: the place on the activity layout's value line, empty where it wouldn't fit between the tone and the power
 /// (8 px clear after the tone, 12 before the power).
-pub(crate) fn activity_place(app: &mut App, s: u8, live: &LiveAll, store: &impl ChannelStore, cols: &[Buf<16>; 3]) -> Buf<12> {
+pub(crate) fn activity_place(
+    app: &mut App,
+    s: u8,
+    live: &LiveAll,
+    store: &impl ChannelStore,
+    cols: &[Buf<16>; 3],
+) -> Buf<12> {
     let pl = super::home::place(app, s, live, store);
-    if place_fits(pl.as_bytes(), cols[1].as_bytes(), cols[2].as_bytes()) { pl } else { Buf::new() }
+    if place_fits(pl.as_bytes(), cols[1].as_bytes(), cols[2].as_bytes()) {
+        pl
+    } else {
+        Buf::new()
+    }
 }
 
 /// HOME-19: whether the place fits the activity layout's value line between `tone` and `power`.
 pub(crate) fn place_fits(pl: &[u8], tone: &[u8], power: &[u8]) -> bool {
-    !pl.is_empty() && text4_width(pl, &UI_12) + 8 <= 214 - text4_width(power, &UI_12) - 51 - text4_width(tone, &UI_12)
+    !pl.is_empty()
+        && text4_width(pl, &UI_12) + 8
+            <= 214 - text4_width(power, &UI_12) - 51 - text4_width(tone, &UI_12)
 }

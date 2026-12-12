@@ -13,7 +13,12 @@ fn vfo_editor() {
     let b = (t.app.active + 1) % 3;
     t.app.set_channel(b, 0, 0, &t.s);
     let c = (t.app.active + 2) % 3;
-    t.live.slots[c as usize] = SlotLive { freq: ferrite_core::freq::mhz(446), scanning: true, hits: 2, ..Default::default() };
+    t.live.slots[c as usize] = SlotLive {
+        freq: ferrite_core::freq::mhz(446),
+        scanning: true,
+        hits: 2,
+        ..Default::default()
+    };
     t.wait(100);
     t.hold(Key::Slot);
     assert_eq!(t.name(), "Edit");
@@ -24,7 +29,11 @@ fn vfo_editor() {
     t.knob(2);
     t.reads("hints \"Knob\" \"Change\" \"*\" \"Undo\" \"BACK\" \"Done\"");
     t.tap(Key::Hash);
-    assert_ne!(t.app.slot(t.app.active).cfg().squelch, sq.wrapping_add(2), "# put the default back");
+    assert_ne!(
+        t.app.slot(t.app.active).cfg().squelch,
+        sq.wrapping_add(2),
+        "# put the default back"
+    );
     // C as the APRS slot: greyed, the note in amber
     t.tap(Key::Exit);
     t.app.set_aprs_mode(true);
@@ -34,7 +43,10 @@ fn vfo_editor() {
     t.wait(3500);
     t.app.screen = Screen::Edit(crate::screens::edit::Edit { cell: 0 });
     t.draw();
-    assert!(t.px(185, 210, ferrite_ui::gfx::AMBER) > 0, "why it is greyed, in amber");
+    assert!(
+        t.px(185, 210, ferrite_ui::gfx::AMBER) > 0,
+        "why it is greyed, in amber"
+    );
 }
 
 fn digits(t: &mut T, ds: &[u8]) {
@@ -57,10 +69,21 @@ fn dialer_keeps_a_memory() {
     t.hold(Key::Digit(1));
     t.hold(Key::Digit(4));
     t.shows("12*#AD");
-    let before = (0..crate::data::DTMF_MEMS).filter(|&i| t.s.dtmf(i).is_some()).count();
+    let before = (0..crate::data::DTMF_MEMS)
+        .filter(|&i| t.s.dtmf(i).is_some())
+        .count();
     t.hold(Key::Menu);
-    assert!(t.toast().starts_with("DTMF saved / memory "), "{}", t.toast());
-    assert_eq!((0..crate::data::DTMF_MEMS).filter(|&i| t.s.dtmf(i).is_some()).count(), before + 1);
+    assert!(
+        t.toast().starts_with("DTMF saved / memory "),
+        "{}",
+        t.toast()
+    );
+    assert_eq!(
+        (0..crate::data::DTMF_MEMS)
+            .filter(|&i| t.s.dtmf(i).is_some())
+            .count(),
+        before + 1
+    );
 }
 
 /// DTMF-12: with every memory used, keeping says so.

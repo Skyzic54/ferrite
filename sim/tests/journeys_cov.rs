@@ -52,14 +52,22 @@ fn goto_dial_course_up_when_moving() {
     assert!(!t.contains("ETA"), "no ETA when stopped:\n{t}");
     let n_still = n_pos(&mut r);
     let f = r.sim.store().extra.fix.get().expect("a fix");
-    r.sim.store().extra.fix.set(Some(ferrite_app::data::Fix { speed_kmh: 46, heading: 120, ..f }));
+    r.sim.store().extra.fix.set(Some(ferrite_app::data::Fix {
+        speed_kmh: 46,
+        heading: 120,
+        ..f
+    }));
     r.wait(1500);
     r.expect_text("Course up");
     r.expect_text("ETA");
     let n_moving = n_pos(&mut r);
     assert_ne!(n_still, n_moving, "N moves round the ring when course up");
     // Just under 3 km/h counts as stopped again.
-    r.sim.store().extra.fix.set(Some(ferrite_app::data::Fix { speed_kmh: 2, heading: 120, ..f }));
+    r.sim.store().extra.fix.set(Some(ferrite_app::data::Fix {
+        speed_kmh: 2,
+        heading: 120,
+        ..f
+    }));
     r.wait(1500);
     r.expect_text("North up");
     assert_eq!(n_pos(&mut r), n_still);
@@ -67,7 +75,10 @@ fn goto_dial_course_up_when_moving() {
 
 fn n_pos(r: &mut Radio) -> (i32, i32) {
     let items = r.sim.screen_texts();
-    let n = items.iter().find(|i| i.s == "N" && i.y0 > 60 && i.y0 < 220).expect("N on the dial");
+    let n = items
+        .iter()
+        .find(|i| i.s == "N" && i.y0 > 60 && i.y0 < 220)
+        .expect("N on the dial");
     (n.x0, n.y0)
 }
 
@@ -111,8 +122,13 @@ fn one_zone_per_channel_in_number_order() {
     assert_eq!(zone_of(&r, 59), Some(1), "moved, not copied");
     // Zone 1's list: 55 is listed before anything numbered above it, and 60 is gone from it.
     use ferrite_app::chan::ChannelStore;
-    let nums: Vec<u16> = (0..1000).filter(|&n| r.sim.store().by_num(n).is_some_and(|(c, _)| c.zone == 0)).collect();
-    assert!(nums.windows(2).all(|w| w[0] < w[1]) && nums.contains(&54) && !nums.contains(&59), "{nums:?}");
+    let nums: Vec<u16> = (0..1000)
+        .filter(|&n| r.sim.store().by_num(n).is_some_and(|(c, _)| c.zone == 0))
+        .collect();
+    assert!(
+        nums.windows(2).all(|w| w[0] < w[1]) && nums.contains(&54) && !nums.contains(&59),
+        "{nums:?}"
+    );
 }
 
 /// The home channel is one channel number in the settings, separate from a zone's priority channels: hold 0
@@ -122,11 +138,28 @@ fn home_channel_is_one_number_apart_from_priority() {
     let mut r = Radio::new();
     let out = term(&mut r, ":home 3");
     assert!(!out.contains("rror"), "{out}");
-    assert_eq!(r.sim.app().settings().home_ch, Some(2), "stored as a channel number");
-    assert_eq!(core::mem::size_of_val(&r.sim.app().settings().home_ch.unwrap_or(0)), 2, "2 bytes");
+    assert_eq!(
+        r.sim.app().settings().home_ch,
+        Some(2),
+        "stored as a channel number"
+    );
+    assert_eq!(
+        core::mem::size_of_val(&r.sim.app().settings().home_ch.unwrap_or(0)),
+        2,
+        "2 bytes"
+    );
     r.home();
     r.hold(Key::Digit(0)).wait(300);
-    assert_eq!(r.sim.app().slot(r.sim.app().active()).ch.filter(|_| r.sim.app().slot(r.sim.app().active()).on_channel()).map(|c| c.num), Some(2), "hold 0: the home channel");
+    assert_eq!(
+        r.sim
+            .app()
+            .slot(r.sim.app().active())
+            .ch
+            .filter(|_| r.sim.app().slot(r.sim.app().active()).on_channel())
+            .map(|c| c.num),
+        Some(2),
+        "hold 0: the home channel"
+    );
 }
 
 /// A setting that doesn't apply is greyed and says why when selected: in quick settings on a channel, turning
@@ -179,7 +212,10 @@ fn terminal_redraws_radio_edits() {
     r.run("type 4462; press OK; wait 3s");
     assert_ne!(r.sim.app().slot(0).freq(), before);
     let out = plain(&String::from_utf8_lossy(&r.sim.term_take()));
-    assert!(out.contains("446.20000"), "the terminal redrew the new frequency:\n{out}");
+    assert!(
+        out.contains("446.20000"),
+        "the terminal redrew the new frequency:\n{out}"
+    );
 }
 
 /// A channel flagged Skip is left out of a scan: the UI answers the Radio task's asks for its position in the
@@ -196,7 +232,11 @@ fn skipped_channels_are_never_stops() {
     r.take_cmds();
     r.press(Key::Side(2)).wait(3000);
     let cmds = r.take_cmds();
-    assert!(cmds.iter().any(|c| matches!(c, RadioCmd::ScanSet { slot: 0, .. })), "a channel scan sent its list");
+    assert!(
+        cmds.iter()
+            .any(|c| matches!(c, RadioCmd::ScanSet { slot: 0, .. })),
+        "a channel scan sent its list"
+    );
     let mut answers = std::collections::BTreeMap::new();
     for c in cmds {
         if let RadioCmd::ScanEntry { slot: 0, pos, rx } = c {
@@ -204,8 +244,16 @@ fn skipped_channels_are_never_stops() {
             answers.insert(num, rx);
         }
     }
-    assert!(answers.get(&Some(0)).is_some_and(|&f| f != 0) && answers.get(&Some(1)).is_some_and(|&f| f != 0), "the zone's other channels are stops: {answers:?}");
-    assert_eq!(answers.get(&Some(2)), Some(&0), "channel 3 has Skip: never a stop");
+    assert!(
+        answers.get(&Some(0)).is_some_and(|&f| f != 0)
+            && answers.get(&Some(1)).is_some_and(|&f| f != 0),
+        "the zone's other channels are stops: {answers:?}"
+    );
+    assert_eq!(
+        answers.get(&Some(2)),
+        Some(&0),
+        "channel 3 has Skip: never a stop"
+    );
 }
 
 /// The reset clears settings, channels and the rest, but never the SSB patch (HF-21, as SAFE-9.1).
@@ -220,7 +268,11 @@ fn reset_keeps_the_ssb_patch() {
     }
     let patch = img[at..at + 1024].to_vec();
     let mut r = Radio::with(Stored::Image(img));
-    assert_eq!(&r.sim.flash_image()[at..at + 1024], &patch[..], "the patch survives the mount");
+    assert_eq!(
+        &r.sim.flash_image()[at..at + 1024],
+        &patch[..],
+        "the patch survives the mount"
+    );
     r.run("menu 0 9 7 2; wait 300ms");
     if !r.has("Reset the radio") {
         r.press(Key::Menu).wait(300);
@@ -234,7 +286,10 @@ fn reset_keeps_the_ssb_patch() {
     r.wait(4000);
     let after = r.sim.flash_image();
     let ch = (ferrite_core::layout::CHANNELS.start - FLASH_IMAGE.start) as usize;
-    assert!(after[ch..ch + 4096].iter().all(|&b| b == 0xFF), "the channels went");
+    assert!(
+        after[ch..ch + 4096].iter().all(|&b| b == 0xFF),
+        "the channels went"
+    );
     assert_eq!(&after[at..at + 1024], &patch[..], "the SSB patch stayed");
 }
 
@@ -284,6 +339,14 @@ fn speaker_mic_on_status_page() {
 fn terminal_gps_gga() {
     let mut r = Radio::new();
     let out = term(&mut r, ":gps");
-    assert!(out.contains("GGA, 1 s ago: $GNGGA,143210.000,4525.2950,N,07541.8600,W,1,09,0.9,-12.3,M,,M,,*57"), "{out}");
-    assert!(out.contains("altitude (field 9) -12.3 m, geoid separation (field 11) empty"), "{out}");
+    assert!(
+        out.contains(
+            "GGA, 1 s ago: $GNGGA,143210.000,4525.2950,N,07541.8600,W,1,09,0.9,-12.3,M,,M,,*57"
+        ),
+        "{out}"
+    );
+    assert!(
+        out.contains("altitude (field 9) -12.3 m, geoid separation (field 11) empty"),
+        "{out}"
+    );
 }

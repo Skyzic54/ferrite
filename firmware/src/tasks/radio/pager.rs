@@ -22,10 +22,18 @@ pub(super) struct PagerState {
 
 impl PagerState {
     pub(super) const fn new() -> Self {
-        PagerState { baud: 0, chip: None, at: None, left: 0, last: 0, at_sync: 0, read: 0, rx: PagerRx::new(1200) }
+        PagerState {
+            baud: 0,
+            chip: None,
+            at: None,
+            left: 0,
+            last: 0,
+            at_sync: 0,
+            read: 0,
+            rx: PagerRx::new(1200),
+        }
     }
 }
-
 
 impl Radio {
     /// DEC-23: each tick, the modem set up on slot C's chip when the owner table gives it the chip (TX-49.2: after any
@@ -40,9 +48,16 @@ impl Radio {
         let baud = self.pager.baud;
         // C, held as the APRS slot is (AprsSlot: Pager mode holds C the same way, DEC-20)
         let (tuned, c) = (self.tuned, self.aprs_slots);
-        let chip = if baud != 0 { (0..2u8).find(|&n| tuned[n as usize].is_some_and(|(s, f)| c & 1 << s != 0 && f != 0)) } else { None };
+        let chip = if baud != 0 {
+            (0..2u8).find(|&n| tuned[n as usize].is_some_and(|(s, f)| c & 1 << s != 0 && f != 0))
+        } else {
+            None
+        };
         let at = chip.and_then(|n| tuned[n as usize]);
-        if chip != self.pager.chip || at != self.pager.at || baud != self.pager.rx.baud() && chip.is_some() {
+        if chip != self.pager.chip
+            || at != self.pager.at
+            || baud != self.pager.rx.baud() && chip.is_some()
+        {
             // the frame in progress ends; at a new speed the modem is set up again (a new chip or frequency is
             // set up again anyway: the claim, or the retune)
             if let Some(n) = chip {
@@ -69,11 +84,24 @@ impl Radio {
             self.pager.rx.sync(|p| {
                 let _ = crate::tasks::dsp::PAGES.try_send(p);
             });
-            (self.pager.left, self.pager.last, self.pager.at_sync, self.pager.read) = (ferrite_core::pagerrx::FRAME_BYTES / 2, now, now, 0);
+            (
+                self.pager.left,
+                self.pager.last,
+                self.pager.at_sync,
+                self.pager.read,
+            ) = (ferrite_core::pagerrx::FRAME_BYTES / 2, now, now, 0);
         }
         // the words due by now: a word is 16 bits; one more word's time in hand, so a word is whole in the FIFO
-        let due = if self.pager.left > 0 { (now.wrapping_sub(self.pager.at_sync) * baud as u32 / 16_000).saturating_sub(1) as u16 } else { 0 };
-        for _ in 0..due.saturating_sub(self.pager.read).min(8).min(self.pager.left) {
+        let due = if self.pager.left > 0 {
+            (now.wrapping_sub(self.pager.at_sync) * baud as u32 / 16_000).saturating_sub(1) as u16
+        } else {
+            0
+        };
+        for _ in 0..due
+            .saturating_sub(self.pager.read)
+            .min(8)
+            .min(self.pager.left)
+        {
             self.pager.read += 1;
             self.pager.left -= 1;
             self.pager.last = now;
@@ -94,7 +122,9 @@ impl Radio {
         } else if self.pager.left == 0 {
             // no frame: keep the FIFO empty for the next one's sync
             radio_chip::pager_clear(&mut self.chip(n), baud);
-            if now.wrapping_sub(self.pager.last) > ferrite_core::pagerrx::gap_ms(self.pager.rx.baud()) {
+            if now.wrapping_sub(self.pager.last)
+                > ferrite_core::pagerrx::gap_ms(self.pager.rx.baud())
+            {
                 self.pager_end();
                 self.pager.last = now;
             }
@@ -119,7 +149,11 @@ impl Radio {
     pub(super) fn pager_park(&mut self) {
         if let Some(n) = self.own.chip_of(Use::Pager) {
             let awake = self.tuned[n as usize].is_some();
-            if let Some(off) = self.own.release(n, Use::Pager, awake).filter(|_| self.has(n)) {
+            if let Some(off) = self
+                .own
+                .release(n, Use::Pager, awake)
+                .filter(|_| self.has(n))
+            {
                 radio_chip::own_off(&mut self.chip(n), off);
             }
         }

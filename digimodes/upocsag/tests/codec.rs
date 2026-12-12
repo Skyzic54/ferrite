@@ -33,8 +33,18 @@ fn got(m: &Message) -> Got {
         baud: m.baud,
         address: m.address,
         function: m.function,
-        alpha: m.alpha().map(|c| c as char).collect::<String>().trim_end_matches('\0').to_string(),
-        numeric: m.numeric().map(|c| c as char).collect::<String>().trim_end().to_string(),
+        alpha: m
+            .alpha()
+            .map(|c| c as char)
+            .collect::<String>()
+            .trim_end_matches('\0')
+            .to_string(),
+        numeric: m
+            .numeric()
+            .map(|c| c as char)
+            .collect::<String>()
+            .trim_end()
+            .to_string(),
         errors: m.errors,
     }
 }
@@ -56,7 +66,11 @@ fn bch_corrects_two_errors() {
         for i in 0..32 {
             assert_eq!(bch::correct(cw ^ 1 << i), Some((cw, 1)));
             for j in i + 1..32 {
-                assert_eq!(bch::correct(cw ^ 1 << i ^ 1 << j), Some((cw, 2)), "bits {i} {j}");
+                assert_eq!(
+                    bch::correct(cw ^ 1 << i ^ 1 << j),
+                    Some((cw, 2)),
+                    "bits {i} {j}"
+                );
             }
         }
     }
@@ -106,7 +120,11 @@ fn decode_words(w: &[u32]) -> Vec<Got> {
 #[test]
 fn round_trip_codewords() {
     let cases: [(u32, u8, Content); 5] = [
-        (1234567, 3, Content::Alpha(b"THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 1234567890")),
+        (
+            1234567,
+            3,
+            Content::Alpha(b"THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 1234567890"),
+        ),
         (8, 0, Content::Numeric(b"0123456789 -U.][")),
         (2097151, 2, Content::Tone),
         (200, 3, Content::Alpha(b"DAPNET")),
@@ -163,12 +181,22 @@ fn small_buffer_truncates() {
 
 /// Discriminator audio for codewords at `baud`: preamble, NRZ bits at ±amp, a first-order low-pass at about
 /// 0.7 x baud, then offset and noise.
-fn audio(w: &[u32], baud: u32, rate: u32, invert: bool, dc: f64, noise: f64, rng: &mut Rng) -> Vec<i16> {
+fn audio(
+    w: &[u32],
+    baud: u32,
+    rate: u32,
+    invert: bool,
+    dc: f64,
+    noise: f64,
+    rng: &mut Rng,
+) -> Vec<i16> {
     let mut bits: Vec<u32> = (0..PREAMBLE_BITS).map(|i| (i as u32 + 1) & 1).collect();
     for &x in w {
         bits.extend((0..32).rev().map(|k| (x >> k) & 1));
     }
-    let mut out: Vec<i16> = (0..rate / 5).map(|_| (noise * rng.gauss()) as i16).collect();
+    let mut out: Vec<i16> = (0..rate / 5)
+        .map(|_| (noise * rng.gauss()) as i16)
+        .collect();
     let a = 1.0 - (-2.0 * std::f64::consts::PI * 0.7 * baud as f64 / rate as f64).exp();
     let (mut y, mut t) = (0.0, 0.0);
     let per = rate as f64 / baud as f64;
@@ -205,7 +233,11 @@ fn receiver_every_rate() {
             for invert in [false, true] {
                 let a = audio(&w, baud as u32, rate, invert, 3000.0, 1500.0, &mut rng);
                 let g = receive(&a, rate);
-                assert_eq!(g.len(), 1, "{rate} S/s, {baud} baud, inverted {invert}: {g:?}");
+                assert_eq!(
+                    g.len(),
+                    1,
+                    "{rate} S/s, {baud} baud, inverted {invert}: {g:?}"
+                );
                 assert_eq!(g[0].baud, baud);
                 assert_eq!(g[0].address, 1234567);
                 assert_eq!(g[0].alpha.as_bytes(), text);
@@ -230,7 +262,9 @@ fn receiver_in_noise() {
 #[test]
 fn silence_and_noise_find_nothing() {
     let mut rng = Rng(6);
-    let a: Vec<i16> = (0..9600 * 30).map(|_| (6000.0 * rng.gauss()) as i16).collect();
+    let a: Vec<i16> = (0..9600 * 30)
+        .map(|_| (6000.0 * rng.gauss()) as i16)
+        .collect();
     assert!(receive(&a, 9600).is_empty());
     assert!(receive(&vec![0; 9600], 9600).is_empty());
     assert!(receive(&vec![20000; 9600], 9600).is_empty());
@@ -256,12 +290,20 @@ fn signal_lost_mid_message_reports_it_once_without_noise() {
     let w = words(1234567, 3, Content::Alpha(text));
     // Keep the first batch and three codewords of the second, then noise.
     let mut rng = Rng(7);
-    let cut: Vec<u32> = w[..17 + 1 + 3].iter().copied().chain((0..40).map(|_| rng.next() as u32)).collect();
+    let cut: Vec<u32> = w[..17 + 1 + 3]
+        .iter()
+        .copied()
+        .chain((0..40).map(|_| rng.next() as u32))
+        .collect();
     let a = audio(&cut, 1200, 9600, false, 0.0, 300.0, &mut rng);
     let g = receive(&a, 9600);
     assert_eq!(g.len(), 1, "{g:?}");
     assert_eq!(g[0].address, 1234567);
-    assert!(text.starts_with(g[0].alpha.trim_end_matches('\0').as_bytes()), "{:?}", g[0].alpha);
+    assert!(
+        text.starts_with(g[0].alpha.trim_end_matches('\0').as_bytes()),
+        "{:?}",
+        g[0].alpha
+    );
     assert!(g[0].alpha.len() >= 10);
 }
 
@@ -285,7 +327,11 @@ fn rate_limits() {
     for (rate, baud) in [(9600, 2400u32), (32768, 512), (32768, 2400), (9600, 512)] {
         let w = words(5000, 3, Content::Alpha(b"EDGE OF THE RANGE"));
         let g = receive(&audio(&w, baud, rate, true, -2000.0, 800.0, &mut rng), rate);
-        assert!(g.iter().any(|m| m.address == 5000 && m.alpha == "EDGE OF THE RANGE"), "{rate} {baud}: {g:?}");
+        assert!(
+            g.iter()
+                .any(|m| m.address == 5000 && m.alpha == "EDGE OF THE RANGE"),
+            "{rate} {baud}: {g:?}"
+        );
     }
 }
 
@@ -305,7 +351,13 @@ fn message_bits_and_data() {
         if x == SYNC {
             d.sync();
         } else {
-            d.word(x, |m| seen = Some((m.bits(), m.data().to_vec(), m.alpha().take(2).collect::<Vec<u8>>())));
+            d.word(x, |m| {
+                seen = Some((
+                    m.bits(),
+                    m.data().to_vec(),
+                    m.alpha().take(2).collect::<Vec<u8>>(),
+                ))
+            });
         }
     }
     d.end(|m| seen = Some((m.bits(), m.data().to_vec(), m.alpha().take(2).collect())));
@@ -339,7 +391,15 @@ fn message_words_before_any_address_are_ignored() {
     }
     d.end(|m| out.push(got(m)));
     assert_eq!(out.len(), 1);
-    assert_eq!((out[0].address, out[0].function, out[0].numeric.as_str(), out[0].errors), (4321, 2, "911", 0));
+    assert_eq!(
+        (
+            out[0].address,
+            out[0].function,
+            out[0].numeric.as_str(),
+            out[0].errors
+        ),
+        (4321, 2, "911", 0)
+    );
 }
 
 #[test]
@@ -350,7 +410,11 @@ fn second_rate_locks_while_the_first_holds_the_decoder() {
     let mut rng = Rng(12);
     let rate = 9600;
     let w1 = words(100, 3, Content::Alpha(b"FIRST"));
-    let w2 = words(200, 3, Content::Alpha(b"SECOND PAGE, LONG ENOUGH TO RUN INTO A SECOND BATCH OF CODEWORDS"));
+    let w2 = words(
+        200,
+        3,
+        Content::Alpha(b"SECOND PAGE, LONG ENOUGH TO RUN INTO A SECOND BATCH OF CODEWORDS"),
+    );
     let a1 = audio(&w1, 512, rate, false, 0.0, 300.0, &mut rng);
     let a2 = audio(&w2, 2400, rate, false, 0.0, 300.0, &mut rng);
     let skip = rate as usize / 5 + (PREAMBLE_BITS - 64) * rate as usize / 2400;
@@ -359,7 +423,10 @@ fn second_rate_locks_while_the_first_holds_the_decoder() {
     let g = receive(&a, rate);
     assert_eq!((g[0].baud, g[0].address), (512, 100));
     assert!(g[0].alpha.starts_with("FIRST"));
-    assert!(g[1..].iter().all(|m| m.baud == 2400 && m.address != 100), "{g:?}");
+    assert!(
+        g[1..].iter().all(|m| m.baud == 2400 && m.address != 100),
+        "{g:?}"
+    );
 }
 
 /// Sensitivity bench (run by hand: `cargo test -p upocsag --test codec bench -- --ignored --nocapture`): a 40-letter
@@ -379,7 +446,10 @@ fn bench_sensitivity() {
                 let gen = [24000, 24120, 23880][k % 3];
                 let a = audio(&w, baud, gen, k % 2 == 1, 1500.0, noise, &mut rng);
                 let g = receive(&a, 24000);
-                ok += g.iter().any(|m| m.address == 1234567 && m.alpha.as_bytes() == text) as u32;
+                ok += g
+                    .iter()
+                    .any(|m| m.address == 1234567 && m.alpha.as_bytes() == text)
+                    as u32;
                 addr += g.iter().any(|m| m.address == 1234567) as u32;
             }
             line += &format!(" {:>5}:{ok:>2}/{addr:>2}", noise as u32);

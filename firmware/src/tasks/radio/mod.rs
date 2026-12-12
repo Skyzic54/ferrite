@@ -36,7 +36,10 @@
 //! still keyed; PB8 cleared at TX setup unless PC15 says an accessory; `analysis/crossband_repeat.md`, to confirm
 //! on the bench).
 
-use crate::board::{ACC_ROUTE, AMP_EN, BK_CS, BK_SCK, BK_SDA, RELAY, REPEAT_AUDIO, RF_PINS, SI4732_ADDR, SI_IN, SI_RST, SI_SCL, SI_SDA};
+use crate::board::{
+    ACC_ROUTE, AMP_EN, BK_CS, BK_SCK, BK_SDA, RELAY, REPEAT_AUDIO, RF_PINS, SI4732_ADDR, SI_IN,
+    SI_RST, SI_SCL, SI_SDA,
+};
 use crate::bus::{BusyDelay, Io, Out, SiBus};
 use crate::chan::{ALERTS, LIVE, RADIO};
 #[cfg(feature = "bench")]
@@ -48,25 +51,24 @@ use bk4829::wire::ThreeWire;
 use bk4829::{int, AfOut, Bk4829};
 use embassy_futures::select::{select4, Either4};
 use embassy_time::{Instant, Timer};
-use ferrite_core::freq::{self, mhz, Freq10};
+use ferrite_core::chipown::{Act, Owners, Use};
+use ferrite_core::freq::{self, Freq10};
 #[cfg(feature = "bench")]
 use ferrite_core::msg::{bk_write_refused, DebugAns, DebugReq};
-use ferrite_core::msg::{BroadcastCmd, LiveAll, ModeLive, Param, RadioCmd, SameDecoded, SiOpts, SLOTS};
-use ferrite_core::chipown::{Act, Owners, Use};
-use ferrite_core::same_rx::{Assembler, Repeats, Step};
+use ferrite_core::msg::{
+    BroadcastCmd, LiveAll, ModeLive, Param, RadioCmd, SameDecoded, SiOpts, SLOTS,
+};
 #[cfg(feature = "bench")]
 use ferrite_core::path::Blocked;
 use ferrite_core::path::{Cause, Path, Rx, Sel, Steps};
-use ferrite_radio::chip::{self as radio_chip, RxSetup};
-use ferrite_radio::Pin;
 use ferrite_core::rxsleep::{Action, Level, RxSleep};
+use ferrite_core::same_rx::{Assembler, Repeats, Step};
 use ferrite_core::scan::{self, Check, Range, Scan};
 use ferrite_core::settle::Settle;
 use ferrite_core::sweephold::{self, SweepHold};
 use ferrite_core::tonegen;
 use ferrite_core::tonehint::{Act as HintAct, Hint};
 use ferrite_core::watch::{self, Hop, Watch};
-use si4732::{Mode as SiMode, Si4732, Sideband};
 #[cfg(feature = "tx")]
 use ferrite_core::{
     msg::TxLive,
@@ -75,37 +77,40 @@ use ferrite_core::{
     txseq::{self, Kind as TxKind, Req, TxSeq},
     xb::{self, Cmd as XbCmd, Repeater},
 };
+use ferrite_radio::chip::{self as radio_chip, RxSetup};
+use ferrite_radio::Pin;
+use si4732::{Mode as SiMode, Si4732, Sideband};
 
-mod cmd;
-#[cfg(feature = "bench")]
-mod debug;
-#[cfg(feature = "bench")]
-mod fskbench;
-#[cfg(all(feature = "bench", feature = "tx"))]
-mod synthbench;
-mod tune;
-pub(crate) mod shadow;
-mod tick;
-mod same;
-mod sonde;
-mod pager;
-mod dtmf;
-mod bcast;
-mod hf;
 mod acars;
-mod sat;
-mod beep;
-mod counter;
-mod scope;
-mod hw;
-#[cfg(feature = "tx")]
-mod tx;
 #[cfg(all(feature = "tx", feature = "bench"))]
 pub mod afskbk;
-#[cfg(all(feature = "tx", feature = "bench"))]
-mod suite;
+mod bcast;
+mod beep;
+mod cmd;
+mod counter;
 #[cfg(feature = "tx")]
 mod crossband;
+#[cfg(feature = "bench")]
+mod debug;
+mod dtmf;
+#[cfg(feature = "bench")]
+mod fskbench;
+mod hf;
+mod hw;
+mod pager;
+mod same;
+mod sat;
+mod scope;
+pub(crate) mod shadow;
+mod sonde;
+#[cfg(all(feature = "tx", feature = "bench"))]
+mod suite;
+#[cfg(all(feature = "bench", feature = "tx"))]
+mod synthbench;
+mod tick;
+mod tune;
+#[cfg(feature = "tx")]
+mod tx;
 
 type Wire = ThreeWire<Out, Io, BusyDelay>;
 
@@ -128,7 +133,14 @@ const HF_SLOT: u8 = 3;
 /// CW ID and tail elimination follow what the UI sends ([`RadioCmd::TxTones`], [`Param::EndTone`],
 /// [`Param::Tail`]): see `Radio::tx_cfg`.
 #[cfg(feature = "tx")]
-const TX_CFG: txseq::Cfg = txseq::Cfg { timeout_s: 125, prealert_s: 0, end_tone: false, cw_id: false, cw_each: false, tail: false };
+const TX_CFG: txseq::Cfg = txseq::Cfg {
+    timeout_s: 125,
+    prealert_s: 0,
+    end_tone: false,
+    cw_id: false,
+    cw_each: false,
+    tail: false,
+};
 /// TX-30: the Radio task's backstop runs this long after the UI's timeout.
 #[cfg(feature = "tx")]
 const TX_BACKSTOP_S: u16 = 5;
@@ -157,7 +169,8 @@ static RADIO_MIC: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBoo
 #[inline(never)]
 fn pb8(on: bool) {
     use core::sync::atomic::Ordering::Relaxed;
-    let held = crate::chan::ACCESSORY.load(Relaxed) & ferrite_core::acc::ON != 0 && !RADIO_MIC.load(Relaxed);
+    let held = crate::chan::ACCESSORY.load(Relaxed) & ferrite_core::acc::ON != 0
+        && !RADIO_MIC.load(Relaxed);
     AMP_EN[0].write(on || held);
 }
 
@@ -182,13 +195,27 @@ struct SlotRx {
 }
 
 impl SlotRx {
-    const DEFAULT: SlotRx = SlotRx { freq: DEFAULT, narrow: false, rx_tone: 0, clar: 0, sq: 3, am: false, rx_tail: false, busy: false, rx_only: false };
+    const DEFAULT: SlotRx = SlotRx {
+        freq: DEFAULT,
+        narrow: false,
+        rx_tone: 0,
+        clar: 0,
+        sq: 3,
+        am: false,
+        rx_tail: false,
+        busy: false,
+        rx_only: false,
+    };
 
     /// The slot's audio opens (WATCH-3): squelch `open` and its tone heard; a tone channel goes quiet when its tone
     /// stops (the tail's phase shift or turn-off code ends it, TONE-6); with no tone and receive tail on, the 55 Hz
     /// tail mutes.
     fn toned(&self, open: bool, st: &bk4829::Status) -> bool {
-        open && if self.rx_tone == 0 { !(self.rx_tail && st.tail) } else { radio_chip::tone_heard(self.rx_tone, st) }
+        open && if self.rx_tone == 0 {
+            !(self.rx_tail && st.tail)
+        } else {
+            radio_chip::tone_heard(self.rx_tone, st)
+        }
     }
 
     /// Where the chip tunes: the frequency moved by the clarifier (10 Hz units).
@@ -333,6 +360,10 @@ struct Radio {
     /// The APRS slot (C while APRS mode, KISS or beacons hold it: [`RadioCmd::AprsSlot`]): its chip listens with
     /// the squelch's open delay at 0 (SQL-17, decision 181).
     aprs_slots: u8,
+    /// SONDE-1 : état du récepteur RS41.
+sonde: sonde::SondeRx,
+sonde_on: bool,
+sonde_variant: u8,
     /// Each chip's noise floor (dBm), a slow average of its RSSI with the squelch closed (the fast pass's
     /// reference).
     floor: [i16; 2],
@@ -351,6 +382,7 @@ struct Radio {
     /// the `tx` build's).
     scan_tx: bool,
     tone_level: u8,
+    tone_id: bool,
     /// SND-15 ([`RadioCmd::AudioFilters`]): the voice filters turned off, as REG_2B bits, on transmit and receive.
     #[cfg(feature = "tx")]
     tx_af_off: u16,
@@ -679,7 +711,10 @@ async fn si_probe(si: &mut Si4732<SiBus>) -> bool {
         ok = match si.revision(d) {
             Ok(r) => {
                 // SELF-5: About shows it
-                for (a, v) in crate::tasks::SI_REV.iter().zip([r.fw[0], r.fw[1], r.cmp[0], r.cmp[1], r.chip]) {
+                for (a, v) in crate::tasks::SI_REV
+                    .iter()
+                    .zip([r.fw[0], r.fw[1], r.cmp[0], r.cmp[1], r.chip])
+                {
                     a.store(v, core::sync::atomic::Ordering::Relaxed);
                 }
                 true
@@ -704,14 +739,18 @@ struct FmRx {
 }
 
 /// Returns the frequency the receiver tuned to (FM 10 kHz units, AM kHz; 0 when switched off).
-async fn broadcast(si: &mut Si4732<SiBus>, cmd: BroadcastCmd, opts: SiOpts) -> Result<u16, si4732::Error> {
+async fn broadcast(
+    si: &mut Si4732<SiBus>,
+    cmd: BroadcastCmd,
+    opts: SiOpts,
+) -> Result<u16, si4732::Error> {
     let d = &mut BusyDelay;
     let (mode, freq) = match cmd {
         BroadcastCmd::Off => {
             if si.mode().is_some() {
                 si.power_down(d)?;
                 SI_RST.write(false); // PWR-23: held in reset while off, as after the boot probe
-                // BCR-20: leaving broadcast puts stock's radio state, PA7 = 1, PC5 = 0 (it stayed 0/0 after FM)
+                                     // BCR-20: leaving broadcast puts stock's radio state, PA7 = 1, PC5 = 0 (it stayed 0/0 after FM)
                 SI_IN[0].write(true);
                 SI_IN[1].write(false);
             }
@@ -774,7 +813,15 @@ fn si_apply(si: &mut Si4732<SiBus>, o: SiOpts) -> Result<(), si4732::Error> {
     let d = &mut BusyDelay;
     match si.mode() {
         Some(SiMode::Fm) => {
-            si.set_property(prop::FM_DEEMPHASIS, if o.flags & SiOpts::DEEMPH_50 != 0 { 1 } else { 2 }, d)?;
+            si.set_property(
+                prop::FM_DEEMPHASIS,
+                if o.flags & SiOpts::DEEMPH_50 != 0 {
+                    1
+                } else {
+                    2
+                },
+                d,
+            )?;
             si.set_property(prop::FM_CHANNEL_FILTER, 0, d)?;
             let (lo, hi) = o.fm_band();
             si.set_property(prop::FM_SEEK_BAND_BOTTOM, lo, d)?;
@@ -784,7 +831,14 @@ fn si_apply(si: &mut Si4732<SiBus>, o: SiOpts) -> Result<(), si4732::Error> {
         }
         // HF-19: SSB's bandwidth from the same filter setting; then the AM settings stock also gives SSB
         Some(SiMode::Ssb) => {
-            let cfg = si4732::SsbConfig { audio_bw: ferrite_core::ssb::audio_bw(o.am_filter), sideband_cutoff: 1, avc_divider: 0, avc: true, soft_mute_snr: false, afc_off: true };
+            let cfg = si4732::SsbConfig {
+                audio_bw: ferrite_core::ssb::audio_bw(o.am_filter),
+                sideband_cutoff: 1,
+                avc_divider: 0,
+                avc: true,
+                soft_mute_snr: false,
+                afc_off: true,
+            };
             si.set_property(prop::SSB_MODE, cfg.bits(), d)?;
             si.set_property(prop::AM_AVC_MAX_GAIN, 0x7800, d)?;
             si.set_property(prop::AM_SOFT_MUTE_MAX_ATTENUATION, 0, d)?;
@@ -822,7 +876,9 @@ fn start_chips(r: &mut Radio) {
     use bk4829::wire::{HALF_US, ID, READ_NS, WRITE_NS};
     r.wire.set_speeds(READ_NS, WRITE_NS);
     let chips = r.chips;
-    let ok = (0..2u8).filter(|n| chips & 1 << n != 0).all(|n| (0..8).all(|_| r.chip(n).read(0) == ID));
+    let ok = (0..2u8)
+        .filter(|n| chips & 1 << n != 0)
+        .all(|n| (0..8).all(|_| r.chip(n).read(0) == ID));
     if !ok {
         r.wire.set_speeds(HALF_US * 1000, HALF_US * 1000);
     }
@@ -833,7 +889,11 @@ pub async fn task() {
     for p in AMP_EN {
         p.output(false, Mode::OutPp);
     }
-    let bus = I2c { scl: SI_SCL, sda: SI_SDA, half_us: 5 }; // about 50 kHz
+    let bus = I2c {
+        scl: SI_SCL,
+        sda: SI_SDA,
+        half_us: 5,
+    }; // about 50 kHz
     bus.init();
     let mut r = Radio {
         si: Si4732::new(SiBus(bus), SI4732_ADDR),
@@ -902,6 +962,10 @@ pub async fn task() {
         ldo_kept: 0,
         keep: 0,
         aprs_slots: 0,
+        sonde: sonde::SondeRx::new(),
+sonde_on: false,
+sonde_variant: 0,
+
         floor: [-125; 2],
         monitor: 0,
         carrier: 0,
@@ -910,6 +974,7 @@ pub async fn task() {
         hints: [Hint::new(); SLOTS],
         scan_tx: false,
         tone_level: 1,
+        tone_id: false,
         #[cfg(feature = "tx")]
         tx_af_off: 0,
         rx_af_off: 0,
@@ -929,7 +994,12 @@ pub async fn task() {
         same_on: false,
         dtmf_on: false,
         dtmf: [ferrite_core::dtmfrx::Track::NEW; SLOTS],
-        same: SameRx { chip: None, at: None, asm: Assembler::new(), repeats: Repeats::new() },
+        same: SameRx {
+            chip: None,
+            at: None,
+            asm: Assembler::new(),
+            repeats: Repeats::new(),
+        },
         pager: pager::PagerState::new(),
         own: Owners::new(),
         #[cfg(feature = "bench")]
@@ -1021,14 +1091,26 @@ pub async fn task() {
         // Wake for the next command, the next Battery Save phase change, or (awake) the next tick. HF mode's tick
         // never steps Battery Save, so its deadline isn't waited on there (decision 163: a deadline the tick doesn't
         // move goes past and the wait fires every 1 ms, starving the UI and the link).
-        let mut at = r.save.deadline().filter(|_| r.hf.is_none()).unwrap_or(u64::MAX); // satellite mode steps it (busy)
-        // Broadcast FM's report (fm_poll) runs on the tick, also while Battery Save has the BK4829s asleep (BCR-19).
-        // SCAN-21: a fast scan step's end ticks on time too (on the 10 ms tick alone a step waited for the next), but
-        // only a due time still ahead of the last tick's start, and never within MIN_GAP_MS of its end
-        // (`scan::tick_wake`, decision 165: a due time the tick didn't move woke it every 1 ms and hung the radio).
-        let tick_at = (!r.save.asleep() || r.kept() != 0 || r.hf.is_some() || r.sat.is_some() || r.acars.is_some() || r.fm.is_some() || r.seek.is_some()).then(|| {
+        let mut at = r
+            .save
+            .deadline()
+            .filter(|_| r.hf.is_none())
+            .unwrap_or(u64::MAX); // satellite mode steps it (busy)
+                                  // Broadcast FM's report (fm_poll) runs on the tick, also while Battery Save has the BK4829s asleep (BCR-19).
+                                  // SCAN-21: a fast scan step's end ticks on time too (on the 10 ms tick alone a step waited for the next), but
+                                  // only a due time still ahead of the last tick's start, and never within MIN_GAP_MS of its end
+                                  // (`scan::tick_wake`, decision 165: a due time the tick didn't move woke it every 1 ms and hung the radio).
+        let tick_at = (!r.save.asleep()
+            || r.kept() != 0
+            || r.hf.is_some()
+            || r.sat.is_some()
+            || r.acars.is_some()
+            || r.fm.is_some()
+            || r.seek.is_some())
+        .then(|| {
             let period = if r.busy() { TICK_MS } else { POLL_MS };
-            crate::tasks::dsp::TICK_PERIOD_MS.store(period as u32, core::sync::atomic::Ordering::Relaxed); // APRS-56.4
+            crate::tasks::dsp::TICK_PERIOD_MS
+                .store(period as u32, core::sync::atomic::Ordering::Relaxed); // APRS-56.4
             ferrite_core::scan::tick_wake(started, ticked, period, r.scan_due(now_ms()))
         });
         if let Some(t) = tick_at {
@@ -1055,9 +1137,17 @@ pub async fn task() {
             Some(sc) if sc.listen == 0 => match r.sweep_hold.deadline() {
                 Some(d) => {
                     let left = d.wrapping_sub(now_ms() as u32); // past the end: wraps above HOLD_MS
-                    Instant::now() + embassy_time::Duration::from_millis(if left <= sweephold::HOLD_MS { left as u64 } else { 0 })
+                    Instant::now()
+                        + embassy_time::Duration::from_millis(if left <= sweephold::HOLD_MS {
+                            left as u64
+                        } else {
+                            0
+                        })
                 }
-                None => Instant::now() + embassy_time::Duration::from_micros(sc.dwell_us.max(2_000) as u64),
+                None => {
+                    Instant::now()
+                        + embassy_time::Duration::from_micros(sc.dwell_us.max(2_000) as u64)
+                }
             },
             _ => Instant::from_millis(at),
         };
@@ -1076,10 +1166,14 @@ pub async fn task() {
                 }
             };
             match suite_at {
-                Some(at) => match embassy_futures::select::select(edge, Timer::at(Instant::from_millis(at))).await {
-                    embassy_futures::select::Either::First(()) => TestEv::Edge,
-                    embassy_futures::select::Either::Second(()) => TestEv::Step,
-                },
+                Some(at) => {
+                    match embassy_futures::select::select(edge, Timer::at(Instant::from_millis(at)))
+                        .await
+                    {
+                        embassy_futures::select::Either::First(()) => TestEv::Edge,
+                        embassy_futures::select::Either::Second(()) => TestEv::Step,
+                    }
+                }
                 None => {
                     edge.await;
                     TestEv::Edge
@@ -1138,7 +1232,11 @@ pub async fn task() {
                             let a = r.save.set_cycle(c, now_ms());
                             r.apply(a).await;
                         }
-                        DebugAns::Save { cycle: r.save.cycle(), level: ferrite_core::rxsleep::timing(r.save.level()), asleep: r.save.asleep() }
+                        DebugAns::Save {
+                            cycle: r.save.cycle(),
+                            level: ferrite_core::rxsleep::timing(r.save.level()),
+                            asleep: r.save.asleep(),
+                        }
                     }
                     d => r.debug(d),
                 };
@@ -1150,11 +1248,19 @@ pub async fn task() {
         let snap = r.live;
         // The GPS task's view (GPS-4, GPS-22): keyed, and any slot receiving.
         let rx = snap.slots.iter().any(|s| s.squelch_open);
-        let rf = if snap.tx.keyed { crate::chan::RF_BUSY_KEYED } else { 0 } | if rx { crate::chan::RF_BUSY_RX } else { 0 };
+        let rf = if snap.tx.keyed {
+            crate::chan::RF_BUSY_KEYED
+        } else {
+            0
+        } | if rx { crate::chan::RF_BUSY_RX } else { 0 };
         crate::chan::RF_STATE.store(rf, core::sync::atomic::Ordering::Relaxed);
         // TX-43: the cable's transmit interrupt (decision 290) stops while keyed, as the Link task's own check did.
         let dry = crate::chan::DRY_TX.load(core::sync::atomic::Ordering::Relaxed);
-        crate::hal::uart::tx_hold(crate::report::UART_CPS, crate::hal::uart::HOLD_KEYED, snap.tx.keyed && !dry);
+        crate::hal::uart::tx_hold(
+            crate::report::UART_CPS,
+            crate::hal::uart::HOLD_KEYED,
+            snap.tx.keyed && !dry,
+        );
         // LINK-13.4, decision 290: what the receive audio carries, for the DSP task: the first slot heard, else the
         // broadcast while it plays (its audio reaches PA2 too), else HF mode's.
         let open = core::array::from_fn(|i| snap.slots[i].squelch_open);
@@ -1175,4 +1281,3 @@ pub async fn task() {
         let _ = did_tick;
     }
 }
-

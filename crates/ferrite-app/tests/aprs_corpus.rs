@@ -9,7 +9,6 @@ use ferrite_app::aprs_live::AprsLive;
 use ferrite_core::audio::{Decim, ADC_HZ};
 use ferrite_core::decoders::{Decoder, Found};
 
-
 fn read_wav(path: &std::path::Path) -> Option<(Vec<i16>, u32)> {
     let d = std::fs::read(path).ok()?;
     let mut i = 12;
@@ -19,7 +18,14 @@ fn read_wav(path: &std::path::Path) -> Option<(Vec<i16>, u32)> {
         let body = &d[i + 8..(i + 8 + len).min(d.len())];
         match &d[i..i + 4] {
             b"fmt " => rate = u32::from_le_bytes(body[4..8].try_into().unwrap()),
-            b"data" => data = body.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect(),
+            b"data" => {
+                data = body
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| i16::from_le_bytes(*c))
+                    .collect()
+            }
             _ => {}
         }
         i += 8 + len + (len & 1);
@@ -38,7 +44,9 @@ fn as_adc(s: &[i16], rate: u32, peak: i32) -> Vec<u16> {
             let a = s[i.min(s.len() - 1)] as f64;
             let b = s[(i + 1).min(s.len() - 1)] as f64;
             let x = a + (b - a) * f;
-            (2048.0 + x * peak as f64 / 32768.0).round().clamp(0.0, 4095.0) as u16
+            (2048.0 + x * peak as f64 / 32768.0)
+                .round()
+                .clamp(0.0, 4095.0) as u16
         })
         .collect()
 }
@@ -47,8 +55,15 @@ fn as_adc(s: &[i16], rate: u32, peak: i32) -> Vec<u16> {
 #[ignore]
 fn wa8lmf_through_the_radio_path() {
     println!("\nWA8LMF TNC Test CD through the radio's path (48 kHz ADC, Decim, AFSK at 24 kHz, APRS task)");
-    for (track, peak) in [("track01", 1500), ("track01", 400), ("track02", 1500), ("track02", 400)] {
-        let Some((s, rate)) = ferrite_fuzzkit::testdata_file(&format!("wa8lmf/{track}.wav")).and_then(|p| read_wav(&p)) else {
+    for (track, peak) in [
+        ("track01", 1500),
+        ("track01", 400),
+        ("track02", 1500),
+        ("track02", 400),
+    ] {
+        let Some((s, rate)) = ferrite_fuzzkit::testdata_file(&format!("wa8lmf/{track}.wav"))
+            .and_then(|p| read_wav(&p))
+        else {
             continue;
         };
         let adc = as_adc(&s, rate, peak);
@@ -92,12 +107,38 @@ fn loopback_beacon_through_dac_and_adc() {
     use ferrite_core::audio::{afsk_tx, to_dac, uafsk};
     let tx = AprsLive::new();
     tx.beacon_now();
-    let fix = Fix { pos: Pos { lat: 454_252_000, lon: -756_901_000 }, three_d: false, alt_m: 0, speed_kmh: 0, heading: 0, hdop_x10: 9, used: 8, age_s: 0, utc_s: 0, phone: false, phone_send: false };
+    let fix = Fix {
+        pos: Pos {
+            lat: 454_252_000,
+            lon: -756_901_000,
+        },
+        three_d: false,
+        alt_m: 0,
+        speed_kmh: 0,
+        heading: 0,
+        hdop_x10: 9,
+        used: 8,
+        age_s: 0,
+        utc_s: 0,
+        phone: false,
+        phone_send: false,
+    };
     let mut out = [0u8; FRAME_MAX];
-    let t = tx.tick(0, ferrite_app::aprs_live::Sending::All, true, b"VE3XYZ-7", Some(fix), &AprsCfg::DEFAULT, &mut out);
+    let t = tx.tick(
+        0,
+        ferrite_app::aprs_live::Sending::All,
+        true,
+        b"VE3XYZ-7",
+        Some(fix),
+        &AprsCfg::DEFAULT,
+        &mut out,
+    );
     assert_eq!(t.what, "Beacon");
     // DAC codes as the ADC would read them back (12 bits both ways), with the line's DC bias.
-    let adc: Vec<u16> = uafsk::Modulator::new(&out[..t.len], afsk_tx(300)).map(to_dac).chain(std::iter::repeat_n(2048, 4800)).collect();
+    let adc: Vec<u16> = uafsk::Modulator::new(&out[..t.len], afsk_tx(300))
+        .map(to_dac)
+        .chain(std::iter::repeat_n(2048, 4800))
+        .collect();
     let (mut dec, mut d, rx) = (Decim::new(), Box::new(Decoder::afsk()), AprsLive::new());
     let mut got = Vec::new();
     for block in adc.chunks(ferrite_core::audio::BLOCK_IN) {
@@ -109,7 +150,11 @@ fn loopback_beacon_through_dac_and_adc() {
             }
         });
     }
-    assert_eq!(got, vec![out[..t.len].to_vec()], "the frame comes back intact");
+    assert_eq!(
+        got,
+        vec![out[..t.len].to_vec()],
+        "the frame comes back intact"
+    );
     rx.receive(&got[0], 1, b"N0CALL", &AprsCfg::DEFAULT);
     let st = rx.station(0).unwrap();
     assert_eq!(st.call.as_bytes(), b"VE3XYZ-7");

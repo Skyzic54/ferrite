@@ -2,10 +2,10 @@
 
 use super::*;
 use crate::lights::BRIGHTNESS;
+use crate::persist::{Persist, Sink};
 use crate::screens::qmenu::{lines, IDLE_MS};
 use crate::settings::NIGHT_RED;
 use ferrite_core::keys::{PTT_A, PTT_B};
-use crate::persist::{Persist, Sink};
 use ferrite_core::txplan::Region;
 use std::string::String;
 
@@ -43,7 +43,12 @@ fn shown(t: &T, i: usize) -> String {
 }
 
 fn keyed(c: &[RadioCmd]) -> bool {
-    c.iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. } | RadioCmd::TxPlan { .. }))
+    c.iter().any(|c| {
+        matches!(
+            c,
+            RadioCmd::Transmit { on: true, .. } | RadioCmd::TxPlan { .. }
+        )
+    })
 }
 
 /// HOME-17: hold \* on home opens the box over home; nothing else happens (no mute, no reverse) and the \*'s
@@ -55,7 +60,10 @@ fn hold_star_opens_the_quick_menu() {
     t.cmds();
     open(&mut t);
     assert_eq!(t.app.slot(0).cfg().reverse, rev);
-    assert!(!t.cmds().iter().any(|c| matches!(c, RadioCmd::Mute(_) | RadioCmd::SlotParam { .. })));
+    assert!(!t
+        .cmds()
+        .iter()
+        .any(|c| matches!(c, RadioCmd::Mute(_) | RadioCmd::SlotParam { .. })));
     assert_eq!(shown(&t, 0), "off");
     assert_eq!(shown(&t, 4), "7");
     assert!(t.app.toast.is_none(), "no toast: the box is the feedback");
@@ -71,7 +79,17 @@ fn ptt_a_is_reverse() {
     assert!(t.app.slot(0).cfg().reverse, "reversed at the press");
     assert_eq!(shown(&t, 0), "on");
     let c = t.cmds();
-    assert!(c.iter().any(|c| matches!(c, RadioCmd::SlotParam { slot: 0, param: ferrite_core::msg::Param::Reverse, value: 1 })), "{c:?}");
+    assert!(
+        c.iter().any(|c| matches!(
+            c,
+            RadioCmd::SlotParam {
+                slot: 0,
+                param: ferrite_core::msg::Param::Reverse,
+                value: 1
+            }
+        )),
+        "{c:?}"
+    );
     assert!(!keyed(&c), "never keyed: {c:?}");
     up(&mut t, Key::Ptt(PTT_A));
     assert_eq!(t.app.screen(), Screen::Home);
@@ -94,9 +112,20 @@ fn reverse_retunes_the_receiver_to_the_input() {
     t.cmds();
     down(&mut t, Key::Ptt(PTT_A));
     up(&mut t, Key::Ptt(PTT_A));
-    let tunes = |c: &[RadioCmd]| c.iter().filter_map(|c| match c { RadioCmd::TuneSlot { slot: 0, freq } => Some(*freq), _ => None }).collect::<Vec<_>>();
+    let tunes = |c: &[RadioCmd]| {
+        c.iter()
+            .filter_map(|c| match c {
+                RadioCmd::TuneSlot { slot: 0, freq } => Some(*freq),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
     let c = t.cmds();
-    assert_eq!(tunes(&c), [rx + 60_000], "reversed: listens on the input {c:?}");
+    assert_eq!(
+        tunes(&c),
+        [rx + 60_000],
+        "reversed: listens on the input {c:?}"
+    );
     down(&mut t, Key::Ptt(PTT_A));
     up(&mut t, Key::Ptt(PTT_A));
     assert_eq!(tunes(&t.cmds()), [rx], "back on the output");
@@ -129,7 +158,10 @@ fn ptt_b_is_night_then_day() {
     press(&mut t);
     assert_eq!(t.app.set.theme, NIGHT_RED);
     press(&mut t);
-    assert_eq!((t.app.set.theme, shown(&t, 1).as_str()), (crate::settings::DAYLIGHT, "off"));
+    assert_eq!(
+        (t.app.set.theme, shown(&t, 1).as_str()),
+        (crate::settings::DAYLIGHT, "off")
+    );
     // Night red already on (set at 0 7 1 from dark): PTT B steps to daylight, then dark.
     t.app.set.theme = 0;
     crate::screens::groups::change(&mut t.app, &[7, 1], 2);
@@ -159,7 +191,11 @@ fn pf1_gps_and_pf2_bluetooth() {
     assert_eq!(shown(&t, 3), if bt { "off" } else { "on" });
     up(&mut t, Key::Side(2));
     assert!(t.app.qmenu.is_some());
-    assert_eq!(t.app.screen(), Screen::Home, "no scan, no counter, no monitor");
+    assert_eq!(
+        t.app.screen(),
+        Screen::Home,
+        "no scan, no counter, no monitor"
+    );
     assert_eq!(t.app.monitor, 0);
     // Held past the long press: still one toggle, and no frequency counter at the release (KEY-22).
     t.press(Key::Side(2), 1200);
@@ -177,7 +213,14 @@ fn knob_is_brightness() {
     open(&mut t);
     t.knob(1);
     assert_eq!(t.app.set.brightness, 8);
-    assert_eq!((t.app.backlight_duty(), t.app.keypad_duty()), (BRIGHTNESS[7], (BRIGHTNESS[7] as u32 * crate::lights::KEYPAD_MAX as u32 / 1000) as u16), "live, both lights (DISP-22.1)");
+    assert_eq!(
+        (t.app.backlight_duty(), t.app.keypad_duty()),
+        (
+            BRIGHTNESS[7],
+            (BRIGHTNESS[7] as u32 * crate::lights::KEYPAD_MAX as u32 / 1000) as u16
+        ),
+        "live, both lights (DISP-22.1)"
+    );
     assert_eq!(shown(&t, 4), "8");
     for _ in 0..5 {
         t.knob(1);
@@ -216,7 +259,18 @@ fn knob_is_brightness() {
 /// slot change, no menu, no lock, no repeat while held).
 #[test]
 fn other_keys_close_it_and_do_nothing_else() {
-    for k in [Key::Exit, Key::Star, Key::Digit(5), Key::Menu, Key::Slot, Key::VfoMem, Key::Up, Key::Down, Key::Left, Key::Hash] {
+    for k in [
+        Key::Exit,
+        Key::Star,
+        Key::Digit(5),
+        Key::Menu,
+        Key::Slot,
+        Key::VfoMem,
+        Key::Up,
+        Key::Down,
+        Key::Left,
+        Key::Hash,
+    ] {
         let mut t = T::new();
         let (f, active, mode) = (t.freq(), t.app.active(), t.app.slot(0).vfo_mode);
         open(&mut t);
@@ -224,13 +278,24 @@ fn other_keys_close_it_and_do_nothing_else() {
         t.press(k, 1500); // held: no long press, no repeats
         assert!(t.app.qmenu.is_none(), "{k:?} closes it");
         assert_eq!(t.app.screen(), Screen::Home, "{k:?}");
-        assert_eq!((t.freq(), t.app.active(), t.app.slot(0).vfo_mode), (f, active, mode), "{k:?} did nothing else");
+        assert_eq!(
+            (t.freq(), t.app.active(), t.app.slot(0).vfo_mode),
+            (f, active, mode),
+            "{k:?} did nothing else"
+        );
         assert!(!t.app.locked(), "{k:?}");
         let c = t.cmds();
-        assert!(!c.iter().any(|c| matches!(c, RadioCmd::Mute(_) | RadioCmd::SlotParam { .. })), "{k:?}: {c:?}");
+        assert!(
+            !c.iter()
+                .any(|c| matches!(c, RadioCmd::Mute(_) | RadioCmd::SlotParam { .. })),
+            "{k:?}: {c:?}"
+        );
         // and the next press is the key's own again
         t.tap(Key::Star);
-        assert!(t.cmds().iter().any(|c| matches!(c, RadioCmd::Mute(_))), "{k:?}: \\* is quick mute again");
+        assert!(
+            t.cmds().iter().any(|c| matches!(c, RadioCmd::Mute(_))),
+            "{k:?}: \\* is quick mute again"
+        );
     }
 }
 
@@ -262,7 +327,10 @@ fn locked_hold_star_does_nothing() {
     t.wait(3_100);
     t.hold(Key::Star);
     assert!(t.app.qmenu.is_none());
-    assert_eq!(t.app.toast.map(|x| x.head.as_bytes().to_vec()), Some(b"Locked:".to_vec()));
+    assert_eq!(
+        t.app.toast.map(|x| x.head.as_bytes().to_vec()),
+        Some(b"Locked:".to_vec())
+    );
     t.hold(Key::Hash);
     open(&mut t);
     t.app.lock = Some(crate::settings::Lock::Keypad); // KEY-20's auto lock, at a tick
@@ -279,7 +347,10 @@ fn channel_only_and_the_aprs_slot() {
     assert!(crate::screens::groups::change(&mut t.app, &[9, 3, 2], 1));
     t.hold(Key::Star);
     assert!(t.app.qmenu.is_none());
-    assert_eq!(t.app.toast.map(|x| x.head.as_bytes().to_vec()), Some(b"Channel-only".to_vec()));
+    assert_eq!(
+        t.app.toast.map(|x| x.head.as_bytes().to_vec()),
+        Some(b"Channel-only".to_vec())
+    );
     let mut t = ready();
     t.app.set_aprs_mode(true);
     t.tap(Key::Slot);
@@ -290,7 +361,11 @@ fn channel_only_and_the_aprs_slot() {
     t.cmds();
     down(&mut t, Key::Ptt(PTT_A));
     assert!(!t.app.slot(2).cfg().reverse);
-    assert_eq!(t.app.screen(), Screen::Home, "no compose (APRS-18): the box took PTT A");
+    assert_eq!(
+        t.app.screen(),
+        Screen::Home,
+        "no compose (APRS-18): the box took PTT A"
+    );
     assert!(!keyed(&t.cmds()));
 }
 
@@ -304,7 +379,10 @@ fn popup_ptts_never_key() {
     for k in [PTT_A, PTT_B] {
         down(&mut t, Key::Ptt(k));
         t.wait(1500);
-        assert!(t.app.radio.keyed.is_none() && t.app.screen() == Screen::Home, "{k}");
+        assert!(
+            t.app.radio.keyed.is_none() && t.app.screen() == Screen::Home,
+            "{k}"
+        );
         up(&mut t, Key::Ptt(k));
     }
     assert!(!keyed(&t.cmds()));
@@ -312,10 +390,16 @@ fn popup_ptts_never_key() {
     t.tap(Key::Exit);
     assert!(t.app.qmenu.is_none());
     down(&mut t, Key::Ptt(PTT_A));
-    assert!(t.cmds().contains(&RadioCmd::Transmit { slot: 0, on: true }), "after the box: PTT A keys");
+    assert!(
+        t.cmds().contains(&RadioCmd::Transmit { slot: 0, on: true }),
+        "after the box: PTT A keys"
+    );
     up(&mut t, Key::Ptt(PTT_A));
     down(&mut t, Key::Ptt(PTT_B));
-    assert!(t.cmds().contains(&RadioCmd::Transmit { slot: 1, on: true }), "and PTT B");
+    assert!(
+        t.cmds().contains(&RadioCmd::Transmit { slot: 1, on: true }),
+        "and PTT B"
+    );
     up(&mut t, Key::Ptt(PTT_B));
 }
 
@@ -347,12 +431,22 @@ fn ptt_held_through_the_close_never_keys() {
             assert!(t.app.qmenu.is_none(), "closed ({how})");
             t.wait(2000);
             let c = t.cmds();
-            assert!(!keyed(&c) && t.app.radio.keyed.is_none(), "PTT {k} held through close {how}: never keyed {c:?}");
-            assert_ne!(t.app.screen().name(), "Transmit refused", "not even refused: it never asked");
+            assert!(
+                !keyed(&c) && t.app.radio.keyed.is_none(),
+                "PTT {k} held through close {how}: never keyed {c:?}"
+            );
+            assert_ne!(
+                t.app.screen().name(),
+                "Transmit refused",
+                "not even refused: it never asked"
+            );
             up(&mut t, Key::Ptt(k));
             t.wake();
             down(&mut t, Key::Ptt(k));
-            assert!(t.app.radio.keyed.is_some(), "pressed again: keys ({how}, {k})");
+            assert!(
+                t.app.radio.keyed.is_some(),
+                "pressed again: keys ({how}, {k})"
+            );
             up(&mut t, Key::Ptt(k));
             assert!(t.app.radio.keyed.is_none());
         }
@@ -373,7 +467,10 @@ fn both_ptts_in_the_box() {
     up(&mut t, Key::Ptt(PTT_B));
     assert!(!keyed(&t.cmds()));
     down(&mut t, Key::Ptt(PTT_B));
-    assert!(t.app.radio.keyed == Some(1), "PTT B released and pressed again keys");
+    assert!(
+        t.app.radio.keyed == Some(1),
+        "PTT B released and pressed again keys"
+    );
     up(&mut t, Key::Ptt(PTT_B));
     up(&mut t, Key::Ptt(PTT_A));
 }
@@ -388,7 +485,10 @@ fn external_ptt_and_vox_close_it_and_key() {
     t.cmds();
     down(&mut t, Key::PTT);
     assert!(t.app.qmenu.is_none(), "closed");
-    assert!(t.cmds().contains(&RadioCmd::Transmit { slot: 0, on: true }), "keyed");
+    assert!(
+        t.cmds().contains(&RadioCmd::Transmit { slot: 0, on: true }),
+        "keyed"
+    );
     assert!(matches!(t.app.screen(), Screen::Transmit(_)));
     up(&mut t, Key::PTT);
     assert!(t.app.radio.keyed.is_none());
@@ -400,11 +500,21 @@ fn external_ptt_and_vox_close_it_and_key() {
     t.live.tx.voice = true;
     t.wait(200);
     assert!(t.app.qmenu.is_some(), "VOX leaves the box up");
-    assert!(!t.cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })), "VOX held while it is up");
+    assert!(
+        !t.cmds()
+            .iter()
+            .any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })),
+        "VOX held while it is up"
+    );
     t.tap(Key::Exit);
     t.wait(200);
     assert!(t.app.qmenu.is_none());
-    assert!(t.cmds().iter().any(|c| matches!(c, RadioCmd::Transmit { slot: 0, on: true })), "home: VOX keys");
+    assert!(
+        t.cmds()
+            .iter()
+            .any(|c| matches!(c, RadioCmd::Transmit { slot: 0, on: true })),
+        "home: VOX keys"
+    );
     t.live.tx.voice = false;
     t.wait(200);
 }
@@ -421,7 +531,10 @@ fn transmit_refuses_while_the_box_is_up() {
     assert!(t.app.radio.keyed.is_none());
     t.tap(Key::Exit);
     crate::screens::transmit::key(&mut t.app, 0);
-    assert!(t.cmds().contains(&RadioCmd::Transmit { slot: 0, on: true }), "closed: keys");
+    assert!(
+        t.cmds().contains(&RadioCmd::Transmit { slot: 0, on: true }),
+        "closed: keys"
+    );
 }
 
 /// HOME-17: the box closes when home goes (a screen opened by itself, here an alert's).
@@ -461,9 +574,19 @@ fn box_over_layout(layout: u8) {
     let (x, y, w, h) = crate::screens::qmenu::BOX;
     assert_eq!(fb.at(x + w / 2, y), BLUE, "the frame");
     // Receiving on A while the box is up: nothing under it draws.
-    t.live.slots[0] = SlotLive { freq: t.freq(), squelch_open: true, carrier: true, rssi: -85, ..Default::default() };
+    t.live.slots[0] = SlotLive {
+        freq: t.freq(),
+        squelch_open: true,
+        carrier: true,
+        rssi: -85,
+        ..Default::default()
+    };
     t.wait(200);
-    assert_eq!(pass(&mut t, &mut fb).changed, 0, "layout {layout}: home waits under the box");
+    assert_eq!(
+        pass(&mut t, &mut fb).changed,
+        0,
+        "layout {layout}: home waits under the box"
+    );
     t.knob(1);
     let r = pass(&mut t, &mut fb);
     assert_eq!(r.flicker, 0);
@@ -478,8 +601,13 @@ fn box_over_layout(layout: u8) {
     t.app.drawn.screen = None;
     t.app.drawn.sbar = None;
     t.render(&mut fresh);
-    let diff = (0..fb.px.len()).filter(|&i| fb.px[i] != fresh.px[i]).count();
-    assert_eq!(diff, 0, "layout {layout}: after the box, home as drawn from scratch ({x},{y} {w}x{h})");
+    let diff = (0..fb.px.len())
+        .filter(|&i| fb.px[i] != fresh.px[i])
+        .count();
+    assert_eq!(
+        diff, 0,
+        "layout {layout}: after the box, home as drawn from scratch ({x},{y} {w}x{h})"
+    );
 }
 
 /// HOME-17, HOME-8: a hold digit's popup still up when the box opens goes at once; the box is drawn over home and,
@@ -503,7 +631,12 @@ fn a_shortcut_popup_goes_when_the_box_opens() {
     t.app.drawn.screen = None;
     t.app.drawn.sbar = None;
     t.render(&mut fresh);
-    assert_eq!((0..fb.px.len()).filter(|&i| fb.px[i] != fresh.px[i]).count(), 0);
+    assert_eq!(
+        (0..fb.px.len())
+            .filter(|&i| fb.px[i] != fresh.px[i])
+            .count(),
+        0
+    );
 }
 
 /// HOME-17.1: the knob's row is first (the knob sits on top of the radio), then the side keys top to bottom.
@@ -527,13 +660,26 @@ fn a_shortcut_popup_goes_straight_to_home() {
         t.render(&mut fb);
         assert!(t.app.toast.is_some_and(|x| x.center));
         // HOME-8: receiving on A while the popup is up: home waits under it and the popup isn't drawn again
-        t.live.slots[0] = SlotLive { freq: t.freq(), squelch_open: true, carrier: true, rssi: -85, ..Default::default() };
+        t.live.slots[0] = SlotLive {
+            freq: t.freq(),
+            squelch_open: true,
+            carrier: true,
+            rssi: -85,
+            ..Default::default()
+        };
         t.wait(200);
         fb.begin_pass();
         t.render(&mut fb);
-        assert_eq!(fb.end_pass(false).changed, 0, "layout {layout}: home waits under the popup");
+        assert_eq!(
+            fb.end_pass(false).changed,
+            0,
+            "layout {layout}: home waits under the popup"
+        );
         t.wait(crate::POPUP_MS + 100);
-        assert!(t.app.toast.is_none(), "layout {layout}: the popup timed out");
+        assert!(
+            t.app.toast.is_none(),
+            "layout {layout}: the popup timed out"
+        );
         fb.begin_pass();
         t.render(&mut fb);
         let r = fb.end_pass(false);
@@ -544,8 +690,13 @@ fn a_shortcut_popup_goes_straight_to_home() {
         t.app.drawn.screen = None;
         t.app.drawn.sbar = None;
         t.render(&mut fresh);
-        let diff = (0..fb.px.len()).filter(|&i| fb.px[i] != fresh.px[i]).count();
-        assert_eq!(diff, 0, "layout {layout}: after the popup, home as drawn from scratch");
+        let diff = (0..fb.px.len())
+            .filter(|&i| fb.px[i] != fresh.px[i])
+            .count();
+        assert_eq!(
+            diff, 0,
+            "layout {layout}: after the popup, home as drawn from scratch"
+        );
     }
 }
 
@@ -566,7 +717,18 @@ fn reverse_in_each_layout() {
         t.tap(Key::Exit);
         t.tap(Key::Exit);
         t.wait(2000);
-        let tunes: std::vec::Vec<_> = t.cmds().iter().filter_map(|c| match c { RadioCmd::TuneSlot { slot: 0, freq } => Some(*freq), _ => None }).collect();
-        assert_eq!(tunes.last(), Some(&(rx + 60_000)), "layout {layout}: listens on the input");
+        let tunes: std::vec::Vec<_> = t
+            .cmds()
+            .iter()
+            .filter_map(|c| match c {
+                RadioCmd::TuneSlot { slot: 0, freq } => Some(*freq),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            tunes.last(),
+            Some(&(rx + 60_000)),
+            "layout {layout}: listens on the input"
+        );
     }
 }

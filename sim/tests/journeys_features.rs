@@ -38,7 +38,12 @@ fn setup_without_a_callsign() {
     r.take_cmds();
     r.event(Event::Beacon).wait(500);
     assert!(!r.sim.radio().live.tx.keyed, "no beacon without a callsign");
-    assert!(!r.take_cmds().iter().any(|c| matches!(c, RadioCmd::TransmitData { .. })), "nothing keyed");
+    assert!(
+        !r.take_cmds()
+            .iter()
+            .any(|c| matches!(c, RadioCmd::TransmitData { .. })),
+        "nothing keyed"
+    );
 }
 
 /// Hold 0 with no home channel says so and how to set one (CHAN-20).
@@ -64,14 +69,29 @@ fn reverse() {
         r.up(Key::Ptt(ferrite_core::keys::PTT_A)).wait(800);
         plan
     };
-    assert_eq!(tx_plan(&mut r), Some(mhz(145) + 92_000), "TX on the input, 600 kHz down");
+    assert_eq!(
+        tx_plan(&mut r),
+        Some(mhz(145) + 92_000),
+        "TX on the input, 600 kHz down"
+    );
     r.take_cmds();
     r.run("hold STAR; press PTTA; expect text \"on\"; press BACK; expect text \"R-600k\"");
     assert!(
-        r.take_cmds().iter().any(|c| matches!(c, RadioCmd::SlotParam { param: ferrite_core::msg::Param::Reverse, value: 1, .. })),
+        r.take_cmds().iter().any(|c| matches!(
+            c,
+            RadioCmd::SlotParam {
+                param: ferrite_core::msg::Param::Reverse,
+                value: 1,
+                ..
+            }
+        )),
         "the Radio task is told to swap"
     );
-    assert_eq!(tx_plan(&mut r), Some(mhz(146) + 52_000), "reversed: TX on the output");
+    assert_eq!(
+        tx_plan(&mut r),
+        Some(mhz(146) + 52_000),
+        "reversed: TX on the output"
+    );
     r.run("hold STAR; press PTTA; press BACK; expect no text \"R-600k\"; expect text \"-600k\"");
 }
 
@@ -82,7 +102,12 @@ fn tuning_steps() {
     let f = |r: &Radio| r.sim.app().slot(0).freq();
     let f0 = f(&r);
     r.knob(1);
-    assert!(f(&r) > f0 && f(&r) - f0 <= 2_500, "one step up: {} -> {}", f0, f(&r));
+    assert!(
+        f(&r) > f0 && f(&r) - f0 <= 2_500,
+        "one step up: {} -> {}",
+        f0,
+        f(&r)
+    );
     let f1 = f(&r);
     r.down(Key::Side(2)).knob(1).up(Key::Side(2)).wait(200);
     assert_eq!(f(&r), f1 + mhz(1), "SIDE2 + knob: 1 MHz");
@@ -94,12 +119,20 @@ fn tuning_steps() {
 #[test]
 fn rx_and_tx_tones_apart() {
     let mut r = Radio::new();
-    let tones = |r: &Radio| (r.sim.app().slot(0).cfg().rx_tone, r.sim.app().slot(0).cfg().tx_tone);
+    let tones = |r: &Radio| {
+        (
+            r.sim.app().slot(0).cfg().rx_tone,
+            r.sim.app().slot(0).cfg().tx_tone,
+        )
+    };
     let (rx0, tx0) = tones(&r);
     r.run("hold 5; expect screen \"Tone picker\"; expect text \"RX tone\"; expect text \"TX tone\"; press UP");
     r.press(Key::Right).knob(3).press(Key::Menu).wait(200);
     let (rx1, tx1) = tones(&r);
-    assert!(rx1 != rx0 && tx1 == tx0, "only the RX tone changed: rx {rx0}->{rx1}, tx {tx0}->{tx1}");
+    assert!(
+        rx1 != rx0 && tx1 == tx0,
+        "only the RX tone changed: rx {rx0}->{rx1}, tx {tx0}->{tx1}"
+    );
 }
 
 /// The scan screen shows the target, resume rule, position, hits and skips (SCAN-7); a zone scan walks its
@@ -110,14 +143,24 @@ fn zone_scan_screen_and_order() {
     r.sim.radio_mut().quiet = true; // nothing heard: the scan never stops
     r.press(Key::Slot);
     r.run("press SIDE2; wait 500ms; expect screen \"Scan\"");
-    for w in ["Target Zone Repeaters", "Resume", "Position", "Hits", "Skips"] {
+    for w in [
+        "Target Zone Repeaters",
+        "Resume",
+        "Position",
+        "Hits",
+        "Skips",
+    ] {
         r.expect_text(w);
     }
     let mut seen: Vec<u16> = Vec::new();
     for _ in 0..1500 {
         r.wait(20);
         let t = r.text();
-        if let Some(n) = t.lines().find_map(|l| l.strip_prefix("CH ").and_then(|s| s.get(..3)).and_then(|s| s.parse().ok())) {
+        if let Some(n) = t.lines().find_map(|l| {
+            l.strip_prefix("CH ")
+                .and_then(|s| s.get(..3))
+                .and_then(|s| s.parse().ok())
+        }) {
             if seen.last() != Some(&n) {
                 seen.push(n);
             }
@@ -125,7 +168,10 @@ fn zone_scan_screen_and_order() {
     }
     assert!(seen.len() >= 3, "the scan moved: {seen:?}");
     let drops = seen.windows(2).filter(|w| w[1] < w[0]).count();
-    assert!(drops <= seen.len() / 3, "number order, wrapping at the end: {seen:?}");
+    assert!(
+        drops <= seen.len() / 3,
+        "number order, wrapping at the end: {seen:?}"
+    );
 }
 
 /// The scope shows the band, the centre, MHz labels under the graph and the marker readout; OK goes to the
@@ -135,7 +181,10 @@ fn scope_screen_and_go() {
     let mut r = Radio::new();
     r.run("hold 1; expect screen \"Scope\"; expect text \"VHF\"; expect text \"centre\"; expect text \"Marker\"");
     let texts = r.sim.screen_texts();
-    let labels = texts.iter().filter(|t| t.y0 > 200 && t.y1 < 300 && t.s.contains('.')).count();
+    let labels = texts
+        .iter()
+        .filter(|t| t.y0 > 200 && t.y1 < 300 && t.s.contains('.'))
+        .count();
     assert!(labels >= 2, "MHz labels under the graph");
     r.knob(3);
     let marker = r.text();
@@ -152,7 +201,11 @@ fn scope_redraws_little() {
     r.hold(Key::Digit(1)).wait(2000);
     for _ in 0..20 {
         r.wait(20);
-        assert!(r.sim.last_px() < 240 * 320 / 2, "a sweep frame redrew {} pixels", r.sim.last_px());
+        assert!(
+            r.sim.last_px() < 240 * 320 / 2,
+            "a sweep frame redrew {} pixels",
+            r.sim.last_px()
+        );
     }
 }
 
@@ -177,7 +230,10 @@ fn hf_options() {
     let mut r = Radio::new();
     r.run("menu 0 3 3; wait 8s; expect screen \"HF mode\"");
     r.run("hold OK; expect text \"Step\"; expect text \"Bandwidth\"; expect text \"AGC\"; expect text \"Recent list\"");
-    assert!(!r.text().contains("LNA") && !r.text().contains("Fine tune"), "HF-35: hidden until SSB");
+    assert!(
+        !r.text().contains("LNA") && !r.text().contains("Fine tune"),
+        "HF-35: hidden until SSB"
+    );
 }
 
 /// A weather alert takes the screen; a message only shows a toast (WX-9).
@@ -196,8 +252,14 @@ fn heard_list_fields() {
     let mut r = Radio::new();
     r.run("menu 0 5 1; expect screen \"APRS heard\"");
     let t = r.text();
-    assert!(t.contains("km") || t.contains(" mi"), "distances shown:\n{t}");
-    assert!(t.contains("ago") || t.contains(" min") || t.contains(" s"), "ages shown:\n{t}");
+    assert!(
+        t.contains("km") || t.contains(" mi"),
+        "distances shown:\n{t}"
+    );
+    assert!(
+        t.contains("ago") || t.contains(" min") || t.contains(" s"),
+        "ages shown:\n{t}"
+    );
 }
 
 /// KISS is off by default (KISS-1).
@@ -219,7 +281,10 @@ fn bluetooth_state() {
     assert!(r.sim.device().bt, "connected once the device talks");
     r.run("menu 0 0; expect text \"Bluetooth\"");
     let t = r.text();
-    assert!(t.contains("Connected") || t.contains("On"), "Status shows the state:\n{t}");
+    assert!(
+        t.contains("Connected") || t.contains("On"),
+        "Status shows the state:\n{t}"
+    );
 }
 
 /// Channel-only mode hides VFO mode and all channel editing: V/M stays on the channel, hold SLOT edits nothing
@@ -230,7 +295,10 @@ fn channel_only_hides_vfo_and_editing() {
     r.press(Key::Slot); // B on a channel
     r.run("menu 0 9 3 2; press OK; home");
     r.press(Key::VfoMem);
-    assert!(r.sim.app().slot(1).on_channel(), "V/M didn't leave the channel");
+    assert!(
+        r.sim.app().slot(1).on_channel(),
+        "V/M didn't leave the channel"
+    );
     r.run("hold SLOT; expect screen \"Home\"");
 }
 
@@ -264,7 +332,12 @@ fn notification_interrupts_nothing() {
 fn monitor_on_the_card_only() {
     let mut r = Radio::new();
     r.press(Key::Side(1)).wait(300);
-    let mon: Vec<_> = r.sim.screen_texts().into_iter().filter(|t| t.s == "MON").collect();
+    let mon: Vec<_> = r
+        .sim
+        .screen_texts()
+        .into_iter()
+        .filter(|t| t.s == "MON")
+        .collect();
     assert!(!mon.is_empty(), "MON shown");
     assert!(mon.iter().all(|t| t.y0 >= 20), "MON not in the bar");
 }
@@ -285,7 +358,12 @@ fn cw_id_setting() {
     r.take_cmds();
     r.run("menu 0 8 6; press 2; knob 1");
     assert!(!r.has("CW ID Off"), "CW ID turned on");
-    assert!(r.take_cmds().iter().any(|c| matches!(c, RadioCmd::CwCall { .. } | RadioCmd::TxTones { .. })), "sent to the radio");
+    assert!(
+        r.take_cmds()
+            .iter()
+            .any(|c| matches!(c, RadioCmd::CwCall { .. } | RadioCmd::TxTones { .. })),
+        "sent to the radio"
+    );
     let mut b = Radio::blank();
     for _ in 0..8 {
         b.press(Key::Menu);
@@ -307,21 +385,33 @@ fn broadcast_slot_and_audio_priority() {
     r.run("press SLOT; press SLOT; press SIDE2; press SLOT; wait 3s");
     assert!(!r.sim.radio().live.slots[2].scanning);
     r.event(Event::FmStation).wait(2500);
-    r.expect_text("100.5").expect_text("Harvest Moon").expect_text("STEREO");
+    r.expect_text("100.5")
+        .expect_text("Harvest Moon")
+        .expect_text("STEREO");
     assert_eq!(r.sim.app().bcast_slot(), Some(0));
     let (mut last_open, mut muted, mut back) = (0u32, 0, 0);
     let mut was = true;
     for _ in 0..3000 {
         r.wait(20);
         let live = &r.sim.radio().live;
-        let ModeLive::Fm { heard, .. } = live.mode else { panic!("FM runs: {:?}", live.mode) };
+        let ModeLive::Fm { heard, .. } = live.mode else {
+            panic!("FM runs: {:?}", live.mode)
+        };
         assert!(!live.slots[0].squelch_open, "no chip on the broadcast slot");
         if live.slots.iter().any(|s| s.squelch_open) {
             last_open = r.t;
-            assert!(!heard, "at {} ms a slot is heard and so is the broadcast", r.t);
+            assert!(
+                !heard,
+                "at {} ms a slot is heard and so is the broadcast",
+                r.t
+            );
         }
         if heard {
-            assert!(r.t - last_open >= 1_980, "back {} ms after a slot", r.t - last_open);
+            assert!(
+                r.t - last_open >= 1_980,
+                "back {} ms after a slot",
+                r.t - last_open
+            );
         } else if last_open > 0 && r.t - last_open >= 2_100 {
             panic!("still muted {} ms after the last slot", r.t - last_open);
         }
@@ -329,13 +419,16 @@ fn broadcast_slot_and_audio_priority() {
         back += (!was && heard) as u32;
         was = heard;
     }
-    assert!(muted > 0 && back > 0, "seen muted {muted} and back {back} times");
+    assert!(
+        muted > 0 && back > 0,
+        "seen muted {muted} and back {back} times"
+    );
     // B tuned in too: the broadcast moves; A says where it plays.
     r.press(Key::Slot).event(Event::FmStation).wait(2500);
     assert_eq!(r.sim.app().bcast_slot(), Some(1));
-    r.expect_text("WFM on B").expect_text("Broadcast plays on B");
+    r.expect_text("WFM on B")
+        .expect_text("Broadcast plays on B");
 }
-
 
 /// HOME-14: on the single + scope layout the strip is drawn plainly off while broadcast FM has the receiver (a dim
 /// frame, no bars or labels), and comes back as a working strip once the slot is tuned out of the band.
@@ -347,7 +440,11 @@ fn strip_off_while_broadcast() {
     r.expect_text("+112k");
     r.event(Event::FmStation).wait(2500);
     assert_eq!(r.sim.app().bcast_slot(), Some(0));
-    assert!(!r.text().contains("112k"), "no strip labels while broadcast plays:\n{}", r.text());
+    assert!(
+        !r.text().contains("112k"),
+        "no strip labels while broadcast plays:\n{}",
+        r.text()
+    );
     r.run("type 1460; press OK; expect screen \"Home\"; wait 1500ms");
     assert_eq!(r.sim.app().bcast_slot(), None);
     r.expect_text("+112k");
@@ -387,7 +484,9 @@ fn quick_mute() {
     r.press(Key::Star).wait(500);
     for _ in 0..200 {
         r.wait(20);
-        let ModeLive::Fm { heard, .. } = r.sim.radio().live.mode else { panic!("FM runs") };
+        let ModeLive::Fm { heard, .. } = r.sim.radio().live.mode else {
+            panic!("FM runs")
+        };
         assert!(!heard, "muted broadcast heard at {} ms", r.t);
     }
     r.expect_text("Muted");

@@ -8,7 +8,10 @@ fn open(t: &mut T) {
     t.open(Dest::Tones);
     assert_eq!(t.name(), "Tone picker");
     t.reads("title=\"Tones\"");
-    assert!(matches!(t.screen(), Screen::Tones(Tones { row: 1, .. })), "TX first");
+    assert!(
+        matches!(t.screen(), Screen::Tones(Tones { row: 1, .. })),
+        "TX first"
+    );
 }
 
 fn tx(t: &T) -> u16 {
@@ -70,7 +73,11 @@ fn a_new_row_starts_a_new_number() {
 #[test]
 fn typed_dcs_limits() {
     assert_eq!(tones::typed_tone(8, Some(0)), None, "8 isn't octal");
-    assert_eq!(tones::typed_tone(1777, Some(0)), None, "four octal digits are too many");
+    assert_eq!(
+        tones::typed_tone(1777, Some(0)),
+        None,
+        "four octal digits are too many"
+    );
     assert!(tones::typed_tone(23, Some(0)).is_some());
 }
 
@@ -107,5 +114,9 @@ fn channel_page() {
     t.draw();
     t.reads("hints \"^v\" \"Row\" \"Knob\" \"Change\" \"OK\" \"Keep\"");
     t.tap(Key::Exit);
-    assert_eq!(t.app.slot(a).ch.unwrap().tones, before, "BACK puts the channel's back");
+    assert_eq!(
+        t.app.slot(a).ch.unwrap().tones,
+        before,
+        "BACK puts the channel's back"
+    );
 }

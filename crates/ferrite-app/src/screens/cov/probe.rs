@@ -6,7 +6,11 @@ use ferrite_core::freq::mhz;
 use ferrite_core::msg::ModeLive;
 
 fn tone_live(t: &mut T, tone: u16) {
-    t.live.mode = ModeLive::Probe { freq: 0, rssi: -80, tone };
+    t.live.mode = ModeLive::Probe {
+        freq: 0,
+        rssi: -80,
+        tone,
+    };
     t.wait(300);
 }
 
@@ -49,7 +53,11 @@ fn on_a_channel() {
     assert_eq!(t.app.slot(a).cfg().rx_tone, 1000);
     // # straight from the search: the RX tone set and saved
     t.open(Dest::ToneSearch);
-    t.live.mode = ModeLive::Probe { freq: 0, rssi: -80, tone: 0 };
+    t.live.mode = ModeLive::Probe {
+        freq: 0,
+        rssi: -80,
+        tone: 0,
+    };
     tone_live(&mut t, 1318);
     t.tap(Key::Hash);
     assert_eq!(t.app.slot(a).cfg().rx_tone, 1318);
@@ -61,12 +69,20 @@ fn counter_hold() {
     let mut t = T::ready();
     t.open(Dest::Counter);
     t.reads("title=\"Counter\"");
-    t.live.mode = ModeLive::Probe { freq: mhz(146) + 52_000, rssi: -60, tone: 0 };
+    t.live.mode = ModeLive::Probe {
+        freq: mhz(146) + 52_000,
+        rssi: -60,
+        tone: 0,
+    };
     t.wait(300);
     t.shows("146.520");
     t.tap(Key::Hash);
     t.shows("HOLD");
-    t.live.mode = ModeLive::Probe { freq: mhz(10), rssi: -60, tone: 0 }; // not countable
+    t.live.mode = ModeLive::Probe {
+        freq: mhz(10),
+        rssi: -60,
+        tone: 0,
+    }; // not countable
     t.wait(300);
     t.shows("146.520");
     t.tap(Key::Hash);

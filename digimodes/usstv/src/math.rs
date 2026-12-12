@@ -66,19 +66,31 @@ pub fn atan2(y: f32, x: f32) -> f32 {
     let swap = ay > ax;
     let z = if swap { ax / ay } else { ay / ax };
     let z2 = z * z;
-    let mut a = z * (0.999_977_26 + z2 * (-0.332_623_47 + z2 * (0.193_543_46 + z2 * (-0.116_432_87 + z2 * (0.052_653_32 + z2 * -0.011_721_2)))));
+    let mut a = z
+        * (0.999_977_26
+            + z2 * (-0.332_623_47
+                + z2 * (0.193_543_46
+                    + z2 * (-0.116_432_87 + z2 * (0.052_653_32 + z2 * -0.011_721_2)))));
     if swap {
         a = PI / 2.0 - a;
     }
     if x < 0.0 {
         a = PI - a;
     }
-    if y < 0.0 { -a } else { a }
+    if y < 0.0 {
+        -a
+    } else {
+        a
+    }
 }
 
 #[inline]
 pub fn abs(x: f32) -> f32 {
-    if x < 0.0 { -x } else { x }
+    if x < 0.0 {
+        -x
+    } else {
+        x
+    }
 }
 
 #[inline]

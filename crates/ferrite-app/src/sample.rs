@@ -4,7 +4,7 @@
 //! implement ([`ChannelStore`], [`Data`]); requests ([`Op`]) change them, so deleting, skipping or marking
 //! shows on screen. Host memory only: nothing here is linked into the firmware (it doesn't use it).
 
-use crate::chan::{channel, ChanWrite, Channel, ChannelStore, Name, FLAG_SKIP, NO_ZONE, ZoneId};
+use crate::chan::{channel, ChanWrite, Channel, ChannelStore, Name, ZoneId, FLAG_SKIP, NO_ZONE};
 use crate::data::*;
 use crate::settings::Settings;
 use crate::slot::{SlotCfg, DCS_FLAG, DEFAULT_CFG};
@@ -32,7 +32,16 @@ const fn mode(m: u8, narrow: bool) -> SlotCfg {
 const AIR: SlotCfg = mode(2, false);
 const WIDE: SlotCfg = mode(0, false);
 
-const ZONES: [&[u8]; 8] = [b"Simplex", b"Repeaters", b"Empty", b"Air", b"Marine", b"Weather", b"Zone 7", b"Zone 8"];
+const ZONES: [&[u8]; 8] = [
+    b"Simplex",
+    b"Repeaters",
+    b"Empty",
+    b"Air",
+    b"Marine",
+    b"Weather",
+    b"Zone 7",
+    b"Zone 8",
+];
 /// Zones 0-5 exist at first; "new zone" brings the next one in.
 const ZONES_AT_START: usize = 6;
 
@@ -42,8 +51,20 @@ const CHANNELS: [Channel; 21] = [
     channel(1, 0, mhz(446), "Calling 70 cm", DEFAULT_CFG),
     channel(2, 0, mhz(147) + 55_500, "Simplex B", DEFAULT_CFG),
     channel(9, 1, mhz(146) + 94_000, "North hill", cfg(1000, -60_000)),
-    channel(11, 1, mhz(443) + 47_500, "Club repeater", cfg(1000, 500_000)),
-    channel(14, 1, mhz(444) + 20_000, "Downtown DCS", cfg(DCS_FLAG | 0o023, 500_000)),
+    channel(
+        11,
+        1,
+        mhz(443) + 47_500,
+        "Club repeater",
+        cfg(1000, 500_000),
+    ),
+    channel(
+        14,
+        1,
+        mhz(444) + 20_000,
+        "Downtown DCS",
+        cfg(DCS_FLAG | 0o023, 500_000),
+    ),
     channel(30, 3, mhz(121) + 50_000, "Guard", AIR),
     channel(31, 3, mhz(119) + 10_000, "Tower", AIR),
     channel(16, 1, mhz(147) + 15_000, "Camp Fortune", cfg(1000, 60_000)),
@@ -63,26 +84,76 @@ const CHANNELS: [Channel; 21] = [
 
 /// Channels with a position (CHAN-2), by number.
 const CHAN_POS: [(u16, Pos); 5] = [
-    (9, Pos { lat: 455_454_922, lon: -757_283_492 }),
-    (11, Pos { lat: 454_075_605, lon: -756_628_014 }),
-    (14, Pos { lat: 454_178_090, lon: -757_116_483 }),
-    (16, Pos { lat: 451_800_612, lon: -758_958_003 }),
-    (17, Pos { lat: 453_838_771, lon: -750_845_200 }),
+    (
+        9,
+        Pos {
+            lat: 455_454_922,
+            lon: -757_283_492,
+        },
+    ),
+    (
+        11,
+        Pos {
+            lat: 454_075_605,
+            lon: -756_628_014,
+        },
+    ),
+    (
+        14,
+        Pos {
+            lat: 454_178_090,
+            lon: -757_116_483,
+        },
+    ),
+    (
+        16,
+        Pos {
+            lat: 451_800_612,
+            lon: -758_958_003,
+        },
+    ),
+    (
+        17,
+        Pos {
+            lat: 453_838_771,
+            lon: -750_845_200,
+        },
+    ),
 ];
 
 /// Where the sample radio is: Parliament Hill, Ottawa.
-pub const HERE: Pos = Pos { lat: 454_215_000, lon: -756_972_000 };
+pub const HERE: Pos = Pos {
+    lat: 454_215_000,
+    lon: -756_972_000,
+};
 
 const fn at(lat: i32, lon: i32) -> Option<Pos> {
     Some(Pos { lat, lon })
 }
 
 // call, symbol, position, age s, via, course and speed, altitude, times heard, comment, last message, its minute
-type StationRow = (&'static str, Sym, Option<Pos>, u32, &'static str, Option<(u16, u16)>, Option<i32>, u16, &'static str);
+type StationRow = (
+    &'static str,
+    Sym,
+    Option<Pos>,
+    u32,
+    &'static str,
+    Option<(u16, u16)>,
+    Option<i32>,
+    u16,
+    &'static str,
+);
 /// APRS-59: the Traffic page's made-up packets, oldest first: age s, kind, source, addressee (or a third
 /// party's sender), text (an ack's number, an object's name), times heard in a row. They match the stations above
 /// and the inbox below.
-type TrafficRow = (u32, crate::aprs_traffic::Kind, &'static str, &'static str, &'static str, u8);
+type TrafficRow = (
+    u32,
+    crate::aprs_traffic::Kind,
+    &'static str,
+    &'static str,
+    &'static str,
+    u8,
+);
 const TRAFFIC: [TrafficRow; 15] = {
     use crate::aprs_traffic::Kind::*;
     [
@@ -105,28 +176,222 @@ const TRAFFIC: [TrafficRow; 15] = {
 };
 
 const STATIONS: [StationRow; 11] = [
-    ("VE3KPW-9", Sym::Car, at(454_467_741, -756_572_082), 120, "", Some((92, 54)), Some(87), 6, "Mobile, on 146.520"),
-    ("VA3RTX", Sym::Home, at(454_633_076, -758_249_370), 240, "VE3RSB-1*", None, Some(102), 14, "Ron, Kanata. QRV 2 m/70 cm"),
-    ("VE3RSB-1", Sym::Digi, at(456_158_696, -755_964_076), 300, "", None, Some(212), 31, "Fill-in digi, Gatineau"),
-    ("VE3OBW", Sym::Wx, at(452_778_355, -757_716_987), 540, "VE3RSB-1*", None, Some(95), 9, "270/007g012t072r004h65b10123 Ottawa WX"),
-    ("VA3ZZB-7", Sym::Ht, at(454_243_110, -756_744_871), 720, "", Some((10, 4)), Some(71), 3, "On foot"),
-    ("VE2GPA-10", Sym::IGate, at(455_383_826, -752_396_720), 1260, "WIDE2*", None, None, 22, "RX-only iGate"),
-    ("VE3JLH", Sym::Home, at(454_662_798, -756_436_661), 2040, "", None, Some(78), 5, ""),
-    ("VE3XK-9", Sym::Car, None, 3120, "", None, None, 1, "Status only"),
-    ("VA3MAR", Sym::Boat, at(453_671_612, -756_049_365), 3600, "VE3RSB-1*,WIDE2-1", Some((245, 13)), Some(58), 4, "Rideau canal"),
-    ("VE3TOS-5", Sym::Truck, at(452_277_209, -764_557_333), 4500, "VE3RSB-1,WIDE2*", Some((70, 96)), Some(120), 2, "Hwy 417 east"),
-    ("VA3TCJ", Sym::Home, at(453_969_925, -756_844_914), 6000, "", None, None, 8, "Tim, Glebe"),
+    (
+        "VE3KPW-9",
+        Sym::Car,
+        at(454_467_741, -756_572_082),
+        120,
+        "",
+        Some((92, 54)),
+        Some(87),
+        6,
+        "Mobile, on 146.520",
+    ),
+    (
+        "VA3RTX",
+        Sym::Home,
+        at(454_633_076, -758_249_370),
+        240,
+        "VE3RSB-1*",
+        None,
+        Some(102),
+        14,
+        "Ron, Kanata. QRV 2 m/70 cm",
+    ),
+    (
+        "VE3RSB-1",
+        Sym::Digi,
+        at(456_158_696, -755_964_076),
+        300,
+        "",
+        None,
+        Some(212),
+        31,
+        "Fill-in digi, Gatineau",
+    ),
+    (
+        "VE3OBW",
+        Sym::Wx,
+        at(452_778_355, -757_716_987),
+        540,
+        "VE3RSB-1*",
+        None,
+        Some(95),
+        9,
+        "270/007g012t072r004h65b10123 Ottawa WX",
+    ),
+    (
+        "VA3ZZB-7",
+        Sym::Ht,
+        at(454_243_110, -756_744_871),
+        720,
+        "",
+        Some((10, 4)),
+        Some(71),
+        3,
+        "On foot",
+    ),
+    (
+        "VE2GPA-10",
+        Sym::IGate,
+        at(455_383_826, -752_396_720),
+        1260,
+        "WIDE2*",
+        None,
+        None,
+        22,
+        "RX-only iGate",
+    ),
+    (
+        "VE3JLH",
+        Sym::Home,
+        at(454_662_798, -756_436_661),
+        2040,
+        "",
+        None,
+        Some(78),
+        5,
+        "",
+    ),
+    (
+        "VE3XK-9",
+        Sym::Car,
+        None,
+        3120,
+        "",
+        None,
+        None,
+        1,
+        "Status only",
+    ),
+    (
+        "VA3MAR",
+        Sym::Boat,
+        at(453_671_612, -756_049_365),
+        3600,
+        "VE3RSB-1*,WIDE2-1",
+        Some((245, 13)),
+        Some(58),
+        4,
+        "Rideau canal",
+    ),
+    (
+        "VE3TOS-5",
+        Sym::Truck,
+        at(452_277_209, -764_557_333),
+        4500,
+        "VE3RSB-1,WIDE2*",
+        Some((70, 96)),
+        Some(120),
+        2,
+        "Hwy 417 east",
+    ),
+    (
+        "VA3TCJ",
+        Sym::Home,
+        at(453_969_925, -756_844_914),
+        6000,
+        "",
+        None,
+        None,
+        8,
+        "Tim, Glebe",
+    ),
 ];
 
 // source, age s, frequency, slot, unread, id, x, y, position, name, text
-type EventRow = (Src, u32, Freq10, u8, bool, u32, u16, u16, Option<Pos>, &'static str, &'static str);
+type EventRow = (
+    Src,
+    u32,
+    Freq10,
+    u8,
+    bool,
+    u32,
+    u16,
+    u16,
+    Option<Pos>,
+    &'static str,
+    &'static str,
+);
 const EVENTS: [EventRow; 6] = [
-    (Src::Aprs, 120, mhz(144) + 39_000, 2, true, 0, 0, 0, None, "VE3KPW-9", "On my way"),
-    (Src::Pocsag, 380, mhz(439) + 98_750, 2, true, 1_234_567, 1200, 3, None, "", "NET TONIGHT 1930 ON 146.520 ALL WELCOME"),
-    (Src::Same, 840, mhz(162) + 55_000, 2, true, 0, 0, 0, None, "", "ZCZC-WXR-SVR-035001-035003+0045-2761410-KOTT/NWS-"),
-    (Src::Pocsag, 2820, mhz(439) + 98_750, 2, false, 1_234_571, 1200, 0, None, "", "MEETING MOVED TO 1930"),
-    (Src::Aprs, 4800, mhz(144) + 39_000, 2, false, 0, 0, 0, None, "VA3RTX", "Net at 8 tonight?"),
-    (Src::Pocsag, 9000, mhz(439) + 98_750, 2, false, 1_234_570, 512, 0, None, "", "TEST PAGE 0900"),
+    (
+        Src::Aprs,
+        120,
+        mhz(144) + 39_000,
+        2,
+        true,
+        0,
+        0,
+        0,
+        None,
+        "VE3KPW-9",
+        "On my way",
+    ),
+    (
+        Src::Pocsag,
+        380,
+        mhz(439) + 98_750,
+        2,
+        true,
+        1_234_567,
+        1200,
+        3,
+        None,
+        "",
+        "NET TONIGHT 1930 ON 146.520 ALL WELCOME",
+    ),
+    (
+        Src::Same,
+        840,
+        mhz(162) + 55_000,
+        2,
+        true,
+        0,
+        0,
+        0,
+        None,
+        "",
+        "ZCZC-WXR-SVR-035001-035003+0045-2761410-KOTT/NWS-",
+    ),
+    (
+        Src::Pocsag,
+        2820,
+        mhz(439) + 98_750,
+        2,
+        false,
+        1_234_571,
+        1200,
+        0,
+        None,
+        "",
+        "MEETING MOVED TO 1930",
+    ),
+    (
+        Src::Aprs,
+        4800,
+        mhz(144) + 39_000,
+        2,
+        false,
+        0,
+        0,
+        0,
+        None,
+        "VA3RTX",
+        "Net at 8 tonight?",
+    ),
+    (
+        Src::Pocsag,
+        9000,
+        mhz(439) + 98_750,
+        2,
+        false,
+        1_234_570,
+        512,
+        0,
+        None,
+        "",
+        "TEST PAGE 0900",
+    ),
 ];
 
 // inbound, peer, text, age s, state
@@ -134,20 +399,72 @@ type MsgRow = (bool, &'static str, &'static str, u32, MsgState);
 const MESSAGES: [MsgRow; 5] = [
     (true, "VE3KPW-9", "On my way", 120, MsgState::Unread),
     (false, "VE3KPW-9", "Where are you?", 260, MsgState::Acked),
-    (false, "VA3RTX", "Yes, 146.940 at 20:00", 4200, MsgState::Retrying(2)),
+    (
+        false,
+        "VA3RTX",
+        "Yes, 146.940 at 20:00",
+        4200,
+        MsgState::Retrying(2),
+    ),
     (true, "VA3RTX", "Net at 8 tonight?", 4800, MsgState::Read),
-    (false, "VE3JLH", "73, thanks for the QSO", 10_800, MsgState::Failed),
+    (
+        false,
+        "VE3JLH",
+        "73, thanks for the QSO",
+        10_800,
+        MsgState::Failed,
+    ),
 ];
 
 /// The sample contacts, in callsign order.
-const CONTACTS: [(&str, &str); 4] = [("VA3RTX", "Ron"), ("VA3ZZB-7", "Club net"), ("VE2GPA", "Gilles"), ("VE3KPW-9", "Mike")];
+const CONTACTS: [(&str, &str); 4] = [
+    ("VA3RTX", "Ron"),
+    ("VA3ZZB-7", "Club net"),
+    ("VE2GPA", "Gilles"),
+    ("VE3KPW-9", "Mike"),
+];
 
 const WAYPOINTS: [(&str, Pos, WpSrc); 5] = [
-    ("Home", Pos { lat: 454_164_295, lon: -756_998_294 }, WpSrc::Marked),
-    ("Club shack", Pos { lat: 454_089_577, lon: -756_588_789 }, WpSrc::Link),
-    ("Trailhead P2", Pos { lat: 455_076_150, lon: -758_001_499 }, WpSrc::Marked),
-    ("VE3RSB-1", Pos { lat: 456_158_696, lon: -755_964_076 }, WpSrc::Aprs),
-    ("Pink Lake", Pos { lat: 455_015_396, lon: -758_947_145 }, WpSrc::Marked),
+    (
+        "Home",
+        Pos {
+            lat: 454_164_295,
+            lon: -756_998_294,
+        },
+        WpSrc::Marked,
+    ),
+    (
+        "Club shack",
+        Pos {
+            lat: 454_089_577,
+            lon: -756_588_789,
+        },
+        WpSrc::Link,
+    ),
+    (
+        "Trailhead P2",
+        Pos {
+            lat: 455_076_150,
+            lon: -758_001_499,
+        },
+        WpSrc::Marked,
+    ),
+    (
+        "VE3RSB-1",
+        Pos {
+            lat: 456_158_696,
+            lon: -755_964_076,
+        },
+        WpSrc::Aprs,
+    ),
+    (
+        "Pink Lake",
+        Pos {
+            lat: 455_015_396,
+            lon: -758_947_145,
+        },
+        WpSrc::Marked,
+    ),
 ];
 
 // prn, snr, used, BeiDou
@@ -177,7 +494,14 @@ const PRESETS: [(&str, Freq10, Freq10, u8, u8, bool, u8); 4] = [
 const SKIPS: [Freq10; 3] = [mhz(146) + 94_000, mhz(147) + 15_000, mhz(145) + 29_000];
 
 /// HF recent, newest first: frequency and mode (as `Param::Mode`: 2 AM, 3 USB, 4 LSB, 5 CW).
-const HF: [(Freq10, u8); 6] = [(707_400, 3), (1_407_400, 3), (376_000, 4), (1_013_600, 3), (703_000, 5), (607_000, 2)];
+const HF: [(Freq10, u8); 6] = [
+    (707_400, 3),
+    (1_407_400, 3),
+    (376_000, 4),
+    (1_013_600, 3),
+    (703_000, 5),
+    (607_000, 2),
+];
 
 /// The sample radio's settings: the look review's callsign, Canada (as the mock-ups have it), HF recent, and GPS on
 /// (off by default since decision 235, GPS-1.4; the sample shows the position screens with a fix).
@@ -225,7 +549,7 @@ pub struct Sample {
     pager_names: [Cell<Option<crate::pager::PagerName>>; crate::pager::NAMES as usize],
     events_read: Cell<u32>,
     /// Deleted sample events, by index past the logged ones.
-events_gone: Cell<u32>,
+    events_gone: Cell<u32>,
     logged: Cell<u16>,
     events_cleared: Cell<bool>,
     msgs_read: Cell<u32>,
@@ -295,7 +619,13 @@ impl Sample {
         for &(ago_s, kind, src, to, text, times) in &TRAFFIC {
             t.set_now(0u32.wrapping_sub(ago_s));
             for k in 0..times {
-                t.push(kind, k % 2 == 1, src.as_bytes(), to.as_bytes(), text.as_bytes());
+                t.push(
+                    kind,
+                    k % 2 == 1,
+                    src.as_bytes(),
+                    to.as_bytes(),
+                    text.as_bytes(),
+                );
             }
         }
         t.set_now(0);
@@ -303,7 +633,14 @@ impl Sample {
     }
 
     fn blank() -> Self {
-        let zc = |z: usize| ZoneCfg { scan_all: z == 1, shown: z != 5, resume: if z == 3 { 11 } else { 0 }, dwell: 255, pri: [if z == 1 { Some(11) } else { None }, None], ..ZoneCfg::default() };
+        let zc = |z: usize| ZoneCfg {
+            scan_all: z == 1,
+            shown: z != 5,
+            resume: if z == 3 { 11 } else { 0 },
+            dwell: 255,
+            pri: [if z == 1 { Some(11) } else { None }, None],
+            ..ZoneCfg::default()
+        };
         Sample {
             chans: core::array::from_fn(|i| Cell::new(CHANNELS.get(i).copied())),
             recent: crate::chan::RecentList::new(),
@@ -311,20 +648,45 @@ impl Sample {
             zones: Cell::new(ZONES_AT_START as ZoneId),
             zone_cfg: core::array::from_fn(|z| Cell::new(zc(z))),
             zone_names: core::array::from_fn(|z| Cell::new(Name::from(ZONES[z]))),
-            preset_skips: core::array::from_fn(|i| Cell::new(core::array::from_fn(|j| PRESETS.get(i).map_or(0, |p| p.1 + (j as u32 + 1) * 2_500)))),
+            preset_skips: core::array::from_fn(|i| {
+                Cell::new(core::array::from_fn(|j| {
+                    PRESETS.get(i).map_or(0, |p| p.1 + (j as u32 + 1) * 2_500)
+                }))
+            }),
             presets: core::array::from_fn(|i| {
-                Cell::new(PRESETS.get(i).map(|&(n, start, end, step, mode, narrow, skips)| RangePreset { name: txt(n), start, end, step, mode, narrow, skips,
-                    // Airband resumes when the carrier drops (SCAN-24); the rest follow 0 1 5.
-                    resume: if n == "Airband" { 11 } else { 0 } }))
+                Cell::new(
+                    PRESETS
+                        .get(i)
+                        .map(|&(n, start, end, step, mode, narrow, skips)| RangePreset {
+                            name: txt(n),
+                            start,
+                            end,
+                            step,
+                            mode,
+                            narrow,
+                            skips,
+                            // Airband resumes when the carrier drops (SCAN-24); the rest follow 0 1 5.
+                            resume: if n == "Airband" { 11 } else { 0 },
+                        }),
+                )
             }),
             // Two DTMF memories (chapter 17): a repeater's autopatch and a link code.
-            dtmf: core::array::from_fn(|i| Cell::new([Dtmf::parse(b"*79"), Dtmf::parse(b"12345#")].get(i).copied().flatten())),
-            dtmf_names: core::array::from_fn(|i| Cell::new(Buf::from(if i == 0 { &b"Link on"[..] } else { b"" }))),
+            dtmf: core::array::from_fn(|i| {
+                Cell::new(
+                    [Dtmf::parse(b"*79"), Dtmf::parse(b"12345#")]
+                        .get(i)
+                        .copied()
+                        .flatten(),
+                )
+            }),
+            dtmf_names: core::array::from_fn(|i| {
+                Cell::new(Buf::from(if i == 0 { &b"Link on"[..] } else { b"" }))
+            }),
             acars_own: Cell::new([0; crate::acars::OWN]),
             pager_names: core::array::from_fn(|_| Cell::new(None)),
             events_read: Cell::new(0),
-events_gone: Cell::new(0),
-logged: Cell::new(0),
+            events_gone: Cell::new(0),
+            logged: Cell::new(0),
             events_cleared: Cell::new(false),
             event_reads: Cell::new(0),
             msgs_read: Cell::new(0),
@@ -342,7 +704,10 @@ logged: Cell::new(0),
             contacts: Cell::new({
                 let mut c = [None; 12];
                 for (k, &(call, name)) in CONTACTS.iter().enumerate() {
-                    c[k] = Some(Contact { call: txt(call), name: txt(name) });
+                    c[k] = Some(Contact {
+                        call: txt(call),
+                        name: txt(name),
+                    });
                 }
                 c
             }),
@@ -351,7 +716,19 @@ logged: Cell::new(0),
             heard_cleared: Cell::new(false),
             malformed: Cell::new((0, "")),
             version: Cell::new(1),
-            fix: Cell::new(Some(Fix { pos: HERE, three_d: true, alt_m: 74, speed_kmh: 0, heading: 0, hdop_x10: 9, used: 9, age_s: 1, utc_s: 18 * 3600 + 32 * 60 + 5, phone: false, phone_send: false })),
+            fix: Cell::new(Some(Fix {
+                pos: HERE,
+                three_d: true,
+                alt_m: 74,
+                speed_kmh: 0,
+                heading: 0,
+                hdop_x10: 9,
+                used: 9,
+                age_s: 1,
+                utc_s: 18 * 3600 + 32 * 60 + 5,
+                phone: false,
+                phone_send: false,
+            })),
             call: Cell::new(Some(txt("VA7FER-9"))),
             pos_set: core::array::from_fn(|_| Cell::new(None)),
             no_positions: Cell::new(false),
@@ -363,7 +740,11 @@ logged: Cell::new(0),
     /// KISS card counts them).
     pub fn kiss_frame(&self, sent: bool) {
         let (s, h) = self.kiss.get();
-        self.kiss.set(if sent { (s.saturating_add(1), h) } else { (s, h.saturating_add(1)) });
+        self.kiss.set(if sent {
+            (s.saturating_add(1), h)
+        } else {
+            (s, h.saturating_add(1))
+        });
         self.bump();
     }
 
@@ -387,7 +768,10 @@ logged: Cell::new(0),
         let mut last: Option<u16> = None;
         let mut found = None;
         for _ in 0..=i {
-            found = self.live().filter(|c| keep(c) && last.is_none_or(|l| c.num > l)).min_by_key(|c| c.num);
+            found = self
+                .live()
+                .filter(|c| keep(c) && last.is_none_or(|l| c.num > l))
+                .min_by_key(|c| c.num);
             last = Some(found?.num);
         }
         found
@@ -410,7 +794,9 @@ logged: Cell::new(0),
         match w {
             ChanWrite::Put { ch, from } => {
                 for c in &self.chans {
-                    if c.get().is_some_and(|c| c.num == ch.num || Some(c.num) == from) {
+                    if c.get()
+                        .is_some_and(|c| c.num == ch.num || Some(c.num) == from)
+                    {
                         c.set(None);
                     }
                 }
@@ -446,14 +832,20 @@ logged: Cell::new(0),
     }
 
     fn set_pos(&self, num: u16, pos: Option<Pos>) {
-        let at = self.pos_set.iter().find(|c| c.get().is_some_and(|(n, _)| n == num)).or_else(|| self.pos_set.iter().find(|c| c.get().is_none()));
+        let at = self
+            .pos_set
+            .iter()
+            .find(|c| c.get().is_some_and(|(n, _)| n == num))
+            .or_else(|| self.pos_set.iter().find(|c| c.get().is_none()));
         if let Some(c) = at {
             c.set(Some((num, pos)));
         }
     }
 
     fn slot_of(&self, num: u16) -> Option<&Cell<Option<Channel>>> {
-        self.chans.iter().find(|c| c.get().is_some_and(|c| c.num == num))
+        self.chans
+            .iter()
+            .find(|c| c.get().is_some_and(|c| c.num == num))
     }
 
     fn bump(&self) -> bool {
@@ -464,7 +856,8 @@ logged: Cell::new(0),
     /// A waypoint went in first: the deleted bits and the replaced ones move along with the stored ones.
     fn wp_added(&self) {
         self.wp_gone.set(self.wp_gone.get() << 1);
-        self.wp_over.set(self.wp_over.get().map(|o| o.map(|(k, w)| (k + 1, w))));
+        self.wp_over
+            .set(self.wp_over.get().map(|o| o.map(|(k, w)| (k + 1, w))));
     }
 
     /// An event logged now (a DTMF sequence heard, "*7N#"): the link's event log subscription sees it (LINK-57).
@@ -474,7 +867,9 @@ logged: Cell::new(0),
     }
 
     fn marked(&self) -> u16 {
-        self.wp_marked.get() as u16 + self.wp_saved.get().is_some() as u16 + self.wp_typed.get().is_some() as u16
+        self.wp_marked.get() as u16
+            + self.wp_saved.get().is_some() as u16
+            + self.wp_typed.get().is_some() as u16
     }
 
     fn sent_n(&self) -> u16 {
@@ -486,7 +881,9 @@ logged: Cell::new(0),
         if self.msgs_gone.get() {
             return None;
         }
-        (0..MESSAGES.len()).filter(|&k| self.msgs_del.get() & 1 << k == 0).nth(v as usize)
+        (0..MESSAGES.len())
+            .filter(|&k| self.msgs_del.get() & 1 << k == 0)
+            .nth(v as usize)
     }
 
     /// A second of the simulated APRS task ([`aprs`]): APRS mode on or off, and whether C can transmit with the
@@ -553,7 +950,12 @@ impl ChannelStore for Sample {
         if self.no_positions.get() {
             return None;
         }
-        if let Some((_, p)) = self.pos_set.iter().filter_map(Cell::get).find(|(n, _)| *n == num) {
+        if let Some((_, p)) = self
+            .pos_set
+            .iter()
+            .filter_map(Cell::get)
+            .find(|(n, _)| *n == num)
+        {
             return p;
         }
         CHAN_POS.iter().find(|p| p.0 == num).map(|p| p.1)
@@ -577,7 +979,12 @@ impl Data for Sample {
     }
 
     fn events(&self) -> u16 {
-        self.logged.get() + if self.events_cleared.get() { 0 } else { EVENTS.len() as u16 }
+        self.logged.get()
+            + if self.events_cleared.get() {
+                0
+            } else {
+                EVENTS.len() as u16
+            }
     }
     fn event(&self, i: u16) -> Option<Event> {
         self.event_reads.set(self.event_reads.get() + 1);
@@ -588,36 +995,89 @@ impl Data for Sample {
         if i < n {
             let mut text = Buf::<64>::from(b"*7");
             text.push(&[b'0' + ((n - 1 - i) % 10) as u8, b'#']);
-            return Some(Event { part: 0, src: Src::Dtmf, ago_s: 0, freq: mhz(146) + 52_000, slot: 0, unread: true, id: 0, x: 0, y: 0, pos: None, name: Buf::new(), text });
+            return Some(Event {
+                part: 0,
+                src: Src::Dtmf,
+                ago_s: 0,
+                freq: mhz(146) + 52_000,
+                slot: 0,
+                unread: true,
+                id: 0,
+                x: 0,
+                y: 0,
+                pos: None,
+                name: Buf::new(),
+                text,
+            });
         }
         let i = i - n;
         if self.events_gone.get() & 1 << i != 0 {
-    return None;
-}
+            return None;
+        }
         let (src, ago_s, freq, slot, unread, id, x, y, pos, name, text) = EVENTS[i as usize];
         let unread = unread && self.events_read.get() & 1 << i == 0;
-        Some(Event { part: 0, src, ago_s, freq, slot, unread, id, x, y, pos, name: txt(name), text: txt(text) })
+        Some(Event {
+            part: 0,
+            src,
+            ago_s,
+            freq,
+            slot,
+            unread,
+            id,
+            x,
+            y,
+            pos,
+            name: txt(name),
+            text: txt(text),
+        })
     }
 
     fn stations(&self) -> u16 {
-        let n = self.aprs.stations() + if self.heard_cleared.get() { 0 } else { STATIONS.len() as u16 };
+        let n = self.aprs.stations()
+            + if self.heard_cleared.get() {
+                0
+            } else {
+                STATIONS.len() as u16
+            };
         n.min(crate::aprs::HEARD_MAX)
     }
     fn station(&self, i: u16) -> Option<Station> {
         if i >= self.stations() {
             return None;
         }
-        let Some(k) = i.checked_sub(self.aprs.stations()) else { return self.aprs.station(i) };
+        let Some(k) = i.checked_sub(self.aprs.stations()) else {
+            return self.aprs.station(i);
+        };
         let (call, sym, pos, ago_s, via, course, alt_m, times, comment) = STATIONS[k as usize];
         let ago_s = ago_s + self.aprs.now_s();
-        Some(Station { call: txt(call), sym, pos, ago_s, via: txt(via), course, alt_m, times, comment: txt(comment), msg: Buf::new(), msg_min: None, msg_to: Default::default(), fx25: None, device: None, mic_e: 0 })
+        Some(Station {
+            call: txt(call),
+            sym,
+            pos,
+            ago_s,
+            via: txt(via),
+            course,
+            alt_m,
+            times,
+            comment: txt(comment),
+            msg: Buf::new(),
+            msg_min: None,
+            msg_to: Default::default(),
+            fx25: None,
+            device: None,
+            mic_e: 0,
+        })
     }
     fn callsign(&self) -> Option<Buf<10>> {
         self.call.get()
     }
 
     fn messages(&self) -> u16 {
-        let kept = if self.msgs_gone.get() { 0 } else { MESSAGES.len() as u16 - self.msgs_del.get().count_ones() as u16 };
+        let kept = if self.msgs_gone.get() {
+            0
+        } else {
+            MESSAGES.len() as u16 - self.msgs_del.get().count_ones() as u16
+        };
         kept + self.sent_n()
     }
     fn message(&self, i: u16) -> Option<Message> {
@@ -627,8 +1087,19 @@ impl Data for Sample {
         let k = self.sample_msg(i - self.sent_n())?;
         let &(inbound, peer, text, ago_s, state) = MESSAGES.get(k)?;
         let ago_s = ago_s + self.aprs.now_s();
-        let state = if state == MsgState::Unread && self.msgs_read.get() & 1 << k != 0 { MsgState::Read } else { state };
-        Some(Message { inbound, peer: txt(peer), text: txt(text), ago_s, state, to: Buf::new() })
+        let state = if state == MsgState::Unread && self.msgs_read.get() & 1 << k != 0 {
+            MsgState::Read
+        } else {
+            state
+        };
+        Some(Message {
+            inbound,
+            peer: txt(peer),
+            text: txt(text),
+            ago_s,
+            state,
+            to: Buf::new(),
+        })
     }
     fn notices(&self) -> u16 {
         self.notes.get().iter().flatten().count() as u16
@@ -638,7 +1109,9 @@ impl Data for Sample {
     }
     fn notice_read(&self, i: u16) -> bool {
         let mut n = self.notes.get();
-        let Some(m) = n.iter_mut().flatten().nth(i as usize) else { return false };
+        let Some(m) = n.iter_mut().flatten().nth(i as usize) else {
+            return false;
+        };
         let was = core::mem::replace(&mut m.unread, false);
         self.notes.set(n);
         was
@@ -672,15 +1145,24 @@ impl Data for Sample {
         self.contacts.get().iter().flatten().count() as u16
     }
     fn contact(&self, i: u16) -> Option<Contact> {
-        self.contacts.get().iter().flatten().nth(i as usize).copied()
+        self.contacts
+            .get()
+            .iter()
+            .flatten()
+            .nth(i as usize)
+            .copied()
     }
 
     fn waypoints(&self) -> u16 {
-        (0..WAYPOINTS.len() as u16 + self.marked()).filter(|&i| self.wp_gone.get() & 1 << i == 0).count() as u16
+        (0..WAYPOINTS.len() as u16 + self.marked())
+            .filter(|&i| self.wp_gone.get() & 1 << i == 0)
+            .count() as u16
     }
     fn waypoint(&self, i: u16) -> Option<Waypoint> {
         // Marked ones first (newest first), then the stored ones; deleted ones skipped.
-        let k = (0..WAYPOINTS.len() as u16 + self.marked()).filter(|&k| self.wp_gone.get() & 1 << k == 0).nth(i as usize)?;
+        let k = (0..WAYPOINTS.len() as u16 + self.marked())
+            .filter(|&k| self.wp_gone.get() & 1 << k == 0)
+            .nth(i as usize)?;
         if let Some((_, w)) = self.wp_over.get().into_iter().flatten().find(|o| o.0 == k) {
             return Some(w);
         }
@@ -696,14 +1178,26 @@ impl Data for Sample {
         if k < m {
             if let (0, Some(s)) = (k, self.wp_saved.get()) {
                 let st = self.station(s)?;
-                return Some(Waypoint { name: Buf::from(st.call.as_bytes()), pos: st.pos?, src: WpSrc::Aprs });
+                return Some(Waypoint {
+                    name: Buf::from(st.call.as_bytes()),
+                    pos: st.pos?,
+                    src: WpSrc::Aprs,
+                });
             }
             let mut name = Buf::<16>::new();
             let _ = ufmt::uwrite!(name, "Marked {}", m - k);
-            return Some(Waypoint { name, pos: fix, src: WpSrc::Marked });
+            return Some(Waypoint {
+                name,
+                pos: fix,
+                src: WpSrc::Marked,
+            });
         }
         let (n, pos, src) = WAYPOINTS[(k - m) as usize];
-        Some(Waypoint { name: txt(n), pos, src })
+        Some(Waypoint {
+            name: txt(n),
+            pos,
+            src,
+        })
     }
 
     fn fix(&self) -> Option<Fix> {
@@ -714,7 +1208,14 @@ impl Data for Sample {
     }
     fn sat(&self, i: u8) -> Option<Sat> {
         let &(prn, snr, used, beidou, elev, azim) = SATS.get(i as usize)?;
-        Some(Sat { prn, snr, used, beidou, elev, azim })
+        Some(Sat {
+            prn,
+            snr,
+            used,
+            beidou,
+            elev,
+            azim,
+        })
     }
 
     fn presets(&self) -> u8 {
@@ -724,24 +1225,35 @@ impl Data for Sample {
         self.presets.iter().filter_map(|p| p.get()).nth(i as usize)
     }
     fn preset_skip(&self, i: u8, j: u8) -> Option<Freq10> {
-        let k = (0..16).filter(|&k| self.presets[k].get().is_some()).nth(i as usize)?;
+        let k = (0..16)
+            .filter(|&k| self.presets[k].get().is_some())
+            .nth(i as usize)?;
         (j < self.presets[k].get()?.skips && j < 48).then(|| self.preset_skips[k].get()[j as usize])
     }
     fn skips(&self) -> u16 {
-        (0..SKIPS.len()).filter(|&i| self.skips_gone.get() & 1 << i == 0).count() as u16
+        (0..SKIPS.len())
+            .filter(|&i| self.skips_gone.get() & 1 << i == 0)
+            .count() as u16
     }
     fn skip(&self, i: u16) -> Option<Freq10> {
-        (0..SKIPS.len()).filter(|&k| self.skips_gone.get() & 1 << k == 0).nth(i as usize).map(|k| SKIPS[k])
+        (0..SKIPS.len())
+            .filter(|&k| self.skips_gone.get() & 1 << k == 0)
+            .nth(i as usize)
+            .map(|k| SKIPS[k])
     }
     fn zone_cfg(&self, zone: ZoneId) -> ZoneCfg {
-        self.zone_cfg.get(zone as usize).map_or_else(ZoneCfg::default, |c| c.get())
+        self.zone_cfg
+            .get(zone as usize)
+            .map_or_else(ZoneCfg::default, |c| c.get())
     }
 
     fn dtmf(&self, i: u8) -> Option<Dtmf> {
         self.dtmf.get(i as usize)?.get()
     }
     fn dtmf_name(&self, i: u8) -> Buf<10> {
-        self.dtmf_names.get(i as usize).map_or(Buf::new(), |c| c.get())
+        self.dtmf_names
+            .get(i as usize)
+            .map_or(Buf::new(), |c| c.get())
     }
     fn acars_own(&self) -> [Freq10; crate::acars::OWN] {
         self.acars_own.get()
@@ -777,59 +1289,66 @@ impl Data for Sample {
                 true
             }
             Op::DeleteEvent(seq) => {
-    let all = self.events();
-    match (seq as u16)
-        .checked_add(1)
-        .and_then(|s| all.checked_sub(s))
-        .and_then(|i| i.checked_sub(self.logged.get()))
-    {
-        Some(k) => {
-            self.events_gone
-                .set(self.events_gone.get() | 1 << k);
-            true
-        }
-        None => false,
-    }
-}
-Op::ClearSrcOlder(src, secs) => {
-    for k in 0..EVENTS.len() as u16 {
-        if EVENTS[k as usize].0 == src
-            && self.event(k).is_some_and(|e| e.ago_s >= secs)
-        {
-            self.events_gone
-                .set(self.events_gone.get() | 1 << k);
-        }
-    }
-    true
-}
-Op::ClearSrc(src) => {
-    for k in 0..EVENTS.len() as u16 {
-        if EVENTS[k as usize].0 == src {
-            self.events_gone
-                .set(self.events_gone.get() | 1 << k);
-        }
-    }
-    true
-}
+                let all = self.events();
+                match (seq as u16)
+                    .checked_add(1)
+                    .and_then(|s| all.checked_sub(s))
+                    .and_then(|i| i.checked_sub(self.logged.get()))
+                {
+                    Some(k) => {
+                        self.events_gone.set(self.events_gone.get() | 1 << k);
+                        true
+                    }
+                    None => false,
+                }
+            }
+            Op::ClearSrcOlder(src, secs) => {
+                for k in 0..EVENTS.len() as u16 {
+                    if EVENTS[k as usize].0 == src && self.event(k).is_some_and(|e| e.ago_s >= secs)
+                    {
+                        self.events_gone.set(self.events_gone.get() | 1 << k);
+                    }
+                }
+                true
+            }
+            Op::ClearSrc(src) => {
+                for k in 0..EVENTS.len() as u16 {
+                    if EVENTS[k as usize].0 == src {
+                        self.events_gone.set(self.events_gone.get() | 1 << k);
+                    }
+                }
+                true
+            }
 
             Op::MessagesReadAll => {
                 self.msgs_read.set(u32::MAX);
                 // DEC-22: the pages shown among the messages are read with them
-                let pages = EVENTS.iter().enumerate().filter(|(_, e)| e.0 == Src::Pocsag).fold(0u32, |m, (i, _)| m | 1 << i);
+                let pages = EVENTS
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, e)| e.0 == Src::Pocsag)
+                    .fold(0u32, |m, (i, _)| m | 1 << i);
                 self.events_read.set(self.events_read.get() | pages);
                 (0..self.sent_n()).for_each(|i| self.aprs.read(i));
                 true
             }
             Op::MessagesReadFrom(from) => {
                 for i in 0..self.messages() {
-                    if self.message(i).is_some_and(|m| m.inbound && m.state == MsgState::Unread && m.peer.as_bytes().eq_ignore_ascii_case(from.as_bytes())) {
+                    if self.message(i).is_some_and(|m| {
+                        m.inbound
+                            && m.state == MsgState::Unread
+                            && m.peer.as_bytes().eq_ignore_ascii_case(from.as_bytes())
+                    }) {
                         self.request(Op::MessageRead(i));
                     }
                 }
                 true
             }
             Op::DeleteMessage(i) => match i.checked_sub(self.sent_n()) {
-                Some(v) => self.sample_msg(v).map(|k| self.msgs_del.set(self.msgs_del.get() | 1 << k)).is_some(),
+                Some(v) => self
+                    .sample_msg(v)
+                    .map(|k| self.msgs_del.set(self.msgs_del.get() | 1 << k))
+                    .is_some(),
                 None => self.aprs.delete(i),
             },
             Op::ClearMessages => {
@@ -838,13 +1357,27 @@ Op::ClearSrc(src) => {
                 true
             }
             Op::DeleteChannel(n) => self.slot_of(n).map(|c| c.set(None)).is_some(),
-            Op::Skip(n, on) => edit(n, &|c| c.flags = if on { c.flags | FLAG_SKIP } else { c.flags & !FLAG_SKIP }),
-            Op::Hide(n, on) => edit(n, &|c| c.flags = if on { c.flags | crate::chan::FLAG_HIDDEN } else { c.flags & !crate::chan::FLAG_HIDDEN }),
+            Op::Skip(n, on) => edit(n, &|c| {
+                c.flags = if on {
+                    c.flags | FLAG_SKIP
+                } else {
+                    c.flags & !FLAG_SKIP
+                }
+            }),
+            Op::Hide(n, on) => edit(n, &|c| {
+                c.flags = if on {
+                    c.flags | crate::chan::FLAG_HIDDEN
+                } else {
+                    c.flags & !crate::chan::FLAG_HIDDEN
+                }
+            }),
             Op::Move(n, z) => edit(n, &|c| c.zone = z),
             Op::Renumber(n, to) => self.slot_of(to).is_none() && edit(n, &|c| c.num = to),
             Op::NewZone => {
                 let z = self.zones.get();
-                (z < ZONES.len() as ZoneId).then(|| self.zones.set(z + 1)).is_some()
+                (z < ZONES.len() as ZoneId)
+                    .then(|| self.zones.set(z + 1))
+                    .is_some()
             }
             Op::DeleteZone(z) => {
                 for c in &self.chans {
@@ -859,8 +1392,15 @@ Op::ClearSrc(src) => {
                 true
             }
             Op::Zone(z, cfg) => self.zone_cfg.get(z as usize).map(|c| c.set(cfg)).is_some(),
-            Op::RenameZone(z, name) => (z < self.zones.get()).then(|| self.zone_names[z as usize].set(name)).is_some(),
-            Op::Preset(i, p) => match self.presets.iter().filter(|p| p.get().is_some()).nth(i as usize) {
+            Op::RenameZone(z, name) => (z < self.zones.get())
+                .then(|| self.zone_names[z as usize].set(name))
+                .is_some(),
+            Op::Preset(i, p) => match self
+                .presets
+                .iter()
+                .filter(|p| p.get().is_some())
+                .nth(i as usize)
+            {
                 Some(c) => {
                     c.set(Some(p));
                     true
@@ -883,12 +1423,27 @@ Op::ClearSrc(src) => {
             }
             Op::NewPreset => match self.presets.iter().find(|p| p.get().is_none()) {
                 Some(c) => {
-                    c.set(Some(RangePreset { name: txt("New range"), start: mhz(144), end: mhz(148), step: 10, mode: 0, narrow: true, skips: 0, resume: 0 }));
+                    c.set(Some(RangePreset {
+                        name: txt("New range"),
+                        start: mhz(144),
+                        end: mhz(148),
+                        step: 10,
+                        mode: 0,
+                        narrow: true,
+                        skips: 0,
+                        resume: 0,
+                    }));
                     true
                 }
                 None => false,
             },
-            Op::DeletePreset(i) => self.presets.iter().filter(|p| p.get().is_some()).nth(i as usize).map(|c| c.set(None)).is_some(),
+            Op::DeletePreset(i) => self
+                .presets
+                .iter()
+                .filter(|p| p.get().is_some())
+                .nth(i as usize)
+                .map(|c| c.set(None))
+                .is_some(),
             Op::PutZone(z, name, cfg) => {
                 let n = self.zones.get();
                 if z > n || z as usize >= ZONES.len() {
@@ -903,7 +1458,12 @@ Op::ClearSrc(src) => {
             }
             Op::PutPreset(i, p) => {
                 let used = self.presets.iter().filter(|p| p.get().is_some()).count();
-                let cell = match self.presets.iter().filter(|p| p.get().is_some()).nth(i as usize) {
+                let cell = match self
+                    .presets
+                    .iter()
+                    .filter(|p| p.get().is_some())
+                    .nth(i as usize)
+                {
                     Some(c) => Some(c),
                     None if i as usize == used => self.presets.iter().find(|p| p.get().is_none()),
                     None => None,
@@ -917,14 +1477,31 @@ Op::ClearSrc(src) => {
                     None => false,
                 }
             }
-            Op::PresetSkips { preset, at, count, f } => match (0..16).filter(|&k| self.presets[k].get().is_some()).nth(preset as usize) {
+            Op::PresetSkips {
+                preset,
+                at,
+                count,
+                f,
+            } => match (0..16)
+                .filter(|&k| self.presets[k].get().is_some())
+                .nth(preset as usize)
+            {
                 Some(k) => {
                     let mut l = self.preset_skips[k].get();
-                    for (j, v) in f.iter().enumerate().map(|(j, v)| (at as usize + j, *v)).filter(|(j, _)| *j < (count as usize).min(48)) {
+                    for (j, v) in f
+                        .iter()
+                        .enumerate()
+                        .map(|(j, v)| (at as usize + j, *v))
+                        .filter(|(j, _)| *j < (count as usize).min(48))
+                    {
                         l[j] = v;
                     }
                     self.preset_skips[k].set(l);
-                    self.presets[k].set(self.presets[k].get().map(|p| RangePreset { skips: count, ..p }));
+                    self.presets[k].set(
+                        self.presets[k]
+                            .get()
+                            .map(|p| RangePreset { skips: count, ..p }),
+                    );
                     true
                 }
                 None => false,
@@ -933,7 +1510,10 @@ Op::ClearSrc(src) => {
                 self.skips_gone.set(u32::MAX);
                 true
             }
-            Op::Unskip(i) => match (0..SKIPS.len()).filter(|&k| self.skips_gone.get() & 1 << k == 0).nth(i as usize) {
+            Op::Unskip(i) => match (0..SKIPS.len())
+                .filter(|&k| self.skips_gone.get() & 1 << k == 0)
+                .nth(i as usize)
+            {
                 Some(k) => {
                     self.skips_gone.set(self.skips_gone.get() | 1 << k);
                     true
@@ -942,7 +1522,10 @@ Op::ClearSrc(src) => {
             },
             Op::MarkHere => {
                 // Shifts the stored ones' deleted bits along with them.
-                let ok = self.fix.get().is_some() && self.wp_saved.get().is_none() && self.wp_typed.get().is_none() && self.wp_marked.get() < 9;
+                let ok = self.fix.get().is_some()
+                    && self.wp_saved.get().is_none()
+                    && self.wp_typed.get().is_none()
+                    && self.wp_marked.get() < 9;
                 if ok {
                     self.wp_marked.set(self.wp_marked.get() + 1);
                     self.wp_added();
@@ -952,16 +1535,27 @@ Op::ClearSrc(src) => {
             Op::AddWaypoint(pos, name) => {
                 let ok = self.wp_typed.get().is_none() && self.marked() == 0;
                 if ok {
-                    self.wp_typed.set(Some(Waypoint { name, pos, src: WpSrc::Grid }));
+                    self.wp_typed.set(Some(Waypoint {
+                        name,
+                        pos,
+                        src: WpSrc::Grid,
+                    }));
                     self.wp_added();
                 }
                 ok
             }
             // LINK-55: one replaced in its place (four at most here), or one added (as a typed one)
-            Op::PutWaypoint(i, w) => match (0..WAYPOINTS.len() as u16 + self.marked()).filter(|&k| self.wp_gone.get() & 1 << k == 0).nth(i as usize) {
+            Op::PutWaypoint(i, w) => match (0..WAYPOINTS.len() as u16 + self.marked())
+                .filter(|&k| self.wp_gone.get() & 1 << k == 0)
+                .nth(i as usize)
+            {
                 Some(k) => {
                     let mut o = self.wp_over.get();
-                    let ok = match o.iter().position(|x| x.is_some_and(|x| x.0 == k)).or_else(|| o.iter().position(Option::is_none)) {
+                    let ok = match o
+                        .iter()
+                        .position(|x| x.is_some_and(|x| x.0 == k))
+                        .or_else(|| o.iter().position(Option::is_none))
+                    {
                         Some(j) => {
                             o[j] = Some((k, w));
                             true
@@ -989,7 +1583,10 @@ Op::ClearSrc(src) => {
                 ok
             }
             Op::DeleteWaypoint(i) => {
-                match (0..WAYPOINTS.len() as u16 + self.marked()).filter(|&k| self.wp_gone.get() & 1 << k == 0).nth(i as usize) {
+                match (0..WAYPOINTS.len() as u16 + self.marked())
+                    .filter(|&k| self.wp_gone.get() & 1 << k == 0)
+                    .nth(i as usize)
+                {
                     Some(k) => {
                         self.wp_gone.set(self.wp_gone.get() | 1 << k);
                         true
@@ -1009,21 +1606,31 @@ Op::ClearSrc(src) => {
                     return false;
                 }
                 v[n] = Some(c);
-                v[..=n].sort_unstable_by(|a, b| a.as_ref().map(|x| x.call.as_bytes()).cmp(&b.as_ref().map(|x| x.call.as_bytes())));
+                v[..=n].sort_unstable_by(|a, b| {
+                    a.as_ref()
+                        .map(|x| x.call.as_bytes())
+                        .cmp(&b.as_ref().map(|x| x.call.as_bytes()))
+                });
                 all.copy_from_slice(&v[..12]);
                 self.contacts.set(all);
                 true
             }
             Op::DeleteContact(call) => {
                 let mut all = self.contacts.get();
-                let Some(k) = all.iter().position(|x| x.is_some_and(|x| x.call == call)) else { return false };
+                let Some(k) = all.iter().position(|x| x.is_some_and(|x| x.call == call)) else {
+                    return false;
+                };
                 all[k..].rotate_left(1);
                 all[11] = None;
                 self.contacts.set(all);
                 true
             }
             // satellites live in the flash store only (SAT-2)
-            Op::PutSat(_) | Op::DeleteSat(_) | Op::ClearSats | Op::SatInfo(_) | Op::SatPrefs(..) => false,
+            Op::PutSat(_)
+            | Op::DeleteSat(_)
+            | Op::ClearSats
+            | Op::SatInfo(_)
+            | Op::SatPrefs(..) => false,
             Op::Draft(d) => {
                 self.draft.set(d);
                 true
@@ -1051,7 +1658,10 @@ Op::ClearSrc(src) => {
             Op::StopMessage(i) => i < self.sent_n() && self.aprs.stop(i),
             Op::ResendMessage(i) => i < self.sent_n() && self.aprs.resend(i),
             Op::Queue(..) | Op::Unqueue(..) => false, // the store's, to the radio's APRS task
-            Op::MessageRead(i) => match i.checked_sub(self.sent_n()).and_then(|v| self.sample_msg(v)) {
+            Op::MessageRead(i) => match i
+                .checked_sub(self.sent_n())
+                .and_then(|v| self.sample_msg(v))
+            {
                 Some(k) => {
                     self.msgs_read.set(self.msgs_read.get() | 1 << k);
                     true
@@ -1098,4 +1708,3 @@ Op::ClearSrc(src) => {
         ok && self.bump()
     }
 }
-

@@ -106,7 +106,10 @@ pub fn ptt(app: &mut App, slot: u8) {
     if emergency || app.aprs_voice_gate(slot) {
         // TX-3, APRS-21.3: the second PTT within 5 s transmits.
         app.radio.t0 = app.now.wrapping_add(EMERGENCY_MS);
-        app.screen = Screen::Emergency(Emergency { slot, aprs: !emergency });
+        app.screen = Screen::Emergency(Emergency {
+            slot,
+            aprs: !emergency,
+        });
         return;
     }
     key(app, slot);
@@ -131,7 +134,11 @@ pub fn dial(app: &mut App, slot: u8, keys: &[u8]) -> bool {
     for chunk in 0..n.div_ceil(5) as u8 {
         let mut k = [0u8; 5];
         for (j, b) in k.iter_mut().enumerate() {
-            *b = keys.get(chunk as usize * 5 + j).copied().filter(|_| chunk as usize * 5 + j < n).unwrap_or(0);
+            *b = keys
+                .get(chunk as usize * 5 + j)
+                .copied()
+                .filter(|_| chunk as usize * 5 + j < n)
+                .unwrap_or(0);
         }
         app.out.push(RadioCmd::DtmfSeq { chunk, keys: k });
     }
@@ -173,8 +180,16 @@ fn key_as(app: &mut App, slot: u8, confirmed: bool) {
     app.radio.refusals_at_key = app.radio.refusals_seen; // TX-50: only a refusal after this one ends it
     app.reconcile_mode(); // MODE-1: a mode that doesn't run keyed stops before the key-up (BCR-16, SCOPE-12)
     app.radio.t0 = app.now;
-    let region = txplan::Region::ALL.iter().position(|&r| r == app.set.tx_region()).unwrap_or(0) as u8;
-    app.out.push(RadioCmd::TxPlan { tx: tx_freq(app, slot), region, extend: app.set.extend_tx, confirmed });
+    let region = txplan::Region::ALL
+        .iter()
+        .position(|&r| r == app.set.tx_region())
+        .unwrap_or(0) as u8;
+    app.out.push(RadioCmd::TxPlan {
+        tx: tx_freq(app, slot),
+        region,
+        extend: app.set.extend_tx,
+        confirmed,
+    });
     app.out.push(RadioCmd::Transmit { slot, on: true });
     app.open(Dest::Transmit);
     if let Screen::Transmit(t) = &mut app.screen {
@@ -202,7 +217,17 @@ pub fn auto_tx(app: &mut App, slot: u8, what: &[u8]) -> bool {
         b"emergency frequency"
     } else if app.set.callsign.as_bytes().is_empty() {
         b"no callsign set"
-    } else if app.set.callsign.as_bytes().split(|&c| c == b'-').next().map_or(0, <[u8]>::len) > AX25_CALL && what != b"KISS" && what != b"SSTV" {
+    } else if app
+        .set
+        .callsign
+        .as_bytes()
+        .split(|&c| c == b'-')
+        .next()
+        .map_or(0, <[u8]>::len)
+        > AX25_CALL
+        && what != b"KISS"
+        && what != b"SSTV"
+    {
         // SETUP-13: AX.25 carries 6; KISS frames carry the client's own addresses; SSTV draws it, any length. An
         // SSID typed into the callsign isn't counted: 0 5 5 1's replaces it (APRS-30).
         b"callsign over 6"
@@ -234,9 +259,21 @@ pub fn data_key(app: &mut App, slot: u8, power: u8, what: &[u8]) -> bool {
         return false;
     }
     data_begin(app);
-    let region = txplan::Region::ALL.iter().position(|&r| r == app.set.tx_region()).unwrap_or(0) as u8;
-    app.out.push(RadioCmd::TxPlan { tx: tx_freq(app, slot), region, extend: app.set.extend_tx, confirmed: false });
-    app.out.push(RadioCmd::TransmitData { slot, power, on: true });
+    let region = txplan::Region::ALL
+        .iter()
+        .position(|&r| r == app.set.tx_region())
+        .unwrap_or(0) as u8;
+    app.out.push(RadioCmd::TxPlan {
+        tx: tx_freq(app, slot),
+        region,
+        extend: app.set.extend_tx,
+        confirmed: false,
+    });
+    app.out.push(RadioCmd::TransmitData {
+        slot,
+        power,
+        on: true,
+    });
     true
 }
 
@@ -247,9 +284,21 @@ pub fn sstv_key(app: &mut App, slot: u8, power: u8) -> bool {
         return false;
     }
     data_begin(app); // TX-24.1: the broadcast stops first
-    let region = txplan::Region::ALL.iter().position(|&r| r == app.set.tx_region()).unwrap_or(0) as u8;
-    app.out.push(RadioCmd::TxPlan { tx: tx_freq(app, slot), region, extend: app.set.extend_tx, confirmed: false });
-    app.out.push(RadioCmd::TransmitData { slot, power, on: true });
+    let region = txplan::Region::ALL
+        .iter()
+        .position(|&r| r == app.set.tx_region())
+        .unwrap_or(0) as u8;
+    app.out.push(RadioCmd::TxPlan {
+        tx: tx_freq(app, slot),
+        region,
+        extend: app.set.extend_tx,
+        confirmed: false,
+    });
+    app.out.push(RadioCmd::TransmitData {
+        slot,
+        power,
+        on: true,
+    });
     true
 }
 
@@ -278,7 +327,15 @@ pub fn not_sent(app: &mut App, what: &[u8], why: &[u8]) {
             break;
         }
     }
-    app.show_toast(h.as_bytes(), w::fit(why, &ferrite_ui::assets::UI_12, w::toast_room(h.as_bytes(), false)), false);
+    app.show_toast(
+        h.as_bytes(),
+        w::fit(
+            why,
+            &ferrite_ui::assets::UI_12,
+            w::toast_room(h.as_bytes(), false),
+        ),
+        false,
+    );
 }
 
 /// TX-50: the Radio task's answer to a data key-up asked for when its refusal count was `at_key`: the refusal,
@@ -289,7 +346,11 @@ pub fn data_refused(tx: &ferrite_core::msg::TxLive, at_key: u8) -> Option<Refusa
 
 /// The data transmission's end (after [`data_key`]).
 pub fn data_unkey(app: &mut App, slot: u8) {
-    app.out.push(RadioCmd::TransmitData { slot, power: 0, on: false });
+    app.out.push(RadioCmd::TransmitData {
+        slot,
+        power: 0,
+        on: false,
+    });
     app.radio.data_keyed = false;
     app.reconcile_mode(); // TX-24.1: the broadcast back
 }
@@ -330,7 +391,9 @@ pub fn short(r: Refusal) -> &'static str {
 /// The screen and menu path that fix a refusal (TX-20), if one does.
 pub(crate) fn fix(app: &App, r: Refusal) -> Option<(&'static str, &'static str, Dest)> {
     match r {
-        Refusal::OutOfBand if app.set.region().is_none() => Some(("MENU 0 9 4", "Region", Dest::Group(9))),
+        Refusal::OutOfBand if app.set.region().is_none() => {
+            Some(("MENU 0 9 4", "Region", Dest::Group(9)))
+        }
         Refusal::OutOfBand => Some(("MENU 0 8 8 4", "Extend TX", Dest::Sub(8, 8))), // TX-10: the row itself, not 0 8 8
         Refusal::NotCalibrated => Some(("MENU 0 9 9 2", "Calibration", Dest::Calibration)),
         Refusal::RxOnlyChannel => Some(("MENU 8", "Channel editor", Dest::ChannelEdit)),
@@ -388,7 +451,12 @@ pub fn tx_block(app: &App, slot: u8) -> Option<Refusal> {
     }
     // TX-37: the band relay never switches at key-up. A split (or a VFO retuned under one) whose TX needs the
     // other relay state from RX is refused here, as a backstop to the check when it is set.
-    if slot < SLOTS as u8 && !txplan::relay_ok(app.tuned_cfg(slot).rx_of(app.tuned_freq(slot)), tx_freq(app, slot)) {
+    if slot < SLOTS as u8
+        && !txplan::relay_ok(
+            app.tuned_cfg(slot).rx_of(app.tuned_freq(slot)),
+            tx_freq(app, slot),
+        )
+    {
         return Some(Refusal::RelayMismatch);
     }
     None
@@ -399,8 +467,12 @@ pub fn power_name(app: &App, slot: u8) -> &'static str {
     if tx_block(app, slot).is_some() {
         return "No TX";
     }
-    let p = if slot < SLOTS as u8 { app.tuned_cfg(slot).power } else { 0 }; // the APRS power on the APRS slot (APRS-19.1)
-    // TX-9: 1.25 m keys Low whatever is chosen, and says so.
+    let p = if slot < SLOTS as u8 {
+        app.tuned_cfg(slot).power
+    } else {
+        0
+    }; // the APRS power on the APRS slot (APRS-19.1)
+       // TX-9: 1.25 m keys Low whatever is chosen, and says so.
     ["LOW", "MID", "HIGH"][ferrite_core::txcal::band_power(tx_freq(app, slot), p) as usize % 3]
 }
 
@@ -435,13 +507,34 @@ impl View for Transmit {
                 app.keys.used(Key::Side(2)); // a tone burst, not the counter (KEY-22)
                 app.out.push(RadioCmd::ToneBurst { on: down })
             }
-            Some(Key::Digit(d)) => app.out.push(RadioCmd::Dtmf { key: b'0' + d, on: down }),
-            Some(Key::Star) => app.out.push(RadioCmd::Dtmf { key: b'*', on: down }),
-            Some(Key::Hash) => app.out.push(RadioCmd::Dtmf { key: b'#', on: down }),
-            Some(Key::Menu) => app.out.push(RadioCmd::Dtmf { key: b'A', on: down }),
-            Some(Key::Up) => app.out.push(RadioCmd::Dtmf { key: b'B', on: down }),
-            Some(Key::Down) => app.out.push(RadioCmd::Dtmf { key: b'C', on: down }),
-            Some(Key::Exit) => app.out.push(RadioCmd::Dtmf { key: b'D', on: down }),
+            Some(Key::Digit(d)) => app.out.push(RadioCmd::Dtmf {
+                key: b'0' + d,
+                on: down,
+            }),
+            Some(Key::Star) => app.out.push(RadioCmd::Dtmf {
+                key: b'*',
+                on: down,
+            }),
+            Some(Key::Hash) => app.out.push(RadioCmd::Dtmf {
+                key: b'#',
+                on: down,
+            }),
+            Some(Key::Menu) => app.out.push(RadioCmd::Dtmf {
+                key: b'A',
+                on: down,
+            }),
+            Some(Key::Up) => app.out.push(RadioCmd::Dtmf {
+                key: b'B',
+                on: down,
+            }),
+            Some(Key::Down) => app.out.push(RadioCmd::Dtmf {
+                key: b'C',
+                on: down,
+            }),
+            Some(Key::Exit) => app.out.push(RadioCmd::Dtmf {
+                key: b'D',
+                on: down,
+            }),
             _ => {}
         }
     }
@@ -461,15 +554,27 @@ impl View for Transmit {
         }
         // The Radio task refused (its own checks: calibration, read-back, battery under load), after this key-up
         // (TX-50: an earlier refusal still in its status isn't this one's); unkeyed all the same, in case it keyed.
-        if let Some(r) = live.tx.refused.filter(|_| live.tx.slot == self.slot && app.radio.keyed.is_some() && live.tx.refusals != app.radio.refusals_at_key) {
-            app.out.push(RadioCmd::Transmit { slot: self.slot, on: false });
+        if let Some(r) = live.tx.refused.filter(|_| {
+            live.tx.slot == self.slot
+                && app.radio.keyed.is_some()
+                && live.tx.refusals != app.radio.refusals_at_key
+        }) {
+            app.out.push(RadioCmd::Transmit {
+                slot: self.slot,
+                on: false,
+            });
             app.radio.keyed = None;
             app.beep_refused(); // SND-4: the Radio task's refusals beep as the UI's do
-            app.screen = Screen::TxRefused(TxRefused { why: r, slot: self.slot });
+            app.screen = Screen::TxRefused(TxRefused {
+                why: r,
+                slot: self.slot,
+            });
             return;
         }
         // TX-30: unkey at the timeout; PTT must come up before the next transmission.
-        if app.radio.keyed.is_some() && app.now.wrapping_sub(app.radio.t0) >= app.set.tx_timeout_s() * 1000 {
+        if app.radio.keyed.is_some()
+            && app.now.wrapping_sub(app.radio.t0) >= app.set.tx_timeout_s() * 1000
+        {
             app.ptt_released();
             app.back();
             app.show_toast(b"TX timeout", b"release PTT", false);
@@ -481,10 +586,18 @@ impl View for Transmit {
         let live = cx.live;
         let s = self.slot;
         let hf = s == super::transmit::HF_SLOT;
-        let secs = if app.radio.keyed.is_some() { app.now.wrapping_sub(app.radio.t0) / 1000 } else { 0 };
+        let secs = if app.radio.keyed.is_some() {
+            app.now.wrapping_sub(app.radio.t0) / 1000
+        } else {
+            0
+        };
         // LAY-1 (local build): keyed from Single + meter, the same page with TRANSMIT in red (not a dialled sequence)
         if app.home_layout() == 3 && !hf && !self.dial && s == app.active && app.set.tx_view < 2 {
-            let mic = if app.set.tx_view == 1 && live.tx.keyed && live.tx.slot == s { Some(live.tx.mic) } else { None };
+            let mic = if app.set.tx_view == 1 && live.tx.keyed && live.tx.slot == s {
+                Some(live.tx.mic)
+            } else {
+                None
+            };
             return super::meterhome::render_tx(app, lcd, cx, secs, mic);
         }
         let (y, h) = place(s, s);
@@ -503,11 +616,24 @@ impl View for Transmit {
         let mut t = Buf::<16>::new();
         mmss(secs, &mut t);
         if app.dirty(2, Mix::new().h(&t).get()) {
-            w::field(lcd, 160, 66, y + 2, y + 20, y + 15, t.as_bytes(), const { &w::st(&UI_12B, WHITE, RED, Align::Right) });
+            w::field(
+                lcd,
+                160,
+                66,
+                y + 2,
+                y + 20,
+                y + 15,
+                t.as_bytes(),
+                const { &w::st(&UI_12B, WHITE, RED, Align::Right) },
+            );
         }
         // Slot, VFO/channel and band; what it receives on.
         let f = tx_freq(app, s);
-        let rx = if hf { f } else { app.slot(s).cfg().rx_of(app.slot(s).freq()) }; // reverse listens on the TX side
+        let rx = if hf {
+            f
+        } else {
+            app.slot(s).cfg().rx_of(app.slot(s).freq())
+        }; // reverse listens on the TX side
         let mut head = Buf::<32>::new();
         if hf {
             head.set(b"HF mode");
@@ -532,11 +658,40 @@ impl View for Transmit {
             } else {
                 w::badge(lcd, 15, y + 26, s, true, SURFACE);
             }
-            w::field(lcd, 35, 110, y + 24, y + 42, y + 38, w::fit(head.as_bytes(), &UI_12, 108), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
-            w::field(lcd, 145, 80, y + 24, y + 42, y + 38, r.as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Right) });
+            w::field(
+                lcd,
+                35,
+                110,
+                y + 24,
+                y + 42,
+                y + 38,
+                w::fit(head.as_bytes(), &UI_12, 108),
+                const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+            );
+            w::field(
+                lcd,
+                145,
+                80,
+                y + 24,
+                y + 42,
+                y + 38,
+                r.as_bytes(),
+                const { &w::st(&UI_12, SUB, SURFACE, Align::Right) },
+            );
         }
         if app.dirty(4, Mix::new().h(&f).get()) {
-            w::freq(lcd, 15, 226, y + 77, f, &DIG_46, &DIG_28, TEXT, SUB, SURFACE);
+            w::freq(
+                lcd,
+                15,
+                226,
+                y + 77,
+                f,
+                &DIG_46,
+                &DIG_28,
+                TEXT,
+                SUB,
+                SURFACE,
+            );
         }
         // Mode, the tone sent (red), the power level name (TX-12).
         let (mut m, mut tone) = (Buf::<16>::new(), Buf::<16>::new());
@@ -554,38 +709,107 @@ impl View for Transmit {
             let cy = y + 89;
             w::chip_slot(lcd, w::SLOT_MODE, cy, m.as_bytes(), TEXT, LINE, SURFACE);
             w::chip_slot(lcd, w::SLOT_TONE, cy, tone.as_bytes(), RED, RED, SURFACE);
-            lcd.fill(w::SLOT_TONE.0 + w::SLOT_TONE.1, cy, 136 - w::SLOT_TONE.0 - w::SLOT_TONE.1, 17, SURFACE);
+            lcd.fill(
+                w::SLOT_TONE.0 + w::SLOT_TONE.1,
+                cy,
+                136 - w::SLOT_TONE.0 - w::SLOT_TONE.1,
+                17,
+                SURFACE,
+            );
             lcd.fill(136, cy, 90, 17, SURFACE);
             let pwd = text4_width(pw.as_bytes(), &UI_12) + 10;
-            w::chip_slot(lcd, (226 - pwd, pwd), cy, pw.as_bytes(), if pw.len() > 4 { AMBER } else { TEXT }, LINE, SURFACE);
+            w::chip_slot(
+                lcd,
+                (226 - pwd, pwd),
+                cy,
+                pw.as_bytes(),
+                if pw.len() > 4 { AMBER } else { TEXT },
+                LINE,
+                SURFACE,
+            );
         }
         // Mic level (TX-12): how hard you are modulating; amber near full deviation. No power or drive
         // readout: the radio cannot measure output, and drive only ever reads ~100%.
         // TX-12.4: with a speaker mic plugged in, which mic this key-up uses (the PTT pressed picks it, SND-12.7).
         let mine = live.tx.keyed && live.tx.slot == s;
         let mic = if mine { live.tx.mic } else { 0 };
-        let src = if mine { live.tx.mic_src } else { ferrite_core::msg::MIC_SRC_NONE };
+        let src = if mine {
+            live.tx.mic_src
+        } else {
+            ferrite_core::msg::MIC_SRC_NONE
+        };
         if app.dirty(6, Mix::new().h(&mic).h(&src).get()) {
-            w::field(lcd, 15, 40, y + 110, y + 127, y + 123, b"Mic", const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+            w::field(
+                lcd,
+                15,
+                40,
+                y + 110,
+                y + 127,
+                y + 123,
+                b"Mic",
+                const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+            );
             let lit = ((mic as u32 * MIC_SEGS as u32 + 50) / 100) as u8;
-            parts::segs(lcd, 56, y + 115, MIC_SEGS, lit, 8, 10, 8, if mic >= 90 { AMBER } else { GREEN }, SURFACE);
+            parts::segs(
+                lcd,
+                56,
+                y + 115,
+                MIC_SEGS,
+                lit,
+                8,
+                10,
+                8,
+                if mic >= 90 { AMBER } else { GREEN },
+                SURFACE,
+            );
             let which: &[u8] = match src {
                 ferrite_core::msg::MIC_SRC_SPK => b"Spk mic",
                 ferrite_core::msg::MIC_SRC_RADIO => b"Radio mic",
                 _ => b"",
             };
-            w::field(lcd, 156, 70, y + 110, y + 127, y + 123, which, const { &w::st(&UI_12, TEXT, SURFACE, Align::Right) });
+            w::field(
+                lcd,
+                156,
+                70,
+                y + 110,
+                y + 127,
+                y + 123,
+                which,
+                const { &w::st(&UI_12, TEXT, SURFACE, Align::Right) },
+            );
         }
         // Timeout: the bar fills to the limit; amber from the pre-alert (TX-30).
         if app.dirty(7, Mix::new().h(&secs).get()) {
-            w::field(lcd, 15, 40, y + 127, y + 144, y + 140, b"TOT", const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+            w::field(
+                lcd,
+                15,
+                40,
+                y + 127,
+                y + 144,
+                y + 140,
+                b"TOT",
+                const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+            );
             let limit = app.set.tx_timeout_s();
-            let c = if secs + PREALERT_S >= limit { AMBER } else { SUB };
+            let c = if secs + PREALERT_S >= limit {
+                AMBER
+            } else {
+                SUB
+            };
             parts::bar(lcd, 56, y + 132, 110, 6, secs, limit, c, SURFACE);
             let mut b = Buf::<16>::new();
             b.push(b"of ");
             mmss(limit, &mut b);
-            w::field(lcd, 168, 58, y + 127, y + 144, y + 140, b.as_bytes(), const { &w::st(&UI_12, TEXT, SURFACE, Align::Right) });
+            w::field(
+                lcd,
+                168,
+                58,
+                y + 127,
+                y + 144,
+                y + 140,
+                b.as_bytes(),
+                const { &w::st(&UI_12, TEXT, SURFACE, Align::Right) },
+            );
         }
         let mv = cx.dev.battery_mv as u32;
         // TX-48: with the PA drive held at 0 (Dry TX) the row says so first; the battery
@@ -596,11 +820,38 @@ impl View for Transmit {
             let c = if cx.dev.battery_low { AMBER } else { SUB };
             if dry {
                 let _ = uwrite!(b, "{}.{} V", mv / 1000, mv % 1000 / 100);
-                w::field(lcd, 15, 130, y + 144, y + 161, y + 157, DRY_NOTE, const { &w::st(&UI_12B, AMBER, SURFACE, Align::Left) });
-                w::field(lcd, 145, 81, y + 144, y + 161, y + 157, b.as_bytes(), &w::st(&UI_12, c, SURFACE, Align::Right));
+                w::field(
+                    lcd,
+                    15,
+                    130,
+                    y + 144,
+                    y + 161,
+                    y + 157,
+                    DRY_NOTE,
+                    const { &w::st(&UI_12B, AMBER, SURFACE, Align::Left) },
+                );
+                w::field(
+                    lcd,
+                    145,
+                    81,
+                    y + 144,
+                    y + 161,
+                    y + 157,
+                    b.as_bytes(),
+                    &w::st(&UI_12, c, SURFACE, Align::Right),
+                );
             } else {
                 let _ = uwrite!(b, "Battery under load {}.{} V", mv / 1000, mv % 1000 / 100);
-                w::field(lcd, 15, 211, y + 144, y + 161, y + 157, b.as_bytes(), &w::st(&UI_12, c, SURFACE, Align::Left));
+                w::field(
+                    lcd,
+                    15,
+                    211,
+                    y + 144,
+                    y + 161,
+                    y + 157,
+                    b.as_bytes(),
+                    &w::st(&UI_12, c, SURFACE, Align::Left),
+                );
             }
         }
         // The other slots, one row each in their fixed places: watched ones pause while transmitting (TX-34).
@@ -636,10 +887,28 @@ impl View for Transmit {
                     w::badge(lcd, 12, ry + 2, o, false, BG);
                     let t = row(app, o);
                     // a long channel name cut on purpose, to the room the state leaves
-                    w::field(lcd, 32, 152, ry, ry + 17, ry + 13, w::fit(t.as_bytes(), &UI_12, 152), const { &w::st(&UI_12, DIM, BG, Align::Left) });
+                    w::field(
+                        lcd,
+                        32,
+                        152,
+                        ry,
+                        ry + 17,
+                        ry + 13,
+                        w::fit(t.as_bytes(), &UI_12, 152),
+                        const { &w::st(&UI_12, DIM, BG, Align::Left) },
+                    );
                     let watched = app.watch_mask() & 1 << o != 0;
                     let st: &[u8] = if watched { b"paused" } else { b"off" };
-                    w::field(lcd, 184, 44, ry, ry + 17, ry + 13, st, const { &w::st(&UI_12, DIM, BG, Align::Right) });
+                    w::field(
+                        lcd,
+                        184,
+                        44,
+                        ry,
+                        ry + 17,
+                        ry + 13,
+                        st,
+                        const { &w::st(&UI_12, DIM, BG, Align::Right) },
+                    );
                 });
             }
         }
@@ -665,7 +934,11 @@ pub(crate) fn place(s: u8, o: u8) -> (i32, i32) {
     if o == HF_SLOT {
         return (TOP, CARD_H);
     }
-    let top = if s == HF_SLOT { TOP + CARD_H + GAP } else { TOP };
+    let top = if s == HF_SLOT {
+        TOP + CARD_H + GAP
+    } else {
+        TOP
+    };
     (top + (0..o).map(|i| h(i) + GAP).sum::<i32>(), h(o))
 }
 
@@ -817,7 +1090,16 @@ impl View for TxRefused {
         // Keyed on its text, not only the refusal: the frequency can move while it's up (broadcast FM's station).
         let fx = fix(app, self.why);
         let (path, name) = fx.map_or(("", ""), |(p, n, _)| (p, n));
-        if !app.dirty(1, Mix::new().any(&self).b(a.as_bytes()).b(more).b(path.as_bytes()).b(name.as_bytes()).get()) {
+        if !app.dirty(
+            1,
+            Mix::new()
+                .any(&self)
+                .b(a.as_bytes())
+                .b(more)
+                .b(path.as_bytes())
+                .b(name.as_bytes())
+                .get(),
+        ) {
             return;
         }
         lcd.fill(0, w::SBAR_H, 240, w::HINT_Y - w::SBAR_H, BG);
@@ -828,7 +1110,18 @@ impl View for TxRefused {
         let h = 38 + 17 * n + if m > 0 { 15 * m + 4 } else { 0 } + if fixes { 26 } else { 0 };
         let y = 150 - h / 2;
         parts::dialog(lcd, y, h, b"Can't transmit", RED);
-        wrap(lcd, 19, 204, y + 45, 17, n, a.as_bytes(), &UI_12, TEXT, SURFACE);
+        wrap(
+            lcd,
+            19,
+            204,
+            y + 45,
+            17,
+            n,
+            a.as_bytes(),
+            &UI_12,
+            TEXT,
+            SURFACE,
+        );
         let mut ty = y + 45 + 17 * n + 4;
         if m > 0 {
             wrap(lcd, 19, 204, ty, 15, m, more, &UI_12, SUB, SURFACE);
@@ -836,7 +1129,16 @@ impl View for TxRefused {
         }
         if fixes {
             let wd = parts::path_chip(lcd, 19, ty, path.as_bytes(), SURFACE);
-            lcd.text4_rows(19 + wd + 6, ty + 13, name.as_bytes(), &UI_12, TEXT, SURFACE, ty, ty + 18);
+            lcd.text4_rows(
+                19 + wd + 6,
+                ty + 13,
+                name.as_bytes(),
+                &UI_12,
+                TEXT,
+                SURFACE,
+                ty,
+                ty + 18,
+            );
         }
     }
 
@@ -869,11 +1171,19 @@ pub struct Emergency {
 
 impl View for Emergency {
     fn name(self) -> &'static str {
-        if self.aprs { "APRS frequency" } else { "Emergency frequency" }
+        if self.aprs {
+            "APRS frequency"
+        } else {
+            "Emergency frequency"
+        }
     }
 
     fn title(self, _: &App, b: &mut Buf<10>) {
-        b.set(if self.aprs { b"APRS" as &[u8] } else { b"Distress" }); // 8 or fewer (SBAR-5)
+        b.set(if self.aprs {
+            b"APRS" as &[u8]
+        } else {
+            b"Distress"
+        }); // 8 or fewer (SBAR-5)
     }
 
     fn key(self, app: &mut App, e: KeyEvent, _: &impl ChannelStore) {
@@ -905,13 +1215,41 @@ impl View for Emergency {
             if self.aprs {
                 // APRS-21.3: data only while C is the APRS slot.
                 parts::dialog(lcd, y, h, b"APRS frequency: data only", AMBER);
-                let _ = uwrite!(a, "{} MHz carries APRS packets; voice blocks them.", txt(w::freq3(f).as_bytes()));
+                let _ = uwrite!(
+                    a,
+                    "{} MHz carries APRS packets; voice blocks them.",
+                    txt(w::freq3(f).as_bytes())
+                );
             } else {
                 parts::dialog(lcd, y, h, b"Emergency frequency", AMBER);
-                let _ = uwrite!(a, "{} MHz is kept for distress and rescue.", txt(w::freq3(f).as_bytes()));
+                let _ = uwrite!(
+                    a,
+                    "{} MHz is kept for distress and rescue.",
+                    txt(w::freq3(f).as_bytes())
+                );
             }
-            wrap(lcd, 19, 204, y + 45, 17, 2, a.as_bytes(), &UI_12, TEXT, SURFACE);
-            w::field(lcd, 19, 204, y + 70, y + 92, y + 86, b"PTT again to transmit", const { &w::st(&UI_12B, AMBER, SURFACE, Align::Left) });
+            wrap(
+                lcd,
+                19,
+                204,
+                y + 45,
+                17,
+                2,
+                a.as_bytes(),
+                &UI_12,
+                TEXT,
+                SURFACE,
+            );
+            w::field(
+                lcd,
+                19,
+                204,
+                y + 70,
+                y + 92,
+                y + 86,
+                b"PTT again to transmit",
+                const { &w::st(&UI_12B, AMBER, SURFACE, Align::Left) },
+            );
         }
         let left = app.radio.t0.wrapping_sub(app.now).min(EMERGENCY_MS);
         let s = left.div_ceil(1000);
@@ -919,7 +1257,16 @@ impl View for Emergency {
             parts::bar(lcd, 19, y + 100, 170, 6, left, EMERGENCY_MS, AMBER, SURFACE);
             let mut b = Buf::<8>::new();
             let _ = uwrite!(b, "{} s", s);
-            w::field(lcd, 192, 30, y + 95, y + 111, y + 107, b.as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Right) });
+            w::field(
+                lcd,
+                192,
+                30,
+                y + 95,
+                y + 111,
+                y + 107,
+                b.as_bytes(),
+                const { &w::st(&UI_12, SUB, SURFACE, Align::Right) },
+            );
         }
     }
 

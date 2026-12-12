@@ -85,7 +85,11 @@ fn channel_list_keys() {
     r.send(b"\x1b");
     r.now += 100;
     r.poll();
-    assert_eq!(r.term.page(), Page::Main, "opened from the menu: back to it");
+    assert_eq!(
+        r.term.page(),
+        Page::Main,
+        "opened from the menu: back to it"
+    );
 }
 
 /// TERM-14: with no zones `z` goes from every channel to no zone and back; an empty list says so.
@@ -149,18 +153,31 @@ fn editor_fields_and_notes() {
     let at = |f: F| FIELDS.iter().position(|x| *x == f).unwrap() as u8;
     r.term.set_field(at(F::Name));
     r.send(b"\x1b[C");
-    assert_eq!(r.term.note.as_bytes(), b"Enter types the name (16 characters)");
+    assert_eq!(
+        r.term.note.as_bytes(),
+        b"Enter types the name (16 characters)"
+    );
     r.term.set_field(at(F::Tx));
     r.send(b"\x1b[C");
-    assert_eq!(r.term.note.as_bytes(), b"TX: Enter types a TX frequency (split)");
+    assert_eq!(
+        r.term.note.as_bytes(),
+        b"TX: Enter types a TX frequency (split)"
+    );
     if let Some(h) = FIELDS.iter().position(|x| *x == F::Home) {
         r.term.set_field(h as u8);
         r.send(b"\r");
-        assert_eq!(r.term.note.as_bytes(), b"Home channel: hold 0 on home jumps here");
+        assert_eq!(
+            r.term.note.as_bytes(),
+            b"Home channel: hold 0 on home jumps here"
+        );
         r.send(b"\x1b");
         r.now += 100;
         r.poll();
-        assert!(r.vt.has("\u{b7} home channel") || r.raw().contains("home channel"), "the list's foot says so: {}", r.vt.text());
+        assert!(
+            r.vt.has("\u{b7} home channel") || r.raw().contains("home channel"),
+            "the list's foot says so: {}",
+            r.vt.text()
+        );
         r.send(b"\r");
         r.term.set_field(h as u8);
         r.send(b"\r");
@@ -187,7 +204,11 @@ fn settings_page_keys() {
     r.send(b"\x1b");
     r.now += 100;
     r.poll();
-    assert_eq!((r.term.g(), r.term.set_sel()), (0, 6), "up to the groups, on the one it was in");
+    assert_eq!(
+        (r.term.g(), r.term.set_sel()),
+        (0, 6),
+        "up to the groups, on the one it was in"
+    );
     r.send(b"\x1b");
     r.now += 100;
     r.poll();
@@ -205,12 +226,19 @@ fn settings_rows_answer() {
     for g in 1..=GROUPS.len() as u8 {
         let n = groups::items(g, 0).len() as u8;
         for i in 1..=n {
-            let subs = groups::SUBS.iter().find(|(q, _)| *q == (g, i)).map(|(_, e)| e.len() as u8);
+            let subs = groups::SUBS
+                .iter()
+                .find(|(q, _)| *q == (g, i))
+                .map(|(_, e)| e.len() as u8);
             for k in 0..=subs.unwrap_or(0) {
                 if subs.is_some() && k == 0 {
                     continue;
                 }
-                r.term.set_settings(g, if k == 0 { 0 } else { i }, if k == 0 { i - 1 } else { k - 1 });
+                r.term.set_settings(
+                    g,
+                    if k == 0 { 0 } else { i },
+                    if k == 0 { i - 1 } else { k - 1 },
+                );
                 r.term.note.clear();
                 r.settings_change(1);
                 let note = String::from_utf8_lossy(r.term.note.as_bytes()).into_owned();
@@ -222,17 +250,26 @@ fn settings_rows_answer() {
             r.app.set_lpm_mode(0);
         }
     }
-    for want in ["Changed", "Not settable yet", "Change this one on the radio"] {
+    for want in [
+        "Changed",
+        "Not settable yet",
+        "Change this one on the radio",
+    ] {
         assert!(seen.contains(want), "{want}: {seen:?}");
     }
     // TERM-17: the row the radio's menu has highlighted
     let mut r = Rig::main();
     r.send(b"4");
     r.app.open(crate::screens::nav::Dest::Group(7));
-    let crate::Screen::Group(gr) = r.app.screen() else { panic!("not a group") };
+    let crate::Screen::Group(gr) = r.app.screen() else {
+        panic!("not a group")
+    };
     r.term.set_settings(7, 0, gr.row);
     r.settings_change(1);
-    assert_eq!(r.term.note.as_bytes(), b"Open on the radio's menu: change it there");
+    assert_eq!(
+        r.term.note.as_bytes(),
+        b"Open on the radio's menu: change it there"
+    );
     // a greyed row says why (WX-3: SAME outside the US and Canada)
     r.app.go_home();
     r.app.set.region = 5;
@@ -258,7 +295,11 @@ fn settings_enter_and_up_from_a_list() {
     r.send(b"\x1b");
     r.now += 100;
     r.poll();
-    assert_eq!((r.term.g(), r.term.sub(), r.term.set_sel()), (g, 0, i - 1), "back on its row");
+    assert_eq!(
+        (r.term.g(), r.term.sub(), r.term.set_sel()),
+        (g, 0, i - 1),
+        "back on its row"
+    );
 }
 
 /// TERM-12: the command line: Backspace takes a character back; Up on an empty line brings the last command back;
@@ -283,20 +324,52 @@ fn command_line_editing() {
     for _ in 0..4 {
         r.poll();
     }
-    assert!(matches!(r.term.con, Con::Done | Con::Off), "{:?}", r.term.con);
+    assert!(
+        matches!(r.term.con, Con::Done | Con::Off),
+        "{:?}",
+        r.term.con
+    );
 }
 
 /// TERM-16: each page's help (`?`) is its own; Esc closes it.
 #[test]
 fn help_per_page() {
     for (key, page, want) in [
-        (b'1', Page::Radio, "The three slots, and the active one's quick settings as MENU on the radio."),
-        (b'2', Page::Channels, "Arrows, PgUp/PgDn and Home/End move; Enter edits a channel; N makes a new one."),
-        (b'4', Page::Settings, "MENU 0's settings and numbers. <- -> change, Enter opens a list or a page."),
-        (b'5', Page::Aprs, "APRS heard and messages, newest first (MENU 0 5 1 and 0 5 2 on the radio)."),
-        (b'6', Page::Gps, "The GPS as the radio's position page (MENU 0 6 2): the fix and position"),
-        (b'7', Page::Monitor, "The event log (newest last), then the slots receiving now."),
-        (b'8', Page::About, "Enter opens the menu. Ctrl-L redraws, Ctrl-C leaves."),
+        (
+            b'1',
+            Page::Radio,
+            "The three slots, and the active one's quick settings as MENU on the radio.",
+        ),
+        (
+            b'2',
+            Page::Channels,
+            "Arrows, PgUp/PgDn and Home/End move; Enter edits a channel; N makes a new one.",
+        ),
+        (
+            b'4',
+            Page::Settings,
+            "MENU 0's settings and numbers. <- -> change, Enter opens a list or a page.",
+        ),
+        (
+            b'5',
+            Page::Aprs,
+            "APRS heard and messages, newest first (MENU 0 5 1 and 0 5 2 on the radio).",
+        ),
+        (
+            b'6',
+            Page::Gps,
+            "The GPS as the radio's position page (MENU 0 6 2): the fix and position",
+        ),
+        (
+            b'7',
+            Page::Monitor,
+            "The event log (newest last), then the slots receiving now.",
+        ),
+        (
+            b'8',
+            Page::About,
+            "Enter opens the menu. Ctrl-L redraws, Ctrl-C leaves.",
+        ),
     ] {
         let mut r = Rig::main();
         r.send(&[key]);
@@ -311,7 +384,11 @@ fn help_per_page() {
     }
     let mut r = Rig::main();
     r.send(b"2\r?");
-    assert!(r.vt.has("<- -> change a field; it saves at once."), "{}", r.vt.text());
+    assert!(
+        r.vt.has("<- -> change a field; it saves at once."),
+        "{}",
+        r.vt.text()
+    );
 }
 
 /// GPS-26: the main menu's radio line says the GPS state and the power manager's phase.
@@ -319,9 +396,17 @@ fn help_per_page() {
 fn main_menu_gps_line() {
     use ferrite_core::gpspower::GpsPhase;
     for (gps, phase, want) in [
-        (GpsState::Searching, GpsPhase::Waking, "GPS searching, waking"),
+        (
+            GpsState::Searching,
+            GpsPhase::Waking,
+            "GPS searching, waking",
+        ),
         (GpsState::Fix, GpsPhase::Running, "GPS fix, awake"),
-        (GpsState::Fix, GpsPhase::Standby(12), "GPS fix, standby 12 s"),
+        (
+            GpsState::Fix,
+            GpsPhase::Standby(12),
+            "GPS fix, standby 12 s",
+        ),
         (GpsState::Off, GpsPhase::Standby(12), "GPS off   Bluetooth"),
     ] {
         let mut r = Rig::new();
@@ -341,7 +426,11 @@ fn pin_prompt() {
     r.app.set.pin_len = 4;
     r.term.set_pin_needed(true);
     r.send(b"\r");
-    assert!(r.vt.has("This radio has a PIN lock. Type its PIN, then Enter."), "{}", r.vt.text());
+    assert!(
+        r.vt.has("This radio has a PIN lock. Type its PIN, then Enter."),
+        "{}",
+        r.vt.text()
+    );
     assert!(r.vt.has("Enter Check   Ctrl-C Leave"));
     r.send(b"12");
     assert!(r.vt.has("PIN: **"), "{}", r.vt.text());
@@ -373,14 +462,25 @@ fn editor_foot_says_where_tx_goes() {
     r.term.redraw();
     r.poll();
     let tx = mhz5((c.rx as i64 + c.cfg.offset as i64) as Freq10);
-    assert!(r.vt.has(&std::format!("TX {} MHz from the offset. Saved as you go.", core::str::from_utf8(tx.as_bytes()).unwrap())), "{}", r.vt.text());
+    assert!(
+        r.vt.has(&std::format!(
+            "TX {} MHz from the offset. Saved as you go.",
+            core::str::from_utf8(tx.as_bytes()).unwrap()
+        )),
+        "{}",
+        r.vt.text()
+    );
     let mut s = c;
     s.cfg.split = true;
     s.cfg.offset = 14_600_000;
     r.term.set_edit(Some(s));
     r.term.redraw();
     r.poll();
-    assert!(r.vt.has("Split: TX 146.00000 MHz, whatever RX is."), "{}", r.vt.text());
+    assert!(
+        r.vt.has("Split: TX 146.00000 MHz, whatever RX is."),
+        "{}",
+        r.vt.text()
+    );
     let mut x = c;
     x.cfg.offset = 0;
     r.term.set_edit(Some(x));
@@ -394,14 +494,20 @@ fn editor_foot_says_where_tx_goes() {
 fn channel_list_flags() {
     use crate::chan::{FLAG_APRS, FLAG_HIDDEN, FLAG_PRIORITY, FLAG_RX_ONLY, FLAG_SKIP};
     let mut r = Rig::main();
-    for (num, flags) in [(0, FLAG_SKIP), (1, FLAG_APRS | FLAG_RX_ONLY), (2, FLAG_HIDDEN), (3, FLAG_PRIORITY)] {
+    for (num, flags) in [
+        (0, FLAG_SKIP),
+        (1, FLAG_APRS | FLAG_RX_ONLY),
+        (2, FLAG_HIDDEN),
+        (3, FLAG_PRIORITY),
+    ] {
         let (mut c, _) = r.store.by_num(num).unwrap();
         c.flags = flags;
         r.store.apply(ChanWrite::Put { ch: c, from: None });
     }
     r.app.set.home_ch = Some(0);
     r.send(b"2");
-    let flags_of = |r: &Rig, name: &str| -> String { r.vt.line(r.vt.row_of(name).unwrap())[71..].into() };
+    let flags_of =
+        |r: &Rig, name: &str| -> String { r.vt.line(r.vt.row_of(name).unwrap())[71..].into() };
     assert_eq!(flags_of(&r, "Calling 2 m"), "home skip");
     assert_eq!(flags_of(&r, "Calling 70 cm"), "APRS RX");
     assert_eq!(flags_of(&r, "Simplex B"), "hidden");
@@ -419,7 +525,9 @@ fn monitor_nothing_yet_and_now() {
     r.live.slots[1].rssi = -73;
     r.term.redraw();
     r.poll();
-    let row = (0..r.vt.rows).find(|&i| r.vt.line(i).starts_with(" now")).expect("a now line");
+    let row = (0..r.vt.rows)
+        .find(|&i| r.vt.line(i).starts_with(" now"))
+        .expect("a now line");
     assert!(r.vt.line(row).contains("RX"), "{}", r.vt.line(row));
 }
 
@@ -449,7 +557,10 @@ fn colour_warning_on_the_bar() {
     let mut r = Rig::main();
     r.app.set.term_colour = true;
     r.cmd("frobnicate");
-    assert!(r.raw().contains("\x1b[1;93;44m"), "the warning in colour on the bar");
+    assert!(
+        r.raw().contains("\x1b[1;93;44m"),
+        "the warning in colour on the bar"
+    );
 }
 
 /// The cable port setting's names, for the radio's menu too (0 9 2 3).
@@ -464,8 +575,15 @@ fn cable_port_names() {
 fn ages() {
     let mut r = Rig::main();
     r.term.go(Page::Monitor);
-    for (s, want) in [(crate::data::AGO_UNKNOWN, "earlier"), (12, "12 s ago"), (125, "2 min ago"), (7300, "2 h ago")] {
-        let b = r.term.call(tpl::W_AGO, s as i32, &mut r.app, &r.store, &r.dev, &r.live);
+    for (s, want) in [
+        (crate::data::AGO_UNKNOWN, "earlier"),
+        (12, "12 s ago"),
+        (125, "2 min ago"),
+        (7300, "2 h ago"),
+    ] {
+        let b = r
+            .term
+            .call(tpl::W_AGO, s as i32, &mut r.app, &r.store, &r.dev, &r.live);
         assert_eq!(b, want.as_bytes());
     }
 }

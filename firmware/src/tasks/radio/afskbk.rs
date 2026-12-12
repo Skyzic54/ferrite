@@ -33,7 +33,12 @@ pub(super) static EDGE: Signal<M, ()> = Signal::new();
 /// TMR5's interrupt: the change counted, the next one armed, the Radio task woken.
 pub fn on_interrupt() {
     crate::hal::edge::ack();
-    let next = critical_section::with(|cs| SCHED.borrow_ref_mut(cs).as_mut().map(|(f, t0)| t0.wrapping_add(f.next_change() as u16)));
+    let next = critical_section::with(|cs| {
+        SCHED
+            .borrow_ref_mut(cs)
+            .as_mut()
+            .map(|(f, t0)| t0.wrapping_add(f.next_change() as u16))
+    });
     if let Some(at) = next {
         crate::hal::edge::arm(at);
         CHANGES.fetch_add(1, Relaxed);
@@ -68,12 +73,18 @@ impl Radio {
         let first = t0.wrapping_add(f.next_change() as u16);
         critical_section::with(|cs| *SCHED.borrow_ref_mut(cs) = Some((f, t0)));
         crate::hal::edge::arm(first);
-        self.tx.bk = Some(BkRun { chip: n, sent: 0, missed: 0 });
+        self.tx.bk = Some(BkRun {
+            chip: n,
+            sent: 0,
+            missed: 0,
+        });
     }
 
     /// The Radio task woken by [`EDGE`]: the tone for the count of changes so far (REG_71, one write).
     pub(super) fn afsk_bk_edge(&mut self) {
-        let Some(run) = self.tx.bk.as_mut() else { return };
+        let Some(run) = self.tx.bk.as_mut() else {
+            return;
+        };
         let n = CHANGES.load(Relaxed);
         if n == run.sent {
             return;
@@ -89,7 +100,9 @@ impl Radio {
     /// At the release (or any unkey): the timer stopped, then the tones off on the chip (REG_70 0, REG_30 left at
     /// tone transmit for the unkey's REG_30 = 0, as the end tone leaves it).
     pub(super) fn afsk_bk_stop(&mut self) {
-        let Some(chip) = self.afsk_bk_halt() else { return };
+        let Some(chip) = self.afsk_bk_halt() else {
+            return;
+        };
         if self.has(chip) {
             radio_chip::afsk_bk_end(&mut self.chip(chip));
         }

@@ -12,6 +12,7 @@ use std::string::String;
 use std::vec::Vec;
 
 mod aprs;
+mod autoreply;
 mod browse;
 mod chedit;
 mod coming;
@@ -22,27 +23,26 @@ mod fm;
 mod gps;
 mod groups;
 mod hf;
-mod info;
 mod home;
+mod info;
 mod keytest;
 mod layouts;
 mod log;
-mod misc;
 mod lowpower;
+mod misc;
 mod msgs;
 mod opts;
 mod pin;
 mod posentry;
 mod probe;
-mod samecodes;
-mod autoreply;
-mod smartbeacon;
-mod save;
 mod quick;
+mod samecodes;
+mod save;
 mod scan;
 mod scanlists;
 mod scope;
 mod setup;
+mod smartbeacon;
 mod status;
 mod text;
 mod tones;
@@ -65,9 +65,22 @@ impl T {
     pub fn new() -> Self {
         let mut app = App::new(crate::tests::set(), crate::tests::alert());
         while app.pop_cmd().is_some() {}
-        let dev = Device { gps: GpsState::Fix, sats: 9, clock_min: Some(14 * 60 + 32), battery_pct: 80, ..Default::default() };
+        let dev = Device {
+            gps: GpsState::Fix,
+            sats: 9,
+            clock_min: Some(14 * 60 + 32),
+            battery_pct: 80,
+            ..Default::default()
+        };
         ferrite_ui::clipcheck::start(); // text cut off fails the test (Drop below)
-        T { app, t: 1000, s: Sample::new(), fb: FrameBuffer::new(), live: LiveAll::default(), dev }
+        T {
+            app,
+            t: 1000,
+            s: Sample::new(),
+            fb: FrameBuffer::new(),
+            live: LiveAll::default(),
+            dev,
+        }
     }
 
     pub fn press(&mut self, k: Key, hold: u32) {
@@ -121,7 +134,8 @@ impl T {
         let mut t = T::new();
         t.app.radio.tx_built = true;
         t.dev.tx_built = true;
-        t.app.set_region(Some(ferrite_core::txplan::Region::Us), false);
+        t.app
+            .set_region(Some(ferrite_core::txplan::Region::Us), false);
         t
     }
 
@@ -134,7 +148,16 @@ impl T {
 
     /// The toast's head and body, or "".
     pub fn toast(&self) -> String {
-        self.app.toast.map(|x| std::format!("{} / {}", String::from_utf8_lossy(x.head.as_bytes()), String::from_utf8_lossy(x.body.as_bytes()))).unwrap_or_default()
+        self.app
+            .toast
+            .map(|x| {
+                std::format!(
+                    "{} / {}",
+                    String::from_utf8_lossy(x.head.as_bytes()),
+                    String::from_utf8_lossy(x.body.as_bytes())
+                )
+            })
+            .unwrap_or_default()
     }
 
     pub fn knob(&mut self, d: i8) {
@@ -169,7 +192,8 @@ impl T {
     /// Draws, as the UI task does after every input (renders must never panic).
     pub fn draw(&mut self) {
         ferrite_ui::clipcheck::context(self.name());
-        self.app.render(&mut self.fb, &self.live, &self.dev, &self.s);
+        self.app
+            .render(&mut self.fb, &self.live, &self.dev, &self.s);
     }
 
     pub fn name(&self) -> &'static str {
@@ -192,7 +216,10 @@ impl T {
     pub fn readback(&self) -> Vec<String> {
         let mut l = crate::term::cmd::Line::new();
         (0..)
-            .map_while(|i| crate::uistate::line(&self.app, &self.s, &self.dev, &self.live, i, &mut l).then(|| String::from_utf8_lossy(l.as_bytes()).into_owned()))
+            .map_while(|i| {
+                crate::uistate::line(&self.app, &self.s, &self.dev, &self.live, i, &mut l)
+                    .then(|| String::from_utf8_lossy(l.as_bytes()).into_owned())
+            })
             .collect()
     }
 
@@ -205,14 +232,16 @@ impl T {
     /// by spaces (a wrapped paragraph reads as one).
     pub fn texts(&mut self) -> String {
         let mut rec = Texts(Vec::new());
-        self.app.render_texts(&mut rec, &self.live, &self.dev, &self.s);
+        self.app
+            .render_texts(&mut rec, &self.live, &self.dev, &self.s);
         rec.0.join(" ")
     }
 
     /// [`T::texts`] with another store (records the sample doesn't have).
     pub fn texts_in(&mut self, store: &impl crate::chan::ChannelStore) -> String {
         let mut rec = Texts(Vec::new());
-        self.app.render_texts(&mut rec, &self.live, &self.dev, store);
+        self.app
+            .render_texts(&mut rec, &self.live, &self.dev, store);
         rec.0.join(" ")
     }
 
@@ -231,7 +260,11 @@ impl T {
     #[track_caller]
     pub fn shows(&mut self, text: &str) {
         let d = self.texts();
-        assert!(d.contains(text), "{text:?} not drawn on {}:\n{d}", self.name());
+        assert!(
+            d.contains(text),
+            "{text:?} not drawn on {}:\n{d}",
+            self.name()
+        );
     }
 
     /// Asserts the screen doesn't draw `text`.
@@ -245,12 +278,19 @@ impl T {
     #[track_caller]
     pub fn reads(&self, text: &str) {
         let d = self.ui();
-        assert!(d.contains(text), "{text:?} not in the readback of {}:\n{d}", self.name());
+        assert!(
+            d.contains(text),
+            "{text:?} not in the readback of {}:\n{d}",
+            self.name()
+        );
     }
 
     /// Pixels of colour `c` drawn between rows `y0` and `y1`.
     pub fn px(&self, y0: i32, y1: i32, c: u16) -> usize {
-        (y0..y1).flat_map(|y| (0..240).map(move |x| (x, y))).filter(|&(x, y)| self.fb.at(x, y) == c).count()
+        (y0..y1)
+            .flat_map(|y| (0..240).map(move |x| (x, y)))
+            .filter(|&(x, y)| self.fb.at(x, y) == c)
+            .count()
     }
 }
 
@@ -298,16 +338,32 @@ fn menu_rows_fit_at_14px() {
         pages.extend(SUBS.iter().map(|x| x.0));
         for (g, sub) in pages {
             let grp = Group { g, sub, row: 0 };
-            let n = if sub == 0 { GROUP_ITEMS[g as usize - 1].len() } else { grp.items().len() };
+            let n = if sub == 0 {
+                GROUP_ITEMS[g as usize - 1].len()
+            } else {
+                grp.items().len()
+            };
             for i in 0..n as u8 {
                 for sel in [0u8, 1] {
-                    let grp = Group { row: if sel == 1 { i } else { 255 }, ..grp };
+                    let grp = Group {
+                        row: if sel == 1 { i } else { 255 },
+                        ..grp
+                    };
                     let (name, v, dot, _) = grp.row(&t.app, &t.dev, &t.s, i);
                     let nw = text4_width(name.as_bytes(), &UI_14).min(232 - 25 - 40);
                     let room = 232 - 25 - nw - if dot { 18 } else { 8 };
                     let vw = text4_width(v.as_bytes(), &UI_14);
                     if vw > room {
-                        out.insert(std::format!("0 {} {} {}: {:?} {:?} ({} > {})", g, sub, i + 1, name, core::str::from_utf8(v.as_bytes()).unwrap(), vw, room));
+                        out.insert(std::format!(
+                            "0 {} {} {}: {:?} {:?} ({} > {})",
+                            g,
+                            sub,
+                            i + 1,
+                            name,
+                            core::str::from_utf8(v.as_bytes()).unwrap(),
+                            vw,
+                            room
+                        ));
                     }
                 }
             }
@@ -316,9 +372,14 @@ fn menu_rows_fit_at_14px() {
     // every value each setting can show
     for (p, vals) in crate::screens::groups::all_values() {
         let name = if p[2] == 0 {
-            GROUP_ITEMS[p[0] as usize - 1].get(p[1] as usize - 1).map(|e| e.name())
+            GROUP_ITEMS[p[0] as usize - 1]
+                .get(p[1] as usize - 1)
+                .map(|e| e.name())
         } else {
-            SUBS.iter().find(|x| x.0 == (p[0], p[1])).and_then(|x| x.1.get(p[2] as usize - 1)).map(|e| e.name())
+            SUBS.iter()
+                .find(|x| x.0 == (p[0], p[1]))
+                .and_then(|x| x.1.get(p[2] as usize - 1))
+                .map(|e| e.name())
         };
         let Some(name) = name else { continue };
         let nw = text4_width(name.as_bytes(), &UI_14).min(232 - 25 - 40);
@@ -327,7 +388,17 @@ fn menu_rows_fit_at_14px() {
                 let room = 232 - 25 - nw - if dot { 18 } else { 8 };
                 let vw = text4_width(v.as_bytes(), &UI_14);
                 if vw > room {
-                    out.insert(std::format!("0 {} {} {}: {:?} {:?} ({} > {}{})", p[0], p[1], p[2], name, v, vw, room, if dot { " with the dot" } else { "" }));
+                    out.insert(std::format!(
+                        "0 {} {} {}: {:?} {:?} ({} > {}{})",
+                        p[0],
+                        p[1],
+                        p[2],
+                        name,
+                        v,
+                        vw,
+                        room,
+                        if dot { " with the dot" } else { "" }
+                    ));
                 }
             }
         }
@@ -339,12 +410,22 @@ fn menu_rows_fit_at_14px() {
         t.dev.gps = ferrite_core::msg::GpsState::Searching;
         t.dev.tx_built = false;
         for (i, (name, _)) in crate::screens::advanced::GROUPS.iter().enumerate() {
-            for v in [crate::screens::advanced::group_value(&t.app, 1024, &t.dev, i), crate::screens::advanced::group_value(&T::new().app, 1024, &T::new().dev, i)] {
+            for v in [
+                crate::screens::advanced::group_value(&t.app, 1024, &t.dev, i),
+                crate::screens::advanced::group_value(&T::new().app, 1024, &T::new().dev, i),
+            ] {
                 let nw = text4_width(name.as_bytes(), &UI_14).min(232 - 25 - 40);
                 let (room, vw) = (232 - 25 - nw - 8, text4_width(v.as_bytes(), &UI_14));
                 let name_room = 232 - 25 - if v.is_empty() { 8 } else { 40 };
                 if vw > room || text4_width(name.as_bytes(), &UI_14) > name_room {
-                    out.insert(std::format!("0 {}: {:?} {:?} ({} > {})", i + 1, name, core::str::from_utf8(v.as_bytes()).unwrap(), vw, room));
+                    out.insert(std::format!(
+                        "0 {}: {:?} {:?} ({} > {})",
+                        i + 1,
+                        name,
+                        core::str::from_utf8(v.as_bytes()).unwrap(),
+                        vw,
+                        room
+                    ));
                 }
             }
         }
@@ -355,10 +436,20 @@ fn menu_rows_fit_at_14px() {
                 let nw = text4_width(item.name().as_bytes(), &UI_14).min(232 - 25 - 40);
                 let (room, vw) = (232 - 25 - nw - 18, text4_width(v.as_bytes(), &UI_14));
                 if vw > room {
-                    out.insert(std::format!("Quick {:?}: {:?} ({} > {} with the dot)", item.name(), core::str::from_utf8(v.as_bytes()).unwrap(), vw, room));
+                    out.insert(std::format!(
+                        "Quick {:?}: {:?} ({} > {} with the dot)",
+                        item.name(),
+                        core::str::from_utf8(v.as_bytes()).unwrap(),
+                        vw,
+                        room
+                    ));
                 }
             }
         }
     }
-    assert!(out.is_empty(), "menu values that don't fit at 14 px:\n{}", out.iter().cloned().collect::<std::vec::Vec<_>>().join("\n"));
+    assert!(
+        out.is_empty(),
+        "menu values that don't fit at 14 px:\n{}",
+        out.iter().cloned().collect::<std::vec::Vec<_>>().join("\n")
+    );
 }

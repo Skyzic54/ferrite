@@ -81,7 +81,16 @@ pub fn step_of(app: &App) -> u16 {
 pub fn open(app: &mut App) -> Screen {
     let f = app.slot(app.active).freq();
     app.radio.centre = f; // MODE-2: the reconciler starts the sweep here
-    Screen::Scope(Scope { marker: (bars_n(app) / 2) as u8, listen: 0, at: 0, peak: 255, run: 0, seen: 0, heard: false, since: 0 })
+    Screen::Scope(Scope {
+        marker: (bars_n(app) / 2) as u8,
+        listen: 0,
+        at: 0,
+        peak: 255,
+        run: 0,
+        seen: 0,
+        heard: false,
+        since: 0,
+    })
 }
 
 /// A new centre or setting while the scope runs; [`App::reconcile_mode`] starts it otherwise (MODE-2).
@@ -94,9 +103,21 @@ fn sweep(app: &mut App, centre: Freq10) {
 
 /// The scope's start or retune: its settings, then the sweep around `centre`.
 pub(crate) fn send_sweep(app: &mut App, centre: Freq10) {
-    let (step, bars, dwell) = (step_of(app), bars_n(app) as u8, app.set.scope_dwell.clamp(1, 100));
-    app.out.push(RadioCmd::ScopeCfg { bars, dwell, strip: false });
-    app.out.push(RadioCmd::Sweep { centre, step, on: true });
+    let (step, bars, dwell) = (
+        step_of(app),
+        bars_n(app) as u8,
+        app.set.scope_dwell.clamp(1, 100),
+    );
+    app.out.push(RadioCmd::ScopeCfg {
+        bars,
+        dwell,
+        strip: false,
+    });
+    app.out.push(RadioCmd::Sweep {
+        centre,
+        step,
+        on: true,
+    });
 }
 
 /// The frequency of bar i of n.
@@ -136,22 +157,34 @@ pub fn line_h(line: u8) -> i32 {
 
 /// Where the bars stand (the graph's base row): higher with the waterfall on (SCOPE-6.1).
 pub fn graph_base(wf: bool) -> i32 {
-    if wf { BASE_WF } else { BASE }
+    if wf {
+        BASE_WF
+    } else {
+        BASE
+    }
 }
 
 /// A height counted on the full graph ([`bar_h`], [`line_h`]) as drawn on a graph `gh` px high: scaled, and
 /// never below a pixel for something that shows at all.
 pub fn drawn_h(h: i32, gh: i32) -> i32 {
-    if h <= 0 { 0 } else { (h * gh / H).max(1) }
+    if h <= 0 {
+        0
+    } else {
+        (h * gh / H).max(1)
+    }
 }
 
 /// DISP-31: the rows the waterfall holds, as (first, end): earlier sweeps a fresh repaint can't give back.
 pub fn history_rows(app: &App) -> Option<(u16, u16)> {
-    (matches!(app.screen, Screen::Scope(_)) && app.set.scope_wf).then_some((WF_Y as u16, (WF_Y + WF_ROWS * WF_ROW) as u16))
+    (matches!(app.screen, Screen::Scope(_)) && app.set.scope_wf)
+        .then_some((WF_Y as u16, (WF_Y + WF_ROWS * WF_ROW) as u16))
 }
 
 fn listen(app: &mut App, f: Freq10) {
-    app.out.push(RadioCmd::ScopeListen { freq: f, mode: app.set.scope_mode % 3 });
+    app.out.push(RadioCmd::ScopeListen {
+        freq: f,
+        mode: app.set.scope_mode % 3,
+    });
 }
 
 /// The active slot's VFO on f (OK, PTT while listening).
@@ -168,7 +201,11 @@ pub fn recentre(app: &mut App, s: Scope, f: Freq10) -> Screen {
         listen(app, 0);
     }
     sweep(app, f);
-    Screen::Scope(Scope { marker: (bars_n(app) / 2) as u8, peak: 255, ..s.sweeping() })
+    Screen::Scope(Scope {
+        marker: (bars_n(app) / 2) as u8,
+        peak: 255,
+        ..s.sweeping()
+    })
 }
 
 impl Scope {
@@ -178,7 +215,13 @@ impl Scope {
     }
 
     fn sweeping(self) -> Self {
-        Scope { listen: 0, at: 0, run: 0, heard: false, ..self }
+        Scope {
+            listen: 0,
+            at: 0,
+            run: 0,
+            heard: false,
+            ..self
+        }
     }
 }
 
@@ -234,7 +277,11 @@ impl View for Scope {
                         listen(app, 0);
                     }
                     sweep(app, c);
-                    app.screen = Screen::Scope(Scope { marker: (n / 2) as u8, peak: 255, ..self.sweeping() });
+                    app.screen = Screen::Scope(Scope {
+                        marker: (n / 2) as u8,
+                        peak: 255,
+                        ..self.sweeping()
+                    });
                 }
             }
             (Key::Side(k @ (1 | 2)), Short) => {
@@ -243,10 +290,19 @@ impl View for Scope {
                     listen(app, 0);
                     app.screen = Screen::Scope(self.sweeping());
                 } else {
-                    let i = if which == 1 { Some(m as u8) } else { (self.peak != 255).then_some(self.peak) };
+                    let i = if which == 1 {
+                        Some(m as u8)
+                    } else {
+                        (self.peak != 255).then_some(self.peak)
+                    };
                     if let Some(i) = i {
                         listen(app, bar_freq(centre, step, n, i as i32));
-                        app.screen = Screen::Scope(Scope { listen: which, at: i, run: 0, ..self });
+                        app.screen = Screen::Scope(Scope {
+                            listen: which,
+                            at: i,
+                            run: 0,
+                            ..self
+                        });
                     }
                 }
             }
@@ -255,14 +311,20 @@ impl View for Scope {
                 if self.listen != 0 {
                     listen(app, self.freq(app));
                 }
-                app.show_toast(b"Mode", MODES[app.set.scope_mode as usize].as_bytes(), false);
+                app.show_toast(
+                    b"Mode",
+                    MODES[app.set.scope_mode as usize].as_bytes(),
+                    false,
+                );
             }
             (Key::Digit(d), Long) => {
                 // The trigger line: 1 low to 9 high, 0 clears it (SCOPE-3).
                 app.set.scope_line = d;
                 app.screen = Screen::Scope(Scope { run: 0, ..self });
             }
-            (Key::Digit(d), Short) => app.open_screen(Screen::Entry(Entry::new(EntryFor::ScopeCentre, Some(d)))),
+            (Key::Digit(d), Short) => {
+                app.open_screen(Screen::Entry(Entry::new(EntryFor::ScopeCentre, Some(d))))
+            }
             (Key::Exit, Short) if self.listen != 0 => {
                 listen(app, 0);
                 app.screen = Screen::Scope(self.sweeping());
@@ -300,14 +362,29 @@ impl View for Scope {
     /// The trigger (SCOPE-10): after 3 sweeps in a row with the strongest bar over the line, listen to it (until
     /// its squelch closes) or log it.
     fn tick(self, app: &mut App, live: &LiveAll) {
-        let ModeLive::Scope { centre, bars, n, sweeps, open, .. } = live.mode else { return };
+        let ModeLive::Scope {
+            centre,
+            bars,
+            n,
+            sweeps,
+            open,
+            ..
+        } = live.mode
+        else {
+            return;
+        };
         let n = (n as usize).clamp(1, SCOPE_BARS);
         let (floor, pk) = floor_peak(&bars[..n]);
-        let mut s = Scope { peak: pk.unwrap_or(255), ..self };
+        let mut s = Scope {
+            peak: pk.unwrap_or(255),
+            ..self
+        };
         if s.listen == 3 {
             if open {
                 s.heard = true;
-            } else if s.heard || ((app.now >> 4) as u16).wrapping_sub(s.since) as u32 * 16 > TRIGGER_WAIT_MS {
+            } else if s.heard
+                || ((app.now >> 4) as u16).wrapping_sub(s.since) as u32 * 16 > TRIGGER_WAIT_MS
+            {
                 listen(app, 0);
                 s = s.sweeping();
             }
@@ -315,12 +392,22 @@ impl View for Scope {
             s.seen = sweeps;
             let (trig, line) = (app.set.scope_trig, app.set.scope_line);
             let over = pk.filter(|&p| line != 0 && bar_h(bars[p as usize], floor) >= line_h(line));
-            s.run = if over.is_some() { s.run.saturating_add(1) } else { 0 };
+            s.run = if over.is_some() {
+                s.run.saturating_add(1)
+            } else {
+                0
+            };
             if let (Some(p), 3) = (over.filter(|_| trig != 0), s.run) {
                 let f = bar_freq(centre, step_of(app), n, p as i32);
                 if trig == 1 {
                     listen(app, f);
-                    s = Scope { listen: 3, at: p, heard: false, since: (app.now >> 4) as u16, ..s };
+                    s = Scope {
+                        listen: 3,
+                        at: p,
+                        heard: false,
+                        since: (app.now >> 4) as u16,
+                        ..s
+                    };
                 } else {
                     // Log: the event log's store isn't built yet; until then the toast is the record.
                     app.show_toast(b"Over the line", w::freq3(f).as_bytes(), false);
@@ -335,7 +422,20 @@ impl View for Scope {
     fn render(self, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
         let step = step_of(app);
         let (centre, bars, n, sweeps, open) = match cx.live.mode {
-            ModeLive::Scope { centre, bars, n, sweeps, open, .. } => (centre, bars, (n as usize).clamp(1, SCOPE_BARS), sweeps, open),
+            ModeLive::Scope {
+                centre,
+                bars,
+                n,
+                sweeps,
+                open,
+                ..
+            } => (
+                centre,
+                bars,
+                (n as usize).clamp(1, SCOPE_BARS),
+                sweeps,
+                open,
+            ),
             _ => (app.radio.centre, [0; SCOPE_BARS], bars_n(app), 0, false),
         };
         let bw = (240 / n as i32).max(1);
@@ -352,19 +452,73 @@ impl View for Scope {
         }
         // Header: band, centre; the MHz labels under the graph (SCOPE-2).
         if app.dirty(1, Mix::new().h(&centre).h(&n).h(&step).h(&wf).get()) {
-            w::field(lcd, 8, 80, 21, 39, 34, band_name(centre).as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+            w::field(
+                lcd,
+                8,
+                80,
+                21,
+                39,
+                34,
+                band_name(centre).as_bytes(),
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
             let fq = w::freq3(centre);
             let fw = text4_width(fq.as_bytes(), &UI_12B);
-            w::field(lcd, 88, 144 - fw - 4, 21, 39, 34, b"centre", const { &w::st(&UI_12, SUB, BG, Align::Right) });
-            w::field(lcd, 232 - fw, fw, 21, 39, 34, fq.as_bytes(), const { &w::st(&UI_12B, TEXT, BG, Align::Left) });
+            w::field(
+                lcd,
+                88,
+                144 - fw - 4,
+                21,
+                39,
+                34,
+                b"centre",
+                const { &w::st(&UI_12, SUB, BG, Align::Right) },
+            );
+            w::field(
+                lcd,
+                232 - fw,
+                fw,
+                21,
+                39,
+                34,
+                fq.as_bytes(),
+                const { &w::st(&UI_12B, TEXT, BG, Align::Left) },
+            );
             lcd.fill(0, 40, 240, 1, LINE);
             let lo = w::freq3(bar_freq(centre, step, n, 0));
             let hi = w::freq3(bar_freq(centre, step, n, n as i32 - 1));
             lcd.fill(0, base, 240, 1, LINE);
             // Inside the 8 px side margins (DISP-2).
-            w::field(lcd, 8, 74, base + 2, base + 18, base + 14, lo.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
-            w::field(lcd, 82, 76, base + 2, base + 18, base + 14, fq.as_bytes(), const { &w::st(&UI_12, BLUE, BG, Align::Center) });
-            w::field(lcd, 158, 74, base + 2, base + 18, base + 14, hi.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Right) });
+            w::field(
+                lcd,
+                8,
+                74,
+                base + 2,
+                base + 18,
+                base + 14,
+                lo.as_bytes(),
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
+            w::field(
+                lcd,
+                82,
+                76,
+                base + 2,
+                base + 18,
+                base + 14,
+                fq.as_bytes(),
+                const { &w::st(&UI_12, BLUE, BG, Align::Center) },
+            );
+            w::field(
+                lcd,
+                158,
+                74,
+                base + 2,
+                base + 18,
+                base + 14,
+                hi.as_bytes(),
+                const { &w::st(&UI_12, SUB, BG, Align::Right) },
+            );
         }
         // Bars, 40 px at a time (SCOPE-7): blank bars grey, the centre line blue, the marker amber, the bar being
         // listened to green, bars over the trigger red (SCOPE-8), the trigger line dashed red.
@@ -389,7 +543,18 @@ impl View for Scope {
             let r = &bars[a..b];
             let has_m = (a..b).contains(&m).then_some(m);
             let has_l = heard.filter(|&i| (a as i32..b as i32).contains(&i));
-            if !app.dirty(2 + g, Mix::new().h(&r).h(&floor).h(&line).h(&has_m).h(&has_l).h(&n).h(&gh).get()) {
+            if !app.dirty(
+                2 + g,
+                Mix::new()
+                    .h(&r)
+                    .h(&floor)
+                    .h(&line)
+                    .h(&has_m)
+                    .h(&has_l)
+                    .h(&n)
+                    .h(&gh)
+                    .get(),
+            ) {
                 continue;
             }
             let x0 = g as i32 * 40;
@@ -446,10 +611,26 @@ impl View for Scope {
         }
         // The marker box: the marker (or what is being listened to) and its level; the strongest under it.
         let (label, lab_c, f, lv) = match self.listen {
-            0 => (&b"Marker"[..], AMBER, bar_freq(centre, step, n, m as i32), bars[m]),
-            _ => (&b"Listen"[..], GREEN, self.freq(app), heard.filter(|&i| (0..n as i32).contains(&i)).map_or(0, |i| bars[i as usize])),
+            0 => (
+                &b"Marker"[..],
+                AMBER,
+                bar_freq(centre, step, n, m as i32),
+                bars[m],
+            ),
+            _ => (
+                &b"Listen"[..],
+                GREEN,
+                self.freq(app),
+                heard
+                    .filter(|&i| (0..n as i32).contains(&i))
+                    .map_or(0, |i| bars[i as usize]),
+            ),
         };
-        let st = if lv == 0 { Buf::from(b"-") } else { w::s_text(lv as i16 - 160) };
+        let st = if lv == 0 {
+            Buf::from(b"-")
+        } else {
+            w::s_text(lv as i16 - 160)
+        };
         let mut p = Buf::<40>::new();
         if self.listen != 0 {
             p.push(if open { b"Signal" } else { b"Quiet " });
@@ -469,12 +650,50 @@ impl View for Scope {
                 lcd.fill_r(6, y, 228, 44, 3, SURFACE);
                 lcd.frame_r(6, y, 228, 44, 3, lab_c);
                 lcd.text4_rows(15, y + 20, label, &UI_12, lab_c, SURFACE, y + 4, y + 24);
-                w::freq(lcd, 66, 180, y + 21, f, &DIG_17, &DIG_17, TEXT, SUB, SURFACE);
-                w::field(lcd, 180, 46, y + 4, y + 24, y + 20, st.as_bytes(), const { &w::st(&UI_12B, TEXT, SURFACE, Align::Right) });
-                w::field(lcd, 15, 211, BOX_Y + 22, BOX_Y + 39, BOX_Y + 35, p.as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+                w::freq(
+                    lcd,
+                    66,
+                    180,
+                    y + 21,
+                    f,
+                    &DIG_17,
+                    &DIG_17,
+                    TEXT,
+                    SUB,
+                    SURFACE,
+                );
+                w::field(
+                    lcd,
+                    180,
+                    46,
+                    y + 4,
+                    y + 24,
+                    y + 20,
+                    st.as_bytes(),
+                    const { &w::st(&UI_12B, TEXT, SURFACE, Align::Right) },
+                );
+                w::field(
+                    lcd,
+                    15,
+                    211,
+                    BOX_Y + 22,
+                    BOX_Y + 39,
+                    BOX_Y + 35,
+                    p.as_bytes(),
+                    const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+                );
             });
         } else if line {
-            w::field(lcd, 15, 211, BOX_Y + 22, BOX_Y + 39, BOX_Y + 35, p.as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+            w::field(
+                lcd,
+                15,
+                211,
+                BOX_Y + 22,
+                BOX_Y + 39,
+                BOX_Y + 35,
+                p.as_bytes(),
+                const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+            );
         }
         // Bars, step, speed, trigger (SCOPE-2).
         let mut t = Buf::<40>::new();
@@ -485,10 +704,25 @@ impl View for Scope {
         if app.set.scope_trig != 0 {
             t.push(" \u{b7} ".as_bytes());
             // "Mon" for Monitor: the whole word doesn't fit beside "60 bars" (SCOPE-2).
-            t.push(match app.set.scope_trig % 3 { 1 => "Mon", i => SCOPE_TRIGGERS[i as usize] }.as_bytes());
+            t.push(
+                match app.set.scope_trig % 3 {
+                    1 => "Mon",
+                    i => SCOPE_TRIGGERS[i as usize],
+                }
+                .as_bytes(),
+            );
         }
         if app.dirty(13, Mix::new().h(&t).get()) {
-            w::field(lcd, 8, 224, INFO_Y, INFO_Y + 17, INFO_Y + 13, t.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+            w::field(
+                lcd,
+                8,
+                224,
+                INFO_Y,
+                INFO_Y + 17,
+                INFO_Y + 13,
+                t.as_bytes(),
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
         }
     }
 
@@ -537,7 +771,16 @@ const X0: i32 = 8;
 const MID: i32 = STRIP_BARS as i32 / 2;
 
 /// The small scope under the active slot (home, single + scope; HOME-3): bars, the centre in blue, the edges.
-pub fn strip(app: &mut App, lcd: &mut impl Panel, region: usize, y: i32, h: i32, centre: Freq10, step: u16, bars: &[u8]) {
+pub fn strip(
+    app: &mut App,
+    lcd: &mut impl Panel,
+    region: usize,
+    y: i32,
+    h: i32,
+    centre: Freq10,
+    step: u16,
+    bars: &[u8],
+) {
     // The bars change every point: each is drawn as background above and colour below, two fills that don't
     // overlap, never blanked first (blanking the strip flickered on the radio, Oct 12, 2026). The frame, axis and
     // labels only when the strip is first drawn or the centre moves.
@@ -545,7 +788,9 @@ pub fn strip(app: &mut App, lcd: &mut impl Panel, region: usize, y: i32, h: i32,
     if lcd.input_pending() {
         return;
     }
-    let Some(clear) = app.dirty_shape(region, Mix::new().h(&bars).h(&centre).get(), true) else { return };
+    let Some(clear) = app.dirty_shape(region, Mix::new().h(&bars).h(&centre).get(), true) else {
+        return;
+    };
     if clear {
         // Off-screen, sent once: blanked on the panel first, the axis flickered as the strip came back after
         // being off (DISP-25, MODE-5.2).
@@ -574,9 +819,36 @@ fn strip_body(lcd: &mut impl Panel, y: i32, h: i32, centre: Freq10, step: u16, b
     let mut b = Buf::<40>::new();
     b.push(b"+");
     khz(half, &mut b);
-    w::field(lcd, 8, 60, y + h + 2, y + h + 18, y + h + 14, a.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
-    w::field(lcd, 80, 80, y + h + 2, y + h + 18, y + h + 14, w::freq3(centre).as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Center) });
-    w::field(lcd, 172, 60, y + h + 2, y + h + 18, y + h + 14, b.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Right) });
+    w::field(
+        lcd,
+        8,
+        60,
+        y + h + 2,
+        y + h + 18,
+        y + h + 14,
+        a.as_bytes(),
+        const { &w::st(&UI_12, SUB, BG, Align::Left) },
+    );
+    w::field(
+        lcd,
+        80,
+        80,
+        y + h + 2,
+        y + h + 18,
+        y + h + 14,
+        w::freq3(centre).as_bytes(),
+        const { &w::st(&UI_12, SUB, BG, Align::Center) },
+    );
+    w::field(
+        lcd,
+        172,
+        60,
+        y + h + 2,
+        y + h + 18,
+        y + h + 14,
+        b.as_bytes(),
+        const { &w::st(&UI_12, SUB, BG, Align::Right) },
+    );
 }
 
 /// HOME-14: the strip while it can't run (FM broadcast has the receiver: BCR-29): its area blanked once, then only a
@@ -584,7 +856,10 @@ fn strip_body(lcd: &mut impl Panel, y: i32, h: i32, centre: Freq10, step: u16, b
 /// region, so either drawing replaces the other whole.
 /// The strip drawn off: its frame, empty, with `note` centred in it when there is one (MODE-5.1: why it's off).
 pub fn strip_off(app: &mut App, lcd: &mut impl Panel, region: usize, y: i32, h: i32, note: &[u8]) {
-    if app.dirty_shape(region, Mix::new().h(&y).h(&h).h(&note).get(), false).is_none() {
+    if app
+        .dirty_shape(region, Mix::new().h(&y).h(&h).h(&note).get(), false)
+        .is_none()
+    {
         return;
     }
     // Off-screen, sent once: a blank before the frame and the note showed as flicker (DISP-25), seen once a scan
@@ -595,7 +870,16 @@ pub fn strip_off(app: &mut App, lcd: &mut impl Panel, region: usize, y: i32, h: 
         b.fill(X0, y + 1, 1, h - 1, LINE);
         b.fill(X0 + 223, y + 1, 1, h - 1, LINE);
         if !note.is_empty() {
-            w::field(b, X0 + 1, 222, y + 1, y + h, y + h / 2 + 6, note, const { &w::st(&UI_12, SUB, BG, Align::Center) });
+            w::field(
+                b,
+                X0 + 1,
+                222,
+                y + 1,
+                y + h,
+                y + h / 2 + 6,
+                note,
+                const { &w::st(&UI_12, SUB, BG, Align::Center) },
+            );
         }
     });
 }
@@ -611,12 +895,20 @@ mod floor_tests {
     fn bars_on_the_floor() {
         let quiet = [40u8, 41, 40, 0, 46, 40];
         let (floor, pk) = floor_peak(&quiet);
-        assert_eq!((floor, pk), (40, Some(4)), "blank points don't set the floor");
+        assert_eq!(
+            (floor, pk),
+            (40, Some(4)),
+            "blank points don't set the floor"
+        );
         assert_eq!(bar_h(40, floor), 1, "the floor bar is a pixel");
         assert_eq!(bar_h(0, floor), 0, "a blank point has no bar");
         let noisy = [90u8, 91, 90, 96, 90];
         let (nf, _) = floor_peak(&noisy);
-        assert_eq!(bar_h(46, floor), bar_h(96, nf), "the same rise above the floor, the same height");
+        assert_eq!(
+            bar_h(46, floor),
+            bar_h(96, nf),
+            "the same rise above the floor, the same height"
+        );
         assert_eq!(bar_h(255, 0), H, "capped at the graph");
     }
 }

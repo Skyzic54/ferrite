@@ -7,11 +7,11 @@
 #[path = "../../../fuzz/src/harness.rs"]
 mod harness;
 
+use ferrite_app::aprs_live::{AprsLive, Sending, FRAME_MAX};
 use ferrite_fuzzkit::{hex_lines, mutate, root, samples_to_bytes, testdata, Fuzz, Rng};
 use std::sync::OnceLock;
 use uafsk::{Modulator, TxConfig};
 use uaprs::ax25::{Address, Frame, Tnc2};
-use ferrite_app::aprs_live::{AprsLive, Sending, FRAME_MAX};
 use ufx25::Encoder;
 
 /// Every target's seeds, built once per test process.
@@ -58,19 +58,45 @@ fn pack_bits(bits: impl Iterator<Item = u8>) -> Vec<u8> {
 fn seeds() -> &'static Seeds {
     static S: OnceLock<Seeds> = OnceLock::new();
     S.get_or_init(|| {
-        let spec = std::fs::read_to_string(root().join("digimodes/uaprs/tests/spec_packets.txt")).unwrap();
-        let mut tnc2: Vec<Vec<u8>> = spec.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#')).map(|l| l.as_bytes().to_vec()).collect();
+        let spec =
+            std::fs::read_to_string(root().join("digimodes/uaprs/tests/spec_packets.txt")).unwrap();
+        let mut tnc2: Vec<Vec<u8>> = spec
+            .lines()
+            .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+            .map(|l| l.as_bytes().to_vec())
+            .collect();
         if let Some(td) = testdata() {
             for f in ["spec.hex", "suite.hex", "wa8lmf.hex"] {
                 // every 4th of the WA8LMF CD's 856: they repeat a lot
                 let step = if f == "wa8lmf.hex" { 4 } else { 1 };
-                tnc2.extend(hex_lines(&td.join("aprs").join(f)).into_iter().step_by(step));
+                tnc2.extend(
+                    hex_lines(&td.join("aprs").join(f))
+                        .into_iter()
+                        .step_by(step),
+                );
             }
         }
-        let tx = TxConfig { rate_hz: ferrite_core::decoders::RATE_HZ, preamble: 4, postamble: 2, amp: 12000 };
-        let mut s = Seeds { tnc2: tnc2.clone(), frames: vec![], aprs: vec![], kiss: vec![], hdlc: vec![], fx_block: vec![], fx_bits: vec![], audio: vec![], live: vec![] };
+        let tx = TxConfig {
+            rate_hz: ferrite_core::decoders::RATE_HZ,
+            preamble: 4,
+            postamble: 2,
+            amp: 12000,
+        };
+        let mut s = Seeds {
+            tnc2: tnc2.clone(),
+            frames: vec![],
+            aprs: vec![],
+            kiss: vec![],
+            hdlc: vec![],
+            fx_block: vec![],
+            fx_bits: vec![],
+            audio: vec![],
+            live: vec![],
+        };
         for line in &tnc2 {
-            let Some((f, dest, info)) = frame(line) else { continue };
+            let Some((f, dest, info)) = frame(line) else {
+                continue;
+            };
             let mut p = vec![dest.len() as u8];
             p.extend_from_slice(&dest);
             p.extend_from_slice(&info);
@@ -86,7 +112,9 @@ fn seeds() -> &'static Seeds {
             h.extend(uafsk::hdlc::Framer::new(&f, 2, 2).map(|b| 0xF0 | b));
             s.hdlc.push(h);
             for check in [16, 32, 64] {
-                let Ok(e) = Encoder::new(&f, check) else { continue };
+                let Ok(e) = Encoder::new(&f, check) else {
+                    continue;
+                };
                 let mut b = vec![e.mode().id - 1];
                 b.extend_from_slice(e.block());
                 s.fx_block.push(b);
@@ -99,9 +127,12 @@ fn seeds() -> &'static Seeds {
         let mut short = s.frames.clone();
         short.sort_by_key(|f| f.len());
         for f in short.iter().take(6) {
-            s.audio.push(samples_to_bytes(&Modulator::new(f, tx).collect::<Vec<_>>()));
+            s.audio
+                .push(samples_to_bytes(&Modulator::new(f, tx).collect::<Vec<_>>()));
             if let Ok(e) = Encoder::new(f, 16) {
-                s.audio.push(samples_to_bytes(&Modulator::from_bits(e.bits(4, 2), tx).collect::<Vec<_>>()));
+                s.audio.push(samples_to_bytes(
+                    &Modulator::from_bits(e.bits(4, 2), tx).collect::<Vec<_>>(),
+                ));
             }
         }
         let mut l = Vec::new();
@@ -156,7 +187,12 @@ fn fuzz_kiss() {
             let mut d = from(r, &s.kiss, 1200);
             // commands other than data, and several frames in one stream
             if r.one_in(4) {
-                let cmd = [0xC0, r.below(16) as u8 | (r.below(16) as u8) << 4, r.byte(), 0xC0];
+                let cmd = [
+                    0xC0,
+                    r.below(16) as u8 | (r.below(16) as u8) << 4,
+                    r.byte(),
+                    0xC0,
+                ];
                 let at = r.below(d.len() + 1);
                 d.splice(at..at, cmd);
             }
@@ -234,7 +270,10 @@ fn garbage(r: &mut Rng, corpus: &[Vec<u8>], max: usize) -> Vec<u8> {
 fn split(d: &[u8]) -> Option<(&'static [u8], &[u8])> {
     let s = seeds();
     let (pick, g) = (d.get(..2)?, &d[2..]);
-    Some((&s.frames[u16::from_le_bytes([pick[0], pick[1]]) as usize % s.frames.len()], g))
+    Some((
+        &s.frames[u16::from_le_bytes([pick[0], pick[1]]) as usize % s.frames.len()],
+        g,
+    ))
 }
 
 /// APRS-3, APRS-56: the HDLC deframer (plain and with soft-decision repair) finds a good frame whatever bits came
@@ -301,7 +340,9 @@ fn fuzz_fx25_recovers() {
         |d| {
             let Some((f, g)) = split(d) else { return };
             let check = [16, 32, 64][g.len() % 3];
-            let Ok(e) = Encoder::new(f, check) else { return };
+            let Ok(e) = Encoder::new(f, check) else {
+                return;
+            };
             let mut rx = ufx25::Receiver::with_tag_errors(g.first().map_or(0, |t| t & 15));
             for &byte in g {
                 for i in 0..8 {
@@ -323,7 +364,12 @@ fn fuzz_fx25_recovers() {
 #[test]
 fn fuzz_afsk_recovers() {
     let s = seeds();
-    let tx = TxConfig { rate_hz: ferrite_core::decoders::RATE_HZ, preamble: 30, postamble: 2, amp: 12000 };
+    let tx = TxConfig {
+        rate_hz: ferrite_core::decoders::RATE_HZ,
+        preamble: 30,
+        postamble: 2,
+        amp: 12000,
+    };
     Fuzz::new("afsk_recovers", 0xAF5D, 250).slow_ms(5_000).run(
         |r| {
             // pieces of audio up to a second in all: packets mutated (cut short, bits flipped), noise at any level,
@@ -343,7 +389,13 @@ fn fuzz_afsk_recovers() {
                     }
                     2 => {
                         let half = r.range(2, 40);
-                        a.extend((0..n).map(|i| if (i / half).is_multiple_of(2) { i16::MAX } else { i16::MIN }));
+                        a.extend((0..n).map(|i| {
+                            if (i / half).is_multiple_of(2) {
+                                i16::MAX
+                            } else {
+                                i16::MIN
+                            }
+                        }));
                     }
                     3 => a.extend(std::iter::repeat_n(r.u16() as i16, n)),
                     _ => a.extend(std::iter::repeat_n(0, n)),
@@ -371,7 +423,11 @@ fn fuzz_afsk_recovers() {
                     }
                 });
             }
-            assert!(got, "a good AFSK frame lost after {} samples of garbage", at);
+            assert!(
+                got,
+                "a good AFSK frame lost after {} samples of garbage",
+                at
+            );
         },
     );
 }
@@ -414,10 +470,15 @@ const ME: &[u8] = b"VE7ABC-9";
 #[test]
 fn fuzz_aprs_clock() {
     let s = seeds();
-    let to_me: Vec<Vec<u8>> = [&b"VE7XYZ>APRS,WIDE1-1::VE7ABC-9 :hello there{12"[..], b"VE7XYZ>APRS::VE7ABC-9 :ack7", b"VE7XYZ>APRS::VE7ABC-9 :rej8", b"N0CALL>APRS::VE7ABC   :to the base{A1}"]
-        .iter()
-        .filter_map(|l| frame(l).map(|f| f.0))
-        .collect();
+    let to_me: Vec<Vec<u8>> = [
+        &b"VE7XYZ>APRS,WIDE1-1::VE7ABC-9 :hello there{12"[..],
+        b"VE7XYZ>APRS::VE7ABC-9 :ack7",
+        b"VE7XYZ>APRS::VE7ABC-9 :rej8",
+        b"N0CALL>APRS::VE7ABC   :to the base{A1}",
+    ]
+    .iter()
+    .filter_map(|l| frame(l).map(|f| f.0))
+    .collect();
     // not among the frames above: the liveness check's own, never heard before
     let fresh = frame(b"VE7QRP>APRS::VE7ABC-9 :are you there{99").unwrap().0;
     Fuzz::new("aprs_clock", 0xA11F, 1_500).run(
@@ -426,19 +487,30 @@ fn fuzz_aprs_clock() {
             r.bytes(4 + n * 3)
         },
         |d| {
-            let Some((start, ev)) = d.split_first_chunk::<4>() else { return };
+            let Some((start, ev)) = d.split_first_chunk::<4>() else {
+                return;
+            };
             let live = AprsLive::new();
             let mut cfg = ferrite_app::aprs::AprsCfg::DEFAULT;
             cfg.digi = ferrite_app::aprs::DIGI_ON;
             let mut ms = u32::from_le_bytes(*start) as u64;
             let mut out = [0u8; FRAME_MAX];
-            let sending = [Sending::All, Sending::All, Sending::Beacons, Sending::Nothing];
+            let sending = [
+                Sending::All,
+                Sending::All,
+                Sending::Beacons,
+                Sending::Nothing,
+            ];
             for e in ev.as_chunks::<3>().0 {
                 ms += step_ms(e[0] >> 5, e[1]) as u64;
                 let now = secs64(ms);
                 match e[0] & 7 {
                     0 | 1 => {
-                        let mut f = if e[2] & 1 == 0 { s.frames[e[1] as usize % s.frames.len()].clone() } else { to_me[e[1] as usize % to_me.len()].clone() };
+                        let mut f = if e[2] & 1 == 0 {
+                            s.frames[e[1] as usize % s.frames.len()].clone()
+                        } else {
+                            to_me[e[1] as usize % to_me.len()].clone()
+                        };
                         if e[2] & 6 == 6 {
                             let i = e[2] as usize % f.len();
                             f[i] ^= e[1] | 1;
@@ -446,14 +518,29 @@ fn fuzz_aprs_clock() {
                         let _ = live.receive(&f, now, ME, &cfg);
                     }
                     2 => {
-                        let _ = live.send(b"VE7XYZ", if e[2] & 1 == 0 { &b"ping"[..] } else { b"bad|text" });
+                        let _ = live.send(
+                            b"VE7XYZ",
+                            if e[2] & 1 == 0 {
+                                &b"ping"[..]
+                            } else {
+                                b"bad|text"
+                            },
+                        );
                     }
                     3 => live.beacon_now(),
                     4 => live.after_voice(),
                     5 => live.beacon_sent(now),
                     6 if e[2] == 0 => live.clear_out(),
                     _ => {
-                        let _ = live.tick(now, sending[e[2] as usize & 3], e[2] & 4 == 0, if e[2] & 8 == 0 { ME } else { b"" }, None, &cfg, &mut out);
+                        let _ = live.tick(
+                            now,
+                            sending[e[2] as usize & 3],
+                            e[2] & 4 == 0,
+                            if e[2] & 8 == 0 { ME } else { b"" },
+                            None,
+                            &cfg,
+                            &mut out,
+                        );
                     }
                 }
                 assert!(live.stations() <= ferrite_app::aprs::HEARD_MAX);
@@ -462,7 +549,11 @@ fn fuzz_aprs_clock() {
                 let t = live.traffic();
                 assert!(t.used() as usize <= ferrite_app::aprs_traffic::TRAFFIC_BYTES);
                 for i in 0..t.len() {
-                    assert!(t.get(i).is_some(), "Traffic entry {i} of {} missing", t.len());
+                    assert!(
+                        t.get(i).is_some(),
+                        "Traffic entry {i} of {} missing",
+                        t.len()
+                    );
                 }
             }
             // The clock runs normally from here: a turn a second (every 30 s while nothing is due).
@@ -481,7 +572,10 @@ fn fuzz_aprs_clock() {
                 ms += 30_000;
             }
             for i in 0..4 {
-                assert!(live.send(b"VE7XYZ", b"still here"), "our message slot {i} never freed: a message stuck being tried");
+                assert!(
+                    live.send(b"VE7XYZ", b"still here"),
+                    "our message slot {i} never freed: a message stuck being tried"
+                );
             }
             live.clear_out();
             assert!(live.send(b"VE7XYZ", b"after"));
@@ -509,17 +603,38 @@ fn fuzz_acars_clock() {
         let n = encode(f, &mut b);
         b[..n].to_vec()
     };
-    let base = Fields { mode: b'2', reg: b".C-FTJO", ack: NAK, label: *b"H1", block: b'1', msgno: b"M01A", flight: b"AC0123", text: b"FIRST BLOCK", more: true };
-    let mut corpus: Vec<Vec<u8>> = ferrite_app::acars::sample::FRAMES.iter().map(|(_, f, _)| enc(f)).collect();
+    let base = Fields {
+        mode: b'2',
+        reg: b".C-FTJO",
+        ack: NAK,
+        label: *b"H1",
+        block: b'1',
+        msgno: b"M01A",
+        flight: b"AC0123",
+        text: b"FIRST BLOCK",
+        more: true,
+    };
+    let mut corpus: Vec<Vec<u8>> = ferrite_app::acars::sample::FRAMES
+        .iter()
+        .map(|(_, f, _)| enc(f))
+        .collect();
     corpus.push(enc(&base));
-    corpus.push(enc(&Fields { msgno: b"M01B", block: b'2', text: b"SECOND", more: false, ..base }));
+    corpus.push(enc(&Fields {
+        msgno: b"M01B",
+        block: b'2',
+        text: b"SECOND",
+        more: false,
+        ..base
+    }));
     Fuzz::new("acars_clock", 0xACA7, 3_000).run(
         |r| {
             let n = r.len(80);
             r.bytes(4 + n * 3)
         },
         |d| {
-            let Some((start, ev)) = d.split_first_chunk::<4>() else { return };
+            let Some((start, ev)) = d.split_first_chunk::<4>() else {
+                return;
+            };
             let live = AcarsLive::new();
             let mut ms = u32::from_le_bytes(*start);
             let mut text = [0u8; JOIN_MAX];
@@ -539,30 +654,53 @@ fn fuzz_acars_clock() {
                         let _ = live.frame(&f, ferrite_app::acars::FREQS[e[2] as usize % 7], now);
                         let (len, dups) = (live.len(), live.counts().2);
                         if crc_ok && e[0] & 4 != 0 {
-                            let _ = live.frame(&f, ferrite_app::acars::FREQS[e[2] as usize % 7], now);
-                            assert_eq!((live.len(), live.counts().2), (len, dups + 1), "a block heard twice in one second kept twice");
+                            let _ =
+                                live.frame(&f, ferrite_app::acars::FREQS[e[2] as usize % 7], now);
+                            assert_eq!(
+                                (live.len(), live.counts().2),
+                                (len, dups + 1),
+                                "a block heard twice in one second kept twice"
+                            );
                         }
                     }
                 }
                 assert!(live.len() as usize <= KEEP);
                 for i in 0..live.len() {
-                    let (m, n) = live.get(i, &mut text).expect("every message counted is there");
+                    let (m, n) = live
+                        .get(i, &mut text)
+                        .expect("every message counted is there");
                     assert!(n <= JOIN_MAX && m.blocks >= 1);
                 }
             }
             // The clock runs normally: a first block alone is listed within JOIN_S; a single block at once.
             ms = ms.wrapping_add(1000);
-            let first = enc(&Fields { flight: b"WS0099", msgno: b"M77A", ..base });
+            let first = enc(&Fields {
+                flight: b"WS0099",
+                msgno: b"M77A",
+                ..base
+            });
             live.frame(&first, 0, secs(ms)).expect("a good block");
             for _ in 0..=JOIN_S {
                 ms = ms.wrapping_add(1000);
                 live.tick(secs(ms));
             }
             let (m, _) = live.get(0, &mut text).expect("the waiting message listed");
-            assert_eq!(&m.flight, b"WS0099", "a first block still waiting after JOIN_S");
-            let one = enc(&Fields { flight: b"AC0777", msgno: b"M88A", more: false, ..base });
+            assert_eq!(
+                &m.flight, b"WS0099",
+                "a first block still waiting after JOIN_S"
+            );
+            let one = enc(&Fields {
+                flight: b"AC0777",
+                msgno: b"M88A",
+                more: false,
+                ..base
+            });
             live.frame(&one, 0, secs(ms)).expect("a good block");
-            assert_eq!(&live.get(0, &mut text).unwrap().0.flight, b"AC0777", "a single block not listed at once");
+            assert_eq!(
+                &live.get(0, &mut text).unwrap().0.flight,
+                b"AC0777",
+                "a single block not listed at once"
+            );
         },
     );
 }
@@ -579,7 +717,9 @@ fn fuzz_clear_wait_ends() {
             r.bytes(4 + n * 3)
         },
         |d| {
-            let Some((start, ev)) = d.split_first_chunk::<4>() else { return };
+            let Some((start, ev)) = d.split_first_chunk::<4>() else {
+                return;
+            };
             let mut ms = u32::from_le_bytes(*start);
             let mut w = ClearWait::default();
             for e in ev.as_chunks::<3>().0 {
@@ -604,7 +744,10 @@ fn fuzz_clear_wait_ends() {
                 ms = ms.wrapping_add(dt);
                 waited += dt;
                 i += 1;
-                assert!(waited <= CLEAR_WAIT_MS + 100, "a frame still waiting after {waited} ms");
+                assert!(
+                    waited <= CLEAR_WAIT_MS + 100,
+                    "a frame still waiting after {waited} ms"
+                );
             }
             assert!(!w.waiting());
         },
@@ -616,12 +759,21 @@ fn fuzz_clear_wait_ends() {
 /// The ACARS recordings (`acars/*.wav` in the test data, at the radio's 12 or 16 kHz) as `acars_audio` inputs:
 /// each whole, and windows of a few seconds (a burst is about half a second).
 fn acars_recordings() -> Vec<Vec<u8>> {
-    let Some(dir) = ferrite_fuzzkit::testdata_private_file("acars") else { return Vec::new() };
-    let mut files: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "wav")).collect();
+    let Some(dir) = ferrite_fuzzkit::testdata_private_file("acars") else {
+        return Vec::new();
+    };
+    let mut files: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "wav"))
+        .collect();
     files.sort();
     let mut out = Vec::new();
     for p in files {
-        let Some((x, rate)) = ferrite_fuzzkit::read_wav(&p) else { continue };
+        let Some((x, rate)) = ferrite_fuzzkit::read_wav(&p) else {
+            continue;
+        };
         let cfg = match rate {
             12_000 => 1,
             16_000 => 2,
@@ -651,7 +803,10 @@ fn acars_recordings_through_the_screen() {
         harness::acars_audio(&on);
     }
     // the bench recordings' 59 good frames (acars_recordings.rs), less any a window's edge cut
-    assert!(recs.is_empty() || frames >= 50, "{frames} frames from the recordings");
+    assert!(
+        recs.is_empty() || frames >= 50,
+        "{frames} frames from the recordings"
+    );
     let mut rng = Rng::new(0xACA7);
     for r in recs.iter().take(64) {
         let mut v = r.clone();
@@ -674,9 +829,12 @@ fn fuzz_acars_audio() {
     if corpus.is_empty() {
         corpus.push(vec![0; 2]);
     }
-    Fuzz::new("acars_audio", 0xACA8, 300).slow_ms(20_000).run(|r| from(r, &corpus, 200_000), |d| {
-        harness::acars_audio(d);
-    });
+    Fuzz::new("acars_audio", 0xACA8, 300).slow_ms(20_000).run(
+        |r| from(r, &corpus, 200_000),
+        |d| {
+            harness::acars_audio(d);
+        },
+    );
 }
 
 /// ACARS-4, ACARS-7: the screen with any frames heard, keys, knob, time and radio state never panics or recurses
@@ -697,6 +855,11 @@ fn fuzz_acars_screen() {
         corpus.push(v);
     }
     // * on, then a link test with no text heard
-    corpus.push(vec![2, 1, 0, 0, b'2', 7, b'C', b'-', b'F', b'J', b'Z', b'S', 0x15, b'Q', b'0', b'1', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0]);
-    Fuzz::new("acars_screen", 0xACA9, 2_000).slow_ms(20_000).run(|r| from(r, &corpus, 4096), harness::acars_screen);
+    corpus.push(vec![
+        2, 1, 0, 0, b'2', 7, b'C', b'-', b'F', b'J', b'Z', b'S', 0x15, b'Q', b'0', b'1', 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 5, 0,
+    ]);
+    Fuzz::new("acars_screen", 0xACA9, 2_000)
+        .slow_ms(20_000)
+        .run(|r| from(r, &corpus, 4096), harness::acars_screen);
 }

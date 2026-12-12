@@ -22,8 +22,18 @@ pub(super) fn then_len() -> usize {
         v.0
     };
     let d = crate::settings::Settings::DEFAULT;
-    let (a, b) = (save(&d), save(&crate::settings::Settings { show_hidden: !d.show_hidden, ..d }));
-    let flag = a.iter().zip(&b).position(|(x, y)| x != y).expect("the flag byte");
+    let (a, b) = (
+        save(&d),
+        save(&crate::settings::Settings {
+            show_hidden: !d.show_hidden,
+            ..d
+        }),
+    );
+    let flag = a
+        .iter()
+        .zip(&b)
+        .position(|(x, y)| x != y)
+        .expect("the flag byte");
     a.len() - flag - 1
 }
 
@@ -41,7 +51,15 @@ struct Radio {
 
 impl Radio {
     fn new() -> Self {
-        Radio { w: Watch::new(), set: 0, active: 0, on_chip: [None; 2], heard_audio: false, mute: 0, audio: None }
+        Radio {
+            w: Watch::new(),
+            set: 0,
+            active: 0,
+            on_chip: [None; 2],
+            heard_audio: false,
+            mute: 0,
+            audio: None,
+        }
     }
 
     /// 10 ms: the App's commands, one engine turn with `heard` slots carrying a signal, then the App's tick.
@@ -55,7 +73,20 @@ impl Radio {
             }
         }
         let freq = [0, 1, 2].map(|s| t.app.slot(s).freq());
-        let cfg = watch::Cfg { set: self.set, active: self.active, freq, muted: self.mute, off: 0, held: 0, prio: 0, aprs: 0, scan: 0, first: false, swap: 0, keep_first: false };
+        let cfg = watch::Cfg {
+            set: self.set,
+            active: self.active,
+            freq,
+            muted: self.mute,
+            off: 0,
+            held: 0,
+            prio: 0,
+            aprs: 0,
+            scan: 0,
+            first: false,
+            swap: 0,
+            keep_first: false,
+        };
         let sq = self.on_chip.map(|o| o.is_some_and(|s| heard & 1 << s != 0));
         let out = self.w.tick(t.t, &cfg, sq, false);
         self.on_chip = out.chip;
@@ -136,35 +167,68 @@ fn flags_round_trip_around_the_spare_bits() {
         s
     };
     let d = crate::settings::Settings::DEFAULT;
-    for (h, c, x) in [(true, false, true), (false, true, false), (true, true, true)] {
-        let a = crate::settings::Settings { show_hidden: h, chan_only: c, scan_tx: x, ..d };
+    for (h, c, x) in [
+        (true, false, true),
+        (false, true, false),
+        (true, true, true),
+    ] {
+        let a = crate::settings::Settings {
+            show_hidden: h,
+            chan_only: c,
+            scan_tx: x,
+            ..d
+        };
         let b = load(&save(&a));
-        assert_eq!((b.show_hidden, b.chan_only, b.scan_tx, b.cable_log, b.aprs_fixed), (h, c, x, false, false));
+        assert_eq!(
+            (
+                b.show_hidden,
+                b.chan_only,
+                b.scan_tx,
+                b.cable_log,
+                b.aprs_fixed
+            ),
+            (h, c, x, false, false)
+        );
     }
     // TERM-28: Cable log is off by default, 0 9 9 5 toggles it, and it keeps its bit.
     assert!(!d.cable_log);
-    let b = load(&save(&crate::settings::Settings { cable_log: true, ..d }));
+    let b = load(&save(&crate::settings::Settings {
+        cable_log: true,
+        ..d
+    }));
     assert!(b.cable_log && b.scan_tx == d.scan_tx && b.chan_only == d.chan_only);
     // The menu item is in bench builds only (TERM-28); a user build has no 0 9 9 5.
     let mut t = T::new();
     let bench = cfg!(feature = "bench");
-    assert_eq!(crate::screens::groups::change(&mut t.app, &[9, 9, 5], 1), bench);
+    assert_eq!(
+        crate::screens::groups::change(&mut t.app, &[9, 9, 5], 1),
+        bench
+    );
     assert_eq!(t.app.set.cable_log, bench);
     if bench {
         assert!(crate::screens::groups::change(&mut t.app, &[9, 9, 5], 1));
         assert!(!t.app.set.cable_log);
     }
     // A record saved with Follow's bits set (Follow off, a change from its old default): ignored.
-    let mut v = save(&crate::settings::Settings { scan_tx: !d.scan_tx, ..d });
+    let mut v = save(&crate::settings::Settings {
+        scan_tx: !d.scan_tx,
+        ..d
+    });
     let i = v.len() - then_len() - 1; // the flag byte
     v[i] |= 0b1100;
     let b = load(&v);
     assert_eq!(b.scan_tx, !d.scan_tx, "scan inputs kept its bit");
     // A record from before the flag byte at all: the defaults.
     let b = load(&v[..i]);
-    assert_eq!((b.show_hidden, b.chan_only, b.scan_tx), (d.show_hidden, d.chan_only, d.scan_tx));
+    assert_eq!(
+        (b.show_hidden, b.chan_only, b.scan_tx),
+        (d.show_hidden, d.chan_only, d.scan_tx)
+    );
     let n = save(&d).len();
-    assert!(n <= crate::link::RECORD_MAX, "the link writes the settings as one record: {n} bytes");
+    assert!(
+        n <= crate::link::RECORD_MAX,
+        "the link writes the settings as one record: {n} bytes"
+    );
 }
 
 /// Power-on message (0 7 3 2): mode and text round trip after the flag byte; a record without them keeps the
@@ -177,7 +241,11 @@ fn power_on_message_round_trip_and_boot_line() {
             self.0.extend_from_slice(b);
         }
     }
-    let mut a = crate::settings::Settings { pon: 2, chan_only: true, ..crate::settings::Settings::DEFAULT };
+    let mut a = crate::settings::Settings {
+        pon: 2,
+        chan_only: true,
+        ..crate::settings::Settings::DEFAULT
+    };
     a.set_callsign(b"va7fer");
     b"Hello there".iter().for_each(|&c| _ = a.pon_text.push(c));
     let mut v = V(Vec::new());
@@ -188,7 +256,11 @@ fn power_on_message_round_trip_and_boot_line() {
     assert_eq!(b.boot_line(), Some(b"Hello there".as_slice()));
     let mut c = crate::settings::Settings::DEFAULT;
     c.load(&mut SliceSource(&v.0[..v.0.len() - then_len()]));
-    assert_eq!((c.pon, c.chan_only), (1, true), "an older record: callsign, its flags kept");
+    assert_eq!(
+        (c.pon, c.chan_only),
+        (1, true),
+        "an older record: callsign, its flags kept"
+    );
     assert_eq!(c.boot_line(), Some(b"VA7FER".as_slice()));
     c.pon = 0;
     assert_eq!(c.boot_line(), None, "off");
@@ -207,15 +279,35 @@ fn squelch_setting_from_a_0_9_4_record_is_chip() {
         }
     }
     for old_chip in [false, true] {
-        let a = crate::settings::Settings { sq_chip_old: old_chip, sq_soft: true, sat_min_el: 23, decode_log: true, ..crate::settings::Settings::DEFAULT };
+        let a = crate::settings::Settings {
+            sq_chip_old: old_chip,
+            sq_soft: true,
+            sat_min_el: 23,
+            decode_log: true,
+            ..crate::settings::Settings::DEFAULT
+        };
         let mut v = V(Vec::new());
         a.save(&mut v);
         let mut full = crate::settings::Settings::DEFAULT;
         full.load(&mut SliceSource(&v.0));
         assert!(full.sq_soft, "this build's record keeps Software");
         let mut b = crate::settings::Settings::DEFAULT;
-        b.load(&mut SliceSource(&v.0[..v.0.len() - 9 - 20 - crate::persist::PERMIT_BYTES - crate::persist::KEYS_DIM_AF_BYTES])); // 0.9.4's ended before 0 9 5's byte, 0.9.6's Tracker and KISS port, its mark, 0 4 2 5, ACARS's frequency, the tool, 0 7 1 2, 0 7 3 4, the e-mail's rest (20) and the talk permit
-        assert!(!b.sq_soft, "0.9.4 with {}: Chip", if old_chip { "Chip" } else { "Software" });
-        assert_eq!((b.sat_min_el, b.decode_log), (23, true), "the fields before it in place");
+        b.load(&mut SliceSource(
+            &v.0[..v.0.len()
+                - 21
+                - 20
+                - crate::persist::PERMIT_BYTES
+                - crate::persist::KEYS_DIM_AF_BYTES],
+        )); // 0.9.4's ended before 0 9 5's byte, 0.9.6's Tracker and KISS port, its mark, 0 4 2 5, ACARS's frequency, the tool, 0 7 1 2, 0 7 3 4, the e-mail's rest (20) and the talk permit
+        assert!(
+            !b.sq_soft,
+            "0.9.4 with {}: Chip",
+            if old_chip { "Chip" } else { "Software" }
+        );
+        assert_eq!(
+            (b.sat_min_el, b.decode_log),
+            (23, true),
+            "the fields before it in place"
+        );
     }
 }

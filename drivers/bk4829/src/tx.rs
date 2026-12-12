@@ -66,7 +66,14 @@ impl<B: Bus> Bk4829<B> {
     pub fn tx_on(&mut self, src: Source, wide: bool) {
         self.write(reg::POWER, if wide { 0x0200 } else { 0 });
         self.bus.delay_us(TX_ON_GAP_US);
-        self.write(reg::POWER, if src == Source::Mic { POWER_TX_MIC } else { POWER_TX_TONE });
+        self.write(
+            reg::POWER,
+            if src == Source::Mic {
+                POWER_TX_MIC
+            } else {
+                POWER_TX_TONE
+            },
+        );
     }
 
     /// The modulation source switched on a chip already keyed (by [`Bk4829::tx_on`]): REG_30 straight from one
@@ -76,7 +83,14 @@ impl<B: Bus> Bk4829<B> {
     /// external PA is still biased for full power, and on UHF High an end tone through it shut a radio off at the
     /// unkey. Bit 15 (VCO calibration) is set in both values: no 0-to-1 edge, so no new calibration.
     pub fn tx_source(&mut self, src: Source) {
-        self.write(reg::POWER, if src == Source::Mic { POWER_TX_MIC } else { POWER_TX_TONE });
+        self.write(
+            reg::POWER,
+            if src == Source::Mic {
+                POWER_TX_MIC
+            } else {
+                POWER_TX_TONE
+            },
+        );
     }
 
     /// The start of stock's TX set-up (0x0801E5EA): REG_30 = 0, then about 50 us, before the frequency and the
@@ -96,7 +110,10 @@ impl<B: Bus> Bk4829<B> {
 
     /// PA control output: `bias` 0-255 (0-3.2 V on PACTL), gains 0-7, `on` enables the output.
     pub fn pa(&mut self, bias: u8, gain1: u8, gain2: u8, on: bool) {
-        self.write(reg::PA, (bias as u16) << 8 | (on as u16) << 7 | (gain1 as u16 & 7) << 3 | (gain2 as u16 & 7));
+        self.write(
+            reg::PA,
+            (bias as u16) << 8 | (on as u16) << 7 | (gain1 as u16 & 7) << 3 | (gain2 as u16 & 7),
+        );
     }
 
     /// Transmit deviation as stock writes it at every key-up (0x0801E9E0, V0.27 and V0.29, TX audit F2): REG_40's
@@ -110,7 +127,10 @@ impl<B: Bus> Bk4829<B> {
     /// top four bits kept.
     pub fn tone_deviation(&mut self, on: bool) {
         let v = self.read(reg::DEVIATION);
-        self.write(reg::DEVIATION, (v & 0xF000) | if on { TONE_DEVIATION } else { TX_DEVIATION });
+        self.write(
+            reg::DEVIATION,
+            (v & 0xF000) | if on { TONE_DEVIATION } else { TX_DEVIATION },
+        );
     }
 
     /// Microphone sensitivity, REG_7D[5:0] (0.5 dB a step, 0x00 min to 0x3F max; the register table's field).
@@ -141,7 +161,14 @@ impl<B: Bus> Bk4829<B> {
     /// sends the code inverted (decision 140: a stock receiver on D023N opened only to bit 13 clear with the
     /// inverted codeword, and an SDR read bit 13 clear with the normal codeword as 047N, 023's inverse).
     pub fn dcs_tx(&mut self, code: u16, inverted: bool) {
-        self.write(reg::SUBTONE, if inverted { DCS_TX_INVERTED } else { DCS_TX_NORMAL } | DCS_GAIN);
+        self.write(
+            reg::SUBTONE,
+            if inverted {
+                DCS_TX_INVERTED
+            } else {
+                DCS_TX_NORMAL
+            } | DCS_GAIN,
+        );
         self.cdcss_word(dcs_codeword(code, false));
     }
 
@@ -155,7 +182,9 @@ impl<B: Bus> Bk4829<B> {
                 self.write(reg::CTC, 0x0471);
                 self.write(reg::CTCSS_THRESH, low);
             }
-            Some(Tail::Shift { phase }) => self.write(reg::CTCSS_THRESH, low | 0x8000 | (phase as u16 & 3) << 13),
+            Some(Tail::Shift { phase }) => {
+                self.write(reg::CTCSS_THRESH, low | 0x8000 | (phase as u16 & 3) << 13)
+            }
             None => {
                 self.write(reg::SUBTONE, 0);
                 self.write(reg::CTCSS_THRESH, low);
@@ -168,7 +197,10 @@ impl<B: Bus> Bk4829<B> {
     pub fn tones(&mut self, f1: u32, g1: u8, f2: u32, g2: u8) {
         self.write(reg::TONE1_FREQ, tone_word(f1));
         self.write(reg::TONE2_FREQ, tone_word(f2));
-        let t = ((f1 != 0) as u16) << 15 | (g1 as u16 & 0x7F) << 8 | ((f2 != 0) as u16) << 7 | (g2 as u16 & 0x7F);
+        let t = ((f1 != 0) as u16) << 15
+            | (g1 as u16 & 0x7F) << 8
+            | ((f2 != 0) as u16) << 7
+            | (g2 as u16 & 0x7F);
         self.write(reg::TONE, t);
     }
 
@@ -184,7 +216,9 @@ impl<B: Bus> Bk4829<B> {
 
     /// A DTMF symbol's pair at [`DTMF_GAIN`] each (0-9, A-D, *, #); false for anything else, nothing changed.
     pub fn dtmf_tx(&mut self, symbol: char) -> bool {
-        let Some((row, col)) = dtmf_pair(symbol) else { return false };
+        let Some((row, col)) = dtmf_pair(symbol) else {
+            return false;
+        };
         self.tones(row, DTMF_GAIN, col, DTMF_GAIN);
         true
     }
@@ -225,6 +259,8 @@ impl<B: Bus> Bk4829<B> {
 pub fn dtmf_pair(symbol: char) -> Option<(u32, u32)> {
     const ROW: [u32; 4] = [697, 770, 852, 941];
     const COL: [u32; 4] = [1209, 1336, 1477, 1633];
-    let i = b"123A456B789C*0#D".iter().position(|&c| c as char == symbol.to_ascii_uppercase())?;
+    let i = b"123A456B789C*0#D"
+        .iter()
+        .position(|&c| c as char == symbol.to_ascii_uppercase())?;
     Some((ROW[i / 4], COL[i % 4]))
 }

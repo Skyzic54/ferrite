@@ -100,7 +100,11 @@ fn mmss(s: u32, b: &mut Buf<16>) {
 
 /// APRS-17.2.1: "5m" (whole minutes, rounded up), "42s" in the last minute.
 pub fn soon_text<const N: usize>(s: u32, b: &mut Buf<N>) {
-    let _ = if s < 60 { uwrite!(b, "{}s", s) } else { uwrite!(b, "{}m", s.div_ceil(60)) };
+    let _ = if s < 60 {
+        uwrite!(b, "{}s", s)
+    } else {
+        uwrite!(b, "{}m", s.div_ceil(60))
+    };
 }
 
 /// APRS-17.2.3: our last beacon's fate: "Last beacon digi'd by VE7RHS" ("Last " goes for a long call, so the call is
@@ -110,7 +114,12 @@ pub fn fate_text(b: &crate::data::SentBeacon, fate: &mut Buf<40>) -> bool {
     fate.clear();
     let by = b.by[0].as_bytes();
     if !by.is_empty() {
-        let _ = uwrite!(fate, "{}eacon digi'd by {}", if by.len() > 8 { "B" } else { "Last b" }, Txt(by));
+        let _ = uwrite!(
+            fate,
+            "{}eacon digi'd by {}",
+            if by.len() > 8 { "B" } else { "Last b" },
+            Txt(by)
+        );
     } else if b.ago_s < 30 {
         let mut a = Buf::<12>::new();
         age_text(b.ago_s, &mut a);
@@ -127,7 +136,10 @@ fn place(m: u32, deg: u16, units: u8, b: &mut Buf<16>) {
     let mut d = Buf::<12>::new();
     dist_short(m, units, &mut d);
     let db = d.as_bytes();
-    let n = db.iter().position(|c| c.is_ascii_alphabetic()).unwrap_or(db.len());
+    let n = db
+        .iter()
+        .position(|c| c.is_ascii_alphabetic())
+        .unwrap_or(db.len());
     b.push(&db[..n]);
     if n > 0 {
         b.push(b" ");
@@ -148,7 +160,11 @@ impl App {
             boot += since_boot(&s, up_s) as u16;
             hour += in_hour(&s) as u16;
         }
-        (boot, hour, data.station_ram(0).filter(|s| since_boot(s, up_s)))
+        (
+            boot,
+            hour,
+            data.station_ram(0).filter(|s| since_boot(s, up_s)),
+        )
     }
 
     /// APRS-21, WATCH-17.3: who wins the VHF chip C shares with A or B (0 5 9 7), for the header beside the state:
@@ -204,14 +220,23 @@ impl App {
                     Some(s) => {
                         let mut a = Buf::<12>::new();
                         age_text(s.ago_s, &mut a);
-                        let _ = uwrite!(line, "Last {} \u{b7} {}", Txt(s.call.as_bytes()), Txt(a.as_bytes()));
+                        let _ = uwrite!(
+                            line,
+                            "Last {} \u{b7} {}",
+                            Txt(s.call.as_bytes()),
+                            Txt(a.as_bytes())
+                        );
                     }
                     // APRS-17.10: stations restored from flash but none since power-on
                     None => line.set(self.nothing_heard(data).as_bytes()),
                 }
             }
             Holder::Kiss => {
-                right.set(if self.settings().kiss_on_cable() { b"Cable" } else { b"Bluetooth" });
+                right.set(if self.settings().kiss_on_cable() {
+                    b"Cable"
+                } else {
+                    b"Bluetooth"
+                });
                 let (sent, heard) = data.kiss_counts();
                 let _ = uwrite!(line, "Sent {} \u{b7} Heard {}", sent, heard);
             }
@@ -220,7 +245,12 @@ impl App {
                 if self.pages_boot == 0 {
                     right.set(b"No pages yet");
                 } else {
-                    let _ = uwrite!(right, "{} page{}", self.pages_boot, if self.pages_boot == 1 { "" } else { "s" });
+                    let _ = uwrite!(
+                        right,
+                        "{} page{}",
+                        self.pages_boot,
+                        if self.pages_boot == 1 { "" } else { "s" }
+                    );
                 }
                 self.page_line(data, large, &mut line);
             }
@@ -251,8 +281,15 @@ impl App {
         let up_s = self.now / 1000;
         let mut rows = [Row::default(); 3];
         let mut rows_n = 0u8;
-        let rows_of = if large && holder != Holder::Pager { data.stations().min(3) } else { 0 };
-        for s in (0..rows_of).filter_map(|i| data.station(i)).take_while(|s| since_boot(s, up_s)) {
+        let rows_of = if large && holder != Holder::Pager {
+            data.stations().min(3)
+        } else {
+            0
+        };
+        for s in (0..rows_of)
+            .filter_map(|i| data.station(i))
+            .take_while(|s| since_boot(s, up_s))
+        {
             let r = &mut rows[rows_n as usize];
             r.call = s.call;
             age_text(s.ago_s, &mut r.age);
@@ -269,8 +306,15 @@ impl App {
         }
         // APRS-17.2.4: unread messages, the newest one's sender
         let (mut unread, mut unread_from) = (0u16, Buf::<10>::new());
-        let msgs_of = if large && holder != Holder::Pager { data.messages().min(32) } else { 0 };
-        for m in (0..msgs_of).filter_map(|i| data.message(i)).filter(|m| m.inbound && m.state == MsgState::Unread) {
+        let msgs_of = if large && holder != Holder::Pager {
+            data.messages().min(32)
+        } else {
+            0
+        };
+        for m in (0..msgs_of)
+            .filter_map(|i| data.message(i))
+            .filter(|m| m.inbound && m.state == MsgState::Unread)
+        {
             if unread == 0 {
                 unread_from = m.peer;
             }
@@ -278,7 +322,11 @@ impl App {
         }
         // APRS-17.2.3: our last beacon this power-on and who repeated it
         let mut fate = Buf::<40>::new();
-        let mut fate_warn = large && data.beacon_sent(0).filter(|_| data.beacons_sent() > 0).is_some_and(|b| fate_text(&b, &mut fate));
+        let mut fate_warn = large
+            && data
+                .beacon_sent(0)
+                .filter(|_| data.beacons_sent() > 0)
+                .is_some_and(|b| fate_text(&b, &mut fate));
         let mut bottom_warn = st.waiting;
         let mut fix_note = nofix;
         if holder == Holder::Kiss {
@@ -355,18 +403,28 @@ impl App {
         let _ = if self.last_page_name.is_empty() {
             uwrite!(line, "{} \u{b7} {}", cap, Txt(a.as_bytes()))
         } else {
-            uwrite!(line, "{} \u{b7} {}", Txt(self.last_page_name.as_bytes()), Txt(a.as_bytes()))
+            uwrite!(
+                line,
+                "{} \u{b7} {}",
+                Txt(self.last_page_name.as_bytes()),
+                Txt(a.as_bytes())
+            )
         };
         if hidden > 0 {
             let mut l = *line;
             let _ = uwrite!(l, " \u{b7} {} hidden", hidden);
-            if ferrite_ui::gfx::text4_width(l.as_bytes(), &ferrite_ui::assets::UI_12) <= PAGER_LINE_W {
+            if ferrite_ui::gfx::text4_width(l.as_bytes(), &ferrite_ui::assets::UI_12)
+                <= PAGER_LINE_W
+            {
                 *line = l;
             }
         }
         if large {
             let n = data.events().min(64);
-            if let Some(e) = (0..n).filter_map(|i| data.event(i)).find(|e| e.src == crate::data::Src::Pocsag && e.id == cap && !e.is_part()) {
+            if let Some(e) = (0..n)
+                .filter_map(|i| data.event(i))
+                .find(|e| e.src == crate::data::Src::Pocsag && e.id == cap && !e.is_part())
+            {
                 let _ = uwrite!(line, ": {}", Txt(e.text.as_bytes()));
             }
         }
@@ -375,6 +433,10 @@ impl App {
     /// APRS-17.10: "Nothing since power-on" while the heard list holds only stations from before it, else "Nothing
     /// heard yet".
     pub(crate) fn nothing_heard(&self, data: &dyn Data) -> &'static str {
-        if data.stations() > 0 { "Nothing since power-on" } else { "Nothing heard yet" }
+        if data.stations() > 0 {
+            "Nothing since power-on"
+        } else {
+            "Nothing heard yet"
+        }
     }
 }

@@ -75,12 +75,30 @@ impl Help {
 /// SND-3: the beep volume (0 7 5 2), three DAC levels (decision 100).
 const BEEP_VOLS: [&str; 4] = ["Low", "Mid", "High", "Max"]; // SND-3.1: Max
 const G1: [Entry; 6] = [
-    Entry(concat!("Watch|A+B|", txtc!("Which slots are heard besides the active one."))),
-    Entry(concat!("Resume|5 s|", txtc!("When a stopped scan moves on."))),
-    Entry(concat!("Priority check|Every 2 s|", txtc!("Look at the priority channels."))),
-    Entry(concat!("Range presets|4 presets|", txtc!("Named ranges to scan."))),
-    Entry(concat!("Skip list|Empty|", txtc!("Frequencies * skipped in this scan."))),
-    Entry(concat!("Advanced||", txtc!("Pause time, direction, scan inputs, return to."))),
+    Entry(concat!(
+        "Watch|A+B|",
+        txtc!("Which slots are heard besides the active one.")
+    )),
+    Entry(concat!(
+        "Resume|5 s|",
+        txtc!("When a stopped scan moves on.")
+    )),
+    Entry(concat!(
+        "Priority check|Every 2 s|",
+        txtc!("Look at the priority channels.")
+    )),
+    Entry(concat!(
+        "Range presets|4 presets|",
+        txtc!("Named ranges to scan.")
+    )),
+    Entry(concat!(
+        "Skip list|Empty|",
+        txtc!("Frequencies * skipped in this scan.")
+    )),
+    Entry(concat!(
+        "Advanced||",
+        txtc!("Pause time, direction, scan inputs, return to.")
+    )),
 ];
 const G2: [Entry; 6] = [
     Entry(concat!("Browse||", txtc!("Zones, all channels, nearby, recent."))),
@@ -91,82 +109,231 @@ const G2: [Entry; 6] = [
     Entry(concat!("FM broadcast||", txtc!("Step, AGC, radio monitor, sleep timer."))),
 ];
 const G3: [Entry; 9] = [
-    Entry(concat!("Band scope|60 bars|", txtc!("Bars, step, speed, trigger, waterfall."))),
-    Entry(concat!("Frequency counter||", txtc!("Find a nearby transmitter's frequency."))),
-    Entry(concat!("HF mode||", txtc!("Below 64 MHz. Everything else pauses."))),
-    Entry(concat!("Crossband repeater||", txtc!("Repeat one slot's band on another's."))),
-    Entry(concat!("Tone search||", txtc!("Find the CTCSS or DCS in use."))),
-    Entry(concat!("Satellites||", txtc!("Passes, pointing and Doppler for FM satellites."))),
+    Entry(concat!(
+        "Band scope|60 bars|",
+        txtc!("Bars, step, speed, trigger, waterfall.")
+    )),
+    Entry(concat!(
+        "Frequency counter||",
+        txtc!("Find a nearby transmitter's frequency.")
+    )),
+    Entry(concat!(
+        "HF mode||",
+        txtc!("Below 64 MHz. Everything else pauses.")
+    )),
+    Entry(concat!(
+        "Crossband repeater||",
+        txtc!("Repeat one slot's band on another's.")
+    )),
+    Entry(concat!(
+        "Tone search||",
+        txtc!("Find the CTCSS or DCS in use.")
+    )),
+    Entry(concat!(
+        "Satellites||",
+        txtc!("Passes, pointing and Doppler for FM satellites.")
+    )),
     Entry(concat!("SSTV||", txtc!("Receive and send pictures."))),
-    Entry(concat!("ACARS||", txtc!("Aircraft data messages (on trial)."))),
-    Entry(concat!("Sondes||", txtc!("RS41 radiosondes: frames, position, altitude."))),
+    Entry(concat!(
+        "ACARS||",
+        txtc!("Aircraft data messages (on trial).")
+    )),
+    Entry(concat!(
+        "Sondes||",
+        txtc!("RS41 radiosondes: frames, position, altitude.")
+    )),
 ];
 const G4: [Entry; 5] = [
     Entry(concat!("Event log||", txtc!("Every decode and alert."))),
-    Entry(concat!("POCSAG|439.9875|", txtc!("Pager frequency and capcode filter."))),
-    Entry(concat!("DTMF decode|On|", txtc!("DTMF digits heard, on the slot's card."))),
-    Entry(concat!("Popups|5 s|", txtc!("A toast for each decode, and how long it stays."))),
-    Entry(concat!("Weather alerts|On|", txtc!("SAME and your location codes."))),
+    Entry(concat!(
+        "POCSAG|439.9875|",
+        txtc!("Pager frequency and capcode filter.")
+    )),
+    Entry(concat!(
+        "DTMF decode|On|",
+        txtc!("DTMF digits heard, on the slot's card.")
+    )),
+    Entry(concat!(
+        "Popups|5 s|",
+        txtc!("A toast for each decode, and how long it stays.")
+    )),
+    Entry(concat!(
+        "Weather alerts|On|",
+        txtc!("SAME and your location codes.")
+    )),
 ];
 const G5: [Entry; 9] = [
     Entry(concat!("Heard||", txtc!("Stations heard, newest first."))),
-    Entry(concat!("Messages||", txtc!("Messages sent to you and by you."))),
-    Entry(concat!("APRS mode|Off|", txtc!("Off, Tracker (beacons only), On, KISS or Pager."))),
-    Entry(concat!("Frequency|144.390|", txtc!("OK types it; # the region's."))),
-    Entry(concat!("My station|SSID 9|", txtc!("SSID, symbol, comment, position."))),
-    Entry(concat!("Beacon|Off|", txtc!("When to beacon: manual, timed, smart."))),
+    Entry(concat!(
+        "Messages||",
+        txtc!("Messages sent to you and by you.")
+    )),
+    Entry(concat!(
+        "APRS mode|Off|",
+        txtc!("Off, Tracker (beacons only), On, KISS or Pager.")
+    )),
+    Entry(concat!(
+        "Frequency|144.390|",
+        txtc!("OK types it; # the region's.")
+    )),
+    Entry(concat!(
+        "My station|SSID 9|",
+        txtc!("SSID, symbol, comment, position.")
+    )),
+    Entry(concat!(
+        "Beacon|Off|",
+        txtc!("When to beacon: manual, timed, smart.")
+    )),
     Entry(concat!("Digipeat|Off|", txtc!("Relay others' packets."))),
     // The KISS TNC (the mailbox beside it waits until it is built, decision 245).
-    Entry(concat!("KISS port|Bluetooth|", txtc!("Where 0 5 3's KISS goes: cable or Bluetooth."))),
-    Entry(concat!("Advanced||", txtc!("Path, TX delay and level, FX.25."))),
+    Entry(concat!(
+        "KISS port|Bluetooth|",
+        txtc!("Where 0 5 3's KISS goes: cable or Bluetooth.")
+    )),
+    Entry(concat!(
+        "Advanced||",
+        txtc!("Path, TX delay and level, FX.25.")
+    )),
 ];
 const G6: [Entry; 9] = [
-    Entry(concat!("GPS|Auto|", txtc!("Off, Auto (when needed) or On."))),
-    Entry(concat!("Position||", txtc!("Fix, satellites, position, grid."))),
-    Entry(concat!("Coordinates|DDM|", txtc!("Decimal, DDM, DMS or grid square."))),
-    Entry(concat!("Units|Metric|", txtc!("Distance, altitude and speed units."))),
-    Entry(concat!("Time zone|UTC|", txtc!("The clock's offset from UTC."))),
-    Entry(concat!("Clock|24 h|", txtc!("12 or 24 h, from GPS; OK sets it by hand."))),
+    Entry(concat!(
+        "GPS|Auto|",
+        txtc!("Off, Auto (when needed) or On.")
+    )),
+    Entry(concat!(
+        "Position||",
+        txtc!("Fix, satellites, position, grid.")
+    )),
+    Entry(concat!(
+        "Coordinates|DDM|",
+        txtc!("Decimal, DDM, DMS or grid square.")
+    )),
+    Entry(concat!(
+        "Units|Metric|",
+        txtc!("Distance, altitude and speed units.")
+    )),
+    Entry(concat!(
+        "Time zone|UTC|",
+        txtc!("The clock's offset from UTC.")
+    )),
+    Entry(concat!(
+        "Clock|24 h|",
+        txtc!("12 or 24 h, from GPS; OK sets it by hand.")
+    )),
     Entry(concat!("Waypoints||", txtc!("Marked places; go to one."))),
-    Entry(concat!("GPS off during|Never|", txtc!("Turn the GPS off while receiving, transmitting or both."))),
-    Entry(concat!("Fixed position|None|", txtc!("Used when there is no fix."))),
+    Entry(concat!(
+        "GPS off during|Never|",
+        txtc!("Turn the GPS off while receiving, transmitting or both.")
+    )),
+    Entry(concat!(
+        "Fixed position|None|",
+        txtc!("Used when there is no fix.")
+    )),
 ];
 const G7: [Entry; 9] = [
-    Entry(concat!("Theme|Dark|", txtc!("Dark, daylight, night red, cyberpunk or colour."))),
+    Entry(concat!(
+        "Theme|Dark|",
+        txtc!("Dark, daylight, night red, cyberpunk or colour.")
+    )),
     Entry(concat!("Layout|Watch|", txtc!("What home shows."))),
-    Entry(concat!("Display|Bars|", txtc!("S-meter, power-on message, boot screen, airband 8.33 kHz names."))),
-    Entry(concat!("Backlight|15 s|", txtc!("Timeout, brightness, wake, dim."))),
-    Entry(concat!("Sounds|Beep on|", txtc!("Key beep, volume, alert tones."))),
-    Entry(concat!("LEDs|RX, TX, heartbeat|", txtc!("And a flash while the screen is dark."))),
-    Entry(concat!("Power saving|Level 1|", txtc!("Battery Save, Low Power Mode."))),
-    Entry(concat!("Auto power off|Off|", txtc!("Off after a time without key or signal."))),
-    Entry(concat!("Menu timeout|30 s|", txtc!("An idle menu returns home."))),
+    Entry(concat!(
+        "Display|Bars|",
+        txtc!("S-meter, power-on message, boot screen, airband 8.33 kHz names.")
+    )),
+    Entry(concat!(
+        "Backlight|15 s|",
+        txtc!("Timeout, brightness, wake, dim.")
+    )),
+    Entry(concat!(
+        "Sounds|Beep on|",
+        txtc!("Key beep, volume, alert tones.")
+    )),
+    Entry(concat!(
+        "LEDs|RX, TX, heartbeat|",
+        txtc!("And a flash while the screen is dark.")
+    )),
+    Entry(concat!(
+        "Power saving|Level 1|",
+        txtc!("Battery Save, Low Power Mode.")
+    )),
+    Entry(concat!(
+        "Auto power off|Off|",
+        txtc!("Off after a time without key or signal.")
+    )),
+    Entry(concat!(
+        "Menu timeout|30 s|",
+        txtc!("An idle menu returns home.")
+    )),
 ];
 const G8: [Entry; 8] = [
-    Entry(concat!("Timeout|120 s|", txtc!("Transmit stops after this; a beep says so."))),
+    Entry(concat!(
+        "Timeout|120 s|",
+        txtc!("Transmit stops after this; a beep says so.")
+    )),
     Entry(concat!("VOX|Off|", txtc!("Voice-operated transmit."))),
-    Entry(concat!("Mic gain|8|", txtc!("Higher is louder on air: 1-12. 10-12 are for quiet mics."))),
-    Entry(concat!("End tone|Off|", txtc!("A short tone as you let go of PTT."))),
+    Entry(concat!(
+        "Mic gain|8|",
+        txtc!("Higher is louder on air: 1-12. 10-12 are for quiet mics.")
+    )),
+    Entry(concat!(
+        "End tone|Off|",
+        txtc!("A short tone as you let go of PTT.")
+    )),
     Entry(concat!("DTMF|100 ms|", txtc!("Dialer, memories, timing."))),
-    Entry(concat!("Callsign and ID|Empty|", txtc!("Your callsign, and CW ID."))),
-    Entry(concat!("Busy lockout default|Off|", txtc!("For new channels and the VFO."))),
-    Entry(concat!("Advanced||", txtc!("Subtone level, tail, Extend TX, Dry TX, audio filters."))),
+    Entry(concat!(
+        "Callsign and ID|Empty|",
+        txtc!("Your callsign, and CW ID.")
+    )),
+    Entry(concat!(
+        "Busy lockout default|Off|",
+        txtc!("For new channels and the VFO.")
+    )),
+    Entry(concat!(
+        "Advanced||",
+        txtc!("Subtone level, tail, Extend TX, Dry TX, audio filters.")
+    )),
 ];
 const G9: [Entry; 9] = [
-    Entry(concat!("Keys and lock|Manual lock|", txtc!("Auto lock, key test, shortcuts, PTT B."))),
-    Entry(concat!("Connections|BT off|", txtc!("Bluetooth, link status, cable port."))),
-    Entry(concat!("PIN and lock|Off|", txtc!("PIN lock, channel-only mode, PIN."))),
-    Entry(concat!("Region|Not set|", txtc!("Your amateur bands and defaults."))),
-    Entry(concat!("Squelch|Chip|", txtc!("Decided by the chip as stock, or in software."))),
+    Entry(concat!(
+        "Keys and lock|Manual lock|",
+        txtc!("Auto lock, key test, shortcuts, PTT B.")
+    )),
+    Entry(concat!(
+        "Connections|BT off|",
+        txtc!("Bluetooth, link status, cable port.")
+    )),
+    Entry(concat!(
+        "PIN and lock|Off|",
+        txtc!("PIN lock, channel-only mode, PIN.")
+    )),
+    Entry(concat!(
+        "Region|Not set|",
+        txtc!("Your amateur bands and defaults.")
+    )),
+    Entry(concat!(
+        "Squelch|Chip|",
+        txtc!("Decided by the chip as stock, or in software.")
+    )),
     Entry(concat!("SSB patch||", txtc!("USB, LSB and CW in HF mode."))),
-    Entry(concat!("Setup and reset||", txtc!("Run setup again, reset settings."))),
-    Entry(concat!("About||", txtc!("Version, identity, checks, battery."))),
-    Entry(concat!("Advanced||", txtc!("Squelch, calibration, terminal colour, MCU clock."))),
+    Entry(concat!(
+        "Setup and reset||",
+        txtc!("Run setup again, reset settings.")
+    )),
+    Entry(concat!(
+        "About||",
+        txtc!("Version, identity, checks, battery.")
+    )),
+    Entry(concat!(
+        "Advanced||",
+        txtc!("Squelch, calibration, terminal colour, MCU clock.")
+    )),
 ];
 /// The nine groups' items (MENU 0 1 to MENU 0 9).
 pub(crate) const GROUP_ITEMS: [&[Entry]; 9] = [&G1, &G2, &G3, &G4, &G5, &G6, &G7, &G8, &G9];
 /// Short names for the status bar (up to 10 characters).
-const SHORT: [&str; 9] = ["Scan", "Channels", "Tools", "Decoders", "APRS", "GPS", "Display", "Transmit", "System"];
+const SHORT: [&str; 9] = [
+    "Scan", "Channels", "Tools", "Decoders", "APRS", "GPS", "Display", "Transmit", "System",
+];
 
 /// The third-level lists, by group and item.
 pub(crate) const SUBS: [((u8, u8), &[Entry]); 24] = [
@@ -351,14 +518,22 @@ impl Group {
 
     /// The highlighted item's path after MENU 0: g, m and (in a list) the item.
     fn path(self, row: u8) -> ([u8; 3], usize) {
-        if self.sub == 0 { ([self.g, row + 1, 0], 2) } else { ([self.g, self.sub, row + 1], 3) }
+        if self.sub == 0 {
+            ([self.g, row + 1, 0], 2)
+        } else {
+            ([self.g, self.sub, row + 1], 3)
+        }
     }
 
     fn set_row(self, app: &mut App, row: u8) {
         app.screen = Screen::Group(Group { row, ..self });
         if let Some(i) = memo(self.g, self.sub) {
             let b = &mut app.group_rows[i / 2];
-            *b = if i % 2 == 0 { *b & 0xF0 | row & 0x0F } else { *b & 0x0F | row << 4 }; // MENU-24
+            *b = if i % 2 == 0 {
+                *b & 0xF0 | row & 0x0F
+            } else {
+                *b & 0x0F | row << 4
+            }; // MENU-24
         }
     }
 
@@ -366,7 +541,11 @@ impl Group {
     pub(crate) fn reopen(app: &App, g: u8, sub: u8) -> Self {
         let row = memo(g, sub).map_or(0, |i| app.group_rows[i / 2] >> (i % 2 * 4) & 0x0F);
         let n = items(g, sub).len() as u8;
-        Group { g, sub, row: if row < n { row } else { 0 } }
+        Group {
+            g,
+            sub,
+            row: if row < n { row } else { 0 },
+        }
     }
 }
 
@@ -402,7 +581,9 @@ pub(crate) fn items(g: u8, sub: u8) -> &'static [Entry] {
     if sub == 0 {
         return GROUP_ITEMS[(g as usize).clamp(1, 9) - 1];
     }
-    SUBS.iter().find(|(p, _)| *p == (g, sub)).map_or(&[], |(_, l)| l)
+    SUBS.iter()
+        .find(|(p, _)| *p == (g, sub))
+        .map_or(&[], |(_, l)| l)
 }
 
 /// Why an item can't be used here, if it can't (MENU-14).
@@ -490,13 +671,34 @@ impl Setting {
 /// A `Setting` for a field: `field!(scan_tx: bool, ...)` or `field!(theme: u8, ...)`.
 macro_rules! field {
     ($path:expr, $f:ident: bool, $kind:expr, $tell:ident) => {
-        Setting { path: $path, term: true, kind: $kind, get: |s| s.$f as u8, set: |s, v| s.$f = v != 0, tell: Tell::$tell }
+        Setting {
+            path: $path,
+            term: true,
+            kind: $kind,
+            get: |s| s.$f as u8,
+            set: |s, v| s.$f = v != 0,
+            tell: Tell::$tell,
+        }
     };
     ($path:expr, $f:ident: u8, $kind:expr, $tell:ident) => {
-        Setting { path: $path, term: true, kind: $kind, get: |s| s.$f, set: |s, v| s.$f = v, tell: Tell::$tell }
+        Setting {
+            path: $path,
+            term: true,
+            kind: $kind,
+            get: |s| s.$f,
+            set: |s, v| s.$f = v,
+            tell: Tell::$tell,
+        }
     };
     ($path:expr, special) => {
-        Setting { path: $path, term: true, kind: Kind::Special, get: |_| 0, set: |_, _| {}, tell: Tell::Nothing }
+        Setting {
+            path: $path,
+            term: true,
+            kind: Kind::Special,
+            get: |_| 0,
+            set: |_, _| {},
+            tell: Tell::Nothing,
+        }
     };
 }
 
@@ -510,8 +712,21 @@ pub(crate) fn all_values() -> std::vec::Vec<([u8; 3], std::vec::Vec<std::string:
             let v: std::vec::Vec<std::string::String> = match st.kind {
                 Kind::Flip(l) => l.iter().map(|x| std::string::String::from(*x)).collect(),
                 Kind::Pick(l) => l.iter().map(|x| std::string::String::from(*x)).collect(),
-                Kind::Round(n, f) => (0..n).map(|i| { let mut b = Buf::new(); f(i, &mut b); text(&b) }).collect(),
-                Kind::Level(lo, hi, step, f) => (lo..=hi).step_by(step.max(1) as usize).map(|i| { let mut b = Buf::new(); f(i, &mut b); text(&b) }).collect(),
+                Kind::Round(n, f) => (0..n)
+                    .map(|i| {
+                        let mut b = Buf::new();
+                        f(i, &mut b);
+                        text(&b)
+                    })
+                    .collect(),
+                Kind::Level(lo, hi, step, f) => (lo..=hi)
+                    .step_by(step.max(1) as usize)
+                    .map(|i| {
+                        let mut b = Buf::new();
+                        f(i, &mut b);
+                        text(&b)
+                    })
+                    .collect(),
                 _ => std::vec::Vec::new(),
             };
             (st.path, v)
@@ -535,7 +750,7 @@ static SETTINGS: [Setting; 116 + cfg!(feature = "bench") as usize] = [
     field!([2, 5, 0], local: u8, Kind::Pick(&crate::local::RANGES), Nothing), // CHAN-34
     field!([2, 6, 1], fm_step: u8, Kind::Round(FM_STEPS.len() as u8, fm_step_text), SiOpts),
     field!([2, 6, 2], fm_agc: u8, Kind::Round(crate::settings::AGC_MAX + 1, agc_text), SiOpts),
-  field!([2, 6, 3], fm_monitor: bool, Kind::Flip(&ON_OFF), Nothing),
+    field!([2, 6, 3], fm_monitor: bool, Kind::Flip(&ON_OFF), Nothing),
     field!([2, 6, 4], fm_sleep: u8, Kind::Round(SLEEP_TIMES.len() as u8, sleep_text), Nothing),
     field!([3, 1, 1], scope_bars: u8, Kind::Round(SCOPE_BAR_COUNTS.len() as u8, bars_text), Nothing),
     field!([3, 1, 2], scope_step: u8, Kind::Round(crate::slot::STEPS.len() as u8, scope_step_text), Nothing),
@@ -543,7 +758,7 @@ static SETTINGS: [Setting; 116 + cfg!(feature = "bench") as usize] = [
     field!([3, 1, 4], scope_trig: u8, Kind::Pick(&SCOPE_TRIGGERS), Nothing),
     field!([3, 1, 5], scope_wf: bool, Kind::Flip(&ON_OFF), Nothing),
     field!([4, 4, 1], popups: bool, Kind::Flip(&ON_OFF), Nothing),
-field!([4, 4, 2], popup_s: u8, Kind::Level(3, 8, 1, popup_text), Nothing),
+    field!([4, 4, 2], popup_s: u8, Kind::Level(3, 8, 1, popup_text), Nothing),
     field!([4, 2, 2], special), // DEC-20: Decode is Pager mode
     field!([4, 2, 3], special),
     field!([4, 2, 4], special),
@@ -577,14 +792,19 @@ field!([4, 4, 2], popup_s: u8, Kind::Level(3, 8, 1, popup_text), Nothing),
     field!([5, 9, 5], special), // APRS-45
     field!([5, 9, 6], aprs_mute: bool, Kind::Flip(&ON_OFF), AprsMute), // APRS-2
     field!([5, 9, 7], aprs_share: u8, Kind::Pick(&crate::settings::APRS_SHARE), Nothing), // WATCH-17.3
-    field!([5, 9, 8], decode_log: bool, Kind::Flip(&ON_OFF), Nothing), // APRS-56
+    field!([5, 9, 8], decode_log: bool, Kind::Flip(&ON_OFF), Nothing),                    // APRS-56
     field!([5, 9, 9], special), // APRS-57: auto reply's page
     // GPS-1: Off, Auto, On in menu order (stored 0, 2, 1: the old on/off byte reads as it was, GPS-1.4)
     Setting {
         path: [6, 1, 0],
         term: true,
         kind: Kind::Pick(&crate::settings::GPS_MODES),
-        get: |s| crate::settings::GPS_ORDER.iter().position(|&m| m == s.gps).unwrap_or(1) as u8,
+        get: |s| {
+            crate::settings::GPS_ORDER
+                .iter()
+                .position(|&m| m == s.gps)
+                .unwrap_or(1) as u8
+        },
         set: |s, v| s.gps = crate::settings::GPS_ORDER[v as usize % 3],
         tell: Tell::Nothing,
     },
@@ -601,8 +821,8 @@ field!([4, 4, 2], popup_s: u8, Kind::Level(3, 8, 1, popup_text), Nothing),
     field!([7, 3, 3], boot_card: bool, Kind::Flip(&BOOT_SCREENS), Nothing),
     field!([7, 3, 4], air_freq: bool, Kind::Flip(&AIR_833), Nothing), // VFO-18.3
     field!([7, 3, 5], smeter_mix: bool, Kind::Flip(&["Theme", "Mix"]), Nothing),
-field!([7, 3, 6], meter_style: u8, Kind::Pick(&crate::settings::METER_STYLES), Nothing),
-field!([7, 3, 7], tx_view: u8, Kind::Pick(&crate::settings::TX_VIEWS), Nothing),
+    field!([7, 3, 6], meter_style: u8, Kind::Pick(&crate::settings::METER_STYLES), Nothing),
+    field!([7, 3, 7], tx_view: u8, Kind::Pick(&crate::settings::TX_VIEWS), Nothing),
     field!([7, 4, 1], backlight: u8, Kind::Round(BACKLIGHT_TIMES.len() as u8, backlight_text), Nothing),
     field!([7, 4, 2], special),
     field!([7, 4, 3], tx_light: bool, Kind::Flip(&ON_OFF), Nothing),
@@ -623,7 +843,6 @@ field!([7, 3, 7], tx_view: u8, Kind::Pick(&crate::settings::TX_VIEWS), Nothing),
     field!([7, 7, 3], lpm_below: u8, Kind::Level(10, 40, 10, pct_text), Nothing),
     field!([7, 8, 0], auto_off: u8, Kind::Round(AUTO_OFF_TIMES.len() as u8, auto_off_text), Nothing),
     field!([7, 9, 0], menu_timeout: u8, Kind::Pick(&crate::settings::MENU_TIMEOUT_NAMES), Nothing),
-
     field!([8, 1, 0], tx_timeout: u8, Kind::Level(1, 20, 1, tx_timeout_text), TxTimeout),
     field!([8, 2, 1], vox: bool, Kind::Flip(&ON_OFF), Vox),
     field!([8, 2, 2], vox_level: u8, Kind::Level(1, 9, 1, vox_level_text), Vox),
@@ -687,8 +906,12 @@ fn tell(app: &mut App, t: Tell) {
         Tell::ScanTx => app.out.push(RadioCmd::ScanTx(app.set.scan_tx)),
         Tell::BeepVol => app.out.push(RadioCmd::BeepVol(app.set.beep_vol)),
         Tell::Vox => app.send_vox(),
-        Tell::MicGain => app.out.push(RadioCmd::MicGain(app.set.mic_gain.clamp(1, ferrite_core::vox::MIC_MAX))),
-        Tell::TxTimeout => app.out.push(RadioCmd::TxTimeout(app.set.tx_timeout_s() as u16)),
+        Tell::MicGain => app.out.push(RadioCmd::MicGain(
+            app.set.mic_gain.clamp(1, ferrite_core::vox::MIC_MAX),
+        )),
+        Tell::TxTimeout => app
+            .out
+            .push(RadioCmd::TxTimeout(app.set.tx_timeout_s() as u16)),
         Tell::TxTones => app.send_tx_tones(),
         Tell::SlotTones => app.send_slot_tones(),
         Tell::BusyDefault => app.set_busy_default(),
@@ -696,8 +919,13 @@ fn tell(app: &mut App, t: Tell) {
         Tell::AprsMute => app.aprs_mute_sync(),
         Tell::SiOpts => app.send_si_opts(),
         Tell::Permit => app.send_permit(),
-        Tell::AudioFilters => app.out.push(RadioCmd::AudioFilters(app.set.audio_filters())),
-        Tell::MsgVol => app.out.push(RadioCmd::Chime { sound: app.aprs_cfg().sound.max(1), level: app.set.msg_level() }),
+        Tell::AudioFilters => app
+            .out
+            .push(RadioCmd::AudioFilters(app.set.audio_filters())),
+        Tell::MsgVol => app.out.push(RadioCmd::Chime {
+            sound: app.aprs_cfg().sound.max(1),
+            level: app.set.msg_level(),
+        }),
     }
 }
 
@@ -728,7 +956,11 @@ fn bars_text(v: u8, b: &mut Buf<24>) {
 }
 
 fn scope_step_text(v: u8, b: &mut Buf<24>) {
-    b.set(crate::slot::STEPS[v as usize % crate::slot::STEPS.len()].1.as_bytes());
+    b.set(
+        crate::slot::STEPS[v as usize % crate::slot::STEPS.len()]
+            .1
+            .as_bytes(),
+    );
 }
 
 fn popup_text(v: u8, b: &mut Buf<24>) {
@@ -746,19 +978,35 @@ fn pct_text(v: u8, b: &mut Buf<24>) {
 }
 
 fn backlight_text(v: u8, b: &mut Buf<24>) {
-    secs(b, BACKLIGHT_TIMES[v as usize % BACKLIGHT_TIMES.len()] as u32, "Never");
+    secs(
+        b,
+        BACKLIGHT_TIMES[v as usize % BACKLIGHT_TIMES.len()] as u32,
+        "Never",
+    );
 }
 
 fn dim_off_text(v: u8, b: &mut Buf<24>) {
-    secs(b, DIM_OFF_TIMES[v as usize % DIM_OFF_TIMES.len()] as u32 * 60, "Never");
+    secs(
+        b,
+        DIM_OFF_TIMES[v as usize % DIM_OFF_TIMES.len()] as u32 * 60,
+        "Never",
+    );
 }
 
 fn auto_off_text(v: u8, b: &mut Buf<24>) {
-    secs(b, AUTO_OFF_TIMES[v as usize % AUTO_OFF_TIMES.len()] as u32 * 60, "Off");
+    secs(
+        b,
+        AUTO_OFF_TIMES[v as usize % AUTO_OFF_TIMES.len()] as u32 * 60,
+        "Off",
+    );
 }
 
 fn auto_lock_text(v: u8, b: &mut Buf<24>) {
-    secs(b, AUTO_LOCK_TIMES[v as usize % AUTO_LOCK_TIMES.len()] as u32, "Off");
+    secs(
+        b,
+        AUTO_LOCK_TIMES[v as usize % AUTO_LOCK_TIMES.len()] as u32,
+        "Off",
+    );
 }
 
 fn vox_tail_text(v: u8, b: &mut Buf<24>) {
@@ -859,7 +1107,11 @@ pub(crate) fn wired(app: &App, dev: &Device, p: &[u8], b: &mut Buf<24>) -> Optio
             s.lpm != crate::settings::Settings::DEFAULT.lpm // Auto (2) since Oct 21, 2026: it showed as changed
         }
         [8, 6] | [8, 6, 1] => {
-            b.set(if s.callsign.is_empty() { b"Empty".as_slice() } else { s.callsign.as_bytes() });
+            b.set(if s.callsign.is_empty() {
+                b"Empty".as_slice()
+            } else {
+                s.callsign.as_bytes()
+            });
             !s.callsign.is_empty()
         }
         [8, 8, 4] => {
@@ -875,7 +1127,11 @@ pub(crate) fn wired(app: &App, dev: &Device, p: &[u8], b: &mut Buf<24>) -> Optio
             false
         }
         [9, 6] => {
-            b.set(if dev.selftest.ssb_patch { b"Installed".as_slice() } else { b"Not installed" });
+            b.set(if dev.selftest.ssb_patch {
+                b"Installed".as_slice()
+            } else {
+                b"Not installed"
+            });
             false
         }
         [9, 8] => {
@@ -938,7 +1194,11 @@ pub(crate) fn wired(app: &App, dev: &Device, p: &[u8], b: &mut Buf<24>) -> Optio
         }
         [5, 9, 2] => {
             let c = app.aprs_cfg();
-            b.set(if c.custom_text().is_empty() { b"None".as_slice() } else { c.custom_text() });
+            b.set(if c.custom_text().is_empty() {
+                b"None".as_slice()
+            } else {
+                c.custom_text()
+            });
             !c.custom_text().is_empty()
         }
         // APRS-57: on or off; its settings are on its page
@@ -952,7 +1212,11 @@ pub(crate) fn wired(app: &App, dev: &Device, p: &[u8], b: &mut Buf<24>) -> Optio
             app.aprs_cfg().digi_on()
         }
         [5, 7, 2] => {
-            pick(b, &crate::aprs::DIGI_ALIASES, app.aprs_cfg().digi_mycall() as u8);
+            pick(
+                b,
+                &crate::aprs::DIGI_ALIASES,
+                app.aprs_cfg().digi_mycall() as u8,
+            );
             app.aprs_cfg().digi_mycall()
         }
         [5, 7, 3] => {
@@ -1077,7 +1341,13 @@ pub(crate) fn wired(app: &App, dev: &Device, p: &[u8], b: &mut Buf<24>) -> Optio
             s.pocsag_cap != 0
         }
         [9, 2] => {
-            b.set(if dev.bt { b"BT connected".as_slice() } else if s.bt { b"BT on" } else { b"BT off" });
+            b.set(if dev.bt {
+                b"BT connected".as_slice()
+            } else if s.bt {
+                b"BT on"
+            } else {
+                b"BT off"
+            });
             s.bt
         }
         [9, 9, 2] => {
@@ -1155,9 +1425,17 @@ pub(crate) fn change(app: &mut App, p: &[u8], d: i32) -> bool {
         [9, 4] => {
             // In the lists' order (Canada first, then by name): the stored values stay as they were.
             s.region = if s.region == 0 {
-                crate::settings::region_at(if d > 0 { 0 } else { REGION_LIST.len() as u8 - 1 })
+                crate::settings::region_at(if d > 0 {
+                    0
+                } else {
+                    REGION_LIST.len() as u8 - 1
+                })
             } else {
-                crate::settings::region_at(cycle(crate::settings::region_row(s.region), d, REGION_LIST.len()))
+                crate::settings::region_at(cycle(
+                    crate::settings::region_row(s.region),
+                    d,
+                    REGION_LIST.len(),
+                ))
             };
             app.region_start(); // VFO-25: off the US factory frequencies
             app.region_steps(); // VFO-18
@@ -1187,7 +1465,9 @@ pub(crate) fn change(app: &mut App, p: &[u8], d: i32) -> bool {
         [5, 6, 2] => app.edit_aprs(d, |c, _| c.after_voice = !c.after_voice),
         [5, 6, 4] => app.edit_aprs(d, |c, _| c.telemetry = !c.telemetry),
         [5, 6, 5] => app.edit_aprs(d, |c, d| c.text_every = cycle(c.text_every, d, 4)),
-        [5, 6, 6] => app.edit_aprs(d, |c, d| c.sb_preset = cycle(c.sb_preset, d, crate::aprs::SB_NAMES.len())), // APRS-24.2
+        [5, 6, 6] => app.edit_aprs(d, |c, d| {
+            c.sb_preset = cycle(c.sb_preset, d, crate::aprs::SB_NAMES.len())
+        }), // APRS-24.2
         [5, 9, 1] => app.edit_aprs(d, |c, d| c.path = c.path_step(d)),
         [5, 7, 1] => app.edit_aprs(d, |c, _| c.digi ^= crate::aprs::DIGI_ON),
         [5, 7, 2] => app.edit_aprs(d, |c, _| c.digi ^= crate::aprs::DIGI_MYCALL),
@@ -1198,31 +1478,53 @@ pub(crate) fn change(app: &mut App, p: &[u8], d: i32) -> bool {
         [5, 4] => app.step_aprs_freq(d),
         [7, 5, 5] => {
             // APRS-6.1: each choice plays as it is picked
-            app.edit_aprs(d, |c, d| c.sound = cycle(c.sound, d, ferrite_core::tonegen::CHIMES.len()));
-            app.out.push(ferrite_core::msg::RadioCmd::Chime { sound: app.aprs.sound, level: app.set.msg_level() });
+            app.edit_aprs(d, |c, d| {
+                c.sound = cycle(c.sound, d, ferrite_core::tonegen::CHIMES.len())
+            });
+            app.out.push(ferrite_core::msg::RadioCmd::Chime {
+                sound: app.aprs.sound,
+                level: app.set.msg_level(),
+            });
         }
-        [5, 5, 2] => app.edit_aprs(d, |c, d| c.symbol = cycle(c.symbol, d, crate::aprs::SYMBOLS.len())),
-        // APRS-51: Exact, then 1-4 digits dropped, stopping at the ends
-        [5, 5, 6] => app.edit_aprs(d, |c, d| c.ambiguity = (c.ambiguity as i32 + d).clamp(0, 4) as u8),
-        // APRS-52: Off, then the seven statuses, stopping at the ends
-        [5, 5, 7] => app.edit_aprs(d, |c, d| c.mic_e = (c.mic_e as i32 + d).clamp(0, crate::aprs::MIC_E_NAMES.len() as i32 - 1) as u8),
-        [5, 9, 3] => app.edit_aprs(d, |c, d| {
-            c.txdelay = (c.txdelay_10ms() as i32 + d * 5).clamp(crate::aprs::TXDELAY_MIN as i32, crate::aprs::TXDELAY_MAX as i32) as u8;
+        [5, 5, 2] => app.edit_aprs(d, |c, d| {
+            c.symbol = cycle(c.symbol, d, crate::aprs::SYMBOLS.len())
         }),
-        [5, 9, 4] => app.edit_aprs(d, |c, d| c.tx_level = (c.tx_level as i32 + d).clamp(0, 2) as u8),
-        [5, 9, 5] => app.edit_aprs(d, |c, d| c.fx25 = crate::aprs::FX25_CHECKS[cycle(c.fx25_index(), d, crate::aprs::FX25_CHECKS.len()) as usize]),
+        // APRS-51: Exact, then 1-4 digits dropped, stopping at the ends
+        [5, 5, 6] => app.edit_aprs(d, |c, d| {
+            c.ambiguity = (c.ambiguity as i32 + d).clamp(0, 4) as u8
+        }),
+        // APRS-52: Off, then the seven statuses, stopping at the ends
+        [5, 5, 7] => app.edit_aprs(d, |c, d| {
+            c.mic_e = (c.mic_e as i32 + d).clamp(0, crate::aprs::MIC_E_NAMES.len() as i32 - 1) as u8
+        }),
+        [5, 9, 3] => app.edit_aprs(d, |c, d| {
+            c.txdelay = (c.txdelay_10ms() as i32 + d * 5).clamp(
+                crate::aprs::TXDELAY_MIN as i32,
+                crate::aprs::TXDELAY_MAX as i32,
+            ) as u8;
+        }),
+        [5, 9, 4] => app.edit_aprs(d, |c, d| {
+            c.tx_level = (c.tx_level as i32 + d).clamp(0, 2) as u8
+        }),
+        [5, 9, 5] => app.edit_aprs(d, |c, d| {
+            c.fx25 = crate::aprs::FX25_CHECKS
+                [cycle(c.fx25_index(), d, crate::aprs::FX25_CHECKS.len()) as usize]
+        }),
         // APRS-57: the knob turns auto reply on and off; OK opens its page
         [5, 9, 9] => app.edit_aprs(d, |c, _| c.reply ^= 1),
         // 6.25 kHz steps across the VHF and UHF pager bands.
         [4, 2, 2] => app.set_pager(!app.set.pocsag_on), // DEC-20
         [4, 2, 3] => {
-            s.pocsag_freq = (s.pocsag_freq as i64 + d as i64 * 625).clamp(13_600_000, 52_000_000) as ferrite_core::freq::Freq10;
+            s.pocsag_freq = (s.pocsag_freq as i64 + d as i64 * 625).clamp(13_600_000, 52_000_000)
+                as ferrite_core::freq::Freq10;
             app.pager_retune();
         }
         [7, 4, 2] => *s.brightness_mut() = (s.brightness() as i32 + d).clamp(1, 10) as u8, // DISP-16, DISP-23
         [8, 2] => return change(app, &[8, 2, 1], d),
         // VOX-10: CW ID needs a callsign
-        [8, 6, 2] if s.callsign.as_bytes().is_empty() => app.show_toast(b"CW ID", CW_ID_NO_CALL.as_bytes(), false),
+        [8, 6, 2] if s.callsign.as_bytes().is_empty() => {
+            app.show_toast(b"CW ID", CW_ID_NO_CALL.as_bytes(), false)
+        }
         [8, 8, 4] => set_extend(app, !app.set.extend_tx),
         // TX-48: the radio's own keys only, never the link's remote keys (also greyed for them).
         [8, 8, 5] if !app.remote_in => app.set_dry_tx(!app.dry_tx()),
@@ -1247,7 +1549,9 @@ pub(crate) fn change(app: &mut App, p: &[u8], d: i32) -> bool {
                 Kind::Flip(_) => (v == 0) as u8,
                 Kind::Pick(l) => cycle(v, d, l.len()),
                 Kind::Round(n, _) => cycle(v, d, n as usize),
-                Kind::Level(lo, hi, step, _) => (v.clamp(lo, hi) as i32 + d * step as i32).clamp(lo as i32, hi as i32) as u8,
+                Kind::Level(lo, hi, step, _) => {
+                    (v.clamp(lo, hi) as i32 + d * step as i32).clamp(lo as i32, hi as i32) as u8
+                }
                 Kind::Special => return false,
             };
             (r.set)(s, v);
@@ -1320,7 +1624,11 @@ pub(crate) fn reset(app: &mut App, p: &[u8]) {
         }),
         [7, 4, 2] => {
             let night = s.theme == NIGHT_RED;
-            *s.brightness_mut() = if night { d.brightness_night } else { d.brightness };
+            *s.brightness_mut() = if night {
+                d.brightness_night
+            } else {
+                d.brightness
+            };
         }
         [8, 2] => reset(app, &[8, 2, 1]),
         [7, 1] => reset(app, &[7, 1, 1]), // DISP-18.2
@@ -1373,7 +1681,12 @@ pub(crate) fn cal_label(t: &ferrite_core::msg::SelfTest) -> &'static str {
         return "Not checked: locked";
     }
     if let Some(row) = band_locked(t) {
-        return ["UHF TX locked", "VHF TX locked", "200 MHz TX locked", "HF TX locked"][row as usize % 4]; // CAL-6.1
+        return [
+            "UHF TX locked",
+            "VHF TX locked",
+            "200 MHz TX locked",
+            "HF TX locked",
+        ][row as usize % 4]; // CAL-6.1
     }
     cal_text(t.cal)
 }
@@ -1443,8 +1756,15 @@ impl View for Group {
             b.set(SHORT[(self.g as usize).clamp(1, 9) - 1].as_bytes());
         } else {
             // The list's own name, whole words that fit.
-            let n = items(self.g, 0).get(self.sub as usize - 1).map_or("", |e| e.name()).as_bytes();
-            let cut = if n.len() <= 10 { n.len() } else { n[..11].iter().rposition(|&c| c == b' ').unwrap_or(10) };
+            let n = items(self.g, 0)
+                .get(self.sub as usize - 1)
+                .map_or("", |e| e.name())
+                .as_bytes();
+            let cut = if n.len() <= 10 {
+                n.len()
+            } else {
+                n[..11].iter().rposition(|&c| c == b' ').unwrap_or(10)
+            };
             b.set(&n[..cut]);
         }
     }
@@ -1518,7 +1838,13 @@ impl Group {
 
     /// Row `i` as drawn: its name, the value it shows, the changed-from-default dot and whether it is greyed
     /// (MENU-14: a greyed row not selected shows why instead of its value). The UI readback reads it too (LINK-19).
-    pub(crate) fn row(self, app: &App, dev: &Device, store: &impl ChannelStore, i: u8) -> (&'static str, Buf<24>, bool, bool) {
+    pub(crate) fn row(
+        self,
+        app: &App,
+        dev: &Device,
+        store: &impl ChannelStore,
+        i: u8,
+    ) -> (&'static str, Buf<24>, bool, bool) {
         let e = self.items()[i as usize];
         let (p, pl) = self.path(i);
         let mut v = Buf::<24>::new();
@@ -1579,7 +1905,14 @@ impl Group {
         app.new_page(lcd, Mix::new().h(&self.g).h(&self.sub).get());
         for i in 0..self.items().len() {
             let (name, v, dot, grey) = self.row(app, cx.dev, cx.store, i as u8);
-            let r = Row { num: Some(i as u8 + 1), name: name.as_bytes(), value: v.as_bytes(), dot, selected: i as u8 == self.row, grey };
+            let r = Row {
+                num: Some(i as u8 + 1),
+                name: name.as_bytes(),
+                value: v.as_bytes(),
+                dot,
+                selected: i as u8 == self.row,
+                grey,
+            };
             app.menu_row(lcd, i, 23 + 25 * i as i32, 25, &r);
         }
         let (path, help) = self.help(app);
@@ -1602,7 +1935,10 @@ pub(crate) fn turn_path(app: &mut App, p: &[u8], name: &str, d: i32) {
         // MENU-22: a radio-wide setting changed here offers "* Undo" (the slot's own items keep theirs).
         let was = shown(app, p);
         // Dry TX (TX-48) isn't a setting: no undo either.
-        if change(app, p, d) && !matches!(p, [1, 1] | [7, 7] | [7, 7, 1] | [7, 7, 2] | [8, 8, 5]) && shown(app, p) != was {
+        if change(app, p, d)
+            && !matches!(p, [1, 1] | [7, 7] | [7, 7, 1] | [7, 7, 2] | [8, 8, 5])
+            && shown(app, p) != was
+        {
             app.keep_set_undo(p, d, was);
         }
     }
@@ -1676,12 +2012,19 @@ mod shape_tests {
             for (i, e) in rows.iter().enumerate() {
                 if e.name() == "Advanced" {
                     assert_eq!(i + 1, rows.len(), "group {g}: Advanced is the last row");
-                    assert!(!items(g, i as u8 + 1).is_empty(), "group {g}: Advanced opens a list");
+                    assert!(
+                        !items(g, i as u8 + 1).is_empty(),
+                        "group {g}: Advanced opens a list"
+                    );
                 }
             }
         }
         for g in [1u8, 5, 8, 9] {
-            assert_eq!(GROUP_ITEMS[g as usize - 1].last().unwrap().name(), "Advanced", "group {g}");
+            assert_eq!(
+                GROUP_ITEMS[g as usize - 1].last().unwrap().name(),
+                "Advanced",
+                "group {g}"
+            );
         }
     }
 
@@ -1690,23 +2033,51 @@ mod shape_tests {
     #[test]
     fn menu_shape() {
         for (g, items) in GROUP_ITEMS.iter().enumerate() {
-            assert!(!items.is_empty() && items.len() <= 9, "group {} has {} items", g + 1, items.len());
+            assert!(
+                !items.is_empty() && items.len() <= 9,
+                "group {} has {} items",
+                g + 1,
+                items.len()
+            );
         }
         for ((g, s), items) in SUBS {
-            assert!((1..=9).contains(&g) && (1..=9).contains(&s), "sub-list ({g}, {s})");
-            assert!(s as usize <= GROUP_ITEMS[g as usize - 1].len(), "({g}, {s}) hangs off a row its group has");
-            assert!(!items.is_empty() && items.len() <= 9, "({g}, {s}) has {} items", items.len());
+            assert!(
+                (1..=9).contains(&g) && (1..=9).contains(&s),
+                "sub-list ({g}, {s})"
+            );
+            assert!(
+                s as usize <= GROUP_ITEMS[g as usize - 1].len(),
+                "({g}, {s}) hangs off a row its group has"
+            );
+            assert!(
+                !items.is_empty() && items.len() <= 9,
+                "({g}, {s}) has {} items",
+                items.len()
+            );
         }
         // SETTINGS: every path is a menu item, once.
         for (i, r) in SETTINGS.iter().enumerate() {
             let p = r.path();
             let list = items(p[0], if p.len() == 3 { p[1] } else { 0 });
-            assert!(p.last().is_some_and(|&x| x >= 1 && x as usize <= list.len()), "{p:?} is not a menu item");
+            assert!(
+                p.last()
+                    .is_some_and(|&x| x >= 1 && x as usize <= list.len()),
+                "{p:?} is not a menu item"
+            );
             assert!(SETTINGS[..i].iter().all(|q| q.path() != p), "{p:?} twice");
         }
         // Each item is "name|value|help": three parts, a name always.
-        for e in GROUP_ITEMS.iter().copied().chain(SUBS.iter().map(|x| x.1)).flatten() {
-            assert!(e.0.matches('|').count() == 2 && !e.name().is_empty(), "item {:?}", e.0);
+        for e in GROUP_ITEMS
+            .iter()
+            .copied()
+            .chain(SUBS.iter().map(|x| x.1))
+            .flatten()
+        {
+            assert!(
+                e.0.matches('|').count() == 2 && !e.name().is_empty(),
+                "item {:?}",
+                e.0
+            );
         }
     }
 }

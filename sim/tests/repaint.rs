@@ -16,7 +16,16 @@ fn save(m: &RepaintMiss, what: &str) -> Option<PathBuf> {
     let (a, b) = m.shots.as_ref()?;
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/repaint-diff");
     std::fs::create_dir_all(&dir).ok()?;
-    let slug: String = what.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
+    let slug: String = what
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect();
     let path = dir.join(format!("{slug}.png"));
     let (w, h) = (240usize, 320usize);
     let mut px = vec![0u8; w * 3 * h * 3];
@@ -24,7 +33,18 @@ fn save(m: &RepaintMiss, what: &str) -> Option<PathBuf> {
         for x in 0..w {
             let i = y * w + x;
             let diff = a[i] != b[i];
-            for (k, c) in [rgb565_to_rgb(a[i]), rgb565_to_rgb(b[i]), if diff { 0xFF00FF } else { (rgb565_to_rgb(a[i]) >> 2) & 0x3F3F3F }].into_iter().enumerate() {
+            for (k, c) in [
+                rgb565_to_rgb(a[i]),
+                rgb565_to_rgb(b[i]),
+                if diff {
+                    0xFF00FF
+                } else {
+                    (rgb565_to_rgb(a[i]) >> 2) & 0x3F3F3F
+                },
+            ]
+            .into_iter()
+            .enumerate()
+            {
                 let o = (y * w * 3 + k * w + x) * 3;
                 px[o..o + 3].copy_from_slice(&[(c >> 16) as u8, (c >> 8) as u8, c as u8]);
             }
@@ -38,7 +58,9 @@ fn save(m: &RepaintMiss, what: &str) -> Option<PathBuf> {
 
 fn report(misses: &[RepaintMiss], what: &str) -> Option<String> {
     let m = misses.first()?;
-    let shot = save(m, what).map(|p| format!(" (see {})", p.display())).unwrap_or_default();
+    let shot = save(m, what)
+        .map(|p| format!(" (see {})", p.display()))
+        .unwrap_or_default();
     Some(format!(
         "{what}: {} frames differ from a fresh repaint; first at {} ms on {}: {} pixels in x {}..{}, y {}..{}",
         misses.len(),
@@ -53,7 +75,9 @@ fn report(misses: &[RepaintMiss], what: &str) -> Option<String> {
 }
 
 fn known(name: &str, m: &RepaintMiss) -> bool {
-    common::REPAINT_KNOWN.iter().any(|&(n, y0, y1, _)| name.ends_with(n) && m.area.1 >= y0 && m.area.3 <= y1)
+    common::REPAINT_KNOWN
+        .iter()
+        .any(|&(n, y0, y1, _)| name.ends_with(n) && m.area.1 >= y0 && m.area.3 <= y1)
 }
 
 /// DISP-31: every screen the simulator can open: let it run (live values, countdowns, timers), then a few keys and
@@ -66,9 +90,22 @@ fn every_screen_matches_a_fresh_repaint() {
         r.sim.jump(i);
         r.sim.check_repaint(true);
         r.wait(3000);
-        r.press(Key::Down).wait(500).press(Key::Up).wait(500).knob(1).wait(500).knob(-1).wait(1500);
+        r.press(Key::Down)
+            .wait(500)
+            .press(Key::Up)
+            .wait(500)
+            .knob(1)
+            .wait(500)
+            .knob(-1)
+            .wait(1500);
         let what = format!("{i} {name}");
-        let misses: Vec<RepaintMiss> = r.sim.repaint_misses.iter().filter(|m| !known(&what, m)).cloned().collect();
+        let misses: Vec<RepaintMiss> = r
+            .sim
+            .repaint_misses
+            .iter()
+            .filter(|m| !known(&what, m))
+            .cloned()
+            .collect();
         failures.extend(report(&misses, &what));
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -169,7 +206,10 @@ fn step(r: &mut Radio, g: &mut Rng) -> String {
 /// whichever test holds it).
 fn walks(seeds: core::ops::RangeInclusive<u32>) {
     let seeds: Vec<u32> = match std::env::var("FERRITE_WALK_SEED") {
-        Ok(s) => vec![s.parse().expect("a number")].into_iter().filter(|s| seeds.contains(s)).collect(),
+        Ok(s) => vec![s.parse().expect("a number")]
+            .into_iter()
+            .filter(|s| seeds.contains(s))
+            .collect(),
         Err(_) => seeds.collect(),
     };
     let mut failures = Vec::new();
@@ -180,7 +220,13 @@ fn walks(seeds: core::ops::RangeInclusive<u32>) {
         let mut log = Vec::new();
         for i in 0..250 {
             log.push(step(&mut r, &mut g));
-            let misses: Vec<RepaintMiss> = r.sim.repaint_misses.iter().filter(|m| !known(m.screen, m)).cloned().collect();
+            let misses: Vec<RepaintMiss> = r
+                .sim
+                .repaint_misses
+                .iter()
+                .filter(|m| !known(m.screen, m))
+                .cloned()
+                .collect();
             if let Some(f) = report(&misses, &format!("seed {seed} step {i}")) {
                 let tail = log[log.len().saturating_sub(8)..].join(", ");
                 failures.push(format!("{f}\n    last steps: {tail}"));

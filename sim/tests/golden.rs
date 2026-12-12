@@ -1,3 +1,4 @@
+
 //! Screenshot regression: every screen the simulator's jump list offers, and home in each layout and theme,
 //! drawn by the firmware's own UI code at 240 x 320 and compared pixel for pixel with the goldens in
 //! `sim/golden/`. Each screen starts from a fresh radio at a fixed time, so the fake radio's traffic and the clock
@@ -48,7 +49,10 @@ fn slug(s: &str) -> String {
 
 fn write_png(path: &Path, px: &[u32]) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    let data: Vec<u8> = px.iter().flat_map(|&c| [(c >> 16) as u8, (c >> 8) as u8, c as u8]).collect();
+    let data: Vec<u8> = px
+        .iter()
+        .flat_map(|&c| [(c >> 16) as u8, (c >> 8) as u8, c as u8])
+        .collect();
     let mut enc = png::Encoder::new(std::fs::File::create(path).unwrap(), W as u32, H as u32);
     enc.set_color(png::ColorType::Rgb);
     enc.set_compression(png::Compression::Best);
@@ -60,8 +64,18 @@ fn read_png(path: &Path) -> Option<Vec<u32>> {
     let mut reader = dec.read_info().ok()?;
     let mut buf = vec![0; reader.output_buffer_size()];
     let info = reader.next_frame(&mut buf).ok()?;
-    assert_eq!((info.width as usize, info.height as usize, info.color_type), (W, H, png::ColorType::Rgb), "{}", path.display());
-    Some(buf[..info.buffer_size()].chunks(3).map(|p| (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32).collect())
+    assert_eq!(
+        (info.width as usize, info.height as usize, info.color_type),
+        (W, H, png::ColorType::Rgb),
+        "{}",
+        path.display()
+    );
+    Some(
+        buf[..info.buffer_size()]
+            .chunks(3)
+            .map(|p| (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32)
+            .collect(),
+    )
 }
 
 /// Compares `px` with the golden `name`; returns a failure line, or None. Blessing writes the golden instead.
@@ -77,14 +91,29 @@ fn check(name: &str, px: &[u32]) -> Option<String> {
         return None;
     }
     let Some(old) = old else {
-        return Some(format!("{name}: no golden (run with FERRITE_BLESS=1 to add it)"));
+        return Some(format!(
+            "{name}: no golden (run with FERRITE_BLESS=1 to add it)"
+        ));
     };
     let changed = old.iter().zip(px).filter(|(a, b)| a != b).count();
-    let diff: Vec<u32> = old.iter().zip(px).map(|(&a, &b)| if a != b { 0xFF00FF } else { (b >> 2) & 0x3F3F3F }).collect();
+    let diff: Vec<u32> = old
+        .iter()
+        .zip(px)
+        .map(|(&a, &b)| {
+            if a != b {
+                0xFF00FF
+            } else {
+                (b >> 2) & 0x3F3F3F
+            }
+        })
+        .collect();
     let out = diff_dir().join(format!("{name}.png"));
     write_png(&out, &diff);
     write_png(&diff_dir().join(format!("{name}.new.png")), px);
-    Some(format!("{name}: {changed} pixels differ (see {})", out.display()))
+    Some(format!(
+        "{name}: {changed} pixels differ (see {})",
+        out.display()
+    ))
 }
 
 /// A screen of the jump list on a fresh radio, a second after it opened.
@@ -120,7 +149,13 @@ fn every_screen_matches_its_golden() {
         let name = format!("{:03}-{}", i, slug(n));
         failures.extend(check(&name, &shot_jump(i)));
     }
-    assert!(failures.is_empty(), "{} of {} screens changed:\n{}", failures.len(), names.len(), failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} of {} screens changed:\n{}",
+        failures.len(),
+        names.len(),
+        failures.join("\n")
+    );
 }
 
 #[test]
@@ -128,7 +163,22 @@ fn home_layouts_and_themes_match_their_goldens() {
     let mut failures = Vec::new();
     for layout in 0..3u8 {
         // DISP-18.2: the Colour theme (4) in each of its colours
-        let all = [(0, 0, "dark"), (1, 0, "daylight"), (2, 0, "night"), (3, 0, "cyber"), (4, 0, "phosphor"), (4, 1, "amber"), (4, 2, "aurora"), (4, 3, "ice"), (4, 4, "plasma"), (4, 5, "neon"), (4, 6, "xenon"), (4, 7, "sodium"), (4, 8, "radium"), (4, 9, "ultraviolet")];
+        let all = [
+            (0, 0, "dark"),
+            (1, 0, "daylight"),
+            (2, 0, "night"),
+            (3, 0, "cyber"),
+            (4, 0, "phosphor"),
+            (4, 1, "amber"),
+            (4, 2, "aurora"),
+            (4, 3, "ice"),
+            (4, 4, "plasma"),
+            (4, 5, "neon"),
+            (4, 6, "xenon"),
+            (4, 7, "sodium"),
+            (4, 8, "radium"),
+            (4, 9, "ultraviolet"),
+        ];
         for (theme, color, tname) in all {
             let name = format!("home-layout{layout}-{tname}");
             failures.extend(check(&name, &shot_home(layout, theme, color)));
@@ -147,7 +197,11 @@ fn no_text_is_cut_off() {
         let mut r = Radio::new();
         r.sim.jump(i);
         r.wait(1000);
-        all.extend(ferrite_ui::clipcheck::take().into_iter().map(|c| format!("{n}: {c}")));
+        all.extend(
+            ferrite_ui::clipcheck::take()
+                .into_iter()
+                .map(|c| format!("{n}: {c}")),
+        );
     }
     for layout in 0..3u8 {
         for theme in 0..5u8 {
@@ -158,19 +212,41 @@ fn no_text_is_cut_off() {
             }
             r.home();
             r.wait(1000);
-            all.extend(ferrite_ui::clipcheck::take().into_iter().map(|c| format!("home layout {layout} theme {theme}: {c}")));
+            all.extend(
+                ferrite_ui::clipcheck::take()
+                    .into_iter()
+                    .map(|c| format!("home layout {layout} theme {theme}: {c}")),
+            );
         }
     }
     all.dedup();
-    assert!(all.is_empty(), "{} texts cut off:\n{}", all.len(), all.join("\n"));
+    assert!(
+        all.is_empty(),
+        "{} texts cut off:\n{}",
+        all.len(),
+        all.join("\n")
+    );
 }
 
 /// HELP-1 to HELP-6, SELF-9: About's pages, ▶ by ▶ from About: System, the manual's QR code and the key card pages.
 #[test]
 fn help_pages_match_their_goldens() {
-    let about = jump_names().position(|n| n.ends_with("About")).expect("About in the jump list");
+    let about = jump_names()
+        .position(|n| n.ends_with("About"))
+        .expect("About in the jump list");
     let mut failures = Vec::new();
-    for (i, name) in ["system", "manual", "home-keys", "side-keys", "shortcuts", "menu-numbers", "leds"].iter().enumerate() {
+    for (i, name) in [
+        "system",
+        "manual",
+        "home-keys",
+        "side-keys",
+        "shortcuts",
+        "menu-numbers",
+        "leds",
+    ]
+    .iter()
+    .enumerate()
+    {
         let mut r = Radio::new();
         r.sim.jump(about);
         r.wait(200);
@@ -255,7 +331,11 @@ fn quick_mute_matches_its_goldens() {
             r.event(Event::Layout);
         }
         r.home();
-        r.press(Key::Slot).press(Key::Star).press(Key::Slot).press(Key::Slot).press(Key::Star);
+        r.press(Key::Slot)
+            .press(Key::Star)
+            .press(Key::Slot)
+            .press(Key::Slot)
+            .press(Key::Star);
         // B's fake carrier: 20-22 s of every 25.
         while !r.sim.radio().live.slots[1].squelch_open {
             r.wait(20);
@@ -273,7 +353,9 @@ fn quick_menu_matches_its_goldens() {
     let mut r = Radio::new();
     r.home();
     r.hold(Key::Star).wait(300);
-    let mut failures: Vec<String> = check("quick-menu", &r.sim.screen_rgb()).into_iter().collect();
+    let mut failures: Vec<String> = check("quick-menu", &r.sim.screen_rgb())
+        .into_iter()
+        .collect();
     r.press(Key::Ptt(PTT_B)).wait(300);
     failures.extend(check("quick-menu-night-red", &r.sim.screen_rgb()));
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -329,7 +411,10 @@ fn home_place_matches_its_goldens() {
         }
         r.home();
         r.press(Key::Slot).wait(1000); // B, on "Club repeater" in Repeaters
-        failures.extend(check(&format!("home-place-layout{layout}"), &r.sim.screen_rgb()));
+        failures.extend(check(
+            &format!("home-place-layout{layout}"),
+            &r.sim.screen_rgb(),
+        ));
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
@@ -342,7 +427,9 @@ fn low_power_home_matches_its_goldens() {
     let mut r = Radio::new();
     r.home();
     r.menu("0 7 7 2").knob(1).wait(6000); // Auto (the default) to On (PWR-24.1); the entering toast gone
-    let mut failures: Vec<String> = check("lowpower-quiet", &r.sim.screen_rgb()).into_iter().collect();
+    let mut failures: Vec<String> = check("lowpower-quiet", &r.sim.screen_rgb())
+        .into_iter()
+        .collect();
     r.press(Key::Slot);
     while !r.sim.radio().live.slots[1].squelch_open {
         r.wait(20);
@@ -404,7 +491,9 @@ fn pager_card_matches_its_goldens() {
     let mut r = Radio::new();
     r.run("menu 0 4 2 2; press OK; home");
     r.wait(26_000);
-    let mut failures: Vec<String> = check("pager-card-small", &r.sim.screen_rgb()).into_iter().collect();
+    let mut failures: Vec<String> = check("pager-card-small", &r.sim.screen_rgb())
+        .into_iter()
+        .collect();
     while r.sim.app().active() != 2 {
         r.press(Key::Slot).wait(300);
     }
@@ -418,7 +507,9 @@ fn pager_card_matches_its_goldens() {
 #[test]
 fn acars_matches_its_goldens() {
     use ferrite_core::keys::Key;
-    let at = jump_names().position(|n| n.ends_with("ACARS")).expect("ACARS in the jump list");
+    let at = jump_names()
+        .position(|n| n.ends_with("ACARS"))
+        .expect("ACARS in the jump list");
     let mut failures = Vec::new();
     let mut r = Radio::new();
     r.sim.jump(at);

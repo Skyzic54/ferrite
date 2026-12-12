@@ -45,7 +45,9 @@ impl GpsPower {
         if on && !allowed {
             self.busy_at = now;
         }
-        let want = on && (!self.powered && now.wrapping_sub(self.busy_at) >= QUIET_MS || self.powered && allowed);
+        let want = on
+            && (!self.powered && now.wrapping_sub(self.busy_at) >= QUIET_MS
+                || self.powered && allowed);
         if want != self.powered {
             out.power = Some(want);
             self.powered = want;

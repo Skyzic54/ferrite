@@ -22,11 +22,12 @@ extern crate std;
 // `txt!` and `txtc!` (the text pack, build.rs): before the modules, which use them.
 include!(concat!(env!("OUT_DIR"), "/txt_macros.rs"));
 
+pub mod acars;
 pub mod aprs;
 pub mod aprs_card;
-pub mod bcast;
 pub mod aprs_live;
 pub mod aprs_traffic;
+pub mod bcast;
 pub mod chan;
 pub mod chanscan;
 pub mod chfield;
@@ -35,9 +36,9 @@ pub mod gpsdata;
 pub mod groupwatch;
 pub mod keys;
 pub mod lights;
+pub mod link;
 pub mod local;
 pub mod lpm;
-pub mod link;
 pub mod pager;
 pub mod persist;
 pub mod ports;
@@ -45,35 +46,34 @@ pub mod radio_data;
 pub mod remote;
 pub mod sample;
 pub mod sat;
-pub mod sstv;
-pub mod acars;
 pub mod screens;
-pub mod slotctl;
 pub mod settings;
 pub mod slot;
-pub mod text;
-pub mod words;
+pub mod slotctl;
+pub mod sstv;
 pub mod term;
+pub mod text;
 pub mod uistate;
+pub mod words;
 
 use crate::chan::ZoneId;
 use chan::{ChanWrite, Channel, ChannelStore};
-use screens::alert::AlertInfo;
-use settings::Settings;
 use ferrite_core::freq::{mhz, Freq10};
 use ferrite_core::keys::Key;
 use ferrite_core::msg::{LiveAll, Param, RadioCmd, SLOTS};
 use ferrite_core::rxsleep::Level;
 use ferrite_ui::text::Buf;
 use keys::{KeyEvent, KeyTracker, Press};
+use screens::alert::AlertInfo;
 use screens::nav::Dest;
 use screens::shared::REGIONS;
+use settings::Settings;
 use slot::{band_near, Item, SlotCfg, BANDS, DEFAULT_CFG, SQ_GLOBAL};
 
 pub use ferrite_ui::panel::Panel;
-pub use screens::Screen;
 /// Maidenhead grid squares to and from a position (GPS-21), for Ferrite Console's channel positions (LINK-53).
 pub use screens::lists::{grid, grid_pos};
+pub use screens::Screen;
 
 /// Toasts show for 3 s (HOME-9); undo is offered for 5 s (EDIT-4, MENU-22).
 pub const TOAST_MS: u32 = 3000;
@@ -148,7 +148,16 @@ impl Slot {
         let b = &BANDS[band_near(f)];
         cfg.mode = b.mode;
         cfg.step = b.step;
-        Slot { vfo_mode: true, vfo: f, cfg, mem, zone: 0, pos: 0, ch: None, clar: 0 }
+        Slot {
+            vfo_mode: true,
+            vfo: f,
+            cfg,
+            mem,
+            zone: 0,
+            pos: 0,
+            ch: None,
+            clar: 0,
+        }
     }
 
     pub fn on_channel(&self) -> bool {
@@ -557,7 +566,11 @@ impl App {
     pub fn new(set: &'static mut Settings, alert: &'static mut AlertInfo) -> Self {
         let mut app = App {
             screen: Screen::Home,
-            slots: [Slot::new(mhz(146) + 52_000), Slot::new(mhz(443) + 47_500), Slot::new(mhz(118) + 95_000)],
+            slots: [
+                Slot::new(mhz(146) + 52_000),
+                Slot::new(mhz(443) + 47_500),
+                Slot::new(mhz(118) + 95_000),
+            ],
             active: 0,
             ptt_slot: 0,
             qmenu: None,
@@ -650,13 +663,38 @@ impl App {
             monitor: 0,
             group_watch: None,
 
-            sonde: screens::decode::SondeView { fix: None, at: 0, freq: 0, count: 0, bad: 0, cal: ferrite_core::sonde::Calib { serial: [0; 8], bytes: [0; 64], have: 0 }, temp: None, top: i32::MIN, burst: false, logged: 0, variant: 0, syncs: 0, dones: 0, audio: 0, kind: 0 },
+            sonde: screens::decode::SondeView {
+                fix: None,
+                at: 0,
+                freq: 0,
+                count: 0,
+                bad: 0,
+                cal: ferrite_core::sonde::Calib {
+                    serial: [0; 8],
+                    bytes: [0; 64],
+                    have: 0,
+                },
+                temp: None,
+                top: i32::MIN,
+                burst: false,
+                logged: 0,
+                variant: 0,
+                syncs: 0,
+                dones: 0,
+                audio: 0,
+                kind: 0,
+            },
             mon_held: 0,
             mute: ((set.aprs_mode && set.aprs_mute) as u8) << aprs::APRS_SLOT, // APRS-15.2: muted at power on in APRS mode
             off: 0,
             star_at: 0,
             page_sweep: u16::MAX, // local build: the first tick counts the pages kept (C's card)
-            out: Outbox { q: ferrite_core::cmdq::CmdRing::new(), sync: 0, cur: NO_SLOT, step: 0 },
+            out: Outbox {
+                q: ferrite_core::cmdq::CmdRing::new(),
+                sync: 0,
+                cur: NO_SLOT,
+                step: 0,
+            },
             write: None,
             text: Buf::new(),
             contact_call: Buf::new(),
@@ -668,7 +706,23 @@ impl App {
             view_count: (0, 0),
             band_counts: (0, [0; 5]),
             local: local::Local::OFF,
-            drawn: Drawn { screen: None, sbar: None, hash: [0; REGIONS], meter: [None; SLOTS], card: [0; SLOTS], cue: ferrite_ui::widgets::Cue { y: 0, h: 0, ty: 0, th: 0 }, popup_gone: false, qmenu_gone: false, table_end: 0, popup: 0 },
+            drawn: Drawn {
+                screen: None,
+                sbar: None,
+                hash: [0; REGIONS],
+                meter: [None; SLOTS],
+                card: [0; SLOTS],
+                cue: ferrite_ui::widgets::Cue {
+                    y: 0,
+                    h: 0,
+                    ty: 0,
+                    th: 0,
+                },
+                popup_gone: false,
+                qmenu_gone: false,
+                table_end: 0,
+                popup: 0,
+            },
             radio: screens::activity::RadioUi::new(),
             set,
             alert_info: alert,
@@ -770,20 +824,39 @@ impl App {
     fn slot_step(&self, slot: u8, step: u8) -> RadioCmd {
         match step {
             // VFO-7: reverse listens on the input (the TX side), so the receiver is tuned there
-            0 => RadioCmd::TuneSlot { slot, freq: self.tuned_cfg(slot).rx_of(self.tuned_freq(slot)) },
+            0 => RadioCmd::TuneSlot {
+                slot,
+                freq: self.tuned_cfg(slot).rx_of(self.tuned_freq(slot)),
+            },
             // After the slot's settings: its end tone and tail (the channel's over the radio's), and whether its
             // channel is receive-only (CHAN-4, for the Radio task's own refusal: TX audit F11).
             k if k as usize > slot::params(&DEFAULT_CFG).len() => {
                 let (end, tail) = self.slot_tones(slot);
                 match k as usize - slot::params(&DEFAULT_CFG).len() {
-                    1 => RadioCmd::SlotParam { slot, param: Param::EndTone, value: end as i32 },
-                    2 => RadioCmd::SlotParam { slot, param: Param::Tail, value: tail as i32 },
-                    _ => RadioCmd::SlotParam { slot, param: Param::RxOnly, value: self.rx_only(slot) as i32 },
+                    1 => RadioCmd::SlotParam {
+                        slot,
+                        param: Param::EndTone,
+                        value: end as i32,
+                    },
+                    2 => RadioCmd::SlotParam {
+                        slot,
+                        param: Param::Tail,
+                        value: tail as i32,
+                    },
+                    _ => RadioCmd::SlotParam {
+                        slot,
+                        param: Param::RxOnly,
+                        value: self.rx_only(slot) as i32,
+                    },
                 }
             }
             k => {
                 let (param, value) = slot::params(&self.tuned_cfg(slot))[k as usize - 1];
-                let value = if param == Param::Squelch { self.sq_level(slot) as i32 } else { value };
+                let value = if param == Param::Squelch {
+                    self.sq_level(slot) as i32
+                } else {
+                    value
+                };
                 RadioCmd::SlotParam { slot, param, value }
             }
         }
@@ -813,13 +886,23 @@ impl App {
 
     /// Queues a write; a later write of the same channel replaces it (keeping where it came from).
     pub(crate) fn write(&mut self, w: ChanWrite) {
-        if let (Some(ChanWrite::Put { ch: c, from: f }), ChanWrite::Put { ch, from }) = (self.write, w) {
+        if let (Some(ChanWrite::Put { ch: c, from: f }), ChanWrite::Put { ch, from }) =
+            (self.write, w)
+        {
             if c.num == ch.num || Some(c.num) == from {
-                self.write = Some(ChanWrite::Put { ch, from: f.or(from).filter(|&n| n != ch.num) });
+                self.write = Some(ChanWrite::Put {
+                    ch,
+                    from: f.or(from).filter(|&n| n != ch.num),
+                });
                 return;
             }
         }
-        debug_assert!(self.write.is_none(), "one channel write per input: {:?} then {:?}", self.write, w);
+        debug_assert!(
+            self.write.is_none(),
+            "one channel write per input: {:?} then {:?}",
+            self.write,
+            w
+        );
         self.write = Some(w);
     }
 
@@ -844,7 +927,12 @@ impl App {
     }
 
     /// LINK-53: a channel's position set or cleared from the link: into the store's queue when it takes it.
-    pub(crate) fn put_pos_queued(&mut self, num: u16, pos: Option<data::Pos>, st: &impl chan::ChannelStore) {
+    pub(crate) fn put_pos_queued(
+        &mut self,
+        num: u16,
+        pos: Option<data::Pos>,
+        st: &impl chan::ChannelStore,
+    ) {
         let w = ChanWrite::Pos { num, pos };
         if !st.queue_write(w) {
             self.write(w);
@@ -875,7 +963,10 @@ impl App {
     #[cfg_attr(not(feature = "vt100"), allow(dead_code))] // the terminal pages' renumbering
     pub(crate) fn renumber_channel(&mut self, c: chan::Channel, to: u16) {
         let n = chan::Channel { num: to, ..c };
-        self.write(ChanWrite::Put { ch: n, from: Some(c.num) });
+        self.write(ChanWrite::Put {
+            ch: n,
+            from: Some(c.num),
+        });
         for s in self.slots.iter_mut() {
             if s.ch.is_some_and(|o| o.num == c.num) {
                 s.ch = Some(n);
@@ -948,7 +1039,10 @@ impl App {
 
     /// The channel the active slot is on was changed (a setting, its zone, number, name): save it (EDIT-4).
     pub(crate) fn save_channel(&mut self, slot: u8, from: Option<u16>) {
-        if let Some(ch) = self.slots[slot as usize].ch.filter(|_| self.slots[slot as usize].on_channel()) {
+        if let Some(ch) = self.slots[slot as usize]
+            .ch
+            .filter(|_| self.slots[slot as usize].on_channel())
+        {
             self.write(ChanWrite::Put { ch, from });
         }
     }
@@ -957,7 +1051,11 @@ impl App {
     /// VFO), so the transmission goes out on the hit; otherwise on the frequency the scan started from.
     /// The slot a PTT keys (KEY-7): PTT B keys slot B; PTT A and the side connector's key the active slot.
     pub(crate) fn ptt_target(&self, k: u8) -> u8 {
-        if k == ferrite_core::keys::PTT_B { 1 } else { self.active }
+        if k == ferrite_core::keys::PTT_B {
+            1
+        } else {
+            self.active
+        }
     }
 
     fn scan_ptt(&mut self, slot: u8, store: &impl ChannelStore) {
@@ -1004,11 +1102,19 @@ impl App {
 
     /// A channel scan's channel on `f` as (zone, position): the slot's zone first, then the zones added to the
     /// scan (SCAN-3).
-    pub(crate) fn scan_chan(&self, slot: u8, f: Freq10, store: &impl ChannelStore) -> Option<(ZoneId, u16)> {
+    pub(crate) fn scan_chan(
+        &self,
+        slot: u8,
+        f: Freq10,
+        store: &impl ChannelStore,
+    ) -> Option<(ZoneId, u16)> {
         let s = self.slots[slot as usize % SLOTS];
-        let zones = core::iter::once(s.zone).chain((0..10 as ZoneId).filter(|z| self.radio.zones & 1 << z != 0));
+        let zones = core::iter::once(s.zone)
+            .chain((0..10 as ZoneId).filter(|z| self.radio.zones & 1 << z != 0));
         for z in zones {
-            if let Some(pos) = (0..self.zlen(store, z)).find(|&i| self.zat(store, z, i).is_some_and(|c| c.rx == f)) {
+            if let Some(pos) =
+                (0..self.zlen(store, z)).find(|&i| self.zat(store, z, i).is_some_and(|c| c.rx == f))
+            {
                 return Some((z, pos));
             }
         }
@@ -1108,7 +1214,10 @@ impl App {
             self.seen = self.now;
         }
         if self.aprs.sound != 0 {
-            self.out.push(RadioCmd::Chime { sound: self.aprs.sound, level: self.set.msg_level() }); // APRS-6.1, APRS-6.2
+            self.out.push(RadioCmd::Chime {
+                sound: self.aprs.sound,
+                level: self.set.msg_level(),
+            }); // APRS-6.1, APRS-6.2
         }
     }
 
@@ -1130,10 +1239,16 @@ impl App {
         // a message's or an alert's own text, cut to the toast's line on purpose: the inbox, the log and the alert
         // screen have it whole
         use ferrite_ui::widgets as w;
-        self.show_toast(head, w::fit(body, &ferrite_ui::assets::UI_12, w::toast_room(head, true)), true);
+        self.show_toast(
+            head,
+            w::fit(body, &ferrite_ui::assets::UI_12, w::toast_room(head, true)),
+            true,
+        );
         // local build: a decode's toast stays 0 4 4 2's time (3 to 8 s)
         if let Some(t) = &mut self.toast {
-            t.until = self.now.wrapping_add(self.set.popup_s.clamp(3, 8) as u32 * 1000);
+            t.until = self
+                .now
+                .wrapping_add(self.set.popup_s.clamp(3, 8) as u32 * 1000);
         }
         if alert {
             let mut a = screens::alert::AlertInfo::NONE;
@@ -1151,7 +1266,11 @@ impl App {
             self.alert |= ALERT_WAIT;
             let event = self.alert_info.event;
             let room = ferrite_ui::widgets::toast_room(b"ALERT", true); // the event cut on purpose, as in notify
-            self.show_toast(b"ALERT", ferrite_ui::widgets::fit(event.as_bytes(), &ferrite_ui::assets::UI_12, room), true);
+            self.show_toast(
+                b"ALERT",
+                ferrite_ui::widgets::fit(event.as_bytes(), &ferrite_ui::assets::UI_12, room),
+                true,
+            );
         } else {
             self.alert &= !ALERT_WAIT;
             self.open(Dest::Alert);
@@ -1178,7 +1297,12 @@ impl App {
     /// issue and expiry (local time), originator, slot and frequency. Tests (RWT, RMT) only toast and count in
     /// the inbox. Nothing happens with SAME alerts off or outside the US and Canada (WX-3). Returns whether the
     /// full-screen alert went up. The decoder (DSP task) hands headers to the UI task, which calls this.
-    pub fn same_alert(&mut self, h: &ferrite_core::same::SameHeader, slot: u8, freq: Freq10) -> bool {
+    pub fn same_alert(
+        &mut self,
+        h: &ferrite_core::same::SameHeader,
+        slot: u8,
+        freq: Freq10,
+    ) -> bool {
         use ferrite_core::same;
         if !self.set.same_on() {
             return false;
@@ -1199,7 +1323,11 @@ impl App {
         // WX-10: with location codes set, a warning counts only when one of its areas is in the list; with
         // none set, every warning does.
         let codes = &self.set.same_codes;
-        if codes.iter().any(|&c| c != 0) && !h.areas[..h.n_areas as usize].iter().any(|a| codes.contains(a)) {
+        if codes.iter().any(|&c| c != 0)
+            && !h.areas[..h.n_areas as usize]
+                .iter()
+                .any(|a| codes.contains(a))
+        {
             return false;
         }
         let mut a = AlertInfo::NONE;
@@ -1210,9 +1338,18 @@ impl App {
             let _ = ufmt::uwrite!(areas, " +{}", h.n_areas - 1);
         }
         a.areas.set(areas.as_bytes());
-        let sender = h.sender.iter().rposition(|&c| c != b' ').map_or(&h.sender[..0], |n| &h.sender[..=n]);
-        a.from.set(if sender.is_empty() { same::org_name(&h.org).as_bytes() } else { sender });
-        let tz = settings::TIME_ZONES[self.set.tz as usize % settings::TIME_ZONES.len()] as i32 * 15;
+        let sender = h
+            .sender
+            .iter()
+            .rposition(|&c| c != b' ')
+            .map_or(&h.sender[..0], |n| &h.sender[..=n]);
+        a.from.set(if sender.is_empty() {
+            same::org_name(&h.org).as_bytes()
+        } else {
+            sender
+        });
+        let tz =
+            settings::TIME_ZONES[self.set.tz as usize % settings::TIME_ZONES.len()] as i32 * 15;
         a.issued = (h.issued_min as i32 + tz).rem_euclid(1440) as u16;
         a.until = (a.issued as u32 + h.purge_min as u32).rem_euclid(1440) as u16;
         (a.slot, a.freq) = (slot, freq);
@@ -1280,14 +1417,18 @@ impl App {
         // power-off save carries it and nothing else writes for it.
         self.set.resume_tool = self.tool_open();
         self.go_home();
-        self.screen = Screen::Info(screens::info::Info { page: screens::info::Page::PowerOff });
+        self.screen = Screen::Info(screens::info::Info {
+            page: screens::info::Page::PowerOff,
+        });
     }
 
     /// The battery reached empty (PWR-16): the empty-battery screen, modal, before the firmware switches off.
     pub fn battery_empty(&mut self) {
         self.set.resume_tool = self.tool_open(); // BOOT-19, as at power off
         self.go_home();
-        self.screen = Screen::Info(screens::info::Info { page: screens::info::Page::EmptyBattery });
+        self.screen = Screen::Info(screens::info::Info {
+            page: screens::info::Page::EmptyBattery,
+        });
     }
 
     /// At boot, an SSB patch in flash that matches no known stock version (D15): ask whether to use it,
@@ -1322,13 +1463,18 @@ impl App {
             self.push_back();
         }
         let ask = screens::confirm::Ask::Reset { armed: false };
-        self.screen = Screen::Confirm(screens::confirm::Confirm { ask, boot: true, since: 0 });
+        self.screen = Screen::Confirm(screens::confirm::Confirm {
+            ask,
+            boot: true,
+            since: 0,
+        });
     }
 
     /// A matrix code went down or up, mapped to a key or not: the key test shows it (KEY-2). The firmware calls
     /// this for every code, before [`App::key_down`] / [`App::key_up`] for the mapped ones.
     pub fn raw_key(&mut self, code: u8, down: bool) {
-        self.screen.raw(self, ferrite_core::keys::key(code), Some(code), down);
+        self.screen
+            .raw(self, ferrite_core::keys::key(code), Some(code), down);
     }
 
     /// The answer to the last write approval or write session (allowed, refused, cancelled), once.
@@ -1373,7 +1519,8 @@ impl App {
         self.tick_keys(now, store);
         // KEY-7.7 (ferrite#450): PTT B set Off (0 9 1 4) does nothing: no key-up, no wake, no end to a remote
         // transmission. The quick menu's own PTT B (night red, HOME-17) still works: it never transmits.
-        if key == Key::Ptt(ferrite_core::keys::PTT_B) && self.set.ptt_b == 1 && self.qmenu.is_none() {
+        if key == Key::Ptt(ferrite_core::keys::PTT_B) && self.set.ptt_b == 1 && self.qmenu.is_none()
+        {
             self.ptt_b_off = true;
             return;
         }
@@ -1409,7 +1556,10 @@ impl App {
         self.out.push(RadioCmd::Activity);
         self.sweep_hold();
         if self.set.key_beep && !matches!(key, Key::Ptt(_)) {
-            self.out.push(RadioCmd::Beep { hz: KEY_BEEP_HZ, ms: KEY_BEEP_MS }); // SND-3
+            self.out.push(RadioCmd::Beep {
+                hz: KEY_BEEP_HZ,
+                ms: KEY_BEEP_MS,
+            }); // SND-3
         }
         if self.tx_pause && !matches!(key, Key::Ptt(_)) {
             // WATCH-16: a key press ends the pause after a transmission
@@ -1484,7 +1634,9 @@ impl App {
         match self.keys.release(key, now) {
             Some(e) if e.press == Press::Short => self.on_key(e, store),
             // The release after a long press: only the screen hears it (the shortcut map runs its shortcut).
-            Some(e) if !self.locked() || self.lock_sides() && matches!(e.key, Key::Side(_)) => self.screen.key(self, e, store),
+            Some(e) if !self.locked() || self.lock_sides() && matches!(e.key, Key::Side(_)) => {
+                self.screen.key(self, e, store)
+            }
             _ => {}
         }
         self.reconcile_mode(); // MODE-2: PTT up, or what the key did
@@ -1521,7 +1673,12 @@ impl App {
         }
         // the first tick (power on) only counts the pages kept, for C's card; deleting starts with the first minute
         let first = self.page_sweep == u16::MAX;
-        let ttl = if first { 0 } else { crate::settings::PAGE_TTL_MIN[self.set.page_ttl as usize % crate::settings::PAGE_TTL_MIN.len()] };
+        let ttl = if first {
+            0
+        } else {
+            crate::settings::PAGE_TTL_MIN
+                [self.set.page_ttl as usize % crate::settings::PAGE_TTL_MIN.len()]
+        };
         let d = store.data();
         let secs = if ttl == 0 { u32::MAX } else { ttl * 60 };
         let (mut kept, mut old, mut unread) = (0u16, 0u16, 0u8);
@@ -1534,15 +1691,13 @@ impl App {
                 }
             }
         }
-       if old == 0 || d.request(crate::data::Op::ClearLog) {
+        if old == 0 || d.request(crate::data::Op::ClearLog) {
             self.page_sweep = min;
             self.log_unread = self.log_unread.saturating_sub(unread);
             self.pages_unread = self.pages_unread.saturating_sub(unread); // DEC-22: the mail badge's pages
-            // local build (Dec 1, 2026): C's card counts the pages kept, as ▲▼ number them; once a minute from the
-            // log, between minutes each page heard or deleted
-           if !first {
-    self.pages_boot = kept - old;
-}
+                                                                          // local build (Dec 1, 2026): C's card counts the pages kept, as ▲▼ number them; once a minute from the
+                                                                          // log, between minutes each page heard or deleted
+           self.pages_boot = kept.saturating_sub(old);
         }
         if ttl == 0 {
             return;
@@ -1552,7 +1707,13 @@ impl App {
         for _ in 0..8 {
             let n = d.messages();
             let Some(k) = (0..n).rev().find(|&k| {
-                d.message(k).is_some_and(|m| m.ago_s >= secs && !matches!(m.state, crate::data::MsgState::Pending | crate::data::MsgState::Retrying(_)))
+                d.message(k).is_some_and(|m| {
+                    m.ago_s >= secs
+                        && !matches!(
+                            m.state,
+                            crate::data::MsgState::Pending | crate::data::MsgState::Retrying(_)
+                        )
+                })
             }) else {
                 break;
             };
@@ -1600,7 +1761,7 @@ impl App {
         self.radio.refusals_seen = live.tx.refusals; // TX-50
         self.tick_keys(now, store);
         crate::screens::scan::feed_range(self, store); // SCAN-27
-        // Decision 333: the store keeps the member lists of the slots' zones (CHAN-36)
+                                                       // Decision 333: the store keeps the member lists of the slots' zones (CHAN-36)
         store.slot_zones([self.slots[0].zone, self.slots[1].zone, self.slots[2].zone]);
         // UPD-16, LINK-61: the chip's data waits for Console: said once, over whatever is up
         if store.data().layout_found() != 0 && !self.update_told {
@@ -1608,14 +1769,14 @@ impl App {
             self.open(Dest::FinishUpdate);
         }
         local::tick(self, store); // CHAN-34: before anything steps through a slot's zone
-self.sat_sstv_tick(store);
+        self.sat_sstv_tick(store);
         // Channel scans in the Radio task: their set going out, and the frequencies it asks for.
         chanscan::feed(self, store);
         chanscan::answer(self, live, store);
         self.lights_tick(now, live);
-self.lpm_tick(); // PWR-24
-self.page_sweep_tick(now, store);
-self.pin_wait_tick(); // PIN-3
+        self.lpm_tick(); // PWR-24
+        self.page_sweep_tick(now, store);
+        self.pin_wait_tick(); // PIN-3
         self.meter_peak_tick(now, live);
         let mut rx = 0;
         let mut scan = 0;
@@ -1647,11 +1808,15 @@ self.pin_wait_tick(); // PIN-3
         let opened = rx & !self.rx_mask;
         for i in 0..SLOTS {
             let sl = &self.slots[i];
-            let Some(c) = sl.ch.filter(|_| sl.on_channel()) else { continue };
+            let Some(c) = sl.ch.filter(|_| sl.on_channel()) else {
+                continue;
+            };
             if i == self.active as usize {
                 store.tuned(c.num);
             }
-            if opened & 1 << i != 0 || self.radio.keyed == Some(i as u8) && store.recent(0) != Some(c.num) {
+            if opened & 1 << i != 0
+                || self.radio.keyed == Some(i as u8) && store.recent(0) != Some(c.num)
+            {
                 store.used(c.num);
             }
         }
@@ -1681,7 +1846,8 @@ self.pin_wait_tick(); // PIN-3
             self.lock_ask = 0; // KEY-13: before the 16-bit time comes round again
         }
         self.ptt_stuck_notice(live.tx.ptt_stuck);
-        if self.alert & ALERT_WAIT != 0 && !screens::xb::running(self) && self.radio.keyed.is_none() {
+        if self.alert & ALERT_WAIT != 0 && !screens::xb::running(self) && self.radio.keyed.is_none()
+        {
             self.open_alert();
         }
         if self.undo.is_some_and(|u| after(now, u.until)) {
@@ -1699,17 +1865,31 @@ self.pin_wait_tick(); // PIN-3
             (self.paused_until, self.tx_pause) = (None, false);
         }
         // WATCH-16: after a transmission, 30 s of quiet on the active slot before watch resumes.
-        if self.tx_pause && self.rx_mask & 1 << self.active != 0 && self.paused_until.is_some_and(|t| t.wrapping_sub(now) < (TX_PAUSE_S as u32 - 5) * 1000) {
+        if self.tx_pause
+            && self.rx_mask & 1 << self.active != 0
+            && self
+                .paused_until
+                .is_some_and(|t| t.wrapping_sub(now) < (TX_PAUSE_S as u32 - 5) * 1000)
+        {
             self.paused_until = Some(now.wrapping_add(TX_PAUSE_S as u32 * 1000));
             self.out.push(RadioCmd::PauseWatch(TX_PAUSE_S));
         }
         // TX-30.2: the timeout's beep, once the transmitter is off
         if self.timeout_beep != 0 && after(now, self.timeout_beep) {
             self.timeout_beep = 0;
-            self.out.push(RadioCmd::Beep { hz: ALERT_HZ, ms: ALERT_MS });
+            self.out.push(RadioCmd::Beep {
+                hz: ALERT_HZ,
+                ms: ALERT_MS,
+            });
         }
         // MENU-28: a menu's timeout is 0 7 9's (Off never); other screens keep their own (EDIT-6)
-        let timeout = self.screen.timeout().and_then(|t| if t == MENU_TIMEOUT_MS { self.set.menu_timeout_ms() } else { Some(t) });
+        let timeout = self.screen.timeout().and_then(|t| {
+            if t == MENU_TIMEOUT_MS {
+                self.set.menu_timeout_ms()
+            } else {
+                Some(t)
+            }
+        });
         if timeout.is_some_and(|t| now.wrapping_sub(self.last_input) >= t) {
             self.go_home();
         }
@@ -1778,7 +1958,9 @@ self.pin_wait_tick(); // PIN-3
         match (e.key, e.press) {
             (Key::Exit, Long) => return self.go_home(),
             // BOOT-14: the armed reset's hold # is the reset's, not the key lock
-            (Key::Hash, Long) if matches!(self.screen, Screen::Confirm(c) if c.ask == screens::confirm::Ask::Reset { armed: true }) => return,
+            (Key::Hash, Long) if matches!(self.screen, Screen::Confirm(c) if c.ask == screens::confirm::Ask::Reset { armed: true }) => {
+                return
+            }
             (Key::Hash, Long) if self.set.chan_only => return self.leave_chan_only(), // PIN-5
             (Key::Hash, Long) if self.locked() && self.set.pin_mode == 2 => {
                 // KEY-16: unlocking asks for the PIN
@@ -1804,14 +1986,22 @@ self.pin_wait_tick(); // PIN-3
                 (Key::Ptt(_), _) => {}
                 // KEY-13: for the lock popup's time * locks All, 0 All but PTT; the key does nothing else
                 (Key::Star | Key::Digit(0), _) if asking => {
-                    self.lock = Some(if e.key == Key::Star { settings::Lock::All } else { settings::Lock::AllButPtt });
+                    self.lock = Some(if e.key == Key::Star {
+                        settings::Lock::All
+                    } else {
+                        settings::Lock::AllButPtt
+                    });
                     self.lock_ask = 0;
                     self.lock_toast();
                 }
                 // SQL-11, SQL-9.3: SIDE1 is the monitor key while locked too, wherever it has no job of its own
-                (Key::Side(1), Short | Long) if sides && !self.screen.own_side1() => self.monitor_key(e.press),
+                (Key::Side(1), Short | Long) if sides && !self.screen.own_side1() => {
+                    self.monitor_key(e.press)
+                }
                 (Key::Side(_), _) if sides => self.screen.key(self, e, store),
-                (Key::Up | Key::Down, Short | Repeat) if sides && self.side1_squelch() => self.screen.key(self, e, store),
+                (Key::Up | Key::Down, Short | Repeat) if sides && self.side1_squelch() => {
+                    self.screen.key(self, e, store)
+                }
                 _ => self.locked_toast(),
             }
             return;
@@ -1832,8 +2022,12 @@ self.pin_wait_tick(); // PIN-3
             return self.monitor_key(e.press);
         }
         // KEY-19: ◀▶ are the knob, unless the screen gives them a job of its own.
-        if matches!((e.key, e.press), (Key::Left | Key::Right, Short | Repeat)) && !self.screen.own_arrows() {
-            return self.screen.knob(self, if e.key == Key::Right { 1 } else { -1 }, store);
+        if matches!((e.key, e.press), (Key::Left | Key::Right, Short | Repeat))
+            && !self.screen.own_arrows()
+        {
+            return self
+                .screen
+                .knob(self, if e.key == Key::Right { 1 } else { -1 }, store);
         }
         self.screen.key(self, e, store);
     }
@@ -1846,7 +2040,12 @@ self.pin_wait_tick(); // PIN-3
         // timeout, anything else that goes home), nor a screen that opened over it by itself (an alert, WX-4):
         // home is the PIN again. The PIN screen goes home itself once it's right.
         let gate = |s: &Screen| matches!(s, Screen::Pin(p) if p.blocks());
-        if let Some(pin) = core::iter::once(&Some(self.screen)).chain(self.back.iter()).flatten().find(|s| gate(s)).copied() {
+        if let Some(pin) = core::iter::once(&Some(self.screen))
+            .chain(self.back.iter())
+            .flatten()
+            .find(|s| gate(s))
+            .copied()
+        {
             self.screen = pin;
             self.back = [None; BACK_DEPTH];
             return;
@@ -1864,13 +2063,30 @@ self.pin_wait_tick(); // PIN-3
         // counter's: ferrite#142), broadcast, HF mode, crossband (two VFOs) or satellite mode (both chips awake, and
         // no GPS: ferrite#133): nothing that keeps a receiver sweeping or listening; menus and editing stay.
         if self.low_power()
-            && matches!(dest, Dest::Scan | Dest::BandScope | Dest::Counter | Dest::ToneSearch | Dest::HfMode | Dest::Crossband | Dest::Satellites)
+            && matches!(
+                dest,
+                Dest::Scan
+                    | Dest::BandScope
+                    | Dest::Counter
+                    | Dest::ToneSearch
+                    | Dest::HfMode
+                    | Dest::Crossband
+                    | Dest::Satellites
+            )
         {
             return self.lpm_refuse();
         }
         // PIN-5: channel-only mode has no MENU 0 and no editing
-        if matches!(dest, Dest::Advanced | Dest::Group(_) | Dest::Sub(..) | Dest::ChannelEdit | Dest::SaveChannel | Dest::AddRepeater | Dest::Quick)
-            && self.chan_only_refuse()
+        if matches!(
+            dest,
+            Dest::Advanced
+                | Dest::Group(_)
+                | Dest::Sub(..)
+                | Dest::ChannelEdit
+                | Dest::SaveChannel
+                | Dest::AddRepeater
+                | Dest::Quick
+        ) && self.chan_only_refuse()
         {
             return;
         }
@@ -1894,7 +2110,13 @@ self.pin_wait_tick(); // PIN-3
     /// ([`App::open`] or [`App::push_back`] remembered it), or home when it was opened from home. Screens with
     /// steps of their own (an edit, a sub-page, typed digits) take one step back first.
     fn back(&mut self) {
-        match self.back.iter_mut().rev().find(|b| b.is_some()).and_then(|b| b.take()) {
+        match self
+            .back
+            .iter_mut()
+            .rev()
+            .find(|b| b.is_some())
+            .and_then(|b| b.take())
+        {
             Some(s) if !matches!(s, Screen::Home) => {
                 self.screen = s;
                 self.reconcile_mode(); // MODE-1
@@ -1955,14 +2177,23 @@ self.pin_wait_tick(); // PIN-3
 
     pub(crate) fn beep_refused(&mut self) {
         self.refusal_beeps = self.refusal_beeps.wrapping_add(1);
-        self.out.push(RadioCmd::Beep { hz: REFUSED_HZ, ms: REFUSED_MS });
+        self.out.push(RadioCmd::Beep {
+            hz: REFUSED_HZ,
+            ms: REFUSED_MS,
+        });
     }
 
     fn show_toast(&mut self, head: &[u8], body: &[u8], icon: bool) {
         // DISP-31: replacing a centred popup (the lock's, say) with a hint-bar toast: the popup's box is cleared and
         // the screen under it drawn again (it stayed on the screen: the knob while locked)
         self.drawn.popup_gone |= self.toast.is_some_and(|t| t.center);
-        self.toast = Some(Toast { head: Buf::from(head), body: Buf::from(body), icon, center: false, until: self.now.wrapping_add(TOAST_MS) });
+        self.toast = Some(Toast {
+            head: Buf::from(head),
+            body: Buf::from(body),
+            icon,
+            center: false,
+            until: self.now.wrapping_add(TOAST_MS),
+        });
     }
 
     /// SAFE-14: "PTT stuck" and the inputs held since boot (`stuck`: [`ferrite_core::stuck`]'s bits, held now in the
@@ -1983,7 +2214,9 @@ self.pin_wait_tick(); // PIN-3
         self.stuck_shown = true;
         let mut b = [0u8; 28];
         let n = names(mask, &mut b);
-        let ours = self.toast.is_some_and(|t| t.center && t.head.as_bytes() == STUCK_HEAD && t.body.as_bytes() == &b[..n]);
+        let ours = self.toast.is_some_and(|t| {
+            t.center && t.head.as_bytes() == STUCK_HEAD && t.body.as_bytes() == &b[..n]
+        });
         if !ours {
             self.show_popup(STUCK_HEAD, &b[..n]);
         }
@@ -1995,7 +2228,13 @@ self.pin_wait_tick(); // PIN-3
     /// A hold-digit shortcut's popup in the middle of the screen: what ran, and its new value if it has one (HOME-8).
     pub(crate) fn show_popup(&mut self, head: &[u8], body: &[u8]) {
         self.drawn.popup_gone |= self.toast.is_some_and(|t| t.center);
-        self.toast = Some(Toast { head: Buf::from(head), body: Buf::from(body), icon: false, center: true, until: self.now.wrapping_add(POPUP_MS) });
+        self.toast = Some(Toast {
+            head: Buf::from(head),
+            body: Buf::from(body),
+            icon: false,
+            center: true,
+            until: self.now.wrapping_add(POPUP_MS),
+        });
     }
 
     /// A watched slot (not the active one) is receiving.
@@ -2006,7 +2245,10 @@ self.pin_wait_tick(); // PIN-3
     /// SCOPE-14 (UI backlog 7): a key or knob step while the scope or home's strip sweeps holds the sweep and
     /// starts its pass again, so the input is handled and drawn first; the bars catch up after.
     fn sweep_hold(&mut self) {
-        if matches!(self.radio.mode, screens::activity::Mode::Scope | screens::activity::Mode::Strip) {
+        if matches!(
+            self.radio.mode,
+            screens::activity::Mode::Scope | screens::activity::Mode::Strip
+        ) {
             self.out.push(RadioCmd::SweepHold);
         }
     }
@@ -2021,7 +2263,8 @@ self.pin_wait_tick(); // PIN-3
         if self.low_power() {
             return 0; // PWR-24.4: the active slot alone
         }
-        ([0, 0b011, 0b111][self.watch as usize % 3] | (self.aprs_c() as u8) << aprs::APRS_SLOT) & !self.off // WATCH-2.1
+        ([0, 0b011, 0b111][self.watch as usize % 3] | (self.aprs_c() as u8) << aprs::APRS_SLOT)
+            & !self.off // WATCH-2.1
     }
 
     /// HOME-15.1: slot `s` is turned off.
@@ -2044,9 +2287,21 @@ self.pin_wait_tick(); // PIN-3
                 self.out.push(RadioCmd::Monitor { slot: a, on });
                 if self.sat_open() {
                     // SAT-25: on the satellite screen the latch is the downlink's squelch, open to start
-                    self.show_toast(b"Squelch", if on { b"off: downlink open" } else { b"on: SIDE1 opens" }, false);
+                    self.show_toast(
+                        b"Squelch",
+                        if on {
+                            b"off: downlink open"
+                        } else {
+                            b"on: SIDE1 opens"
+                        },
+                        false,
+                    );
                 } else {
-                    self.show_toast(b"Monitor", if on { b"on: tap SIDE1 again" } else { b"off" }, false);
+                    self.show_toast(
+                        b"Monitor",
+                        if on { b"on: tap SIDE1 again" } else { b"off" },
+                        false,
+                    );
                 }
             }
             keys::Press::Long if self.monitor & 1 << a == 0 => {
@@ -2062,7 +2317,10 @@ self.pin_wait_tick(); // PIN-3
     pub(crate) fn monitor_off_leaving(&mut self, old: u8) {
         if old != self.active && self.monitor & 1 << old != 0 {
             self.monitor &= !(1 << old);
-            self.out.push(RadioCmd::Monitor { slot: old, on: false });
+            self.out.push(RadioCmd::Monitor {
+                slot: old,
+                on: false,
+            });
             self.show_toast(b"Monitor off", b"slot changed", false);
         }
     }
@@ -2085,13 +2343,18 @@ self.pin_wait_tick(); // PIN-3
     pub(crate) fn send_radio_settings(&mut self) {
         self.out.push(RadioCmd::ScanTx(self.set.scan_tx));
         self.out.push(RadioCmd::ToneLevel(self.set.tone_level));
-        self.out.push(RadioCmd::BeepVol(self.set.beep_vol.clamp(1, 4)));
-        self.out.push(RadioCmd::MicGain(self.set.mic_gain.clamp(1, ferrite_core::vox::MIC_MAX)));
-        self.out.push(RadioCmd::TxTimeout(self.set.tx_timeout_s() as u16));
+        self.out
+            .push(RadioCmd::BeepVol(self.set.beep_vol.clamp(1, 4)));
+        self.out.push(RadioCmd::MicGain(
+            self.set.mic_gain.clamp(1, ferrite_core::vox::MIC_MAX),
+        ));
+        self.out
+            .push(RadioCmd::TxTimeout(self.set.tx_timeout_s() as u16));
         self.send_vox();
         self.send_tx_tones();
         self.send_si_opts();
-        self.out.push(RadioCmd::AudioFilters(self.set.audio_filters())); // SND-15
+        self.out
+            .push(RadioCmd::AudioFilters(self.set.audio_filters())); // SND-15
     }
 
     /// BCR-32, HF-35 (decision 292): the SI4732's receive settings to the Radio task: FM's AGC (0 2 6 2) and
@@ -2109,7 +2372,12 @@ self.pin_wait_tick(); // PIN-3
             flags |= SiOpts::BAND_JAPAN;
         }
         let h = &self.set.hf;
-        let o = SiOpts { fm_agc: self.set.fm_agc, am_agc: h.agc, am_filter: h.am_filter(), flags };
+        let o = SiOpts {
+            fm_agc: self.set.fm_agc,
+            am_agc: h.agc,
+            am_filter: h.am_filter(),
+            flags,
+        };
         self.out.push(RadioCmd::SiOpts(o));
     }
 
@@ -2125,7 +2393,11 @@ self.pin_wait_tick(); // PIN-3
     /// radio-wide ones and the callsign for CW ID (each slot's end tone and tail go with the slot).
     pub(crate) fn send_tx_tones(&mut self) {
         let s = &self.set;
-        self.out.push(RadioCmd::TxTones { phase: s.tail_phase % 4, cw: s.cw_id % 3, sidetone: s.dtmf_sidetone });
+        self.out.push(RadioCmd::TxTones {
+            phase: s.tail_phase % 4,
+            cw: s.cw_id % 3,
+            sidetone: s.dtmf_sidetone,
+        });
         self.cw_sent = screens::shared::Mix::new().h(&s.callsign).get();
         let call = s.callsign.as_bytes();
         for chunk in 0..2u8 {
@@ -2135,7 +2407,10 @@ self.pin_wait_tick(); // PIN-3
             }
             self.out.push(RadioCmd::CwCall { chunk, text });
         }
-        self.out.push(RadioCmd::DtmfTiming { ms: s.dtmf_ms.clamp(50, 200), delay_10ms: s.dtmf_delay.min(100) });
+        self.out.push(RadioCmd::DtmfTiming {
+            ms: s.dtmf_ms.clamp(50, 200),
+            delay_10ms: s.dtmf_delay.min(100),
+        });
         self.send_permit();
     }
 
@@ -2151,8 +2426,16 @@ self.pin_wait_tick(); // PIN-3
     pub(crate) fn send_slot_tones(&mut self) {
         for slot in 0..SLOTS as u8 {
             let (end, tail) = self.slot_tones(slot);
-            self.out.push(RadioCmd::SlotParam { slot, param: Param::EndTone, value: end as i32 });
-            self.out.push(RadioCmd::SlotParam { slot, param: Param::Tail, value: tail as i32 });
+            self.out.push(RadioCmd::SlotParam {
+                slot,
+                param: Param::EndTone,
+                value: end as i32,
+            });
+            self.out.push(RadioCmd::SlotParam {
+                slot,
+                param: Param::Tail,
+                value: tail as i32,
+            });
         }
     }
 
@@ -2162,7 +2445,9 @@ self.pin_wait_tick(); // PIN-3
         if self.aprs_slot(slot) {
             return (0, 0);
         }
-        let ch = self.slots[slot as usize % SLOTS].ch.filter(|_| !self.slots[slot as usize % SLOTS].vfo_mode);
+        let ch = self.slots[slot as usize % SLOTS]
+            .ch
+            .filter(|_| !self.slots[slot as usize % SLOTS].vfo_mode);
         let end = match ch.map_or(0, |c| c.end_tone()) {
             0 => self.set.end_tone % 6,
             e => e - 1, // Off, then the presets in 0 8 4's order
@@ -2180,7 +2465,10 @@ self.pin_wait_tick(); // PIN-3
         slot < SLOTS as u8
             && !self.aprs_slot(slot)
             && self.slot(slot).on_channel()
-            && self.slot(slot).ch.is_some_and(|c| c.flags & crate::chan::FLAG_RX_ONLY != 0)
+            && self
+                .slot(slot)
+                .ch
+                .is_some_and(|c| c.flags & crate::chan::FLAG_RX_ONLY != 0)
     }
 
     /// The slot's frequency and every setting, to the Radio task (made when popped: [`App::pop_cmd`]).
@@ -2209,7 +2497,11 @@ self.pin_wait_tick(); // PIN-3
         let s = &mut self.slots[a as usize];
         s.clar = (s.clar as i32 + d).clamp(-25, 25) as i8;
         let c = s.clar;
-        self.out.push(RadioCmd::SlotParam { slot: a, param: Param::Clarifier, value: c as i32 * 100 });
+        self.out.push(RadioCmd::SlotParam {
+            slot: a,
+            param: Param::Clarifier,
+            value: c as i32 * 100,
+        });
         let mut b = Buf::<16>::new();
         if c == 0 {
             b.set(b"off");
@@ -2237,7 +2529,11 @@ self.pin_wait_tick(); // PIN-3
         self.keep_undo();
         let c = self.slots[a as usize].cfg_mut();
         (c.split, c.offset) = (true, tx as i32);
-        self.out.push(RadioCmd::SlotParam { slot: a, param: Param::Split, value: tx as i32 });
+        self.out.push(RadioCmd::SlotParam {
+            slot: a,
+            param: Param::Split,
+            value: tx as i32,
+        });
         if self.slots[a as usize].cfg().reverse {
             self.out.sync(a); // VFO-7: reversed, the receiver listens on the new TX side
         }
@@ -2255,7 +2551,10 @@ self.pin_wait_tick(); // PIN-3
         let mut c = *self.slots[a as usize].cfg();
         let was_split = c.split;
         (c.offset, c.split) = (0, false); // the amount given, not the one kept (VFO-26)
-        let Some((param, value)) = Item::Offset.set(&mut c, (shift.signum() + 3) % 3, shift.abs()) else { return false };
+        let Some((param, value)) = Item::Offset.set(&mut c, (shift.signum() + 3) % 3, shift.abs())
+        else {
+            return false;
+        };
         if !ferrite_core::txplan::relay_ok(c.rx_of(rx), c.tx_of(rx)) {
             self.relay_toast();
             return false;
@@ -2266,9 +2565,17 @@ self.pin_wait_tick(); // PIN-3
         }
         self.keep_undo();
         *self.slots[a as usize].cfg_mut() = c;
-        self.out.push(RadioCmd::SlotParam { slot: a, param, value });
+        self.out.push(RadioCmd::SlotParam {
+            slot: a,
+            param,
+            value,
+        });
         if was_split {
-            self.out.push(RadioCmd::SlotParam { slot: a, param: Param::Split, value: 0 });
+            self.out.push(RadioCmd::SlotParam {
+                slot: a,
+                param: Param::Split,
+                value: 0,
+            });
         }
         if c.reverse {
             self.out.sync(a); // VFO-7: reversed, the receiver listens on the new TX side
@@ -2321,13 +2628,29 @@ self.pin_wait_tick(); // PIN-3
     pub fn beacon_fix(&self, gps: Option<data::Fix>) -> Option<data::Fix> {
         // APRS-31: the source Fixed sends the fixed position, fix or not
         // LINK-72.1 (decision 549): a phone position sent with SEND goes out as it is (Follow the phone)
-        if !(self.set.aprs_fixed && self.set.fixed_on) && gps.is_some_and(|f| f.phone && f.phone_send) {
+        if !(self.set.aprs_fixed && self.set.fixed_on)
+            && gps.is_some_and(|f| f.phone && f.phone_send)
+        {
             return gps;
         }
         // GPS-3.1 (decision 388): another phone position is never beaconed: the fixed position, or none
-        if self.set.aprs_fixed && self.set.fixed_on || gps.is_some_and(|f| f.phone) && self.set.fixed_on {
+        if self.set.aprs_fixed && self.set.fixed_on
+            || gps.is_some_and(|f| f.phone) && self.set.fixed_on
+        {
             let s = &self.set;
-            return Some(data::Fix { pos: s.fixed, three_d: false, alt_m: s.fixed_alt as i32, speed_kmh: 0, heading: 0, hdop_x10: 0, used: 0, age_s: gpsdata::FIXED_AGE, utc_s: 0, phone: false, phone_send: false });
+            return Some(data::Fix {
+                pos: s.fixed,
+                three_d: false,
+                alt_m: s.fixed_alt as i32,
+                speed_kmh: 0,
+                heading: 0,
+                hdop_x10: 0,
+                used: 0,
+                age_s: gpsdata::FIXED_AGE,
+                utc_s: 0,
+                phone: false,
+                phone_send: false,
+            });
         }
         gps.filter(|f| !f.phone)
     }
@@ -2383,7 +2706,11 @@ self.pin_wait_tick(); // PIN-3
                 if item == Item::Offset && v.rem_euclid(4) == 3 {
                     // Turning onto Split keeps today's TX as the split's; OK on it sets another (VFO-16), so the
                     // knob can go on past it.
-                    let tx = if c.split { c.offset.max(0) as Freq10 } else { (rx as i64 + c.offset as i64).max(0) as Freq10 };
+                    let tx = if c.split {
+                        c.offset.max(0) as Freq10
+                    } else {
+                        (rx as i64 + c.offset as i64).max(0) as Freq10
+                    };
                     if self.set_split(tx) {
                         self.show_toast(b"Split:", b"OK sets the TX frequency", false);
                     }
@@ -2392,7 +2719,9 @@ self.pin_wait_tick(); // PIN-3
                 let (was_split, old) = (c.split, *c);
                 if let Some((param, value)) = item.set(c, v, shift) {
                     let narrow = c.narrow;
-                    if item == Item::Offset && !ferrite_core::txplan::relay_ok(c.rx_of(rx), c.tx_of(rx)) {
+                    if item == Item::Offset
+                        && !ferrite_core::txplan::relay_ok(c.rx_of(rx), c.tx_of(rx))
+                    {
                         *c = old; // TX-37: a shift that crosses the relay boundary isn't kept
                         self.relay_toast();
                         return;
@@ -2402,16 +2731,34 @@ self.pin_wait_tick(); // PIN-3
                         *self.slots[a as usize].cfg_mut() = old; // a channel's own rules (CHAN-22)
                         return self.refusal_toast(r);
                     }
-                    let value = if param == Param::Squelch { self.sq_level(a) as i32 } else { value };
-                    self.out.push(RadioCmd::SlotParam { slot: a, param, value });
+                    let value = if param == Param::Squelch {
+                        self.sq_level(a) as i32
+                    } else {
+                        value
+                    };
+                    self.out.push(RadioCmd::SlotParam {
+                        slot: a,
+                        param,
+                        value,
+                    });
                     if param == Param::Mode {
                         // VFO-20: the mode is the bandwidth too
-                        self.out.push(RadioCmd::SlotParam { slot: a, param: Param::Bandwidth, value: narrow as i32 });
+                        self.out.push(RadioCmd::SlotParam {
+                            slot: a,
+                            param: Param::Bandwidth,
+                            value: narrow as i32,
+                        });
                     }
                     if was_split && param == Param::Offset {
-                        self.out.push(RadioCmd::SlotParam { slot: a, param: Param::Split, value: 0 });
+                        self.out.push(RadioCmd::SlotParam {
+                            slot: a,
+                            param: Param::Split,
+                            value: 0,
+                        });
                     }
-                    if param == Param::Reverse || (new.reverse && matches!(param, Param::Offset | Param::Split)) {
+                    if param == Param::Reverse
+                        || (new.reverse && matches!(param, Param::Offset | Param::Split))
+                    {
                         self.out.sync(a); // VFO-7: the receiver moves to (or back from) the input
                     }
                 }
@@ -2419,7 +2766,11 @@ self.pin_wait_tick(); // PIN-3
             }
         }
         if self.recent[0] != Some(item) {
-            let keep = self.recent.iter().position(|&r| r == Some(item)).unwrap_or(self.recent.len() - 1);
+            let keep = self
+                .recent
+                .iter()
+                .position(|&r| r == Some(item))
+                .unwrap_or(self.recent.len() - 1);
             self.recent.copy_within(0..keep, 1);
             self.recent[0] = Some(item);
         }
@@ -2462,7 +2813,11 @@ self.pin_wait_tick(); // PIN-3
         if self.slots[a as usize].cfg().squelch >= SQ_GLOBAL {
             self.keep_undo();
             self.slots[a as usize].cfg.squelch = to as u8;
-            self.out.push(RadioCmd::SlotParam { slot: a, param: Param::Squelch, value: to });
+            self.out.push(RadioCmd::SlotParam {
+                slot: a,
+                param: Param::Squelch,
+                value: to,
+            });
         } else {
             self.change(Item::Squelch, to - cur);
         }
@@ -2474,8 +2829,21 @@ self.pin_wait_tick(); // PIN-3
         let a = self.active;
         if self.undo.is_none() {
             let s = &self.slots[a as usize];
-            let ch = s.ch.filter(|_| s.on_channel()).map(|c| ChUndo { num: c.num | (c.tones as u16) << 10, zone: c.zone, flags: c.flags, rx: c.rx });
-            self.undo = Some(Undo { slot: a, cfg: *s.cfg(), ch, home: self.set.home_ch, watch: self.watch, bsave: self.bsave, until: 0 });
+            let ch = s.ch.filter(|_| s.on_channel()).map(|c| ChUndo {
+                num: c.num | (c.tones as u16) << 10,
+                zone: c.zone,
+                flags: c.flags,
+                rx: c.rx,
+            });
+            self.undo = Some(Undo {
+                slot: a,
+                cfg: *s.cfg(),
+                ch,
+                home: self.set.home_ch,
+                watch: self.watch,
+                bsave: self.bsave,
+                until: 0,
+            });
         }
         if let Some(u) = &mut self.undo {
             u.until = self.now.wrapping_add(UNDO_MS);
@@ -2484,11 +2852,15 @@ self.pin_wait_tick(); // PIN-3
 
     /// SND-6, INBOX-4: the alert screen sounds its tone each second until OK, when alert tones are on.
     fn alert_tone(&mut self) {
-        let sounding = matches!(self.screen, Screen::Alert(a) if !a.silenced) && self.set.alert_tones;
+        let sounding =
+            matches!(self.screen, Screen::Alert(a) if !a.silenced) && self.set.alert_tones;
         let sec = (self.now / 1000) as u16 | 0x8000;
         if sounding && sec != self.alert_beep {
             self.alert_beep = sec;
-            self.out.push(RadioCmd::Beep { hz: ALERT_HZ, ms: ALERT_MS });
+            self.out.push(RadioCmd::Beep {
+                hz: ALERT_HZ,
+                ms: ALERT_MS,
+            });
         }
     }
 
@@ -2515,14 +2887,30 @@ self.pin_wait_tick(); // PIN-3
             self.out.push(RadioCmd::VoxScreen(screen_ok));
         }
         // VOX-3: speech keys only from home; a release always goes through.
-        let voice = live.tx.voice && self.set.vox && !self.aprs_slot(self.active) && (screen_ok || self.vox_on);
+        let voice = live.tx.voice
+            && self.set.vox
+            && !self.aprs_slot(self.active)
+            && (screen_ok || self.vox_on);
         // TX-35 (TX audit F11): VOX is automatic, so never on an emergency frequency: a toast, not the prompt.
         // APRS-21.3: nor on the APRS frequency while C is the APRS slot (data only).
-        let emergency = ferrite_core::txplan::emergency(screens::transmit::tx_freq(self, self.active));
-        if voice && !self.vox_on && self.radio.keyed.is_none() && (emergency || self.aprs_voice_gate(self.active)) {
+        let emergency =
+            ferrite_core::txplan::emergency(screens::transmit::tx_freq(self, self.active));
+        if voice
+            && !self.vox_on
+            && self.radio.keyed.is_none()
+            && (emergency || self.aprs_voice_gate(self.active))
+        {
             if self.vox_bits & VOX_REFUSED == 0 {
                 self.vox_bits |= VOX_REFUSED;
-                self.show_toast(b"No VOX", if emergency { b"emergency frequency" as &[u8] } else { b"APRS frequency" }, false);
+                self.show_toast(
+                    b"No VOX",
+                    if emergency {
+                        b"emergency frequency" as &[u8]
+                    } else {
+                        b"APRS frequency"
+                    },
+                    false,
+                );
             }
             return;
         }
@@ -2548,9 +2936,17 @@ self.pin_wait_tick(); // PIN-3
         let mut path = [0u8; 3];
         let len = p.len().min(3);
         path[..len].copy_from_slice(&p[..len]);
-        let same = self.set_undo.is_some_and(|u| u.path == path && u.len as usize == len);
+        let same = self
+            .set_undo
+            .is_some_and(|u| u.path == path && u.len as usize == len);
         if !same {
-            self.set_undo = Some(SetUndo { path, len: len as u8, dir: d.signum() as i8, was, until: 0 });
+            self.set_undo = Some(SetUndo {
+                path,
+                len: len as u8,
+                dir: d.signum() as i8,
+                was,
+                until: 0,
+            });
         }
         if let Some(u) = &mut self.set_undo {
             u.until = self.now.wrapping_add(UNDO_MS);
@@ -2572,7 +2968,14 @@ self.pin_wait_tick(); // PIN-3
                 Some(old) if s.on_channel() => {
                     let from = s.ch.map(|c| c.num).filter(|&n| n != old.num & 0x3FF);
                     if let Some(c) = &mut s.ch {
-                        (c.num, c.zone, c.flags, c.tones, c.rx, c.cfg) = (old.num & 0x3FF, old.zone, old.flags, (old.num >> 10) as u8, old.rx, u.cfg);
+                        (c.num, c.zone, c.flags, c.tones, c.rx, c.cfg) = (
+                            old.num & 0x3FF,
+                            old.zone,
+                            old.flags,
+                            (old.num >> 10) as u8,
+                            old.rx,
+                            u.cfg,
+                        );
                         s.zone = old.zone;
                     }
                     self.set.home_ch = u.home;
@@ -2605,14 +3008,24 @@ self.pin_wait_tick(); // PIN-3
                     let _ = ufmt::uwrite!(b, "Level {}", self.bsave);
                 }
             }
-            Item::Channel => b.set(if s.on_channel() { b"Edit" } else { b"Save as channel" }),
+            Item::Channel => b.set(if s.on_channel() {
+                b"Edit"
+            } else {
+                b"Save as channel"
+            }),
             Item::Advanced => b.set(b">"),
-            Item::Power if self.aprs_slot(self.active) => b.set(["Low", "Mid", "High"][self.aprs.power as usize % 3].as_bytes()),
+            Item::Power if self.aprs_slot(self.active) => {
+                b.set(["Low", "Mid", "High"][self.aprs.power as usize % 3].as_bytes())
+            }
             // A channel on Global: the level in use; "Global (4)" where there is room.
             Item::Squelch if s.cfg().squelch >= SQ_GLOBAL => {
                 b.clear();
                 let l = self.sq_level(self.active);
-                let _ = if long { ufmt::uwrite!(b, "Global ({})", l) } else { ufmt::uwrite!(b, "{}", l) };
+                let _ = if long {
+                    ufmt::uwrite!(b, "Global ({})", l)
+                } else {
+                    ufmt::uwrite!(b, "{}", l)
+                };
             }
             _ => item.text(s.cfg(), long, b),
         }
@@ -2623,7 +3036,9 @@ self.pin_wait_tick(); // PIN-3
             Item::Watch => self.watch == 1,
             Item::BatterySave => self.bsave == 1,
             Item::Channel | Item::Advanced => true,
-            Item::Power if self.aprs_slot(self.active) => self.aprs.power == aprs::AprsCfg::DEFAULT.power,
+            Item::Power if self.aprs_slot(self.active) => {
+                self.aprs.power == aprs::AprsCfg::DEFAULT.power
+            }
             Item::Squelch if self.slots[self.active as usize].on_channel() => {
                 self.slots[self.active as usize].cfg().squelch >= SQ_GLOBAL
             }

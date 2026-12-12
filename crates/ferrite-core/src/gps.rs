@@ -124,7 +124,11 @@ fn coord(s: &[u8], h: &[u8], out: &mut i32) {
     }
     let (deg, min_e5) = (v / 10_000_000, v % 10_000_000);
     let e7 = deg * 10_000_000 + (min_e5 * 10 + 3) / 6; // minutes / 60, rounded
-    *out = if h[0] == b'S' || h[0] == b'W' { -e7 } else { e7 } as i32;
+    *out = if h[0] == b'S' || h[0] == b'W' {
+        -e7
+    } else {
+        e7
+    } as i32;
 }
 
 fn hexval(c: u8) -> Option<u8> {
@@ -171,7 +175,13 @@ impl Nmea {
             sats_used: 0,
             sats_view: 0,
             gsv_view: [0; 6],
-            sat: [Sat { prn: 0, snr: 0, elev: 0, azim: 0, talker: 0 }; SATS],
+            sat: [Sat {
+                prn: 0,
+                snr: 0,
+                elev: 0,
+                azim: 0,
+                talker: 0,
+            }; SATS],
             nsat: 0,
             hdop10: 0,
             alt_dm: 0,
@@ -252,11 +262,18 @@ impl Nmea {
 
     /// Forget the fix (the module was powered off, GPS-1): the next one starts from nothing.
     pub fn reset(&mut self) {
-        *self = Nmea { sentences: self.sentences, checksum_errors: self.checksum_errors, overlong: self.overlong, ..Nmea::new() };
+        *self = Nmea {
+            sentences: self.sentences,
+            checksum_errors: self.checksum_errors,
+            overlong: self.overlong,
+            ..Nmea::new()
+        };
     }
 
     fn parse(&mut self, body: &[u8]) {
-        let Some(addr) = field(body, 0).filter(|a| a.len() == 5) else { return };
+        let Some(addr) = field(body, 0).filter(|a| a.len() == 5) else {
+            return;
+        };
         let talker = TALKERS.iter().position(|t| addr[..2] == t[..]);
         match &addr[2..] {
             b"GGA" => {
@@ -347,7 +364,13 @@ impl Nmea {
                     let elev = num(body, 5 + 4 * k, 0).unwrap_or(0).clamp(0, 90) as u8;
                     let azim = num(body, 6 + 4 * k, 0).unwrap_or(0).clamp(0, 359) as u16;
                     let snr = num(body, 7 + 4 * k, 0).unwrap_or(0).clamp(0, 99) as u8;
-                    self.sat[self.nsat as usize] = Sat { prn: prn as u8, snr, elev, azim, talker: slot as u8 };
+                    self.sat[self.nsat as usize] = Sat {
+                        prn: prn as u8,
+                        snr,
+                        elev,
+                        azim,
+                        talker: slot as u8,
+                    };
                     self.nsat += 1;
                 }
             }
@@ -357,7 +380,11 @@ impl Nmea {
 
     /// Whether this satellite is used in the fix (GSA).
     pub fn used(&self, s: &Sat) -> bool {
-        let mask = if s.beidou() { self.used_bds } else { self.used_gps };
+        let mask = if s.beidou() {
+            self.used_bds
+        } else {
+            self.used_gps
+        };
         s.prn < 64 && mask & 1 << s.prn != 0
     }
 
@@ -368,7 +395,13 @@ impl Nmea {
             (true, 3) => 3,
             (true, 2) => 2,
             // no GSA: GGA's altitude with 4 or more satellites is as good as 3D
-            (true, _) => if self.sats_used >= 4 { 3 } else { 2 },
+            (true, _) => {
+                if self.sats_used >= 4 {
+                    3
+                } else {
+                    2
+                }
+            }
         };
         GpsFix {
             on: true,
@@ -381,7 +414,11 @@ impl Nmea {
             speed_kn10: self.speed_kn10.min(u16::MAX as u32) as u16,
             course10: self.course10,
             hdop10: self.hdop10,
-            unix: if self.date_dmy != 0 { unix_time(self.date_dmy, self.utc_hms).unwrap_or(0) } else { 0 },
+            unix: if self.date_dmy != 0 {
+                unix_time(self.date_dmy, self.utc_hms).unwrap_or(0)
+            } else {
+                0
+            },
             at_ms,
         }
     }
@@ -472,9 +509,18 @@ mod tests {
         assert!(sky.sat[..9].iter().all(|s| s.flags & 1 != 0));
         assert!(sky.sat[9..15].iter().all(|s| s.flags & 1 == 0));
         assert!(sky.sat[..9].windows(2).all(|w| w[0].snr >= w[1].snr));
-        let bd = sky.sat[..15].iter().find(|s| s.prn == 6 && s.flags & 2 != 0).unwrap();
-        assert_eq!((bd.elev, bd.azim_2 as u16 * 2, bd.snr, bd.flags), (62, 120, 38, 3));
-        let gp = sky.sat[..15].iter().find(|s| s.prn == 6 && s.flags & 2 == 0).unwrap();
+        let bd = sky.sat[..15]
+            .iter()
+            .find(|s| s.prn == 6 && s.flags & 2 != 0)
+            .unwrap();
+        assert_eq!(
+            (bd.elev, bd.azim_2 as u16 * 2, bd.snr, bd.flags),
+            (62, 120, 38, 3)
+        );
+        let gp = sky.sat[..15]
+            .iter()
+            .find(|s| s.prn == 6 && s.flags & 2 == 0)
+            .unwrap();
         assert_eq!(gp.flags & 1, 0, "GPS 6 isn't used; BeiDou 6 is (two masks)");
     }
 
@@ -485,7 +531,10 @@ mod tests {
         let f = n.fix(0);
         assert!(!f.has_fix());
         assert_eq!(f.fix, 0);
-        assert_eq!(f.unix, 1_791_383_400, "the clock can be set before a position fix (GPS-7)");
+        assert_eq!(
+            f.unix, 1_791_383_400,
+            "the clock can be set before a position fix (GPS-7)"
+        );
         assert_eq!(n.sky().n, 3);
     }
 
@@ -543,15 +592,25 @@ mod tests {
         assert_eq!((n.sentences, n.checksum_errors), (0, 0));
         let body = b"GPGGA,010203,,,,,0,00,,,,,,,";
         let sum = body.iter().fold(0u8, |a, &b| a ^ b);
-        let line = std::format!("${}*{sum:02X}\0junk\r\n", core::str::from_utf8(body).unwrap());
+        let line = std::format!(
+            "${}*{sum:02X}\0junk\r\n",
+            core::str::from_utf8(body).unwrap()
+        );
         raw(&mut n, line.as_bytes());
         assert_eq!((n.sentences, n.checksum_errors, n.utc_hms), (1, 0, 10_203));
         raw(&mut n, b"$GPGGA,1*5\r\n");
         raw(&mut n, b"$GPGGA,1*ZZ\r\n");
         raw(&mut n, b"$GPGGA,1\r\n");
         assert_eq!((n.sentences, n.checksum_errors), (1, 3));
-        feed(&mut n, &["GPGGAX,020000,,,,,1,05,,,,,,,", "GP,1", "GPXYZ,1"]);
-        assert_eq!((n.sentences, n.utc_hms, n.quality), (4, 10_203, 0), "parsed as nothing");
+        feed(
+            &mut n,
+            &["GPGGAX,020000,,,,,1,05,,,,,,,", "GP,1", "GPXYZ,1"],
+        );
+        assert_eq!(
+            (n.sentences, n.utc_hms, n.quality),
+            (4, 10_203, 0),
+            "parsed as nothing"
+        );
     }
 
     /// The fix kinds: without a GSA, GGA's fix with 4 or more satellites is 3D and with fewer 2D; a GSA's mode
@@ -560,20 +619,45 @@ mod tests {
     #[test]
     fn fix_kinds_signs_and_missing_fields() {
         let mut n = Nmea::new();
-        feed(&mut n, &["GPGGA,010203,3352.1234,S,15112.5000,E,1,04,1.2,-12.3,M,,M,,"]);
+        feed(
+            &mut n,
+            &["GPGGA,010203,3352.1234,S,15112.5000,E,1,04,1.2,-12.3,M,,M,,"],
+        );
         let f = n.fix(0);
-        assert_eq!((f.fix, f.lat, f.lon, f.alt_dm, f.hdop10), (3, -338_687_233, 1_512_083_333, -123, 12));
+        assert_eq!(
+            (f.fix, f.lat, f.lon, f.alt_dm, f.hdop10),
+            (3, -338_687_233, 1_512_083_333, -123, 12)
+        );
         feed(&mut n, &["GPGGA,,,,,,1,03,1.2,5.0,M,,M,,"]);
         let f = n.fix(0);
-        assert_eq!((f.fix, f.lat, f.lon, n.utc_hms), (2, -338_687_233, 1_512_083_333, 10_203));
-        feed(&mut n, &["GPGGA,010205,3352.1234,S,15112.5000,E,1,08,1.0,5.0,M,,M,,", "GNGSA,A,2,05,,,,,,,,,,,,2.0,1.2,1.6"]);
+        assert_eq!(
+            (f.fix, f.lat, f.lon, n.utc_hms),
+            (2, -338_687_233, 1_512_083_333, 10_203)
+        );
+        feed(
+            &mut n,
+            &[
+                "GPGGA,010205,3352.1234,S,15112.5000,E,1,08,1.0,5.0,M,,M,,",
+                "GNGSA,A,2,05,,,,,,,,,,,,2.0,1.2,1.6",
+            ],
+        );
         assert_eq!((n.mode, n.fix(0).fix), (2, 2));
-        feed(&mut n, &["GPRMC,010206,A,4525.0000,,07541.8600,W,0.0,0.0,010126,,,A"]);
-        assert_eq!((n.lat_e7, n.lon_e7), (-338_687_233, -756_976_667), "no hemisphere: latitude kept");
+        feed(
+            &mut n,
+            &["GPRMC,010206,A,4525.0000,,07541.8600,W,0.0,0.0,010126,,,A"],
+        );
+        assert_eq!(
+            (n.lat_e7, n.lon_e7),
+            (-338_687_233, -756_976_667),
+            "no hemisphere: latitude kept"
+        );
         // RMC valid but cut short: position kept, no speed or course, the date kept.
         feed(&mut n, &["GPRMC,,A"]);
         assert!(n.valid);
-        assert_eq!((n.lon_e7, n.speed_kn10, n.course10, n.date_dmy, n.utc_hms), (-756_976_667, 0, 0, 10_126, 10_206));
+        assert_eq!(
+            (n.lon_e7, n.speed_kn10, n.course10, n.date_dmy, n.utc_hms),
+            (-756_976_667, 0, 0, 10_126, 10_206)
+        );
     }
 
     /// GPS-18: a BeiDou GSA without NMEA 4.10's system ID is told by its talker; a GSV of an unknown talker,
@@ -581,14 +665,38 @@ mod tests {
     #[test]
     fn beidou_by_talker_and_odd_gsv() {
         let mut n = Nmea::new();
-        feed(&mut n, &["GNGGA,010203,4525.2950,N,07541.8600,W,1,05,0.9,71.2,M,,M,,", "BDGSA,A,3,07,,,,,,,,,,,,1.0,1.0,1.0"]);
-        feed(&mut n, &["BDGSV,1,1,02,07,40,200,36,00,10,10,10,0", "GPGSV,1,1,01,07,40,200,30,0"]);
+        feed(
+            &mut n,
+            &[
+                "GNGGA,010203,4525.2950,N,07541.8600,W,1,05,0.9,71.2,M,,M,,",
+                "BDGSA,A,3,07,,,,,,,,,,,,1.0,1.0,1.0",
+            ],
+        );
+        feed(
+            &mut n,
+            &[
+                "BDGSV,1,1,02,07,40,200,36,00,10,10,10,0",
+                "GPGSV,1,1,01,07,40,200,30,0",
+            ],
+        );
         assert_eq!((n.nsat, n.sats_view), (2, 3));
         let bd = n.sat[..2].iter().find(|s| s.talker == 3).copied().unwrap();
         let gp = n.sat[..2].iter().find(|s| s.talker == 0).copied().unwrap();
         assert!(n.used(&bd) && !n.used(&gp), "BeiDou 7 is used, GPS 7 isn't");
-        feed(&mut n, &["GNGSV,1,1,01,08,40,200,30,0", "GPGSV,1,2,,09,40,200,30,0", "GPGSV,1,2,01,256,40,200,30,0", "GPGSV,1"]);
-        assert_eq!((n.nsat, n.sats_view), (3, 3), "only GPS 9, added to the group");
+        feed(
+            &mut n,
+            &[
+                "GNGSV,1,1,01,08,40,200,30,0",
+                "GPGSV,1,2,,09,40,200,30,0",
+                "GPGSV,1,2,01,256,40,200,30,0",
+                "GPGSV,1",
+            ],
+        );
+        assert_eq!(
+            (n.nsat, n.sats_view),
+            (3, 3),
+            "only GPS 9, added to the group"
+        );
         assert_eq!(n.sat[2].prn, 9);
     }
 

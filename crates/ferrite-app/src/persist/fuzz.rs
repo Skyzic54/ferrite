@@ -7,8 +7,8 @@
 //! same; the slots' state restored, saved and restored again is the same, and the home screen draws.
 
 use super::*;
-use crate::screens::groups::{all_values, change, settable, wired};
 use crate::sample::Sample;
+use crate::screens::groups::{all_values, change, settable, wired};
 use ferrite_core::msg::{Device, LiveAll};
 use ferrite_fuzzkit::{mutate, Fuzz, Rng};
 use ferrite_ui::text::Buf;
@@ -63,7 +63,11 @@ fn seeds() -> &'static Vec<Vec<u8>> {
             let mut app = app_with(Settings::DEFAULT);
             for _ in 0..40 {
                 let p = *r.pick(&paths);
-                let _ = change(&mut app, path(&p), r.range(1, 5) as i32 * if r.one_in(2) { -1 } else { 1 });
+                let _ = change(
+                    &mut app,
+                    path(&p),
+                    r.range(1, 5) as i32 * if r.one_in(2) { -1 } else { 1 },
+                );
                 while app.pop_cmd().is_some() {}
             }
             let set = *app.set;
@@ -80,12 +84,19 @@ fn check_settings(b: &[u8]) {
     let mut shown = Buf::<24>::new();
     for (p, values) in all_values() {
         shown.clear();
-        let Some(_) = wired(&app, &dev, path(&p), &mut shown) else { continue };
+        let Some(_) = wired(&app, &dev, path(&p), &mut shown) else {
+            continue;
+        };
         let text = String::from_utf8_lossy(shown.as_bytes()).into_owned();
         // DTMF digit length and gap (0 8 5 3, 0 8 5 5): a value between the knob's steps is a real duration,
         // clamped to the range where it is shown and used; 0 7 3 2 with its text shows the text
-        let off_grid_ok = matches!(path(&p), [8, 5, 3] | [8, 5, 5]) || p == [7, 3, 2] && set.pon == 2;
-        assert!(values.is_empty() || values.contains(&text) || off_grid_ok, "0 {:?} shows {text:?}, not one of its choices {values:?}", path(&p));
+        let off_grid_ok =
+            matches!(path(&p), [8, 5, 3] | [8, 5, 5]) || p == [7, 3, 2] && set.pon == 2;
+        assert!(
+            values.is_empty() || values.contains(&text) || off_grid_ok,
+            "0 {:?} shows {text:?}, not one of its choices {values:?}",
+            path(&p)
+        );
     }
     for p in settable() {
         shown.clear();
@@ -93,7 +104,10 @@ fn check_settings(b: &[u8]) {
     }
     // stable: saved and loaded again, the same
     let again = load(&bytes(&|s| set.save(s)));
-    assert!(again == set, "a loaded record saved and loaded again differs");
+    assert!(
+        again == set,
+        "a loaded record saved and loaded again differs"
+    );
 }
 
 fn mutated(r: &mut Rng, corpus: &[Vec<u8>], max: usize) -> Vec<u8> {
@@ -136,7 +150,10 @@ fn fuzz_settings_knob() {
             }
             let set = *app.set;
             let b = bytes(&|s| set.save(s));
-            assert!(load(&b) == set, "a setting the menu chose was changed by loading it");
+            assert!(
+                load(&b) == set,
+                "a setting the menu chose was changed by loading it"
+            );
             check_settings(&b);
         },
     );
@@ -163,7 +180,11 @@ fn fuzz_slot_state() {
                 bytes(&|s| a.save_state(s))
             };
             let once = restore(&bytes(&|s| app.save_state(s)));
-            assert_eq!(restore(&once), once, "restored, saved and restored again differs");
+            assert_eq!(
+                restore(&once),
+                once,
+                "restored, saved and restored again differs"
+            );
             let live = LiveAll::default();
             app.tick(2000, &live, &st);
             let mut fb = ferrite_ui::fb::FrameBuffer::new();

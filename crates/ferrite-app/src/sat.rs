@@ -75,7 +75,23 @@ pub struct SatUi {
 
 impl SatUi {
     pub const fn new() -> SatUi {
-        SatUi { utc: None, by_gps: false, here: None, lead: LEAD_START, alarm_lead: 0, fired: false, toast_at: 0, cur: None, armed: 0, arm_until: 0, sent: (0, 0, 0, false, 0), sent_s: 0, seek_at: 0, auto_open: 0, awake_until: 0 }
+        SatUi {
+            utc: None,
+            by_gps: false,
+            here: None,
+            lead: LEAD_START,
+            alarm_lead: 0,
+            fired: false,
+            toast_at: 0,
+            cur: None,
+            armed: 0,
+            arm_until: 0,
+            sent: (0, 0, 0, false, 0),
+            sent_s: 0,
+            seek_at: 0,
+            auto_open: 0,
+            awake_until: 0,
+        }
     }
 }
 
@@ -83,8 +99,16 @@ impl SatUi {
 /// uplink to send; a side on 2 m stays where it is with Doppler on the 70 cm side only.
 pub fn corrected(t: &Transponder, l: &Look, p: &Prefs) -> (Freq10, Freq10) {
     let uhf = |f: Freq10| f >= 30_000_000;
-    let down = if p.uhf_only && !uhf(t.down) { t.down } else { (t.down as i32 + l.down_shift(t.down)) as Freq10 };
-    let up = if t.up == 0 || p.uhf_only && !uhf(t.up) { t.up } else { (t.up as i32 + l.up_shift(t.up)) as Freq10 };
+    let down = if p.uhf_only && !uhf(t.down) {
+        t.down
+    } else {
+        (t.down as i32 + l.down_shift(t.down)) as Freq10
+    };
+    let up = if t.up == 0 || p.uhf_only && !uhf(t.up) {
+        t.up
+    } else {
+        (t.up as i32 + l.up_shift(t.up)) as Freq10
+    };
     ((down as i32 + p.trim as i32) as Freq10, up)
 }
 
@@ -104,7 +128,9 @@ impl App {
 
     /// UTC seconds now.
     pub(crate) fn sat_now(&self) -> Option<u32> {
-        self.sat.utc.map(|(u, at)| u.wrapping_add(self.now.wrapping_sub(at) / 1000))
+        self.sat
+            .utc
+            .map(|(u, at)| u.wrapping_add(self.now.wrapping_sub(at) / 1000))
     }
 
     pub(crate) fn sat_data(&self) -> &dyn SatData {
@@ -121,7 +147,12 @@ impl App {
     /// The satellite screen up, or under the screen up (its options).
     pub(crate) fn sat_open(&self) -> bool {
         use crate::Screen;
-        matches!(self.screen, Screen::Sat(_)) || self.back.iter().flatten().any(|s| matches!(s, Screen::Sat(_)))
+        matches!(self.screen, Screen::Sat(_))
+            || self
+                .back
+                .iter()
+                .flatten()
+                .any(|s| matches!(s, Screen::Sat(_)))
     }
 
     /// SAT-APRS (local build): the pass page with a downlink tuned, whatever its transponder: the APRS decoder runs on
@@ -144,13 +175,18 @@ impl App {
     /// SAT-SSTV (the owner, Nov 25, 2026): satellite mode receiving a downlink: its frequency as last sent (Doppler
     /// corrected). The radio listens there, not on the active slot's own frequency, which waits under it.
     pub(crate) fn sat_listening(&self) -> Option<Freq10> {
-        (self.sat_open() && self.radio.mode == crate::screens::activity::Mode::Sat && self.sat.sent.0 != ferrite_core::msg::SAT_IDLE && self.sat.sent.0 != 0 && self.sat_cur().is_some())
-            .then_some(self.sat.sent.0)
+        (self.sat_open()
+            && self.radio.mode == crate::screens::activity::Mode::Sat
+            && self.sat.sent.0 != ferrite_core::msg::SAT_IDLE
+            && self.sat.sent.0 != 0
+            && self.sat_cur().is_some())
+        .then_some(self.sat.sent.0)
     }
 
     /// SAT-22: the pass list's minimum elevation, whole degrees.
     pub(crate) fn min_el(&self) -> u8 {
-        crate::settings::SAT_MIN_EL[self.set.sat_min_el as usize % crate::settings::SAT_MIN_EL.len()]
+        crate::settings::SAT_MIN_EL
+            [self.set.sat_min_el as usize % crate::settings::SAT_MIN_EL.len()]
     }
 
     /// SAT-6: more of the prediction under way, in chunks while `more()` says there is time (the radio's UI task
@@ -224,7 +260,12 @@ impl App {
         let mins = p.aos.saturating_sub(now).div_ceil(60);
         let _ = ufmt::uwrite!(head, " {} min", mins);
         let mut body = ferrite_ui::text::Buf::<28>::new();
-        let _ = ufmt::uwrite!(body, "{}\u{b0}, rises {}", p.max_el, ferrite_core::sat::look::point8(p.aos_az as f32 * 2.0));
+        let _ = ufmt::uwrite!(
+            body,
+            "{}\u{b0}, rises {}",
+            p.max_el,
+            ferrite_core::sat::look::point8(p.aos_az as f32 * 2.0)
+        );
         self.show_toast(head.as_bytes(), body.as_bytes(), true);
         if let Some(t) = self.toast.as_mut() {
             t.until = self.now.wrapping_add(TOAST_MS);
@@ -232,7 +273,10 @@ impl App {
         self.sat.toast_at = self.now.max(1);
         self.wake(self.now); // SAT-12: an alarm you set lights the screen (it stayed dark: black, Nov 27)
         if self.set.alert_tones {
-            self.out.push(RadioCmd::Beep { hz: crate::ALERT_HZ, ms: crate::ALERT_MS });
+            self.out.push(RadioCmd::Beep {
+                hz: crate::ALERT_HZ,
+                ms: crate::ALERT_MS,
+            });
         }
     }
 
@@ -250,13 +294,23 @@ impl App {
     pub(crate) fn auto_index(&self) -> Option<u8> {
         let d = self.sat_data();
         let id = self.set.auto_sat;
-        (0..d.sats()).find(|&i| d.sat(i).is_some_and(|s| s.id == id)).or_else(|| if id == Self::ISS_ID { self.iss_index() } else { None })
+        (0..d.sats())
+            .find(|&i| d.sat(i).is_some_and(|s| s.id == id))
+            .or_else(|| {
+                if id == Self::ISS_ID {
+                    self.iss_index()
+                } else {
+                    None
+                }
+            })
     }
 
     /// SAT-AUTO: hold * on satellite `sat` (an index into the list): following it, then following it with SSTV, then
     /// off; another satellite starts following it. A toast says which.
     pub(crate) fn auto_cycle(&mut self, sat: u8) {
-        let Some(st) = self.sat_data().sat(sat) else { return };
+        let Some(st) = self.sat_data().sat(sat) else {
+            return;
+        };
         let before = self.auto_index();
         let same = self.set.iss_auto && before == Some(sat);
         let (on, sstv) = match (same, self.set.auto_sstv) {
@@ -270,7 +324,10 @@ impl App {
         }
         // the pass auto follow put on the alarm for the satellite it followed before goes (one set by hand on
         // another satellite stays)
-        let stale = self.sat_data().alarm().is_some_and(|p| Some(p.sat) == before && (!on || p.sat != sat));
+        let stale = self
+            .sat_data()
+            .alarm()
+            .is_some_and(|p| Some(p.sat) == before && (!on || p.sat != sat));
         if stale && self.sat.auto_open == 0 {
             if let Some(d) = self.sat_data_mut() {
                 d.set_alarm(None);
@@ -299,7 +356,8 @@ impl App {
             self.sat.auto_open = 0;
             // the pass is over: home, from its page or the SSTV screen over it (SAT-AUTO; a picture coming in ends
             // there, kept as far as it came)
-            let over = matches!(self.screen, crate::Screen::Sat(_)) || matches!(self.screen, crate::Screen::Sstv(_)) && self.sat_open();
+            let over = matches!(self.screen, crate::Screen::Sat(_))
+                || matches!(self.screen, crate::Screen::Sstv(_)) && self.sat_open();
             if over && self.radio.keyed.is_none() {
                 self.go_home();
             }
@@ -308,7 +366,11 @@ impl App {
             return;
         }
         let Some(iss) = self.auto_index() else { return };
-        if alarm.is_none() && !self.sat_open() && !self.sat_data().seeking() && (self.sat.seek_at == 0 || self.now.wrapping_sub(self.sat.seek_at) >= 60_000) {
+        if alarm.is_none()
+            && !self.sat_open()
+            && !self.sat_data().seeking()
+            && (self.sat.seek_at == 0 || self.now.wrapping_sub(self.sat.seek_at) >= 60_000)
+        {
             self.sat.seek_at = self.now.max(1);
             if let Some(d) = self.sat_data_mut() {
                 d.seek(iss, now);
@@ -316,7 +378,11 @@ impl App {
         }
         let held = (0..2).any(|p| self.keys.is_held(crate::Key::Ptt(p)));
         if let Some(p) = alarm.filter(|p| p.sat == iss && p.up(now)) {
-            if self.sat.auto_open != p.aos && self.screen == crate::Screen::Home && self.radio.keyed.is_none() && !held {
+            if self.sat.auto_open != p.aos
+                && self.screen == crate::Screen::Home
+                && self.radio.keyed.is_none()
+                && !held
+            {
                 self.sat.auto_open = p.aos;
                 self.sat.cur = Some(p);
                 self.open(crate::screens::nav::Dest::Satellites);
@@ -325,7 +391,9 @@ impl App {
                 }
                 // SAT-AUTO: SSTV over the pass page, which stays under it (its Doppler kept, SAT mode running)
                 // (its transponder an SSTV downlink: SSTV whatever the choice, SAT-SSTV)
-                let sstv_tp = self.sat_cur().is_some_and(|(_, _, t, _)| t.kind == ferrite_core::sat::Kind::Sstv);
+                let sstv_tp = self
+                    .sat_cur()
+                    .is_some_and(|(_, _, t, _)| t.kind == ferrite_core::sat::Kind::Sstv);
                 if self.set.auto_sstv || sstv_tp {
                     self.open(crate::screens::nav::Dest::Sstv);
                 }
@@ -354,9 +422,19 @@ impl App {
     /// SAT-20: the status bar's alarm mark ([`ferrite_ui::widgets::StatusBar::sat`]).
     pub(crate) fn sat_mark(&self) -> u16 {
         use ferrite_ui::widgets::{SAT_TEXT, SAT_UP};
-        let (Some(p), Some(now)) = (self.sat_data().alarm(), self.sat_now()) else { return 0 };
-        let m = if p.up(now) { SAT_UP } else { (p.aos.saturating_sub(now).div_ceil(60) as u16).clamp(1, SAT_UP - 1) };
-        m | if (self.now / 2000) % 2 == 1 { SAT_TEXT } else { 0 }
+        let (Some(p), Some(now)) = (self.sat_data().alarm(), self.sat_now()) else {
+            return 0;
+        };
+        let m = if p.up(now) {
+            SAT_UP
+        } else {
+            (p.aos.saturating_sub(now).div_ceil(60) as u16).clamp(1, SAT_UP - 1)
+        };
+        m | if (self.now / 2000) % 2 == 1 {
+            SAT_TEXT
+        } else {
+            0
+        }
     }
 
     /// SAT-12: set or clear the alarm on a pass with a lead (an index into [`LEADS`]); the lead becomes the next
@@ -386,10 +464,16 @@ impl App {
     /// the next key-up and, keyed, every [`TX_RETUNE_S`]). `force`: now, whatever changed (a key).
     #[inline(never)]
     pub(crate) fn sat_retune(&mut self, now: u32, force: bool) {
-        let Some((p, _, t, pr)) = self.sat_cur() else { return };
+        let Some((p, _, t, pr)) = self.sat_cur() else {
+            return;
+        };
         let keyed = self.radio.keyed == Some(SAT_SLOT);
         // SAT-10: the arming tone for its first seconds on the first key-up of a pass (its end retunes at once)
-        let tone = if keyed && self.now.wrapping_sub(self.sat.arm_until) > u32::MAX / 2 { t.arm } else { t.tone };
+        let tone = if keyed && self.now.wrapping_sub(self.sat.arm_until) > u32::MAX / 2 {
+            t.arm
+        } else {
+            t.tone
+        };
         if !force && now == self.sat.sent_s && tone == self.sat.sent.2 {
             return;
         }
@@ -398,7 +482,12 @@ impl App {
         let was = self.sat.sent;
         self.sat.sent_s = now;
         // SAT-8.2: only past DOWN_STEP of drift (a key, or the first tune from SAT_IDLE, always)
-        let down = if force || was.0 == ferrite_core::msg::SAT_IDLE || down.abs_diff(was.0) >= DOWN_STEP { down } else { was.0 };
+        let down =
+            if force || was.0 == ferrite_core::msg::SAT_IDLE || down.abs_diff(was.0) >= DOWN_STEP {
+                down
+            } else {
+                was.0
+            };
         if down != was.0 || force {
             self.out.push(RadioCmd::SatRx(down));
         }
@@ -408,7 +497,11 @@ impl App {
             self.out.push(RadioCmd::SatUp(up));
         }
         if tone != was.2 || pr.hd != was.3 || pr.power != was.4 || force {
-            self.out.push(RadioCmd::SatTone { tone, hd: pr.hd, power: pr.power });
+            self.out.push(RadioCmd::SatTone {
+                tone,
+                hd: pr.hd,
+                power: pr.power,
+            });
         }
         self.sat.sent = (down, up, tone, pr.hd, pr.power);
     }
@@ -421,7 +514,9 @@ impl App {
     pub(crate) fn sat_start(&mut self) {
         self.sat.sent = (ferrite_core::msg::SAT_IDLE, 0, 0, false, 0);
         match self.sat_now() {
-            Some(now) if self.sat_on_pass() && self.sat_cur().is_some() => self.sat_retune(now, true),
+            Some(now) if self.sat_on_pass() && self.sat_cur().is_some() => {
+                self.sat_retune(now, true)
+            }
             _ => self.out.push(RadioCmd::SatRx(ferrite_core::msg::SAT_IDLE)),
         }
     }
@@ -429,7 +524,9 @@ impl App {
     /// A pass open on the satellite screen (up or under the screen up): its page, pointing page, keyed or options.
     pub(crate) fn sat_on_pass(&self) -> bool {
         use crate::Screen;
-        core::iter::once(&self.screen).chain(self.back.iter().flatten()).any(|s| matches!(s, Screen::Sat(x) if x.on_pass()))
+        core::iter::once(&self.screen)
+            .chain(self.back.iter().flatten())
+            .any(|s| matches!(s, Screen::Sat(x) if x.on_pass()))
     }
 
     /// SAT-1 (decision 503): the pass list: both chips kept with nothing tuned, once, unkeyed; the next pass page
@@ -446,7 +543,9 @@ impl App {
     pub(crate) fn sat_ptt(&mut self) {
         use crate::screens::transmit;
         use ferrite_core::txplan::{self, Refusal};
-        let Some((p, _, t, _)) = self.sat_cur() else { return };
+        let Some((p, _, t, _)) = self.sat_cur() else {
+            return;
+        };
         if !t.tx() {
             return transmit::refuse(self, SAT_SLOT, Refusal::ReceiveOnlyHere);
         }
@@ -478,9 +577,20 @@ impl App {
         if let Some(now) = self.sat_now() {
             self.sat_retune(now, true);
         }
-        let region = txplan::Region::ALL.iter().position(|&r| r == self.set.tx_region()).unwrap_or(0) as u8;
-        self.out.push(RadioCmd::TxPlan { tx: self.sat.sent.1, region, extend: self.set.extend_tx, confirmed: false });
-        self.out.push(RadioCmd::Transmit { slot: SAT_SLOT, on: true });
+        let region = txplan::Region::ALL
+            .iter()
+            .position(|&r| r == self.set.tx_region())
+            .unwrap_or(0) as u8;
+        self.out.push(RadioCmd::TxPlan {
+            tx: self.sat.sent.1,
+            region,
+            extend: self.set.extend_tx,
+            confirmed: false,
+        });
+        self.out.push(RadioCmd::Transmit {
+            slot: SAT_SLOT,
+            on: true,
+        });
     }
 }
 
@@ -494,7 +604,13 @@ pub fn sample() -> [Sat; 4] {
         b[..n.len()].copy_from_slice(n);
         b
     };
-    let tp = |up: Freq10, down: Freq10, tone: u16, kind: Kind| T { up, down, tone, arm: 0, kind };
+    let tp = |up: Freq10, down: Freq10, tone: u16, kind: Kind| T {
+        up,
+        down,
+        tone,
+        arm: 0,
+        kind,
+    };
     let none = T::default();
     [
         Sat {
@@ -521,7 +637,16 @@ pub fn sample() -> [Sat; 4] {
                 b"1 27607U 02058C   26304.82911449  .00000904  00000+0  12403-3 0  9995",
                 b"2 27607  64.5527  66.1378 0068979 237.1936 122.2515 14.83296838284727",
             ),
-            tps: [T { arm: 744, ..tp(14_585_000, 43_679_500, 670, Kind::Voice) }, none, none, none, none],
+            tps: [
+                T {
+                    arm: 744,
+                    ..tp(14_585_000, 43_679_500, 670, Kind::Voice)
+                },
+                none,
+                none,
+                none,
+                none,
+            ],
             ntp: 1,
             ..Default::default()
         },
@@ -532,7 +657,13 @@ pub fn sample() -> [Sat; 4] {
                 b"1 40908U 15049K   26304.94554550  .00018681  00000+0  27069-3 0  9992",
                 b"2 40908  97.4479 347.2901 0007925 107.5381 252.6740 15.55884743616983",
             ),
-            tps: [tp(14_439_000, 14_439_000, 0, Kind::Aprs), none, none, none, none],
+            tps: [
+                tp(14_439_000, 14_439_000, 0, Kind::Aprs),
+                none,
+                none,
+                none,
+                none,
+            ],
             ntp: 1,
             ..Default::default()
         },
@@ -543,7 +674,13 @@ pub fn sample() -> [Sat; 4] {
                 b"1 63213U 25052D   26304.45667330  .00018502  00000+0  47709-3 0  9993",
                 b"2 63213  97.3717 201.3703 0003020  36.1670 323.9779 15.39230540 91041",
             ),
-            tps: [tp(14_597_000, 43_640_000, 0, Kind::Voice), none, none, none, none],
+            tps: [
+                tp(14_597_000, 43_640_000, 0, Kind::Voice),
+                none,
+                none,
+                none,
+                none,
+            ],
             ntp: 1,
             ..Default::default()
         },
@@ -596,15 +733,32 @@ mod tests {
     /// SAT-8: both sides corrected, or the 70 cm side only; the trim on the downlink.
     #[test]
     fn doppler_rules() {
-        let so50 = Transponder { up: 14_585_000, down: 43_679_500, tone: 670, arm: 744, kind: ferrite_core::sat::Kind::Voice };
-        let l = Look { rate: -6.85, ..Default::default() }; // coming closer
+        let so50 = Transponder {
+            up: 14_585_000,
+            down: 43_679_500,
+            tone: 670,
+            arm: 744,
+            kind: ferrite_core::sat::Kind::Voice,
+        };
+        let l = Look {
+            rate: -6.85,
+            ..Default::default()
+        }; // coming closer
         let both = Prefs::default();
         assert_eq!(corrected(&so50, &l, &both), (43_680_498, 14_584_667));
         // SAT-8: the 70 cm side only leaves the 2 m uplink alone; the trim moves the downlink
-        let uhf = Prefs { uhf_only: true, trim: 20, ..Default::default() };
+        let uhf = Prefs {
+            uhf_only: true,
+            trim: 20,
+            ..Default::default()
+        };
         assert_eq!(corrected(&so50, &l, &uhf), (43_680_518, 14_585_000));
         // V/U: the 2 m downlink stays, the 70 cm uplink moves
-        let ao91 = Transponder { up: 43_525_000, down: 14_596_000, ..so50 };
+        let ao91 = Transponder {
+            up: 43_525_000,
+            down: 14_596_000,
+            ..so50
+        };
         let (d, u) = corrected(&ao91, &l, &uhf);
         assert_eq!(d, 14_596_020);
         assert!(u < 43_525_000);
@@ -630,9 +784,16 @@ pub fn seed_sats(st: &impl crate::chan::ChannelStore) -> bool {
     let d = st.data();
     let held = d.sat_places();
     for &(name, l1, l2, down, kind) in &SEEDS {
-        let Some(e1) = tle::parse_l1(l1) else { continue };
-        let Some(el) = tle::parse_l2(&e1, l2) else { continue };
-        let id = l1[2..7].iter().filter(|c| c.is_ascii_digit()).fold(0u32, |a, &c| a * 10 + (c - b'0') as u32);
+        let Some(e1) = tle::parse_l1(l1) else {
+            continue;
+        };
+        let Some(el) = tle::parse_l2(&e1, l2) else {
+            continue;
+        };
+        let id = l1[2..7]
+            .iter()
+            .filter(|c| c.is_ascii_digit())
+            .fold(0u32, |a, &c| a * 10 + (c - b'0') as u32);
         let same = (0..32u8).find(|&k| d.sat_rec(k).is_some_and(|x| x.id == id));
         let (k, s) = match same {
             Some(k) => {
@@ -640,7 +801,12 @@ pub fn seed_sats(st: &impl crate::chan::ChannelStore) -> bool {
                 let n = x.ntp as usize;
                 match x.tps[..n].iter().position(|t| t.down == down && t.up == 0) {
                     // an earlier build's beacon on that downlink: its kind now (SAT-SSTV)
-                    Some(i) if x.tps[i].kind == ferrite_core::sat::Kind::Beacon && kind != x.tps[i].kind => x.tps[i].kind = kind,
+                    Some(i)
+                        if x.tps[i].kind == ferrite_core::sat::Kind::Beacon
+                            && kind != x.tps[i].kind =>
+                    {
+                        x.tps[i].kind = kind
+                    }
                     Some(_) => continue, // held as it should be: nothing to do
                     None if n == 0 => (x.tps[0], x.ntp) = (rx_only(down, kind), 1),
                     None => continue, // other frequencies set (Console's, or by hand): left alone
@@ -648,10 +814,18 @@ pub fn seed_sats(st: &impl crate::chan::ChannelStore) -> bool {
                 (k, x)
             }
             None => {
-                let Some(k) = (0..32u8).find(|k| held & 1 << k == 0) else { continue };
+                let Some(k) = (0..32u8).find(|k| held & 1 << k == 0) else {
+                    continue;
+                };
                 let mut nm = [0u8; 16];
                 nm[..name.len()].copy_from_slice(name);
-                let mut x = Sat { id, name: nm, status: Status::Active, el, ..Default::default() };
+                let mut x = Sat {
+                    id,
+                    name: nm,
+                    status: Status::Active,
+                    el,
+                    ..Default::default()
+                };
                 (x.tps[0], x.ntp) = (rx_only(down, kind), 1);
                 (k, x)
             }

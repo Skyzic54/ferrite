@@ -33,12 +33,16 @@ pub fn start(app: &mut App, slot: u8) {
 /// The zones a slot's channel scan walks, in order: its own, then those added with digits (SCAN-3, 0-9 here).
 fn zones(app: &App, slot: u8) -> impl Iterator<Item = ZoneId> + '_ {
     let own = app.slot(slot).zone;
-    core::iter::once(own).chain((0..10 as ZoneId).filter(move |&z| z != own && app.radio.zones & 1 << z != 0))
+    core::iter::once(own)
+        .chain((0..10 as ZoneId).filter(move |&z| z != own && app.radio.zones & 1 << z != 0))
 }
 
 /// How many positions the slot's scan list has.
 pub fn len(app: &App, slot: u8, store: &impl ChannelStore) -> u16 {
-    zones(app, slot).map(|z| app.zlen(store, z) as u32).sum::<u32>().min(POS_MAX as u32) as u16
+    zones(app, slot)
+        .map(|z| app.zlen(store, z) as u32)
+        .sum::<u32>()
+        .min(POS_MAX as u32) as u16
 }
 
 /// The channel at position `pos` of the slot's scan list: a list position, or a zone priority channel's after it
@@ -53,7 +57,12 @@ pub fn at(app: &App, slot: u8, pos: u16, store: &impl ChannelStore) -> Option<Ch
         p -= n;
     }
     let k = p as usize;
-    zone_cfg(app, slot, store).pri.get(k).copied().flatten().and_then(|n| store.get(n))
+    zone_cfg(app, slot, store)
+        .pri
+        .get(k)
+        .copied()
+        .flatten()
+        .and_then(|n| store.get(n))
 }
 
 fn zone_cfg(app: &App, slot: u8, store: &impl ChannelStore) -> crate::data::ZoneCfg {
@@ -74,7 +83,9 @@ fn stop(c: &Channel, relay: bool) -> bool {
 /// on chip 1 (a CB zone) are stops and the others are passed, and with it released the other way round. Below
 /// 18 MHz is HF mode's (the SI4732), never a stop.
 fn tunable(c: &Channel, relay: bool) -> bool {
-    crate::chan::rx_ok(c.rx) && !c.hf_mode_only() && ferrite_core::path::Sel::rx(c.rx).relay() == relay
+    crate::chan::rx_ok(c.rx)
+        && !c.hf_mode_only()
+        && ferrite_core::path::Sel::rx(c.rx).relay() == relay
 }
 
 /// The band relay's state as a scan finds it: energised while the active slot is on 18-64 MHz (SAFE-20: only the
@@ -91,7 +102,11 @@ pub fn relay_split(app: &App, slot: u8, store: &impl ChannelStore) -> Option<boo
     for p in 0..len(app, slot, store) {
         match at(app, slot, p, store) {
             Some(c) if crate::chan::rx_ok(c.rx) && !c.hf_mode_only() => {
-                if ferrite_core::path::Sel::rx(c.rx).relay() { cb = true } else { other = true }
+                if ferrite_core::path::Sel::rx(c.rx).relay() {
+                    cb = true
+                } else {
+                    other = true
+                }
             }
             _ => {}
         }
@@ -149,13 +164,18 @@ pub fn feed(app: &mut App, store: &impl ChannelStore) {
     let ver = store.chan_version();
     if ver != app.radio.scan_ver {
         app.radio.scan_ver = ver;
-        app.radio.refresh = (0..3u8).filter(|&s| app.scan_mask & 1 << s != 0 && app.slot(s).on_channel()).fold(0, |m, s| m | 1 << s);
+        app.radio.refresh = (0..3u8)
+            .filter(|&s| app.scan_mask & 1 << s != 0 && app.slot(s).on_channel())
+            .fold(0, |m, s| m | 1 << s);
     }
     if app.radio.feed.is_none() && app.radio.refresh != 0 {
         let s = app.radio.refresh.trailing_zeros() as u8;
         app.radio.refresh &= !(1 << s);
         if app.scan_mask & 1 << s != 0 && app.slot(s).on_channel() {
-            app.radio.feed = Some(Feed { slot: s, full: false });
+            app.radio.feed = Some(Feed {
+                slot: s,
+                full: false,
+            });
         }
     }
     let Some(f) = app.radio.feed else { return };
@@ -163,16 +183,38 @@ pub fn feed(app: &mut App, store: &impl ChannelStore) {
         return; // next tick
     }
     let n = len(app, f.slot, store);
-    app.out.push(RadioCmd::ScanSet { slot: f.slot, len: n });
-    for (k, pos) in priorities(app, f.slot, n, store).into_iter().enumerate().filter(|x| x.1 != u16::MAX) {
-        app.out.push(RadioCmd::ScanPrio { slot: f.slot, k: k as u8, pos });
+    app.out.push(RadioCmd::ScanSet {
+        slot: f.slot,
+        len: n,
+    });
+    for (k, pos) in priorities(app, f.slot, n, store)
+        .into_iter()
+        .enumerate()
+        .filter(|x| x.1 != u16::MAX)
+    {
+        app.out.push(RadioCmd::ScanPrio {
+            slot: f.slot,
+            k: k as u8,
+            pos,
+        });
     }
     if f.full {
         let sl = app.slot(f.slot);
-        let from = if sl.ch.is_some() { sl.pos.min(n.saturating_sub(1)) } else { 0 };
+        let from = if sl.ch.is_some() {
+            sl.pos.min(n.saturating_sub(1))
+        } else {
+            0
+        };
         let resume = Resume::code_over(zone_cfg(app, f.slot, store).resume, app.set.scan_resume);
-        app.out.push(RadioCmd::ScanResume { slot: f.slot, code: resume });
-        app.out.push(RadioCmd::ScanChans { slot: f.slot, from, prio_s: app.set.scan_prio });
+        app.out.push(RadioCmd::ScanResume {
+            slot: f.slot,
+            code: resume,
+        });
+        app.out.push(RadioCmd::ScanChans {
+            slot: f.slot,
+            from,
+            prio_s: app.set.scan_prio,
+        });
     }
     app.radio.feed = None;
 }
@@ -186,16 +228,27 @@ pub fn answer(app: &mut App, live: &LiveAll, store: &impl ChannelStore) {
         return;
     }
     app.radio.want_seen = live.want;
-    let Some((slot, pos)) = live.wanted() else { return };
+    let Some((slot, pos)) = live.wanted() else {
+        return;
+    };
     let n = len(app, slot, store);
     let r = relay(app);
     let c = at(app, slot, pos, store).filter(|c| if pos < n { stop(c, r) } else { tunable(c, r) });
     // SCAN-28: how it receives, just before its frequency (the stop is tuned as that arrives)
     if let Some(c) = c {
         let mode = ferrite_core::scan::Look::byte(c.cfg.mode, c.cfg.narrow);
-        app.out.push(RadioCmd::ScanEntryLook { slot, pos, mode, rx_tone: c.cfg.rx_tone });
+        app.out.push(RadioCmd::ScanEntryLook {
+            slot,
+            pos,
+            mode,
+            rx_tone: c.cfg.rx_tone,
+        });
     }
-    app.out.push(RadioCmd::ScanEntry { slot, pos, rx: c.map_or(0, |c| c.rx) });
+    app.out.push(RadioCmd::ScanEntry {
+        slot,
+        pos,
+        rx: c.map_or(0, |c| c.rx),
+    });
     if let Some(c) = c.filter(|_| app.set.scan_tx) {
         let tx = c.cfg.tx_of(c.rx);
         if tx != c.rx {
@@ -215,8 +268,10 @@ mod tests {
     use crate::sample::Sample;
 
     fn app() -> App {
-        let set: &'static mut crate::settings::Settings = std::boxed::Box::leak(std::boxed::Box::new(crate::settings::Settings::DEFAULT));
-        let alert = std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
+        let set: &'static mut crate::settings::Settings =
+            std::boxed::Box::leak(std::boxed::Box::new(crate::settings::Settings::DEFAULT));
+        let alert =
+            std::boxed::Box::leak(std::boxed::Box::new(crate::screens::alert::AlertInfo::NONE));
         App::new(set, alert)
     }
 
@@ -228,7 +283,10 @@ mod tests {
 
     /// The list a slot's scan walks, as the UI answers it position by position.
     fn walk(app: &App, slot: u8, store: &impl ChannelStore) -> std::vec::Vec<u16> {
-        (0..len(app, slot, store)).filter_map(|p| at(app, slot, p, store)).map(|c| c.num).collect()
+        (0..len(app, slot, store))
+            .filter_map(|p| at(app, slot, p, store))
+            .map(|c| c.num)
+            .collect()
     }
 
     /// SCAN-25 (decision 333): a channel scan needs no copy of the channels in the Radio task, nor a bit per
@@ -243,15 +301,38 @@ mod tests {
         start(&mut app, 0);
         let cmds = drain(&mut app, &store);
         let zone = app.slot(0).zone;
-        let want: std::vec::Vec<u16> = (0..store.zone_len(zone)).filter_map(|i| store.zone_at(zone, i)).map(|c| c.num).collect();
+        let want: std::vec::Vec<u16> = (0..store.zone_len(zone))
+            .filter_map(|i| store.zone_at(zone, i))
+            .map(|c| c.num)
+            .collect();
         assert!(!want.is_empty());
-        assert_eq!(walk(&app, 0, &store), want, "the zone's channels in number order");
-        assert_eq!(cmds[0], RadioCmd::ScanSet { slot: 0, len: want.len() as u16 });
-        assert!(matches!(cmds.last(), Some(RadioCmd::ScanChans { slot: 0, .. })), "the start comes last");
+        assert_eq!(
+            walk(&app, 0, &store),
+            want,
+            "the zone's channels in number order"
+        );
+        assert_eq!(
+            cmds[0],
+            RadioCmd::ScanSet {
+                slot: 0,
+                len: want.len() as u16
+            }
+        );
+        assert!(
+            matches!(cmds.last(), Some(RadioCmd::ScanChans { slot: 0, .. })),
+            "the start comes last"
+        );
         // the zone's priority channel (sample zone 1: channel 11) at its place in the list
         let pri = store.data().zone_cfg(zone).pri[0].unwrap();
         let p = want.iter().position(|&n| n == pri).unwrap() as u16;
-        assert!(cmds.contains(&RadioCmd::ScanPrio { slot: 0, k: 0, pos: p }), "{cmds:?}");
+        assert!(
+            cmds.contains(&RadioCmd::ScanPrio {
+                slot: 0,
+                k: 0,
+                pos: p
+            }),
+            "{cmds:?}"
+        );
         assert_eq!(app.radio.feed, None, "all sent in one go");
     }
 
@@ -263,8 +344,14 @@ mod tests {
         app.set_channel(0, 1, 0, &store);
         let other = (0..10).find(|&z| z != 1 && store.zone_len(z) > 0).unwrap();
         app.radio.zones = 1 << other | 1 << 1; // 1 is the slot's own: not twice
-        let own: std::vec::Vec<u16> = (0..store.zone_len(1)).filter_map(|i| store.zone_at(1, i)).map(|c| c.num).collect();
-        let more: std::vec::Vec<u16> = (0..store.zone_len(other)).filter_map(|i| store.zone_at(other, i)).map(|c| c.num).collect();
+        let own: std::vec::Vec<u16> = (0..store.zone_len(1))
+            .filter_map(|i| store.zone_at(1, i))
+            .map(|c| c.num)
+            .collect();
+        let more: std::vec::Vec<u16> = (0..store.zone_len(other))
+            .filter_map(|i| store.zone_at(other, i))
+            .map(|c| c.num)
+            .collect();
         assert_eq!(walk(&app, 0, &store), [own, more].concat());
     }
 
@@ -275,7 +362,9 @@ mod tests {
         let mut app = app();
         crate::local::tick(&mut app, &store);
         app.set_channel(0, crate::local::LOCAL, 0, &store);
-        let want: std::vec::Vec<u16> = (0..app.local().len()).filter_map(|i| app.local().num(i)).collect();
+        let want: std::vec::Vec<u16> = (0..app.local().len())
+            .filter_map(|i| app.local().num(i))
+            .collect();
         assert!(!want.is_empty());
         assert_eq!(walk(&app, 0, &store), want);
     }
@@ -297,24 +386,55 @@ mod tests {
         let mut want = std::vec::Vec::new();
         if stop(&c, relay(&app)) {
             // SCAN-28: its look first
-            want.push(RadioCmd::ScanEntryLook { slot: 1, pos: 0, mode: ferrite_core::scan::Look::byte(c.cfg.mode, c.cfg.narrow), rx_tone: c.cfg.rx_tone });
+            want.push(RadioCmd::ScanEntryLook {
+                slot: 1,
+                pos: 0,
+                mode: ferrite_core::scan::Look::byte(c.cfg.mode, c.cfg.narrow),
+                rx_tone: c.cfg.rx_tone,
+            });
         }
-        want.push(RadioCmd::ScanEntry { slot: 1, pos: 0, rx });
-        assert_eq!(core::iter::from_fn(|| app.pop_cmd()).collect::<std::vec::Vec<_>>(), want, "once per ask");
+        want.push(RadioCmd::ScanEntry {
+            slot: 1,
+            pos: 0,
+            rx,
+        });
+        assert_eq!(
+            core::iter::from_fn(|| app.pop_cmd()).collect::<std::vec::Vec<_>>(),
+            want,
+            "once per ask"
+        );
         live.set_want(Some((1, 999)));
         answer(&mut app, &live, &store);
-        assert_eq!(app.pop_cmd(), Some(RadioCmd::ScanEntry { slot: 1, pos: 999, rx: 0 }), "nothing there: 0");
+        assert_eq!(
+            app.pop_cmd(),
+            Some(RadioCmd::ScanEntry {
+                slot: 1,
+                pos: 999,
+                rx: 0
+            }),
+            "nothing there: 0"
+        );
         // a Skip-flagged channel is no stop
         let n = len(&app, 1, &store);
         if let Some(p) = (0..n).find(|&p| at(&app, 1, p, &store).is_some_and(|c| c.skip())) {
             live.set_want(Some((1, p)));
             answer(&mut app, &live, &store);
-            assert_eq!(app.pop_cmd(), Some(RadioCmd::ScanEntry { slot: 1, pos: p, rx: 0 }));
+            assert_eq!(
+                app.pop_cmd(),
+                Some(RadioCmd::ScanEntry {
+                    slot: 1,
+                    pos: p,
+                    rx: 0
+                })
+            );
         }
     }
 
     /// The answers to every position of slot 0's list: the frequency, or 0 for no stop.
-    fn answers(app: &mut App, store: &impl ChannelStore) -> std::vec::Vec<ferrite_core::freq::Freq10> {
+    fn answers(
+        app: &mut App,
+        store: &impl ChannelStore,
+    ) -> std::vec::Vec<ferrite_core::freq::Freq10> {
         let mut live = LiveAll::default();
         let mut out = std::vec::Vec::new();
         while app.pop_cmd().is_some() {}
@@ -346,13 +466,24 @@ mod tests {
             channel(4, 0, mhz(446) + 625, "PMR 1", DEFAULT_CFG),
             channel(5, 0, mhz(27) + 40_500, "CB 40", DEFAULT_CFG),
         ];
-        let store = Table { zones: &[b"CB"], channels: &chans };
+        let store = Table {
+            zones: &[b"CB"],
+            channels: &chans,
+        };
         let mut app = app();
         app.set_channel(0, 0, 0, &store);
         assert!(app.slot(0).on_channel());
-        assert_eq!(answers(&mut app, &store), [chans[0].rx, chans[1].rx, 0, 0, chans[4].rx], "on CB: the CB channels");
+        assert_eq!(
+            answers(&mut app, &store),
+            [chans[0].rx, chans[1].rx, 0, 0, chans[4].rx],
+            "on CB: the CB channels"
+        );
         app.set_channel(0, 0, 3, &store);
-        assert_eq!(answers(&mut app, &store), [0, 0, 0, chans[3].rx, 0], "on PMR: the relay released, CB passed");
+        assert_eq!(
+            answers(&mut app, &store),
+            [0, 0, 0, chans[3].rx, 0],
+            "on PMR: the relay released, CB passed"
+        );
     }
 
     /// SCAN-14.1: a zone mixing CB and other channels is found as mixed, saying which side the scan takes.
@@ -361,17 +492,37 @@ mod tests {
         use crate::chan::{channel, Table};
         use crate::slot::DEFAULT_CFG;
         use ferrite_core::freq::mhz;
-        let mixed = [channel(1, 0, mhz(27) + 5_500, "CB 9", DEFAULT_CFG), channel(2, 0, mhz(446) + 625, "PMR 1", DEFAULT_CFG)];
-        let store = Table { zones: &[b"Mix"], channels: &mixed };
+        let mixed = [
+            channel(1, 0, mhz(27) + 5_500, "CB 9", DEFAULT_CFG),
+            channel(2, 0, mhz(446) + 625, "PMR 1", DEFAULT_CFG),
+        ];
+        let store = Table {
+            zones: &[b"Mix"],
+            channels: &mixed,
+        };
         let mut app = app();
         app.set_channel(0, 0, 0, &store);
         assert_eq!(relay_split(&app, 0, &store), Some(true), "on CB: CB only");
         app.set_channel(0, 0, 1, &store);
-        assert_eq!(relay_split(&app, 0, &store), Some(false), "on PMR: CB skipped");
-        let plain = [channel(1, 0, mhz(7) + 10_000, "40 m", DEFAULT_CFG), channel(2, 0, mhz(446) + 625, "PMR 1", DEFAULT_CFG)];
-        let store = Table { zones: &[b"Plain"], channels: &plain };
+        assert_eq!(
+            relay_split(&app, 0, &store),
+            Some(false),
+            "on PMR: CB skipped"
+        );
+        let plain = [
+            channel(1, 0, mhz(7) + 10_000, "40 m", DEFAULT_CFG),
+            channel(2, 0, mhz(446) + 625, "PMR 1", DEFAULT_CFG),
+        ];
+        let store = Table {
+            zones: &[b"Plain"],
+            channels: &plain,
+        };
         app.set_channel(0, 0, 1, &store);
-        assert_eq!(relay_split(&app, 0, &store), None, "below 18 MHz is neither side");
+        assert_eq!(
+            relay_split(&app, 0, &store),
+            None,
+            "below 18 MHz is neither side"
+        );
     }
 
     /// CHAN-37 (decision 506): with no zones, a slot on the implicit zone scans every channel.
@@ -380,8 +531,14 @@ mod tests {
         use crate::chan::{channel, Table};
         use crate::slot::DEFAULT_CFG;
         use ferrite_core::freq::mhz;
-        let chans = [channel(3, NO_ZONE, mhz(446) + 625, "PMR 1", DEFAULT_CFG), channel(8, NO_ZONE, mhz(446) + 13_125, "PMR 2", DEFAULT_CFG)];
-        let store = Table { zones: &[], channels: &chans };
+        let chans = [
+            channel(3, NO_ZONE, mhz(446) + 625, "PMR 1", DEFAULT_CFG),
+            channel(8, NO_ZONE, mhz(446) + 13_125, "PMR 2", DEFAULT_CFG),
+        ];
+        let store = Table {
+            zones: &[],
+            channels: &chans,
+        };
         let mut app = app();
         app.set_channel(0, NO_ZONE, 1, &store);
         assert_eq!(walk(&app, 0, &store), [3, 8]);
@@ -401,8 +558,13 @@ mod tests {
         while app.pop_cmd().is_some() {}
         app.radio.scan_ver = app.radio.scan_ver.wrapping_add(1); // as if the store's version moved
         let cmds = drain(&mut app, &store);
-        assert!(matches!(cmds.first(), Some(RadioCmd::ScanSet { slot: 0, .. })), "{cmds:?}");
-        assert!(!cmds.iter().any(|c| matches!(c, RadioCmd::ScanChans { .. } | RadioCmd::ScanResume { .. })));
+        assert!(
+            matches!(cmds.first(), Some(RadioCmd::ScanSet { slot: 0, .. })),
+            "{cmds:?}"
+        );
+        assert!(!cmds
+            .iter()
+            .any(|c| matches!(c, RadioCmd::ScanChans { .. } | RadioCmd::ScanResume { .. })));
         let again = drain(&mut app, &store);
         assert!(again.is_empty(), "once: {again:?}");
     }

@@ -24,12 +24,21 @@ fn group_placeholder() {
     let title = t.ui();
     assert!(title.contains("title=\""), "{title}");
     t.tap(Key::Digit(1)); // MENU 0 9 1
-    assert!(matches!(t.screen(), Screen::Group(g) if (g.g, g.sub) == (9, 1)), "{:?}", t.screen());
+    assert!(
+        matches!(t.screen(), Screen::Group(g) if (g.g, g.sub) == (9, 1)),
+        "{:?}",
+        t.screen()
+    );
     coming(&mut t, Dest::Sub(9, 1));
     t.tap(Key::Digit(0)); // MENU 0 9 1 0: nothing there yet
     assert!(t.toast().contains("setting comes next"), "{}", t.toast());
     t.tap(Key::Exit);
-    assert_ne!(t.screen(), Screen::Coming(Coming { dest: Dest::Sub(9, 1) }));
+    assert_ne!(
+        t.screen(),
+        Screen::Coming(Coming {
+            dest: Dest::Sub(9, 1)
+        })
+    );
 }
 
 /// TX-22: a Transmit placeholder: PTT's release goes home; other placeholders key on PTT as anywhere.
@@ -40,7 +49,10 @@ fn transmit_placeholder() {
     t.reads("hints \"PTT\" \"Release: home\"");
     assert_eq!(t.screen().timeout(), None);
     t.ptt(true);
-    assert!(matches!(t.screen(), Screen::Coming(_)), "the press does nothing here");
+    assert!(
+        matches!(t.screen(), Screen::Coming(_)),
+        "the press does nothing here"
+    );
     t.ptt(false);
     assert_eq!(t.screen(), Screen::Home);
     coming(&mut t, Dest::EventLog);

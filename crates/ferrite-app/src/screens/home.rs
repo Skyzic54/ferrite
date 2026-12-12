@@ -6,9 +6,9 @@ use super::nav::Dest;
 use super::shared::*;
 use super::{Cx, Hints, View};
 use crate::chan::{ChannelStore, ZoneId};
-use crate::local::LOCAL;
 use crate::data::Data;
 use crate::keys::{KeyEvent, Press};
+use crate::local::LOCAL;
 use crate::slot::{self, band_near, card_tone, mode_chip, shift_chip, shift_text, BANDS, STEPS};
 use crate::{App, Screen};
 use ferrite_core::freq::{mhz, Freq10};
@@ -48,7 +48,11 @@ pub(crate) fn card(s: u8, active: u8) -> (i32, i32) {
 /// to home (DISP-25). Only what the box covered is drawn again (Nov 9, 2026: the quick menu's repaint ran the whole
 /// of home once per band, about 12 passes; a popup's cleared the box and redrew every region). False in the other
 /// layouts: the caller repaints its own way.
-pub(crate) fn uncover(app: &mut App, lcd: &mut impl Panel, (x, y, bw, bh): (i32, i32, i32, i32)) -> bool {
+pub(crate) fn uncover(
+    app: &mut App,
+    lcd: &mut impl Panel,
+    (x, y, bw, bh): (i32, i32, i32, i32),
+) -> bool {
     if app.home_layout() != 0 {
         return false;
     }
@@ -145,17 +149,36 @@ pub(crate) struct MeterPeak {
 
 impl MeterPeak {
     const NO_SLOT: u8 = 0xFF;
-    pub(crate) const NONE: MeterPeak = MeterPeak { slot: Self::NO_SLOT, level: 0, on: MeterOn::Vfo, freq: 0, at: 0 };
+    pub(crate) const NONE: MeterPeak = MeterPeak {
+        slot: Self::NO_SLOT,
+        level: 0,
+        on: MeterOn::Vfo,
+        freq: 0,
+        at: 0,
+    };
 
     fn source(&self) -> Option<MeterSource> {
-        (self.slot != Self::NO_SLOT).then_some(MeterSource { slot: self.slot, freq: self.freq, on: self.on })
+        (self.slot != Self::NO_SLOT).then_some(MeterSource {
+            slot: self.slot,
+            freq: self.freq,
+            on: self.on,
+        })
     }
 
     /// Held for `source`, which took over at `now`: none reached yet, settling.
     fn new(source: Option<MeterSource>, now: u32) -> Self {
         match source {
-            Some(src) => MeterPeak { slot: src.slot, level: 0, on: src.on, freq: src.freq, at: now },
-            None => MeterPeak { at: now, ..Self::NONE },
+            Some(src) => MeterPeak {
+                slot: src.slot,
+                level: 0,
+                on: src.on,
+                freq: src.freq,
+                at: now,
+            },
+            None => MeterPeak {
+                at: now,
+                ..Self::NONE
+            },
         }
     }
 }
@@ -172,19 +195,49 @@ pub struct PlaceCache {
 }
 
 impl PlaceCache {
-    pub const NONE: PlaceCache = PlaceCache { key: 0, m: 0, deg: 0, has: false };
+    pub const NONE: PlaceCache = PlaceCache {
+        key: 0,
+        m: 0,
+        deg: 0,
+        has: false,
+    };
 }
 
 /// HOME-19: the key and the place of slot `s`'s channel (metres, bearing), from the cache when it is current; None
 /// where none shows: not the active slot, not on a channel at rest (a VFO, a scan, the APRS or broadcast card), or
 /// no fix and no fixed position.
-fn place_get(app: &App, s: u8, live: &LiveAll, store: &impl ChannelStore) -> Option<(u32, Option<(u32, u16)>)> {
+fn place_get(
+    app: &App,
+    s: u8,
+    live: &LiveAll,
+    store: &impl ChannelStore,
+) -> Option<(u32, Option<(u32, u16)>)> {
     let sl = &app.slots[s as usize];
-    let num = sl.ch.filter(|_| s == app.active && sl.on_channel() && !live.slots[s as usize].scanning && card_kind(app, s) == 0)?.num;
+    let num = sl
+        .ch
+        .filter(|_| {
+            s == app.active
+                && sl.on_channel()
+                && !live.slots[s as usize].scanning
+                && card_kind(app, s) == 0
+        })?
+        .num;
     let here = super::zones::here(store)?;
-    let key = Mix::new().h(&(here.lat / 10_000)).h(&(here.lon / 10_000)).h(&store.chan_version()).h(&num).get() | 1;
+    let key = Mix::new()
+        .h(&(here.lat / 10_000))
+        .h(&(here.lon / 10_000))
+        .h(&store.chan_version())
+        .h(&num)
+        .get()
+        | 1;
     let c = app.place;
-    let p = if c.key == key { c.has.then_some((c.m, c.deg)) } else { store.position(num).map(|p| super::lists::dist_bearing(here, p)) };
+    let p = if c.key == key {
+        c.has.then_some((c.m, c.deg))
+    } else {
+        store
+            .position(num)
+            .map(|p| super::lists::dist_bearing(here, p))
+    };
     Some((key, p))
 }
 
@@ -201,23 +254,48 @@ pub(crate) fn place(app: &mut App, s: u8, live: &LiveAll, store: &impl ChannelSt
     let got = place_get(app, s, live, store);
     if let Some((key, p)) = got {
         let (m, deg) = p.unwrap_or((0, 0));
-        app.place = PlaceCache { key, m, deg, has: p.is_some() };
+        app.place = PlaceCache {
+            key,
+            m,
+            deg,
+            has: p.is_some(),
+        };
     }
     place_buf(got.and_then(|g| g.1), app.set.units)
 }
 
 /// [`place`] without the App's cache (the readback, LINK-19).
 pub(crate) fn place_now(app: &App, s: u8, live: &LiveAll, store: &impl ChannelStore) -> Buf<12> {
-    place_buf(place_get(app, s, live, store).and_then(|g| g.1), app.set.units)
+    place_buf(
+        place_get(app, s, live, store).and_then(|g| g.1),
+        app.set.units,
+    )
 }
 
 /// HOME-19: the place right-aligned to `right` on rows `y0..y1`, 8 px clear left of it; the width taken (0: none).
-pub(crate) fn place_field(lcd: &mut impl Panel, right: i32, y0: i32, y1: i32, base: i32, t: &[u8], bg: u16) -> i32 {
+pub(crate) fn place_field(
+    lcd: &mut impl Panel,
+    right: i32,
+    y0: i32,
+    y1: i32,
+    base: i32,
+    t: &[u8],
+    bg: u16,
+) -> i32 {
     if t.is_empty() {
         return 0;
     }
     let pw = text4_width(t, &UI_12) + 8;
-    w::field(lcd, right - pw, pw, y0, y1, base, t, &w::st(&UI_12, SUB, bg, Align::Right));
+    w::field(
+        lcd,
+        right - pw,
+        pw,
+        y0,
+        y1,
+        base,
+        t,
+        &w::st(&UI_12, SUB, bg, Align::Right),
+    );
     pw
 }
 
@@ -227,11 +305,20 @@ impl App {
         let s = self.active;
         let lv = &live.slots[s as usize];
         let freq = self.shown_freq(s, live);
-        if self.screen != Screen::Home || self.home_layout() > 1 || self.set.smeter_dbm || card_kind(self, s) != 0 {
+        if self.screen != Screen::Home
+            || self.home_layout() > 1
+            || self.set.smeter_dbm
+            || card_kind(self, s) != 0
+        {
             return None;
         }
         // keyed, waiting for the other band relay (WATCH-11), or a retune the radio hasn't confirmed yet
-        if live.tx.keyed || self.radio.keyed.is_some() || lv.relay || lv.freq == 0 || lv.freq != freq {
+        if live.tx.keyed
+            || self.radio.keyed.is_some()
+            || lv.relay
+            || lv.freq == 0
+            || lv.freq != freq
+        {
             return None;
         }
         let slot = self.slot(s);
@@ -258,7 +345,10 @@ impl App {
         }
         let Some(src) = source else { return };
         let lv = &live.slots[src.slot as usize];
-        if live.rx_asleep || !lv.squelch_open || p.level == 0 && now.wrapping_sub(p.at) < PEAK_SETTLE_MS {
+        if live.rx_asleep
+            || !lv.squelch_open
+            || p.level == 0 && now.wrapping_sub(p.at) < PEAK_SETTLE_MS
+        {
             return;
         }
         let level = w::meter_level(lv.rssi);
@@ -290,22 +380,48 @@ pub(crate) fn bcast_shown(app: &App, live: &LiveAll, s: u8) -> (bool, u8, u8, Bu
     use crate::bcast::{rds_text, trim};
     let mine = app.bcast_slot() == Some(s);
     let (ps, rt, rssi, snr, stereo) = match live.mode {
-        ModeLive::Fm { ps, rt, rssi, snr, stereo, .. } if mine && app.radio.fm_on => (ps, rt, rssi, snr, stereo),
+        ModeLive::Fm {
+            ps,
+            rt,
+            rssi,
+            snr,
+            stereo,
+            ..
+        } if mine && app.radio.fm_on => (ps, rt, rssi, snr, stereo),
         _ => ([b' '; 8], [0; 64], 0, 0, false),
     };
     match app.bcast_slot().filter(|_| !mine) {
         Some(b) => {
             let mut note = Buf::<64>::new();
-            let _ = uwrite!(note, "Broadcast plays on {}", w::LETTERS[b as usize % 3] as char);
+            let _ = uwrite!(
+                note,
+                "Broadcast plays on {}",
+                w::LETTERS[b as usize % 3] as char
+            );
             (stereo, rssi, snr, note, true, true)
         }
-        None => (stereo, rssi, snr, Buf::from(rds_text(&ps, &rt)), !trim(&rt).is_empty(), false),
+        None => (
+            stereo,
+            rssi,
+            snr,
+            Buf::from(rds_text(&ps, &rt)),
+            !trim(&rt).is_empty(),
+            false,
+        ),
     }
 }
 
 /// BCR-26.9 (ferrite#178): on a channel with a name (as 0 2 4 shows it), the name goes beside the frequency, at the
 /// right (the SNR's place on the large card, the stereo tag's on the small one); the frequency stays large.
-fn bcast_card(app: &mut App, lcd: &mut impl Panel, live: &LiveAll, s: u8, y: i32, big: bool, name: &Buf<16>) {
+fn bcast_card(
+    app: &mut App,
+    lcd: &mut impl Panel,
+    live: &LiveAll,
+    s: u8,
+    y: i32,
+    big: bool,
+    name: &Buf<16>,
+) {
     let p = s as usize;
     let f = (app.tuned_freq(s) / 1000) as u16;
     let mine = app.bcast_slot() == Some(s);
@@ -323,66 +439,185 @@ fn bcast_card(app: &mut App, lcd: &mut impl Panel, live: &LiveAll, s: u8, y: i32
     if big {
         // The frequency row: MHz at 28 px, the stereo tag and SNR at the right; on a named channel the name in
         // the SNR's place (BCR-26.9).
-        if app.dirty(R_FREQ + p, Mix::new().n(f as u32 | (stereo as u32) << 16).b(snr_t.as_bytes()).b(nb).get()) {
+        if app.dirty(
+            R_FREQ + p,
+            Mix::new()
+                .n(f as u32 | (stereo as u32) << 16)
+                .b(snr_t.as_bytes())
+                .b(nb)
+                .get(),
+        ) {
             canvas::banded(lcd, 14, y + 26, 212, 35, SURFACE, |lcd| {
-                let x2 = 15 + lcd.text4_rows(15, y + 56, fb.as_bytes(), &DIG_28, TEXT, SURFACE, y + 26, y + 61);
+                let x2 = 15
+                    + lcd.text4_rows(
+                        15,
+                        y + 56,
+                        fb.as_bytes(),
+                        &DIG_28,
+                        TEXT,
+                        SURFACE,
+                        y + 26,
+                        y + 61,
+                    );
                 lcd.text4(x2 + 5, y + 56, b"MHz", &UI_12B, SUB, SURFACE);
                 if stereo {
                     w::tag(lcd, 226, y + 28, b"STEREO", SUB, SURFACE);
                 }
                 if nb.is_empty() {
-                    w::field(lcd, 140, 86, y + 44, y + 61, y + 57, snr_t.as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Right) });
+                    w::field(
+                        lcd,
+                        140,
+                        86,
+                        y + 44,
+                        y + 61,
+                        y + 57,
+                        snr_t.as_bytes(),
+                        const { &w::st(&UI_12, SUB, SURFACE, Align::Right) },
+                    );
                 } else {
                     // BCR-26.9: right after "MHz" (21 px) and a gap, to the card's edge; cut to fit
                     let x = x2 + 5 + 21 + 10;
                     let wd = 226 - x;
-                    w::field(lcd, x, wd, y + 44, y + 61, y + 57, w::fit(nb, &UI_15B, wd), const { &w::st(&UI_15B, TEXT, SURFACE, Align::Right) });
+                    w::field(
+                        lcd,
+                        x,
+                        wd,
+                        y + 44,
+                        y + 61,
+                        y + 57,
+                        w::fit(nb, &UI_15B, wd),
+                        const { &w::st(&UI_15B, TEXT, SURFACE, Align::Right) },
+                    );
                 }
             });
         }
         // Three lines of RDS: 64 characters wrap into them.
-        if app.dirty(R_INFO + p, Mix::new().b(text).n(is_rt as u32 | (tc as u32) << 1).get()) {
+        if app.dirty(
+            R_INFO + p,
+            Mix::new().b(text).n(is_rt as u32 | (tc as u32) << 1).get(),
+        ) {
             canvas::banded(lcd, 14, y + 62, 212, 45, SURFACE, |lcd| {
                 if text.is_empty() {
-                    w::field(lcd, 15, 211, y + 62, y + 80, y + 76, b"No RDS", const { &w::st(&UI_12, DIM, SURFACE, Align::Left) });
+                    w::field(
+                        lcd,
+                        15,
+                        211,
+                        y + 62,
+                        y + 80,
+                        y + 76,
+                        b"No RDS",
+                        const { &w::st(&UI_12, DIM, SURFACE, Align::Left) },
+                    );
                 } else if is_rt {
-                    w::wrap(lcd, 15, 211, y + 62, y + 107, y + 75, 15, text, &UI_12, tc, SURFACE);
+                    w::wrap(
+                        lcd,
+                        15,
+                        211,
+                        y + 62,
+                        y + 107,
+                        y + 75,
+                        15,
+                        text,
+                        &UI_12,
+                        tc,
+                        SURFACE,
+                    );
                 } else {
-                    w::field(lcd, 15, 211, y + 62, y + 84, y + 80, text, const { &w::st(&UI_15B, TEXT, SURFACE, Align::Left) });
+                    w::field(
+                        lcd,
+                        15,
+                        211,
+                        y + 62,
+                        y + 84,
+                        y + 80,
+                        text,
+                        const { &w::st(&UI_15B, TEXT, SURFACE, Align::Left) },
+                    );
                 }
             });
         }
         // The signal: the FM screen's scale, green while it plays.
         let lit = (rssi as u32 * w::METER_SEGS as u32 / 70).min(w::METER_SEGS as u32) as u8;
-        let old = app.drawn.meter[p].filter(|&(_, o, k)| o == heard && k == 0).map(|(l, _, _)| l);
+        let old = app.drawn.meter[p]
+            .filter(|&(_, o, k)| o == heard && k == 0)
+            .map(|(l, _, _)| l);
         if app.drawn.meter[p] != Some((lit, heard, 0)) {
-            w::meter(lcd, 10, y + 109, old, lit, if heard { GREEN } else { DIM }, SURFACE);
+            w::meter(
+                lcd,
+                10,
+                y + 109,
+                old,
+                lit,
+                if heard { GREEN } else { DIM },
+                SURFACE,
+            );
             app.drawn.meter[p] = Some((lit, heard, 0));
         }
     } else {
         app.drawn.meter[p] = None;
-        if app.dirty(R_FREQ + p, Mix::new().n(f as u32 | (stereo as u32) << 16).b(nb).get()) {
+        if app.dirty(
+            R_FREQ + p,
+            Mix::new().n(f as u32 | (stereo as u32) << 16).b(nb).get(),
+        ) {
             canvas::banded(lcd, 14, y + 25, 212, 25, SURFACE, |lcd| {
                 if nb.is_empty() {
-                    let x2 = 15 + lcd.text4_rows(15, y + 45, fb.as_bytes(), &DIG_26, TEXT, SURFACE, y + 25, y + 50);
+                    let x2 = 15
+                        + lcd.text4_rows(
+                            15,
+                            y + 45,
+                            fb.as_bytes(),
+                            &DIG_26,
+                            TEXT,
+                            SURFACE,
+                            y + 25,
+                            y + 50,
+                        );
                     lcd.text4(x2 + 5, y + 45, b"MHz", &UI_12B, SUB, SURFACE);
                     if stereo {
                         w::tag(lcd, 226, y + 30, b"STEREO", SUB, SURFACE);
                     }
                 } else {
                     // BCR-26.9: the frequency large, the name at its right in the stereo tag's place
-                    let x2 = 15 + lcd.text4_rows(15, y + 45, fb.as_bytes(), &DIG_26, TEXT, SURFACE, y + 25, y + 50);
+                    let x2 = 15
+                        + lcd.text4_rows(
+                            15,
+                            y + 45,
+                            fb.as_bytes(),
+                            &DIG_26,
+                            TEXT,
+                            SURFACE,
+                            y + 25,
+                            y + 50,
+                        );
                     lcd.text4(x2 + 5, y + 45, b"MHz", &UI_12B, SUB, SURFACE);
                     let x = x2 + 5 + 21 + 10;
                     let wd = 226 - x;
-                    w::field(lcd, x, wd, y + 25, y + 50, y + 45, w::fit(nb, &UI_15B, wd), const { &w::st(&UI_15B, TEXT, SURFACE, Align::Right) });
+                    w::field(
+                        lcd,
+                        x,
+                        wd,
+                        y + 25,
+                        y + 50,
+                        y + 45,
+                        w::fit(nb, &UI_15B, wd),
+                        const { &w::st(&UI_15B, TEXT, SURFACE, Align::Right) },
+                    );
                 }
             });
         }
         // One line: as much of the text as fits.
         if app.dirty(R_SUB + p, Mix::new().b(text).n(tc as u32).get()) {
             canvas::banded(lcd, 15, y + 51, 211, 15, SURFACE, |lcd| {
-                w::field(lcd, 15, 211, y + 51, y + 65, y + 61, w::fit(text, &UI_12, 211), &w::st(&UI_12, tc, SURFACE, Align::Left));
+                w::field(
+                    lcd,
+                    15,
+                    211,
+                    y + 51,
+                    y + 65,
+                    y + 61,
+                    w::fit(text, &UI_12, 211),
+                    &w::st(&UI_12, tc, SURFACE, Align::Left),
+                );
             });
         }
     }
@@ -396,7 +631,9 @@ fn aprs_card(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, s: u8, y: i32
     use crate::aprs::Holder;
     let p = s as usize;
     let f = app.c_freq(); // DEC-20: the pager frequency in Pager mode
-    let Some(k) = app.aprs_card_as(data, big) else { return };
+    let Some(k) = app.aprs_card_as(data, big) else {
+        return;
+    };
     app.drawn.meter[p] = None;
     if big {
         // APRS-17.2: the frequency at the compact cards' size, "3 heard · 11 /hr" at its right (" /hr" goes only
@@ -421,9 +658,36 @@ fn aprs_card(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, s: u8, y: i32
         }
         if app.dirty(R_FREQ + p, Mix::new().h(&f).h(&cnt).h(&hr).get()) {
             canvas::banded(lcd, 14, y + 26, 212, 25, SURFACE, |lcd| {
-                lcd.text4_rows(15, y + 47, fb.as_bytes(), &DIG_26, TEXT, SURFACE, y + 26, y + 51);
-                w::field(lcd, 226 - hw - cw, cw, y + 34, y + 51, y + 47, cnt.as_bytes(), const { &w::st(&UI_12B, TEXT, SURFACE, Align::Left) });
-                w::field(lcd, 226 - hw, hw, y + 34, y + 51, y + 47, hr.as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+                lcd.text4_rows(
+                    15,
+                    y + 47,
+                    fb.as_bytes(),
+                    &DIG_26,
+                    TEXT,
+                    SURFACE,
+                    y + 26,
+                    y + 51,
+                );
+                w::field(
+                    lcd,
+                    226 - hw - cw,
+                    cw,
+                    y + 34,
+                    y + 51,
+                    y + 47,
+                    cnt.as_bytes(),
+                    const { &w::st(&UI_12B, TEXT, SURFACE, Align::Left) },
+                );
+                w::field(
+                    lcd,
+                    226 - hw,
+                    hw,
+                    y + 34,
+                    y + 51,
+                    y + 47,
+                    hr.as_bytes(),
+                    const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+                );
             });
         }
         // APRS-17.2.2 – 17.2.4: the newest station, then unread messages or the next station; KISS its frames.
@@ -431,30 +695,94 @@ fn aprs_card(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, s: u8, y: i32
         let mut mt = Buf::<32>::new();
         if msg {
             if k.holder == Holder::Pager {
-                let _ = uwrite!(mt, "{} new page{}", k.unread, if k.unread == 1 { "" } else { "s" }); // DEC-22
+                let _ = uwrite!(
+                    mt,
+                    "{} new page{}",
+                    k.unread,
+                    if k.unread == 1 { "" } else { "s" }
+                ); // DEC-22
             } else {
-                let _ = uwrite!(mt, "{} new from {}", k.unread, crate::screens::lists::Txt(k.unread_from.as_bytes()));
+                let _ = uwrite!(
+                    mt,
+                    "{} new from {}",
+                    k.unread,
+                    crate::screens::lists::Txt(k.unread_from.as_bytes())
+                );
             }
         }
         // DEC-20.1: the pager card is drawn as KISS's: its line, no stations or beacon fate
         let kiss = matches!(k.holder, Holder::Kiss | Holder::Pager);
-       // KISS its frames; Tracker its interval and position source (APRS-29.2: no stations, it decodes nothing)
-let first = if kiss || tracker {
+        // KISS its frames; Tracker its interval and position source (APRS-29.2: no stations, it decodes nothing)
+        let mut pager_line = Buf::<32>::new();
+
+let pager_selected = k.holder == Holder::Pager
+    && app.page_show_at.is_some_and(|t| {
+        app.now.wrapping_sub(t) < crate::PAGE_SHOW_MS
+    });
+
+if pager_selected {
+    let (cap, i, n) = app.page_pick;
+    let _ = uwrite!(pager_line, "Capcode {}", cap);
+
+    if n > 0 {
+        let _ = uwrite!(pager_line, " {}/{}", i + 1, n);
+    }
+}
+
+let first = if pager_selected {
+    pager_line.as_bytes()
+} else if kiss || tracker {
     k.line.as_bytes()
 } else {
     app.nothing_heard(data).as_bytes()
 };
-        if app.dirty(R_INFO + p, Mix::new().any(&k.rows[..2]).h(&k.rows_n.min(2)).h(&mt).h(&first).get()) {
+
+        if app.dirty(
+            R_INFO + p,
+            Mix::new()
+                .any(&k.rows[..2])
+                .h(&k.rows_n.min(2))
+                .h(&mt)
+                .h(&first)
+                .get(),
+        ) {
             canvas::banded(lcd, 14, y + 52, 212, 34, SURFACE, |lcd| {
                 if k.rows_n == 0 || kiss || tracker {
-                    w::field(lcd, 15, 211, y + 52, y + 69, y + 65, first, const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+                    w::field(
+                        lcd,
+                        15,
+                        211,
+                        y + 52,
+                        y + 69,
+                        y + 65,
+                        first,
+                        const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+                    );
                 } else {
                     station_row(lcd, y + 52, &k.rows[0], true);
                 }
                 if msg {
-                    w::field(lcd, 15, 18, y + 69, y + 86, y + 82, b"", const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+                    w::field(
+                        lcd,
+                        15,
+                        18,
+                        y + 69,
+                        y + 86,
+                        y + 82,
+                        b"",
+                        const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+                    );
                     w::envelope(lcd, 15, y + 73, VIOLET);
-                    w::field(lcd, 33, 193, y + 69, y + 86, y + 82, w::fit(mt.as_bytes(), &UI_12, 193), const { &w::st(&UI_12, VIOLET, SURFACE, Align::Left) });
+                    w::field(
+                        lcd,
+                        33,
+                        193,
+                        y + 69,
+                        y + 86,
+                        y + 82,
+                        w::fit(mt.as_bytes(), &UI_12, 193),
+                        const { &w::st(&UI_12, VIOLET, SURFACE, Align::Left) },
+                    );
                 } else if k.rows_n > 1 && !kiss && !tracker {
                     station_row(lcd, y + 69, &k.rows[1], false);
                 }
@@ -469,23 +797,47 @@ let first = if kiss || tracker {
         } else {
             (&b""[..], SUB)
         };
-        let row3 = (!kiss && k.holder != Holder::Beacon && ft.is_empty() && k.rows_n > third).then(|| k.rows[third as usize]);
+        let row3 = (!kiss && k.holder != Holder::Beacon && ft.is_empty() && k.rows_n > third)
+            .then(|| k.rows[third as usize]);
         // APRS-17.2.1, APRS-17.2.5: the beacon row, "no fix" in amber left of the power without a position.
         let bc = if k.bottom_warn { AMBER } else { SUB };
-        if app.dirty(R_SUB + p, Mix::new().h(&ft).h(&fc).any(&row3).h(&k.bottom).h(&bc).h(&k.fix_note).h(&k.power).get()) {
-
-        let (y0, h) = (y + 86, 34);
-        canvas::banded(lcd, 14, y0, 212, h, SURFACE, |lcd| {
+        if app.dirty(
+            R_SUB + p,
+            Mix::new()
+                .h(&ft)
+                .h(&fc)
+                .any(&row3)
+                .h(&k.bottom)
+                .h(&bc)
+                .h(&k.fix_note)
+                .h(&k.power)
+                .get(),
+        ) {
+            let (y0, h) = (y + 86, 34);
+            canvas::banded(lcd, 14, y0, 212, h, SURFACE, |lcd| {
                 match &row3 {
-    Some(r) => station_row(lcd, y + 86, r, false),
-    None => {
-        w::field(lcd, 15, 211, y + 86, y + 103, y + 99, w::fit(ft, &UI_12, 211), &w::st(&UI_12, fc, SURFACE, Align::Left));
-    }
-}
+                    Some(r) => station_row(lcd, y + 86, r, false),
+                    None => {
+                        w::field(
+                            lcd,
+                            15,
+                            211,
+                            y + 86,
+                            y + 103,
+                            y + 99,
+                            w::fit(ft, &UI_12, 211),
+                            &w::st(&UI_12, fc, SURFACE, Align::Left),
+                        );
+                    }
+                }
                 bottom_row(lcd, y + 103, k.bottom.as_bytes(), bc, k.fix_note, k.power);
             });
         }
-    } else if k.holder == Holder::Pager && app.page_show_at.is_some_and(|t| app.now.wrapping_sub(t) < crate::PAGE_SHOW_MS) {
+    } else if k.holder == Holder::Pager
+        && app
+            .page_show_at
+            .is_some_and(|t| app.now.wrapping_sub(t) < crate::PAGE_SHOW_MS)
+    {
         // local build (the owner, Nov 27 and Dec 1, 2026): a new page, or one picked with ▲▼, over the card for
         // 5 min, in place of the frequency: its capcode and its place among the pages kept, then its text on two
         // lines
@@ -498,8 +850,29 @@ let first = if kiss || tracker {
         let txt = app.page_text;
         if app.dirty(R_FREQ + p, Mix::new().h(&2u8).h(&head).h(&txt).get()) {
             canvas::banded(lcd, 14, y + 24, 212, 42, SURFACE, |lcd| {
-                w::field(lcd, 15, 211, y + 24, y + 38, y + 35, head.as_bytes(), const { &w::st(&UI_12B, VIOLET, SURFACE, Align::Left) });
-                w::wrap(lcd, 15, 211, y + 38, y + 66, y + 50, 14, txt.as_bytes(), &UI_12, TEXT, SURFACE);
+                w::field(
+                    lcd,
+                    15,
+                    211,
+                    y + 24,
+                    y + 38,
+                    y + 35,
+                    head.as_bytes(),
+                    const { &w::st(&UI_12B, VIOLET, SURFACE, Align::Left) },
+                );
+                w::wrap(
+                    lcd,
+                    15,
+                    211,
+                    y + 38,
+                    y + 66,
+                    y + 50,
+                    14,
+                    txt.as_bytes(),
+                    &UI_12,
+                    TEXT,
+                    SURFACE,
+                );
             });
             app.drawn.hash[R_SUB + p] = 0;
             app.page_shown = true;
@@ -513,7 +886,13 @@ let first = if kiss || tracker {
             app.drawn.hash[R_FREQ + p] = 0;
             app.drawn.hash[R_SUB + p] = 0;
         }
-        let rc = if k.right_warn { AMBER } else if k.countdown { VIOLET } else { TEXT };
+        let rc = if k.right_warn {
+            AMBER
+        } else if k.countdown {
+            VIOLET
+        } else {
+            TEXT
+        };
         let lc = if k.line_warn { AMBER } else { SUB };
         // APRS-17.2.1: with automatic beacons beside APRS mode or KISS, the small card's bottom right is the beacon's
         // countdown ("Beacon in 5m", or why it waits, in amber) in place of the power, which the large card keeps
@@ -521,7 +900,11 @@ let first = if kiss || tracker {
         let mut pwb = Buf::<16>::new();
         if next_here {
             if k.next_timed {
-                pwb.push(if k.next.as_bytes() == b"soon" { b"Beacon ".as_slice() } else { b"Beacon in " });
+                pwb.push(if k.next.as_bytes() == b"soon" {
+                    b"Beacon ".as_slice()
+                } else {
+                    b"Beacon in "
+                });
             }
             pwb.push(k.soon.as_bytes());
         } else {
@@ -529,30 +912,99 @@ let first = if kiss || tracker {
         }
         let pw = pwb.as_bytes();
         let pw_w = text4_width(pw, &UI_12);
-        let pc = if next_here { if k.next_warn { AMBER } else { VIOLET } } else { SUB };
+        let pc = if next_here {
+            if k.next_warn {
+                AMBER
+            } else {
+                VIOLET
+            }
+        } else {
+            SUB
+        };
         // local build (the owner, Nov 27, 2026): in Pager mode, "POCSAG" in the frequency's place (V/M swaps)
         let named = k.holder == Holder::Pager && app.set.pager_name;
-        if let Some(clear) = app.dirty_shape(R_FREQ + p, Mix::new().h(&f).h(&k.right).h(&k.countdown).h(&rc).h(&1u8).h(&named).get(), true) {
+        if let Some(clear) = app.dirty_shape(
+            R_FREQ + p,
+            Mix::new()
+                .h(&f)
+                .h(&k.right)
+                .h(&k.countdown)
+                .h(&rc)
+                .h(&1u8)
+                .h(&named)
+                .get(),
+            true,
+        ) {
             redraw_box!(clear, lcd, (15, y + 24, 211, 26, SURFACE), {
                 if named {
-                    w::field(lcd, 15, 115, y + 24, y + 50, y + 45, b"POCSAG", const { &w::st(&UI_15B, TEXT, SURFACE, Align::Left) });
+                    w::field(
+                        lcd,
+                        15,
+                        115,
+                        y + 24,
+                        y + 50,
+                        y + 45,
+                        b"POCSAG",
+                        const { &w::st(&UI_15B, TEXT, SURFACE, Align::Left) },
+                    );
                 } else {
-                    w::freq(lcd, 15, 130, y + 45, f, &DIG_26, &DIG_17, TEXT, SUB, SURFACE);
+                    w::freq(
+                        lcd,
+                        15,
+                        130,
+                        y + 45,
+                        f,
+                        &DIG_26,
+                        &DIG_17,
+                        TEXT,
+                        SUB,
+                        SURFACE,
+                    );
                 }
                 if k.countdown {
                     // Two lines: a small "Beacon in" over the countdown, bold, in C's colour.
-                    w::field(lcd, 150, 76, y + 24, y + 34, y + 33, b"Beacon in", const { &w::st(&UI_12, SUB, SURFACE, Align::Right) });
-                    w::field(lcd, 150, 76, y + 34, y + 50, y + 48, k.right.as_bytes(), &w::st(&UI_15B, rc, SURFACE, Align::Right));
+                    w::field(
+                        lcd,
+                        150,
+                        76,
+                        y + 24,
+                        y + 34,
+                        y + 33,
+                        b"Beacon in",
+                        const { &w::st(&UI_12, SUB, SURFACE, Align::Right) },
+                    );
+                    w::field(
+                        lcd,
+                        150,
+                        76,
+                        y + 34,
+                        y + 50,
+                        y + 48,
+                        k.right.as_bytes(),
+                        &w::st(&UI_15B, rc, SURFACE, Align::Right),
+                    );
                 } else {
-                    w::field(lcd, 130, 96, y + 29, y + 47, y + 45, k.right.as_bytes(), &w::st(&UI_12B, rc, SURFACE, Align::Right));
+                    w::field(
+                        lcd,
+                        130,
+                        96,
+                        y + 29,
+                        y + 47,
+                        y + 45,
+                        k.right.as_bytes(),
+                        &w::st(&UI_12B, rc, SURFACE, Align::Right),
+                    );
                 }
             });
         }
-        if app.page_show_at.is_some_and(|t| app.now.wrapping_sub(t) < crate::PAGE_SHOW_MS) {
-    app.page_shown = true;
-} else {
-    app.page_shown = false;
-}
+        if app
+            .page_show_at
+            .is_some_and(|t| app.now.wrapping_sub(t) < crate::PAGE_SHOW_MS)
+        {
+            app.page_shown = true;
+        } else {
+            app.page_shown = false;
+        }
         if app.dirty(R_SUB + p, Mix::new().h(&k.line).h(&lc).h(&pw).h(&pc).get()) {
             ferrite_ui::canvas::banded(lcd, 15, y + 51, 211, 15, SURFACE, |lcd| {
                 let lw = 211 - pw_w - 8;
@@ -561,8 +1013,26 @@ let first = if kiss || tracker {
                 if text4_width(l, &UI_12) > lw {
                     l = l.strip_prefix(b"Last ").unwrap_or(l);
                 }
-                w::field(lcd, 15, lw, y + 51, y + 65, y + 61, w::fit(l, &UI_12, lw), &w::st(&UI_12, lc, SURFACE, Align::Left));
-                w::field(lcd, 226 - pw_w, pw_w, y + 51, y + 65, y + 61, pw, &w::st(&UI_12, pc, SURFACE, Align::Right));
+                w::field(
+                    lcd,
+                    15,
+                    lw,
+                    y + 51,
+                    y + 65,
+                    y + 61,
+                    w::fit(l, &UI_12, lw),
+                    &w::st(&UI_12, lc, SURFACE, Align::Left),
+                );
+                w::field(
+                    lcd,
+                    226 - pw_w,
+                    pw_w,
+                    y + 51,
+                    y + 65,
+                    y + 61,
+                    pw,
+                    &w::st(&UI_12, pc, SURFACE, Align::Right),
+                );
             });
         }
     }
@@ -571,11 +1041,42 @@ let first = if kiss || tracker {
 /// APRS-17.2.2: a station row of the large APRS card: the call (the newest bold), its age, and at the right the
 /// distance and bearing or "via digi".
 fn station_row(lcd: &mut impl Panel, y0: i32, r: &crate::aprs_card::Row, newest: bool) {
-    let (f, c) = if newest { (&UI_12B, TEXT) } else { (&UI_12, SUB) };
+    let (f, c) = if newest {
+        (&UI_12B, TEXT)
+    } else {
+        (&UI_12, SUB)
+    };
     let b = y0 + 13;
-    w::field(lcd, 15, 85, y0, y0 + 17, b, w::fit(r.call.as_bytes(), f, 80), &w::st(f, c, SURFACE, Align::Left));
-    w::field(lcd, 100, 52, y0, y0 + 17, b, r.age.as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
-    w::field(lcd, 152, 74, y0, y0 + 17, b, w::fit(r.right.as_bytes(), &UI_12, 74), const { &w::st(&UI_12, SUB, SURFACE, Align::Right) });
+    w::field(
+        lcd,
+        15,
+        85,
+        y0,
+        y0 + 17,
+        b,
+        w::fit(r.call.as_bytes(), f, 80),
+        &w::st(f, c, SURFACE, Align::Left),
+    );
+    w::field(
+        lcd,
+        100,
+        52,
+        y0,
+        y0 + 17,
+        b,
+        r.age.as_bytes(),
+        const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+    );
+    w::field(
+        lcd,
+        152,
+        74,
+        y0,
+        y0 + 17,
+        b,
+        w::fit(r.right.as_bytes(), &UI_12, 74),
+        const { &w::st(&UI_12, SUB, SURFACE, Align::Right) },
+    );
 }
 
 /// APRS-17.2.1, APRS-17.2.5: the large APRS card's beacon row: the beacon's state, "no fix" (amber) without a
@@ -587,9 +1088,36 @@ fn bottom_row(lcd: &mut impl Panel, y0: i32, t: &[u8], c: u16, fix_note: bool, p
     let nb: &[u8] = if fix_note { b"no fix" } else { b"" };
     let nw = text4_width(nb, &UI_12);
     let lw = 211 - pw_w - nw - 16;
-    w::field(lcd, 15, lw, y0, y0 + 17, b, w::fit(t, &UI_12, lw), &w::st(&UI_12, c, SURFACE, Align::Left));
-    w::field(lcd, 15 + lw, 211 - lw - pw_w - 8, y0, y0 + 17, b, nb, const { &w::st(&UI_12, AMBER, SURFACE, Align::Right) });
-    w::field(lcd, 226 - pw_w, pw_w, y0, y0 + 17, b, pw, const { &w::st(&UI_12, SUB, SURFACE, Align::Right) });
+    w::field(
+        lcd,
+        15,
+        lw,
+        y0,
+        y0 + 17,
+        b,
+        w::fit(t, &UI_12, lw),
+        &w::st(&UI_12, c, SURFACE, Align::Left),
+    );
+    w::field(
+        lcd,
+        15 + lw,
+        211 - lw - pw_w - 8,
+        y0,
+        y0 + 17,
+        b,
+        nb,
+        const { &w::st(&UI_12, AMBER, SURFACE, Align::Right) },
+    );
+    w::field(
+        lcd,
+        226 - pw_w,
+        pw_w,
+        y0,
+        y0 + 17,
+        b,
+        pw,
+        const { &w::st(&UI_12, SUB, SURFACE, Align::Right) },
+    );
 }
 
 impl View for Home {
@@ -625,8 +1153,13 @@ impl View for Home {
         // A digit on a VFO slot would open frequency entry, which channel-only mode hides too.
         if (matches!(
             (e.key, e.press),
-            (Key::VfoMem, Short) | (Key::Slot | Key::Menu, Long) | (Key::Menu, Short) | (Key::Star, Long) | (Key::Side(2), LongUp)
-        ) || matches!((e.key, e.press), (Key::Digit(_), Short)) && !app.slots[app.active as usize].on_channel())
+            (Key::VfoMem, Short)
+                | (Key::Slot | Key::Menu, Long)
+                | (Key::Menu, Short)
+                | (Key::Star, Long)
+                | (Key::Side(2), LongUp)
+        ) || matches!((e.key, e.press), (Key::Digit(_), Short))
+            && !app.slots[app.active as usize].on_channel())
             && app.chan_only_refuse()
         {
             return;
@@ -639,14 +1172,28 @@ impl View for Home {
                 // still the full menu (MENU-25), so MENU 0 paths work as ever.
                 // DEC-21: in Pager mode the pager list, on Pages
                 (Key::Menu, Short | Long) if app.pager_on() => {
-                    return app.open_screen(Screen::Options(super::opts::Options { of: super::opts::Of::PagerCard, row: 0, confirm: false }));
+                    return app.open_screen(Screen::Options(super::opts::Options {
+                        of: super::opts::Of::PagerCard,
+                        row: 0,
+                        confirm: false,
+                    }));
                 }
                 // APRS-17.3.1: OK is what the hint bar says, the heard list at once (APRS mode, KISS); hold MENU is
                 // the APRS list. With beacons alone OK still opens the list on Beacon now, so a tap never transmits.
-                (Key::Menu, Short) if app.aprs_holder() != Some(crate::aprs::Holder::Beacon) => return app.open(Dest::AprsHeard),
+                (Key::Menu, Short) if app.aprs_holder() != Some(crate::aprs::Holder::Beacon) => {
+                    return app.open(Dest::AprsHeard)
+                }
                 (Key::Menu, Short | Long) => {
-                    let row = if app.aprs_holder() == Some(crate::aprs::Holder::Beacon) { super::opts::APRS_ROW_BEACON_NOW } else { super::opts::APRS_ROW_HEARD };
-                    return app.open_screen(Screen::Options(super::opts::Options { of: super::opts::Of::AprsCard, row, confirm: false }));
+                    let row = if app.aprs_holder() == Some(crate::aprs::Holder::Beacon) {
+                        super::opts::APRS_ROW_BEACON_NOW
+                    } else {
+                        super::opts::APRS_ROW_HEARD
+                    };
+                    return app.open_screen(Screen::Options(super::opts::Options {
+                        of: super::opts::Of::AprsCard,
+                        row,
+                        confirm: false,
+                    }));
                 }
                 // the shortcuts that don't touch the slot (scope, watch) still run, and power, which is the APRS
                 // power there (APRS-19.1)
@@ -654,23 +1201,45 @@ impl View for Home {
                 // local build (the owner, Nov 27, 2026): V/M on C in Pager mode: "POCSAG" or the frequency
                 (Key::VfoMem, Short) if app.aprs_holder() == Some(crate::aprs::Holder::Pager) => {
                     app.set.pager_name = !app.set.pager_name;
-                    let shown: &[u8] = if app.set.pager_name { b"Shows POCSAG" } else { b"Shows the frequency" };
+                    let shown: &[u8] = if app.set.pager_name {
+                        b"Shows POCSAG"
+                    } else {
+                        b"Shows the frequency"
+                    };
                     app.show_toast(b"Slot C", shown, false);
                     return;
                 }
                 // MENU-34: hold ABC on the APRS slot opens its quick page, whatever holds C
                 (Key::Slot, Long) => return app.open_screen(super::qgrid::Page::Aprs.screen()),
                 // APRS-17.8: hold V/M on the APRS slot sends a beacon (a hold, so a bump never transmits)
-                (Key::VfoMem, Long) if !app.pager_on() => return super::opts::beacon_now(app, store),
+                (Key::VfoMem, Long) if !app.pager_on() => {
+                    return super::opts::beacon_now(app, store)
+                }
                 // a tap says how (KISS and Pager hold C with no beacons: their refusal, below)
-                (Key::VfoMem, Short) if !matches!(app.aprs_holder(), Some(crate::aprs::Holder::Kiss | crate::aprs::Holder::Pager)) => {
+                (Key::VfoMem, Short)
+                    if !matches!(
+                        app.aprs_holder(),
+                        Some(crate::aprs::Holder::Kiss | crate::aprs::Holder::Pager)
+                    ) =>
+                {
                     app.show_toast(b"Hold V/M", b"to send a beacon", false);
                     return;
                 }
                 // Pager navigation
                 (Key::Down | Key::Up, Short | Repeat) if app.pager_on() => {
-                     return app.page_step(store.data(), e.key == Key::Down);
-                 }
+                    return app.page_step(store.data(), e.key == Key::Down);
+                }
+              // Pager : deux appuis sur LEFT pour supprimer la page.
+(Key::Left, Short) if app.pager_on() => {
+    return app.page_delete(store.data());
+}
+
+// Pager : RIGHT revient à la page la plus récente.
+(Key::Right, Short) if app.pager_on() => {
+    app.page_show_at = None;
+    return app.page_step(store.data(), false);
+}
+
                 (Key::Up | Key::Down | Key::Left | Key::Right, Short | Repeat)
                 | (Key::Digit(_), Long)
                 | (Key::VfoMem | Key::Side(2) | Key::Digit(_), Short) => {
@@ -702,7 +1271,10 @@ impl View for Home {
                 app.step_clarifier(if e.key == Key::Right { 1 } else { -1 });
             }
             // BCR-25: ◀▶ seek on the broadcast slot's VFO
-            (Key::Left | Key::Right, Short) if app.bcast_slot() == Some(app.active) && !app.slots[app.active as usize].on_channel() => {
+            (Key::Left | Key::Right, Short)
+                if app.bcast_slot() == Some(app.active)
+                    && !app.slots[app.active as usize].on_channel() =>
+            {
                 app.fm_seek(e.key == Key::Right)
             }
             // BCR-25.1 (ferrite#154, #95): a hold that starts on the broadcast VFO steps one band, to the neighbour,
@@ -712,10 +1284,14 @@ impl View for Home {
                 if m != HOLD_OFF_BCAST {
                     let off = m == 0 && app.bcast_slot() == Some(app.active);
                     group(app, if e.key == Key::Right { 1 } else { -1 }, store);
-                    app.keys.set_mark(e.key, if off { HOLD_OFF_BCAST } else { HOLD_STEPPED });
+                    app.keys
+                        .set_mark(e.key, if off { HOLD_OFF_BCAST } else { HOLD_STEPPED });
                 }
             }
-            (Key::Left | Key::Right, Short | Repeat) => group(app, if e.key == Key::Right { 1 } else { -1 }, store),
+            (Key::Left | Key::Right, Short | Repeat) => {
+                group(app, if e.key == Key::Right { 1 } else { -1 }, store)
+            }
+
             (Key::Slot, Short) => {
                 // NAV-5
                 let old = app.active;
@@ -723,7 +1299,9 @@ impl View for Home {
                 app.out.push(RadioCmd::Active(app.active));
                 app.monitor_off_leaving(old); // SQL-14.1
             }
-            (Key::Slot, Long) if app.slots[app.active as usize].on_channel() => app.screen = Screen::ChEdit(super::chedit::ChEdit { cell: 0 }), // EDIT-2
+            (Key::Slot, Long) if app.slots[app.active as usize].on_channel() => {
+                app.screen = Screen::ChEdit(super::chedit::ChEdit { cell: 0 })
+            } // EDIT-2
             (Key::Slot, Long) => app.screen = Screen::Edit(super::edit::Edit { cell: 0 }), // EDIT-1
             (Key::VfoMem, Short) => toggle_vfo(app, store),
             (Key::VfoMem, Long) => app.open(Dest::Zones), // KEY-26: the zone list, in VFO and channel mode alike
@@ -751,18 +1329,27 @@ impl View for Home {
                     // HOME-10: the quick help, its first page the holds; # goes on through the help pages,
                     // BACK home (the Status page is MENU 0 0 since decision 376)
                     app.push_back();
-                    app.screen = Screen::Info(super::info::Info { page: super::info::Page::Help(super::help::Help::Digits) });
+                    app.screen = Screen::Info(super::info::Info {
+                        page: super::info::Page::Help(super::help::Help::Digits),
+                    });
                 }
             }
             (Key::Menu, Short) => app.screen = Screen::Quick(super::quick::Quick { row: 0 }), // MENU-1
-            (Key::Menu, Long) => app.screen = Screen::Advanced(super::advanced::Advanced { row: 0, from_quick: false }), // MENU-2
+            (Key::Menu, Long) => {
+                app.screen = Screen::Advanced(super::advanced::Advanced {
+                    row: 0,
+                    from_quick: false,
+                })
+            } // MENU-2
             (Key::Side(2), Short) => super::scan::side2(app, store), // SCAN-1
             // KEY-22: SIDE2 held alone opens the frequency counter when it comes up; SIDE2 + knob or ▲▼ (big
             // steps) never does, whenever the knob turns.
             (Key::Side(2), LongUp) => app.open(Dest::Counter),
             (Key::Side(1), Short | Long) => app.monitor_key(e.press), // SQL-9
             // KEY-18, SCAN-11: on a scanning slot \* skips the hit, as on the scan screen; otherwise quick mute.
-            (Key::Star, Short) if app.scan_mask & 1 << app.active != 0 => super::scan::skip(app, app.active),
+            (Key::Star, Short) if app.scan_mask & 1 << app.active != 0 => {
+                super::scan::skip(app, app.active)
+            }
             (Key::Star, Short) => quick_mute(app), // HOME-15
             // HOME-17: hold \* is the quick menu (reverse is its PTT A); not while the active slot scans (KEY-18)
             (Key::Star, Long) if app.scan_mask & 1 << app.active != 0 => {}
@@ -798,7 +1385,11 @@ impl View for Home {
         if app.locked() {
             return Hints::new(&[("#", "Hold: unlock")]);
         }
-        let group = if app.slots[app.active as usize].on_channel() { "Zone" } else { "Band" };
+        let group = if app.slots[app.active as usize].on_channel() {
+            "Zone"
+        } else {
+            "Band"
+        };
         // MODE-5.1: in single + scope # is the strip's pause and says which way it goes
         let mid = if app.strip_pausable() && !(app.strip_paused && app.watched_rx()) {
             ("#", if app.strip_paused { "Scope" } else { "Pause" })
@@ -825,9 +1416,13 @@ impl View for Home {
             return Hints::new(&[("ABC", "Next"), ok, third]); // the key as it is marked
         }
         let a = app.active;
-        let group = if app.bcast_slot() == Some(a) && !app.slots[a as usize].on_channel() { "Seek" } else { group }; // BCR-25
-        // HOME-10.1: hold ABC (the SLOT key, as marked), the slot's settings (EDIT-1, EDIT-2), where a tap's A·B·C
-        // told nothing new
+        let group = if app.bcast_slot() == Some(a) && !app.slots[a as usize].on_channel() {
+            "Seek"
+        } else {
+            group
+        }; // BCR-25
+           // HOME-10.1: hold ABC (the SLOT key, as marked), the slot's settings (EDIT-1, EDIT-2), where a tap's A·B·C
+           // told nothing new
         Hints::new(&[("Hold ABC", "Edit"), mid, (ARROWS_LR, group)])
     }
 }
@@ -868,12 +1463,20 @@ fn render(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>) {
     }
     // DISP-29: after SLOT the new large card is drawn first, where the eye goes, then the others top to bottom.
     let a = app.active.min(SLOTS as u8 - 1);
-    let order: [u8; SLOTS] = if gaps { [a, (a == 0) as u8, 2 - (a == 2) as u8] } else { [0, 1, 2] };
+    let order: [u8; SLOTS] = if gaps {
+        [a, (a == 0) as u8, 2 - (a == 2) as u8]
+    } else {
+        [0, 1, 2]
+    };
     // The gap above a card (and its sides) with it: before a small card, after the large one, which goes first
     // (before it, the gap would cut the old large card with a dark line).
     let gap = |lcd: &mut canvas::Band, s: u8| {
         let (y, h) = card(s, a);
-        let top = if s == 0 { 21 } else { card(s - 1, a).0 + card(s - 1, a).1 };
+        let top = if s == 0 {
+            21
+        } else {
+            card(s - 1, a).0 + card(s - 1, a).1
+        };
         lcd.fill(0, top, 240, y - top, BG);
         lcd.fill(0, y, 6, h, BG);
         lcd.fill(234, y, 6, h, BG);
@@ -926,7 +1529,8 @@ fn quick_mute(app: &mut App) {
     let a = app.active;
     let bit = 1 << a;
     // HOME-15.1: \* \* within a second turns a slot off; a later \* only unmutes
-    let quick = app.star_at != 0 && ((app.now as u16).wrapping_sub(app.star_at & !1) as u32) < STAR_OFF_MS;
+    let quick =
+        app.star_at != 0 && ((app.now as u16).wrapping_sub(app.star_at & !1) as u32) < STAR_OFF_MS;
     app.star_at = 0;
     let (word, then): (&[u8], &[u8]) = if app.off & bit != 0 {
         app.off &= !bit;
@@ -943,7 +1547,14 @@ fn quick_mute(app: &mut App) {
         app.mute ^= bit;
         if app.mute & bit != 0 {
             app.star_at = app.now as u16 | 1;
-            (b" muted", if app.aprs_slot(a) { b"* again to hear it".as_slice() } else { b"* unmutes, ** off" })
+            (
+                b" muted",
+                if app.aprs_slot(a) {
+                    b"* again to hear it".as_slice()
+                } else {
+                    b"* unmutes, ** off"
+                },
+            )
         } else {
             (b" unmuted", b"")
         }
@@ -955,7 +1566,13 @@ fn quick_mute(app: &mut App) {
 /// never off (checked by the caller); off ends a latched monitor. Nothing changes, nothing is said.
 pub(crate) fn set_quiet(app: &mut App, s: u8, want: u8) {
     let bit = 1 << s;
-    let was = if app.off & bit != 0 { 2 } else if app.mute & bit != 0 { 1 } else { 0 };
+    let was = if app.off & bit != 0 {
+        2
+    } else if app.mute & bit != 0 {
+        1
+    } else {
+        0
+    };
     if want == was {
         return;
     }
@@ -996,10 +1613,21 @@ fn quiet_sent(app: &mut App, s: u8, word: &[u8], then: &[u8]) {
 /// HOME-15.2: an off slot's card, powered down (mock-up O1): no surface, a dashed outline (dim; blue on the active
 /// card, which keeps its size so SLOT still shows where it is), the letter dim, a dim header naming what the slot is
 /// on with "Off" at its right, a big dim "OFF" in the middle and "\* turns it back on" under it.
-fn off_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, s: u8, y: i32, h: i32, big: bool) {
+fn off_card(
+    app: &mut App,
+    lcd: &mut canvas::Band,
+    cx: &Cx<impl ChannelStore>,
+    s: u8,
+    y: i32,
+    h: i32,
+    big: bool,
+) {
     let p = s as usize;
     let line = if big { BLUE } else { DIM };
-    if app.dirty(R_FRAME + p, Mix::new().h(&s).h(&y).h(&h).h(&line).h(&3u8).get()) {
+    if app.dirty(
+        R_FRAME + p,
+        Mix::new().h(&s).h(&y).h(&h).h(&line).h(&3u8).get(),
+    ) {
         app.drawn.card[p] = Mix::new().h(&s).h(&y).h(&h).h(&3u8).get() | 1;
         lcd.fill(6, y, 228, h, BG);
         // 4 px dashes, 3 px gaps, the corners left open
@@ -1013,10 +1641,32 @@ fn off_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, s
             lcd.fill(6, y + j, 1, n, line);
             lcd.fill(233, y + j, 1, n, line);
         }
-        let (font, base, hint) = if big { (&NAME_26, y + 70, y + 96) } else { (&NAME_22, y + 45, y + 60) };
+        let (font, base, hint) = if big {
+            (&NAME_26, y + 70, y + 96)
+        } else {
+            (&NAME_22, y + 45, y + 60)
+        };
         let top = base - font.ascent as i32;
-        w::field(lcd, 14, 212, top, top + font.line_h as i32, base, b"OFF", &w::st(font, DIM, BG, Align::Center));
-        w::field(lcd, 14, 212, hint - 13, hint + 4, hint, b"* turns it back on", const { &w::st(&UI_12, SUB, BG, Align::Center) });
+        w::field(
+            lcd,
+            14,
+            212,
+            top,
+            top + font.line_h as i32,
+            base,
+            b"OFF",
+            &w::st(font, DIM, BG, Align::Center),
+        );
+        w::field(
+            lcd,
+            14,
+            212,
+            hint - 13,
+            hint + 4,
+            hint,
+            b"* turns it back on",
+            const { &w::st(&UI_12, SUB, BG, Align::Center) },
+        );
         app.drawn.hash[R_HEAD + p] = 0;
         app.drawn.meter[p] = None;
     }
@@ -1036,7 +1686,11 @@ fn off_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, s
         head.push(name.as_bytes());
     }
     if app.dirty(R_HEAD + p, Mix::new().h(&s).h(&head).h(&big).get()) {
-        let (hy, hb) = if big { (y + 7, y + 20) } else { (y + 5, y + 18) };
+        let (hy, hb) = if big {
+            (y + 7, y + 20)
+        } else {
+            (y + 5, y + 18)
+        };
         // the letter, dim (as [`w::badge`] draws an outlined one)
         lcd.fill(14, hy + 1, 14, 14, BG);
         lcd.frame_r(14, hy + 1, 13, 13, 1, DIM);
@@ -1044,8 +1698,26 @@ fn off_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, s
         let ow = text4_width(b"Off", &UI_12);
         let hw = 226 - ow - 8 - 34;
         lcd.fill(28, hy, 6, 17, BG);
-        w::field(lcd, 34, hw, hy, hy + 17, hb, w::fit(head.as_bytes(), &UI_12, hw), const { &w::st(&UI_12, DIM, BG, Align::Left) });
-        w::field(lcd, 34 + hw, ow + 8, hy, hy + 17, hb, b"Off", const { &w::st(&UI_12, SUB, BG, Align::Right) });
+        w::field(
+            lcd,
+            34,
+            hw,
+            hy,
+            hy + 17,
+            hb,
+            w::fit(head.as_bytes(), &UI_12, hw),
+            const { &w::st(&UI_12, DIM, BG, Align::Left) },
+        );
+        w::field(
+            lcd,
+            34 + hw,
+            ow + 8,
+            hy,
+            hy + 17,
+            hb,
+            b"Off",
+            const { &w::st(&UI_12, SUB, BG, Align::Right) },
+        );
     }
 }
 
@@ -1068,11 +1740,22 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
     // DEC-6.1.1 (Discord report, Dec 4, 2026): DTMF heard (DEC-6.1) or a tone hint (TSRCH-13) takes the state word
     // while the slot still receives; the green border stays with the open squelch
     let rx = state == "RX" || rxm || matches!(state, "DTMF" | "heard") && lv.squelch_open;
-    let border = if state == "TX" { RED } else if big { BLUE } else if rx { GREEN } else { LINE };
+    let border = if state == "TX" {
+        RED
+    } else if big {
+        BLUE
+    } else if rx {
+        GREEN
+    } else {
+        LINE
+    };
     let aprs = app.aprs_slot(s);
     let geom = Mix::new().h(&s).h(&y).h(&h).h(&kind).get() | 1;
     let drawn_before = app.drawn.hash[R_FRAME + p] != 0;
-    if !app.dirty(R_FRAME + p, Mix::new().h(&s).h(&y).h(&h).h(&border).h(&kind).get()) {
+    if !app.dirty(
+        R_FRAME + p,
+        Mix::new().h(&s).h(&y).h(&h).h(&border).h(&kind).get(),
+    ) {
         // unchanged
     } else if drawn_before && app.drawn.card[p] == geom {
         // Only the border's colour changed (RX, idle): redraw the border alone. Redrawing the whole card blanked
@@ -1098,7 +1781,11 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
     let cfg = *app.slots[s as usize].cfg();
     if big && cfg.split && !lv.scanning {
         // A split's TX frequency takes the band's place in the header: its chip slot only says SPLIT.
-        let n = head.as_bytes().iter().position(|&c| c == b' ').unwrap_or(head.len());
+        let n = head
+            .as_bytes()
+            .iter()
+            .position(|&c| c == b' ')
+            .unwrap_or(head.len());
         let mut h = Buf::<32>::new();
         h.push(&head.as_bytes()[..n]);
         h.push(" \u{b7} TX ".as_bytes());
@@ -1106,7 +1793,11 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
         head = h;
     }
     // Header rows: y+7..y+24 on the big card, y+5..y+22 on the compact ones (their digits start at y+25).
-    let (hy, hb) = if big { (y + 7, y + 20) } else { (y + 5, y + 18) };
+    let (hy, hb) = if big {
+        (y + 7, y + 20)
+    } else {
+        (y + 5, y + 18)
+    };
     // Beside the state (left of an RX or MON tag): the clarifier (VFO-22), or on the APRS card while it takes turns
     // on chip 0 with A or B, who wins it (APRS-21, WATCH-17.3: "APRS first" grey, "A·B first" amber), only where it
     // fits beside the holder and the state (the state wins).
@@ -1118,7 +1809,10 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
         clr.set(t.as_bytes());
         clr_c = if ab { AMBER } else { SUB };
         let hb_ = head.as_bytes();
-        let n = hb_.windows(3).position(|w| w == " \u{b7}".as_bytes()).unwrap_or(hb_.len());
+        let n = hb_
+            .windows(3)
+            .position(|w| w == " \u{b7}".as_bytes())
+            .unwrap_or(hb_.len());
         if text4_width(&hb_[..n], &UI_12B) + 8 + head_right_w(big, state, &clr) > 192 {
             clr.clear();
         }
@@ -1133,14 +1827,33 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
         ht.set(state.as_bytes());
     }
     let wide = !ht.is_empty();
-    let ww = if wide { (text4_width(ht.as_bytes(), &UI_12) + 2).max(HEARD_W) } else { 0 };
-    if app.dirty(R_HEAD + p, Mix::new().h(&s).h(&head).h(&state).h(&big).h(&clr).h(&clr_c).h(&ht).get()) {
+    let ww = if wide {
+        (text4_width(ht.as_bytes(), &UI_12) + 2).max(HEARD_W)
+    } else {
+        0
+    };
+    if app.dirty(
+        R_HEAD + p,
+        Mix::new()
+            .h(&s)
+            .h(&head)
+            .h(&state)
+            .h(&big)
+            .h(&clr)
+            .h(&clr_c)
+            .h(&ht)
+            .get(),
+    ) {
         w::badge(lcd, 14, hy + 1, s, big, BG);
         lcd.fill(28, hy, 6, 17, SURFACE);
         // HOME-4.3: the header takes what the state beside it leaves (a 16-character zone name fits beside an idle
         // state or an RX tag), never less than 120 px; clipped at a character, never wrapped.
         // (the APRS card's holder is short, and its priority shows only where it fits beside it: no minimum)
-        let hw = if wide { 226 - ww - 34 } else { (226 - 6 - head_right_w(big, state, &clr) - 34).max(if aprs { 0 } else { 120 }) };
+        let hw = if wide {
+            226 - ww - 34
+        } else {
+            (226 - 6 - head_right_w(big, state, &clr) - 34).max(if aprs { 0 } else { 120 })
+        };
         let sx = 34 + hw;
         let hb_ = head.as_bytes();
         // the holder is what comes before " · " ("APRS Mode", "APRS KISS")
@@ -1152,15 +1865,51 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
             let rest = if clr.is_empty() { rest } else { b"" };
             let ww0 = text4_width(word, &UI_12B).min(hw);
             lcd.fill(34, hy, hw, 17, SURFACE);
-            w::field(lcd, 34, ww0, hy, hy + 17, hb, w::fit(word, &UI_12B, ww0), const { &w::st(&UI_12B, VIOLET, SURFACE, Align::Left) });
-            w::field(lcd, 34 + ww0, hw - ww0, hy, hy + 17, hb, w::fit(rest, &UI_12, hw - ww0), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+            w::field(
+                lcd,
+                34,
+                ww0,
+                hy,
+                hy + 17,
+                hb,
+                w::fit(word, &UI_12B, ww0),
+                const { &w::st(&UI_12B, VIOLET, SURFACE, Align::Left) },
+            );
+            w::field(
+                lcd,
+                34 + ww0,
+                hw - ww0,
+                hy,
+                hy + 17,
+                hb,
+                w::fit(rest, &UI_12, hw - ww0),
+                const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+            );
         } else {
-            w::field(lcd, 34, hw, hy, hy + 17, hb, w::fit(head.as_bytes(), &UI_12, hw), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+            w::field(
+                lcd,
+                34,
+                hw,
+                hy,
+                hy + 17,
+                hb,
+                w::fit(head.as_bytes(), &UI_12, hw),
+                const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+            );
         }
         if wide {
             let top = if big { y + 6 } else { hy };
             ferrite_ui::canvas::banded(lcd, 226 - ww, top, ww + 2, 18, SURFACE, |lcd| {
-                w::field(lcd, 226 - ww, ww, hy, hy + 17, hb, ht.as_bytes(), &w::st(&UI_12, sc, SURFACE, Align::Right));
+                w::field(
+                    lcd,
+                    226 - ww,
+                    ww,
+                    hy,
+                    hy + 17,
+                    hb,
+                    ht.as_bytes(),
+                    &w::st(&UI_12, sc, SURFACE, Align::Right),
+                );
             });
         } else if big {
             ferrite_ui::canvas::banded(lcd, sx, y + 6, 228 - sx, 18, SURFACE, |lcd| {
@@ -1169,36 +1918,90 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
                     // HOME-15.3: the RX tag at the right, "Muted" left of it
                     w::tag(lcd, 226, y + 7, b"RX", GREEN, SURFACE);
                     let mw = text4_width(MUTED, &UI_12);
-                    w::field(lcd, 194 - mw, mw, y + 7, y + 24, y + 20, MUTED, const { &w::st(&UI_12, AMBER, SURFACE, Align::Right) });
+                    w::field(
+                        lcd,
+                        194 - mw,
+                        mw,
+                        y + 7,
+                        y + 24,
+                        y + 20,
+                        MUTED,
+                        const { &w::st(&UI_12, AMBER, SURFACE, Align::Right) },
+                    );
                     194 - mw - 8
                 } else if tagged {
                     w::tag(lcd, 226, y + 7, state.as_bytes(), sc, SURFACE);
                     194
                 } else if state != "idle" {
-                    w::field(lcd, sx, 226 - sx, y + 7, y + 24, y + 20, state.as_bytes(), &w::st(&UI_12, sc, SURFACE, Align::Right));
+                    w::field(
+                        lcd,
+                        sx,
+                        226 - sx,
+                        y + 7,
+                        y + 24,
+                        y + 20,
+                        state.as_bytes(),
+                        &w::st(&UI_12, sc, SURFACE, Align::Right),
+                    );
                     226 - text4_width(state.as_bytes(), &UI_12) - 8
                 } else {
                     226
                 };
                 if !clr.is_empty() {
-                    w::field(lcd, sx, right - sx, y + 7, y + 24, y + 20, clr.as_bytes(), &w::st(&UI_12, clr_c, SURFACE, Align::Right));
+                    w::field(
+                        lcd,
+                        sx,
+                        right - sx,
+                        y + 7,
+                        y + 24,
+                        y + 20,
+                        clr.as_bytes(),
+                        &w::st(&UI_12, clr_c, SURFACE, Align::Right),
+                    );
                 }
             });
         } else {
             let (t, c, f) = compact_state(state, &clr, sc, clr_c);
             let tw = text4_width(t, f);
-            w::field(lcd, 226 - tw, tw, hy, hy + 17, hb, t, &w::st(f, c, SURFACE, Align::Right));
+            w::field(
+                lcd,
+                226 - tw,
+                tw,
+                hy,
+                hy + 17,
+                hb,
+                t,
+                &w::st(f, c, SURFACE, Align::Right),
+            );
             // HOME-15.3: "Muted" left of the bold RX
             let mut sx_ = 226 - tw;
             if rxm {
                 let mw = text4_width(MUTED, &UI_12) + 8;
                 sx_ -= mw;
-                w::field(lcd, sx_, mw, hy, hy + 17, hb, MUTED, const { &w::st(&UI_12, AMBER, SURFACE, Align::Left) });
+                w::field(
+                    lcd,
+                    sx_,
+                    mw,
+                    hy,
+                    hy + 17,
+                    hb,
+                    MUTED,
+                    const { &w::st(&UI_12, AMBER, SURFACE, Align::Left) },
+                );
             }
             // APRS-21: the priority left of a state that isn't idle (an idle compact card shows it in idle's place)
             let note: &[u8] = if state != "idle" { clr.as_bytes() } else { b"" };
             let gx = (sx_ - 8).max(sx);
-            w::field(lcd, sx, gx - sx, hy, hy + 17, hb, note, &w::st(&UI_12, clr_c, SURFACE, Align::Right));
+            w::field(
+                lcd,
+                sx,
+                gx - sx,
+                hy,
+                hy + 17,
+                hb,
+                note,
+                &w::st(&UI_12, clr_c, SURFACE, Align::Right),
+            );
             lcd.fill(gx, hy, sx_ - gx, 17, SURFACE);
         }
     }
@@ -1215,56 +2018,157 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
     }
     let f = app.shown_freq(s, live);
     let fl = app.label(s, f); // VFO-18.2
-    // Channel mode puts the name first, the frequency small under it (HOME-4); a VFO, a scan or a channel
-    // without a name shows the frequency large.
+                              // Channel mode puts the name first, the frequency small under it (HOME-4); a VFO, a scan or a channel
+                              // without a name shows the frequency large.
     let name = app.card_name(s, live, cx.store);
     if big {
         // HOME-19: the channel's distance and direction right of the small frequency (only under a name)
-        let pl = if name.is_empty() { Buf::new() } else { place(app, s, live, cx.store) };
-        if let Some(clear) = app.dirty_shape(R_FREQ + p, Mix::new().h(&fl).h(&name).h(&pl).get(), name.is_empty()) {
+        let pl = if name.is_empty() {
+            Buf::new()
+        } else {
+            place(app, s, live, cx.store)
+        };
+        if let Some(clear) = app.dirty_shape(
+            R_FREQ + p,
+            Mix::new().h(&fl).h(&name).h(&pl).get(),
+            name.is_empty(),
+        ) {
             redraw_box!(clear, lcd, (15, y + 28, 211, 49, SURFACE), {
                 if name.is_empty() {
-                    w::freq(lcd, 15, 226, y + 67, fl, &DIG_46, &DIG_28, FREQ, SUB, SURFACE);
+                    w::freq(
+                        lcd,
+                        15,
+                        226,
+                        y + 67,
+                        fl,
+                        &DIG_46,
+                        &DIG_28,
+                        FREQ,
+                        SUB,
+                        SURFACE,
+                    );
                 } else {
                     // 26 px when the whole name fits (13 characters), else 22 px (16 always fit).
                     let nb = name.as_bytes();
-                    let (font, base) = if text4_width(nb, &NAME_26) <= 211 { (&NAME_26, y + 54) } else { (&NAME_22, y + 52) };
-                    w::field(lcd, 15, 211, y + 29, y + 60, base, w::fit(nb, font, 211), &w::st(font, TEXT, SURFACE, Align::Left));
+                    let (font, base) = if text4_width(nb, &NAME_26) <= 211 {
+                        (&NAME_26, y + 54)
+                    } else {
+                        (&NAME_22, y + 52)
+                    };
+                    w::field(
+                        lcd,
+                        15,
+                        211,
+                        y + 29,
+                        y + 60,
+                        base,
+                        w::fit(nb, font, 211),
+                        &w::st(font, TEXT, SURFACE, Align::Left),
+                    );
                     let pw = place_field(lcd, 226, y + 61, y + 77, y + 75, pl.as_bytes(), SURFACE);
-                    w::freq(lcd, 15, 226 - pw, y + 75, fl, &DIG_17, &DIG_17, SUB, SUB, SURFACE);
+                    w::freq(
+                        lcd,
+                        15,
+                        226 - pw,
+                        y + 75,
+                        fl,
+                        &DIG_17,
+                        &DIG_17,
+                        SUB,
+                        SUB,
+                        SURFACE,
+                    );
                 }
             });
         }
         // Chips in fixed slots (HOME-4): mode, tone, shift (with R while reversed), power pinned right. An
         // absent value leaves its slot empty; nothing moves.
-        let (mut m, mut t, mut o, mut pw) = (Buf::<16>::new(), Buf::<16>::new(), Buf::<16>::new(), Buf::<16>::new());
+        let (mut m, mut t, mut o, mut pw) = (
+            Buf::<16>::new(),
+            Buf::<16>::new(),
+            Buf::<16>::new(),
+            Buf::<16>::new(),
+        );
         mode_chip(&cfg, &mut m);
         card_tone(&cfg, &mut t);
         shift_chip(&cfg, &mut o);
         pw.set(super::transmit::power_name(app, s).as_bytes()); // HOME-4.2: "No TX" where PTT can't transmit
-        let pc = if super::transmit::tx_block(app, s).is_some() { AMBER } else { TEXT };
-        if app.dirty(R_INFO + p, Mix::new().h(&m).h(&t).h(&o).h(&pw).h(&pc).get()) {
+        let pc = if super::transmit::tx_block(app, s).is_some() {
+            AMBER
+        } else {
+            TEXT
+        };
+        let hc = super::shared::heard_chip(&lv);
+        if app.dirty(
+            R_INFO + p,
+            Mix::new().h(&m).h(&t).h(&o).h(&pw).h(&pc).h(&hc).get(),
+        ) {
             let cy = y + CHIP_Y;
+
+            let (mut tc, mut oc) = ((t, TEXT, LINE), (o, TEXT, LINE));
+
+            if let Some((h, c)) = hc {
+                if tc.0.is_empty() {
+                    tc = (h, c, c);
+                } else {
+                    oc = (h, c, c);
+                }
+            }
+
             w::chip_slot(lcd, w::SLOT_MODE, cy, m.as_bytes(), TEXT, LINE, SURFACE);
-            w::chip_slot(lcd, w::SLOT_TONE, cy, t.as_bytes(), TEXT, LINE, SURFACE);
-            w::chip_slot(lcd, w::SLOT_SHIFT, cy, o.as_bytes(), TEXT, LINE, SURFACE);
+            w::chip_slot(lcd, w::SLOT_TONE, cy, tc.0.as_bytes(), tc.1, tc.2, SURFACE);
+            w::chip_slot(lcd, w::SLOT_SHIFT, cy, oc.0.as_bytes(), oc.1, oc.2, SURFACE);
             w::chip_slot(lcd, w::SLOT_POWER, cy, pw.as_bytes(), pc, LINE, SURFACE);
         }
         // The bars at 10..208 and the S-unit label right-aligned in 208..229: 4 px inside the card on both sides, and
         // "+60" whole beside the last segment (ferrite#430, from AxisRay's report and fix).
         // SQL-12.3: 0 7 3 1 dBm shows the level as a number where the bars are.
         let dbm = app.set.smeter_dbm;
-        let st = if dbm { w::dbm_text(lv.rssi) } else { Buf::<12>::from(w::s_text(lv.rssi).as_bytes()) };
-        if app.dirty(R_SUB + p, Mix::new().h(&st).h(&dbm).h(&(dbm && lv.squelch_open)).get()) {
+        let st = if dbm {
+            w::dbm_text(lv.rssi)
+        } else {
+            Buf::<12>::from(w::s_text(lv.rssi).as_bytes())
+        };
+        if app.dirty(
+            R_SUB + p,
+            Mix::new().h(&st).h(&dbm).h(&(dbm && lv.squelch_open)).get(),
+        ) {
             if dbm {
                 let c = if lv.squelch_open { GREEN } else { TEXT };
-                w::field(lcd, 10, 219, y + 103, y + 120, y + 117, st.as_bytes(), &w::st(&UI_12B, c, SURFACE, Align::Left));
+                w::field(
+                    lcd,
+                    10,
+                    219,
+                    y + 103,
+                    y + 120,
+                    y + 117,
+                    st.as_bytes(),
+                    &w::st(&UI_12B, c, SURFACE, Align::Left),
+                );
                 app.drawn.meter[p] = None; // the bars come back whole
             } else {
                 if app.drawn.meter[p].is_none() {
-                    w::field(lcd, 10, 219, y + 103, y + 120, y + 117, b"", const { &w::st(&UI_12B, TEXT, SURFACE, Align::Left) });
+                    w::field(
+                        lcd,
+                        10,
+                        219,
+                        y + 103,
+                        y + 120,
+                        y + 117,
+                        b"",
+                        const { &w::st(&UI_12B, TEXT, SURFACE, Align::Left) },
+                    );
                 }
-                w::field(lcd, 208, 21, y + 103, y + 120, y + 117, st.as_bytes(), const { &w::st(&UI_12B, TEXT, SURFACE, Align::Right) });
+                w::field(
+                    lcd,
+                    208,
+                    21,
+                    y + 103,
+                    y + 120,
+                    y + 117,
+                    st.as_bytes(),
+                    const { &w::st(&UI_12B, TEXT, SURFACE, Align::Right) },
+                );
             }
         }
         // S-meter: only the segments that changed (HOME-6, HOME-7), with the held peak above the bar.
@@ -1272,7 +2176,9 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
             let lit = w::meter_level(lv.rssi);
             let peak = app.meter_peak(s, live, lit);
             let col = if lv.squelch_open { GREEN } else { DIM };
-            let old = app.drawn.meter[p].filter(|&(_, o, _)| o == lv.squelch_open).map(|(l, _, k)| (l, k));
+            let old = app.drawn.meter[p]
+                .filter(|&(_, o, _)| o == lv.squelch_open)
+                .map(|(l, _, k)| (l, k));
             if app.drawn.meter[p] != Some((lit, lv.squelch_open, peak)) {
                 w::meter_peak(lcd, 10, y + 109, old, (lit, peak), col, SURFACE);
                 app.drawn.meter[p] = Some((lit, lv.squelch_open, peak));
@@ -1286,27 +2192,77 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
         } else if !name.is_empty() {
             right.set(w::freq3(fl).as_bytes());
         }
-        let (x, c) = if name.is_empty() { (130, TEXT) } else { (170, SUB) };
+        let (x, c) = if name.is_empty() {
+            (130, TEXT)
+        } else {
+            (170, SUB)
+        };
         let info = app.dirty(R_INFO + p, Mix::new().h(&right).get());
-        let freq = app.dirty_shape(R_FREQ + p, Mix::new().h(&fl).h(&name).get(), name.is_empty());
+        let freq = app.dirty_shape(
+            R_FREQ + p,
+            Mix::new().h(&fl).h(&name).get(),
+            name.is_empty(),
+        );
         if let Some(clear) = freq {
             // A new layout redraws the row in bands with the right-hand text, which shares it.
             redraw_box!(clear, lcd, (15, y + 25, 211, 24, SURFACE), {
                 if name.is_empty() {
-                    w::freq(lcd, 15, 130, y + 45, fl, &DIG_26, &DIG_17, TEXT, SUB, SURFACE);
+                    w::freq(
+                        lcd,
+                        15,
+                        130,
+                        y + 45,
+                        fl,
+                        &DIG_26,
+                        &DIG_17,
+                        TEXT,
+                        SUB,
+                        SURFACE,
+                    );
                 } else {
                     // The 22 px name when it fits beside the frequency, else 15 px bold.
                     let nb = name.as_bytes();
-                    let font = if text4_width(nb, &NAME_22) <= 150 { &NAME_22 } else { &UI_15B };
-                    w::field(lcd, 15, 150, y + 25, y + 49, y + 44, w::fit(nb, font, 150), &w::st(font, TEXT, SURFACE, Align::Left));
+                    let font = if text4_width(nb, &NAME_22) <= 150 {
+                        &NAME_22
+                    } else {
+                        &UI_15B
+                    };
+                    w::field(
+                        lcd,
+                        15,
+                        150,
+                        y + 25,
+                        y + 49,
+                        y + 44,
+                        w::fit(nb, font, 150),
+                        &w::st(font, TEXT, SURFACE, Align::Left),
+                    );
                 }
                 if clear {
-                    w::field(lcd, x, 226 - x, y + 29, y + 47, y + 45, right.as_bytes(), &w::st(&UI_12, c, SURFACE, Align::Right));
+                    w::field(
+                        lcd,
+                        x,
+                        226 - x,
+                        y + 29,
+                        y + 47,
+                        y + 45,
+                        right.as_bytes(),
+                        &w::st(&UI_12, c, SURFACE, Align::Right),
+                    );
                 }
             });
         }
         if info && freq != Some(true) {
-            w::field(lcd, x, 226 - x, y + 29, y + 47, y + 45, right.as_bytes(), &w::st(&UI_12, c, SURFACE, Align::Right));
+            w::field(
+                lcd,
+                x,
+                226 - x,
+                y + 29,
+                y + 47,
+                y + 45,
+                right.as_bytes(),
+                &w::st(&UI_12, c, SURFACE, Align::Right),
+            );
         }
         // The value line: the scan's mode and last hit, or mode, tone and shift in fixed columns (HOME-4), so a
         // value coming or going never moves the others.
@@ -1335,7 +2291,11 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
         if app.dirty(R_SUB + p, Mix::new().h(&lv.scanning).h(&cols).h(&hc).get()) {
             // Off-screen, sent once (DISP-25).
             canvas::banded(lcd, 15, y + 51, 211, 15, SURFACE, |b| {
-                let xs: [(i32, i32); 3] = if lv.scanning { [(15, 36), (51, 175), (226, 0)] } else { [(15, 36), (51, 56), (107, 119)] };
+                let xs: [(i32, i32); 3] = if lv.scanning {
+                    [(15, 36), (51, 175), (226, 0)]
+                } else {
+                    [(15, 36), (51, 56), (107, 119)]
+                };
                 // right after the mode when the tone's column is free (as the big card's), else at the right end
                 let beside = !lv.scanning && cols[1].is_empty();
                 let end = match &hc {
@@ -1344,13 +2304,24 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
                         super::shared::heard_box(b, 51 + bw, y + 51, h.as_bytes(), *c, SURFACE);
                         226
                     }
-                    Some((h, c)) => super::shared::heard_box(b, 226, y + 51, h.as_bytes(), *c, SURFACE) - 3,
+                    Some((h, c)) => {
+                        super::shared::heard_box(b, 226, y + 51, h.as_bytes(), *c, SURFACE) - 3
+                    }
                     None => 226,
                 };
                 for (c, (x, wd)) in cols.iter().zip(xs) {
                     let wd = wd.min(end - x);
                     if wd > 0 && !c.is_empty() {
-                        w::field(b, x, wd, y + 51, y + 65, y + 61, c.as_bytes(), const { &w::st(&UI_12, SUB, SURFACE, Align::Left) });
+                        w::field(
+                            b,
+                            x,
+                            wd,
+                            y + 51,
+                            y + 65,
+                            y + 61,
+                            c.as_bytes(),
+                            const { &w::st(&UI_12, SUB, SURFACE, Align::Left) },
+                        );
                     }
                 }
             });
@@ -1362,7 +2333,8 @@ fn draw_card(app: &mut App, lcd: &mut canvas::Band, cx: &Cx<impl ChannelStore>, 
 pub(crate) fn step(app: &mut App, d: i32, big: bool, store: &impl ChannelStore) {
     let a = app.active as usize;
     // BCR-25: a VFO in the broadcast band steps by the FM step (0 2 6 1)
-    let fm_step = (!big && app.in_bcast_band(a as u8)).then(|| crate::settings::FM_STEPS[app.set.fm_step as usize % 3].0 as i32 * 1000);
+    let fm_step = (!big && app.in_bcast_band(a as u8))
+        .then(|| crate::settings::FM_STEPS[app.set.fm_step as usize % 3].0 as i32 * 1000);
     if app.slots[a].on_channel() {
         let (z, pos) = (app.slots[a].zone, app.slots[a].pos);
         let n = app.zlen(store, z) as i32; // CHAN-34: Local's from its list
@@ -1372,7 +2344,10 @@ pub(crate) fn step(app: &mut App, d: i32, big: bool, store: &impl ChannelStore) 
         let mut p = (pos as i32 + d * if big { 10 } else { 1 }).rem_euclid(n);
         // CHAN-26: channels below 18 MHz are HF mode's; stepping goes past them
         for _ in 0..n {
-            if app.zat(store, z, p as u16).is_some_and(|c| !c.hf_mode_only()) {
+            if app
+                .zat(store, z, p as u16)
+                .is_some_and(|c| !c.hf_mode_only())
+            {
                 break;
             }
             p = (p + d.signum()).rem_euclid(n);
@@ -1382,7 +2357,11 @@ pub(crate) fn step(app: &mut App, d: i32, big: bool, store: &impl ChannelStore) 
         app.send_slot(a as u8);
     } else {
         let s = &mut app.slots[a];
-        let step = if big { 100_000 } else { fm_step.unwrap_or(STEPS[s.cfg.step as usize % STEPS.len()].0 as i32) };
+        let step = if big {
+            100_000
+        } else {
+            fm_step.unwrap_or(STEPS[s.cfg.step as usize % STEPS.len()].0 as i32)
+        };
         // Plain steps from where it is (146.520 stays on its 5 kHz raster with a 12.5 kHz step); snapping to
         // the step is for typed entry (VFO-12). Kept inside what the chips tune.
         // VFO-18.1: the 8.33 kHz step moves channel to channel on its grid (25 kHz / 3), not by a flat 8.330 kHz
@@ -1398,7 +2377,10 @@ pub(crate) fn step(app: &mut App, d: i32, big: bool, store: &impl ChannelStore) 
         if app.hf_starts_low(a as u8, from) {
             app.send_slot(a as u8); // TX-36: the power went to Low with it
         } else {
-            app.out.push(RadioCmd::TuneSlot { slot: a as u8, freq: f });
+            app.out.push(RadioCmd::TuneSlot {
+                slot: a as u8,
+                freq: f,
+            });
         }
     }
 }
@@ -1447,7 +2429,9 @@ pub(crate) fn group(app: &mut App, d: i32, store: &impl ChannelStore) {
         if let Some(c) = app.slots[a].ch {
             app.remember_zone(from, app.slots[a].pos, c.num);
         }
-        if let Some(p) = last_slot_channel(app, store, z).or_else(|| first_slot_channel(app, store, z)) {
+        if let Some(p) =
+            last_slot_channel(app, store, z).or_else(|| first_slot_channel(app, store, z))
+        {
             let ch = app.zat(store, z, p);
             let s = &mut app.slots[a];
             (s.zone, s.pos, s.ch) = (z, p, ch);
@@ -1463,7 +2447,8 @@ pub(crate) fn group(app: &mut App, d: i32, store: &impl ChannelStore) {
         s.cfg.narrow = crate::slot::mode_narrow(s.cfg.mode);
         s.cfg.step = crate::slot::band_step(nb, region);
         if s.cfg.offset != 0 && !s.cfg.split {
-            s.cfg.offset = s.cfg.offset.signum() * crate::slot::shift_at(s.vfo, region); // a split's TX stays where it is
+            s.cfg.offset = s.cfg.offset.signum() * crate::slot::shift_at(s.vfo, region);
+            // a split's TX stays where it is
         }
         app.hf_starts_low(a as u8, from); // TX-36
         app.send_slot(a as u8);
@@ -1476,7 +2461,9 @@ pub(crate) fn group(app: &mut App, d: i32, store: &impl ChannelStore) {
 pub(crate) fn copy_to_vfo(app: &mut App) {
     let a = app.active as usize;
     let s = &mut app.slots[a];
-    let Some(c) = s.ch.filter(|_| !s.vfo_mode) else { return };
+    let Some(c) = s.ch.filter(|_| !s.vfo_mode) else {
+        return;
+    };
     let mut cfg = c.cfg;
     if cfg.squelch == crate::slot::SQ_GLOBAL {
         cfg.squelch = s.cfg.squelch; // "Global" means the VFO's own level (SQL-6)
@@ -1491,21 +2478,42 @@ const MUTED: &[u8] = b"Muted";
 
 /// A compact card's header state: the clarifier (or APRS-21's priority) in its colour `cc` when idle with one, else the
 /// state (RX in bold; muted while receiving the bold RX, with "Muted" left of it, HOME-15.3).
-fn compact_state<'a>(state: &'a str, clr: &'a Buf<16>, sc: u16, cc: u16) -> (&'a [u8], u16, &'static ferrite_ui::font4::Font4) {
+fn compact_state<'a>(
+    state: &'a str,
+    clr: &'a Buf<16>,
+    sc: u16,
+    cc: u16,
+) -> (&'a [u8], u16, &'static ferrite_ui::font4::Font4) {
     if state == "RX muted" {
         return (b"RX", GREEN, &UI_12B);
     }
-    let f = if matches!(state, "RX" | "TX") { &UI_12B } else { &UI_12 };
-    if state == "idle" && !clr.is_empty() { (clr.as_bytes(), cc, f) } else { (state.as_bytes(), sc, f) }
+    let f = if matches!(state, "RX" | "TX") {
+        &UI_12B
+    } else {
+        &UI_12
+    };
+    if state == "idle" && !clr.is_empty() {
+        (clr.as_bytes(), cc, f)
+    } else {
+        (state.as_bytes(), sc, f)
+    }
 }
 
 /// How wide the header's right side draws (HOME-4.3): the state (a tag on the large card for RX, MON, FM; idle shows
 /// nothing there) and the clarifier or APRS note beside it, so the header can take the rest.
 pub(crate) fn head_right_w(big: bool, state: &str, clr: &Buf<16>) -> i32 {
-    let cw = if clr.is_empty() { 0 } else { text4_width(clr.as_bytes(), &UI_12) };
+    let cw = if clr.is_empty() {
+        0
+    } else {
+        text4_width(clr.as_bytes(), &UI_12)
+    };
     // the note beside a state word (the APRS priority, APRS-21): the word, 8 px, the note
     let beside = |w: i32| if cw > 0 { w + 8 + cw } else { w };
-    let muted = if state == "RX muted" { text4_width(MUTED, &UI_12) + 8 } else { 0 };
+    let muted = if state == "RX muted" {
+        text4_width(MUTED, &UI_12) + 8
+    } else {
+        0
+    };
     if !big {
         let (t, _, f) = compact_state(state, clr, 0, 0);
         let w = text4_width(t, f) + muted;
@@ -1513,7 +2521,9 @@ pub(crate) fn head_right_w(big: bool, state: &str, clr: &Buf<16>) -> i32 {
     }
     match state {
         "RX muted" => beside(32 + muted - 8), // HOME-15.3: the RX tag and "Muted" left of it
-        "RX" | "TX" | "MON" | "WFM" => (text4_width(state.as_bytes(), &UI_12B) + 10).max(if cw > 0 { 32 + cw } else { 0 }),
+        "RX" | "TX" | "MON" | "WFM" => {
+            (text4_width(state.as_bytes(), &UI_12B) + 10).max(if cw > 0 { 32 + cw } else { 0 })
+        }
         "idle" => cw,
         _ => beside(text4_width(state.as_bytes(), &UI_12)),
     }
@@ -1530,7 +2540,10 @@ impl App {
             return;
         }
         let l = &mut self.zone_last;
-        let i = l.iter().position(|e| e.0 == zone && e.2 != u16::MAX).unwrap_or(ZONE_LAST - 1);
+        let i = l
+            .iter()
+            .position(|e| e.0 == zone && e.2 != u16::MAX)
+            .unwrap_or(ZONE_LAST - 1);
         l.copy_within(0..i, 1);
         l[0] = (zone, pos, num);
     }
@@ -1540,7 +2553,9 @@ impl App {
 /// sit on it (not below 18 MHz, CHAN-26). None: not remembered, or the zone changed since.
 pub(crate) fn last_slot_channel(app: &App, store: &impl ChannelStore, z: ZoneId) -> Option<u16> {
     let &(_, pos, num) = app.zone_last.iter().find(|e| e.0 == z && e.2 != u16::MAX)?;
-    app.zat(store, z, pos).filter(|c| c.num == num && !c.hf_mode_only()).map(|_| pos)
+    app.zat(store, z, pos)
+        .filter(|c| c.num == num && !c.hf_mode_only())
+        .map(|_| pos)
 }
 
 /// The first channel in a zone a home slot can sit on: not one below 18 MHz (CHAN-26); Local's nearest (CHAN-34).
@@ -1553,7 +2568,13 @@ fn toggle_vfo(app: &mut App, store: &impl ChannelStore) {
     let need = app.slots[a].vfo_mode && app.slots[a].ch.is_none();
     // CHAN-37: with no zones, the implicit one ("No zone") holds every channel
     let implicit = crate::chan::implicit_zone(store).then_some(crate::chan::NO_ZONE);
-    let first = if need { (0..store.zones()).chain(implicit).find_map(|z| Some(z).zip(first_slot_channel(app, store, z))) } else { None };
+    let first = if need {
+        (0..store.zones())
+            .chain(implicit)
+            .find_map(|z| Some(z).zip(first_slot_channel(app, store, z)))
+    } else {
+        None
+    };
     let s = &mut app.slots[a];
     if s.vfo_mode {
         if s.ch.is_none() {
@@ -1574,7 +2595,7 @@ fn toggle_vfo(app: &mut App, store: &impl ChannelStore) {
 
 #[cfg(test)]
 mod tests {
-    use crate::slot::{card_tone, DEFAULT_CFG, DCS_FLAG, DCS_INV};
+    use crate::slot::{card_tone, DCS_FLAG, DCS_INV, DEFAULT_CFG};
     use ferrite_ui::assets::UI_12;
     use ferrite_ui::gfx::text4_width;
     use ferrite_ui::text::Buf;
@@ -1587,16 +2608,29 @@ mod tests {
         let d023n = DCS_FLAG | 0o23;
         let d754i = DCS_FLAG | DCS_INV | 0o754;
         let show = |tx: u16, rx: u16, reverse: bool| {
-            let c = crate::slot::SlotCfg { tx_tone: tx, rx_tone: rx, reverse, ..DEFAULT_CFG };
+            let c = crate::slot::SlotCfg {
+                tx_tone: tx,
+                rx_tone: rx,
+                reverse,
+                ..DEFAULT_CFG
+            };
             let mut b = Buf::<16>::new();
             card_tone(&c, &mut b);
-            assert!(text4_width(b.as_bytes(), &UI_12) <= 53, "{:?} too wide", core::str::from_utf8(b.as_bytes()));
+            assert!(
+                text4_width(b.as_bytes(), &UI_12) <= 53,
+                "{:?} too wide",
+                core::str::from_utf8(b.as_bytes())
+            );
             std::string::String::from_utf8(b.as_bytes().to_vec()).unwrap()
         };
         assert_eq!(show(1000, 1000, false), "T 100.0");
         assert_eq!(show(d023n, d023n, false), "D023N");
         assert_eq!(show(0, 0, false), "");
-        assert_eq!(show(0, d023n, false), "R D023N", "RX only (the bench's case)");
+        assert_eq!(
+            show(0, d023n, false),
+            "R D023N",
+            "RX only (the bench's case)"
+        );
         assert_eq!(show(0, 885, false), "R 88.5");
         assert_eq!(show(0, 2541, false), "R 254.1");
         assert_eq!(show(1000, 885, false), "T100.0*");
@@ -1614,16 +2648,29 @@ mod tests {
     #[test]
     fn zone_name_fits_the_card_header() {
         let head = "999 \u{b7} WWWWWWWWWWWWWWWW";
-        let hw = |big: bool, state: &str, clr: &[u8]| (226 - 6 - super::head_right_w(big, state, &Buf::from(clr)) - 34).max(120);
+        let hw = |big: bool, state: &str, clr: &[u8]| {
+            (226 - 6 - super::head_right_w(big, state, &Buf::from(clr)) - 34).max(120)
+        };
         let need = text4_width(head.as_bytes(), &UI_12);
         for st in ["idle", "RX", "MON", "WFM"] {
-            assert!(need <= hw(true, st, b""), "large card, {st}: {need} > {}", hw(true, st, b""));
+            assert!(
+                need <= hw(true, st, b""),
+                "large card, {st}: {need} > {}",
+                hw(true, st, b"")
+            );
         }
         // ("scanning" heads "SCAN · band": no zone name)
         for st in ["idle", "RX", "TX", "MON"] {
-            assert!(need <= hw(false, st, b""), "compact card, {st}: {need} > {}", hw(false, st, b""));
+            assert!(
+                need <= hw(false, st, b""),
+                "compact card, {st}: {need} > {}",
+                hw(false, st, b"")
+            );
         }
-        assert!(hw(true, "RX", "A\u{b7}B first".as_bytes()) >= 120 && hw(false, "idle", b"CLR +2.5") >= 120);
+        assert!(
+            hw(true, "RX", "A\u{b7}B first".as_bytes()) >= 120
+                && hw(false, "idle", b"CLR +2.5") >= 120
+        );
         // the single + scope layout's header (26..232 beside the state)
         assert!(need <= (232 - 6 - super::head_right_w(true, "RX", &Buf::new()) - 26).max(140));
     }

@@ -14,7 +14,9 @@ fn page(t: &mut T, page: Page) -> String {
 
 fn healthy(t: &mut T) {
     let s = &mut t.dev.selftest;
-    (s.idcode, s.mcu_ok, s.flash_id, s.flash_mb, s.chips, s.si4732, s.cal) = (0x7003_0242, true, 0xEF_4017, 8, 3, true, CalState::Ok);
+    (
+        s.idcode, s.mcu_ok, s.flash_id, s.flash_mb, s.chips, s.si4732, s.cal,
+    ) = (0x7003_0242, true, 0xEF_4017, 8, 3, true, CalState::Ok);
     t.dev.mcu_temp = Some(31);
 }
 
@@ -111,14 +113,26 @@ fn accepting_a_changed_calibration() {
     assert!(matches!(t.app.screen, Screen::Info(_)), "nothing to accept");
     t.dev.selftest.cal = CalState::CrcMismatch;
     let s = page(&mut t, Page::About);
-    assert!(s.contains("Changed: TX locked") && s.contains("Locked: calibration"), "{s}");
+    assert!(
+        s.contains("Changed: TX locked") && s.contains("Locked: calibration"),
+        "{s}"
+    );
     t.reads("hints \"OK\" \"Calibration\"");
     t.tap(Key::Menu);
-    assert!(matches!(t.app.screen, Screen::Confirm(Confirm { ask: Ask::AcceptCal, .. })));
+    assert!(matches!(
+        t.app.screen,
+        Screen::Confirm(Confirm {
+            ask: Ask::AcceptCal,
+            ..
+        })
+    ));
     t.draw();
     t.shows("Use the calibration as it is?");
     t.tap(Key::Menu);
-    assert!(matches!(t.app.screen, Screen::Info(Info { page: Page::About })), "back on About");
+    assert!(
+        matches!(t.app.screen, Screen::Info(Info { page: Page::About })),
+        "back on About"
+    );
     assert_eq!(t.toast(), "Calibration / checking");
 }
 
@@ -143,13 +157,23 @@ fn calibration_page_names_the_check() {
         assert!(s.contains(text), "{f:?}: {s}");
     }
     // CAL-6.1: a band's curve fault: the sector Valid, that band locked, About says which
-    (t.dev.selftest.cal, t.dev.selftest.cal_fault, t.dev.selftest.cal_at) = (CalState::Ok, CalFault::LevelOrder, [3, 1, 0]);
+    (
+        t.dev.selftest.cal,
+        t.dev.selftest.cal_fault,
+        t.dev.selftest.cal_at,
+    ) = (CalState::Ok, CalFault::LevelOrder, [3, 1, 0]);
     let s = page(&mut t, Page::Calibration);
-    assert!(s.contains("HF TX locked") && s.contains("Power order: HF 1"), "{s}");
+    assert!(
+        s.contains("HF TX locked") && s.contains("Power order: HF 1"),
+        "{s}"
+    );
     assert!(page(&mut t, Page::About).contains("HF locked"));
     (t.dev.selftest.cal, t.dev.selftest.cal_fault) = (CalState::CrcMismatch, CalFault::Unchecked);
     let s = page(&mut t, Page::Calibration);
-    assert!(s.contains("Store not ready") && !s.contains("Changed"), "{s}");
+    assert!(
+        s.contains("Store not ready") && !s.contains("Changed"),
+        "{s}"
+    );
     page(&mut t, Page::About);
     assert!(!t.app.cal_changed, "nothing to accept");
 }

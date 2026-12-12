@@ -13,7 +13,7 @@ use super::shared::*;
 use super::{Cx, Hints, View};
 use crate::chan::{ChannelStore, MAX_CHANNELS};
 use crate::keys::{KeyEvent, Press};
-use crate::slot::{band_name, band_of, band_near, chan_label, STEPS};
+use crate::slot::{band_name, band_near, band_of, chan_label, STEPS};
 use crate::{App, Screen, MENU_TIMEOUT_MS};
 use ferrite_core::freq::{mhz, Freq10};
 use ferrite_core::keys::Key;
@@ -63,7 +63,9 @@ impl FreqSet {
     pub fn set_setting(self, app: &mut App, f: Freq10) -> Result<(), &'static str> {
         match self {
             FreqSet::Aprs => app.set_aprs_freq(f),
-            FreqSet::Pager if !(mhz(136)..=mhz(520)).contains(&f) => Err("Out of range: pagers take 136-520 MHz"),
+            FreqSet::Pager if !(mhz(136)..=mhz(520)).contains(&f) => {
+                Err("Out of range: pagers take 136-520 MHz")
+            }
             FreqSet::Pager => {
                 app.set.pocsag_freq = f; // saved with the settings, as the knob's change
                 app.pager_retune(); // DEC-20
@@ -76,7 +78,11 @@ impl FreqSet {
 
 /// MENU-31: a range preset with its start (or end) at `f`, with the knob's checks: 18-1300 MHz, start under end,
 /// never across 18 or 64 MHz (SCAN-14).
-pub(crate) fn range_edge(mut p: crate::data::RangePreset, start: bool, f: Freq10) -> Result<crate::data::RangePreset, &'static str> {
+pub(crate) fn range_edge(
+    mut p: crate::data::RangePreset,
+    start: bool,
+    f: Freq10,
+) -> Result<crate::data::RangePreset, &'static str> {
     if !(LO..=HI).contains(&f) {
         return Err("Out of range: ranges take 18-1300 MHz");
     }
@@ -89,8 +95,15 @@ pub(crate) fn range_edge(mut p: crate::data::RangePreset, start: bool, f: Freq10
         return Err("Start under end: the range runs upward");
     }
     // SCAN-14: named as the preset editor's knob names it; the toast's head holds 20 characters
-    if let Some(e) = [mhz(18), mhz(64)].into_iter().find(|&e| p.start < e && p.end > e) {
-        return Err(if e == mhz(18) { "Can't span 18 MHz: one side only" } else { "Can't span 64 MHz: one side only" });
+    if let Some(e) = [mhz(18), mhz(64)]
+        .into_iter()
+        .find(|&e| p.start < e && p.end > e)
+    {
+        return Err(if e == mhz(18) {
+            "Can't span 18 MHz: one side only"
+        } else {
+            "Can't span 64 MHz: one side only"
+        });
     }
     Ok(p)
 }
@@ -132,12 +145,19 @@ impl FreqSet {
     }
 
     /// Sets it to `f`, or says why not as "head: body" (nothing changes then).
-    pub fn set(self, app: &mut App, store: &impl ChannelStore, f: Freq10) -> Result<(), &'static str> {
+    pub fn set(
+        self,
+        app: &mut App,
+        store: &impl ChannelStore,
+        f: Freq10,
+    ) -> Result<(), &'static str> {
         match self {
             FreqSet::Aprs | FreqSet::Pager => self.set_setting(app, f),
             FreqSet::RangeStart(i) | FreqSet::RangeEnd(i) => {
                 let data = store.data();
-                let Some(p) = data.preset(i) else { return Err("No preset: deleted meanwhile") };
+                let Some(p) = data.preset(i) else {
+                    return Err("No preset: deleted meanwhile");
+                };
                 let p = range_edge(p, matches!(self, FreqSet::RangeStart(_)), f)?;
                 data.request(crate::data::Op::Preset(i, p));
                 Ok(())
@@ -201,7 +221,11 @@ const OFFSET_MAX: Freq10 = mhz(100);
 /// (up where a band has none).
 /// VFO-26.5: the sign the amount goes in with: ▲ or ▼ if pressed, else the slot's ([`offset_sign`]).
 fn amount_sign(e: &Entry, app: &App) -> i32 {
-    if e.sign != 0 { e.sign as i32 } else { offset_sign(app) }
+    if e.sign != 0 {
+        e.sign as i32
+    } else {
+        offset_sign(app)
+    }
 }
 
 fn offset_sign(app: &App) -> i32 {
@@ -221,7 +245,13 @@ const HI: Freq10 = mhz(1300);
 
 impl Entry {
     pub fn new(to: EntryFor, first: Option<u8>) -> Self {
-        let mut e = Entry { to, buf: [0; 10], n: 0, wide: false, sign: 0 };
+        let mut e = Entry {
+            to,
+            buf: [0; 10],
+            n: 0,
+            wide: false,
+            sign: 0,
+        };
         if let Some(d) = first {
             e.push(b'0' + d);
         }
@@ -230,7 +260,13 @@ impl Entry {
 
     /// Prefilled with a frequency ("146.52"; trailing zeros after the point dropped), to edit or keep with OK.
     pub fn with_freq(to: EntryFor, f: Freq10) -> Self {
-        let mut e = Entry { to, buf: [0; 10], n: 0, wide: f >= mhz(1000), sign: 0 };
+        let mut e = Entry {
+            to,
+            buf: [0; 10],
+            n: 0,
+            wide: f >= mhz(1000),
+            sign: 0,
+        };
         let (int, mut frac, mut k) = (f / 100_000, f % 100_000, 5);
         while k > 1 && frac % 10 == 0 {
             frac /= 10;
@@ -264,12 +300,18 @@ impl Entry {
 
     /// The three digits typed first, as a number (VFO-21's 100-130 for a fourth MHz digit).
     fn three(&self) -> u32 {
-        self.buf[..3].iter().fold(0u32, |a, &c| a * 10 + (c.wrapping_sub(b'0')) as u32)
+        self.buf[..3]
+            .iter()
+            .fold(0u32, |a, &c| a * 10 + (c.wrapping_sub(b'0')) as u32)
     }
 
     /// VFO-21: "129." typed (the point by \* on 100-130): a second \* takes it away for a fourth MHz digit.
     fn wide_next(&self) -> bool {
-        self.freq_mode() && !self.wide && self.n == 4 && self.buf[3] == b'.' && (100..=130).contains(&self.three())
+        self.freq_mode()
+            && !self.wide
+            && self.n == 4
+            && self.buf[3] == b'.'
+            && (100..=130).contains(&self.three())
     }
 
     fn typed(&self) -> &[u8] {
@@ -332,7 +374,10 @@ impl Entry {
     /// digit, so 0 7 8 0 0 0 is 78.000 MHz.
     fn complete(&self, app: &App) -> Option<Freq10> {
         let t = self.typed();
-        let p = t.iter().position(|&c| c == b'.').filter(|_| self.freq_mode())?;
+        let p = t
+            .iter()
+            .position(|&c| c == b'.')
+            .filter(|_| self.freq_mode())?;
         let decimals = t.len() - p - 1;
         let f = self.freq()?;
         let step = step_at(app, f);
@@ -355,7 +400,12 @@ impl Entry {
     fn set_freq(&mut self, f: Freq10) {
         self.wide = f >= mhz(1000);
         let mut b = Buf::<12>::new();
-        let _ = uwrite!(b, "{}.{}", f / 100_000, ferrite_ui::text::Zero(f % 100_000, 5));
+        let _ = uwrite!(
+            b,
+            "{}.{}",
+            f / 100_000,
+            ferrite_ui::text::Zero(f % 100_000, 5)
+        );
         let n = b.as_bytes().len().min(self.buf.len());
         self.buf[..n].copy_from_slice(&b.as_bytes()[..n]);
         self.n = n as u8;
@@ -364,12 +414,18 @@ impl Entry {
     /// VFO-24: \* now does what OK does: a frequency with the point and at least one digit after it.
     fn accepts_star(&self) -> bool {
         let t = self.typed();
-        self.freq_mode() && t.iter().position(|&c| c == b'.').is_some_and(|p| p + 1 < t.len())
+        self.freq_mode()
+            && t.iter()
+                .position(|&c| c == b'.')
+                .is_some_and(|p| p + 1 < t.len())
     }
 
     /// The typed channel number (0-3999, typed as 1-4000).
     pub fn number(&self) -> Option<u16> {
-        let v = self.typed().iter().fold(0u32, |a, &c| a * 10 + (c - b'0') as u32);
+        let v = self
+            .typed()
+            .iter()
+            .fold(0u32, |a, &c| a * 10 + (c - b'0') as u32);
         (v >= 1 && v <= MAX_CHANNELS as u32).then(|| v as u16 - 1)
     }
 }
@@ -378,7 +434,9 @@ impl Entry {
 fn step_at(app: &App, f: Freq10) -> Freq10 {
     let s = &app.slots[app.active as usize];
     match band_of(f) {
-        Some(b) if band_of(s.vfo) != Some(b) => STEPS[crate::slot::band_step(b, app.set.region()) as usize].0,
+        Some(b) if band_of(s.vfo) != Some(b) => {
+            STEPS[crate::slot::band_step(b, app.set.region()) as usize].0
+        }
         _ => STEPS[s.cfg.step as usize % STEPS.len()].0,
     }
 }
@@ -420,7 +478,11 @@ impl View for Entry {
     }
 
     fn title(self, _: &App, b: &mut Buf<10>) {
-        b.set(if self.freq_mode() { b"Freq" } else { b"Channel" }); // 8 or fewer (SBAR-5)
+        b.set(if self.freq_mode() {
+            b"Freq"
+        } else {
+            b"Channel"
+        }); // 8 or fewer (SBAR-5)
     }
 
     fn timeout(self) -> Option<u32> {
@@ -444,7 +506,9 @@ impl View for Entry {
             (Key::Star, Press::Short) if s.accepts_star() => return commit(s, app, store),
             (Key::Star, Press::Short) => s.push(b'.'),
             // VFO-26.5: ▲ makes the offset +, ▼ makes it -; the TX row follows at once
-            (Key::Up | Key::Down, Press::Short) if s.to == EntryFor::OffsetAmount => s.sign = if e.key == Key::Up { 1 } else { -1 },
+            (Key::Up | Key::Down, Press::Short) if s.to == EntryFor::OffsetAmount => {
+                s.sign = if e.key == Key::Up { 1 } else { -1 }
+            }
             (Key::Exit, Press::Short) if s.n == 0 => return app.back(),
             // APRS-15.1: # with nothing typed puts the APRS frequency back on the region's (MENU-18's #, here too)
             (Key::Hash, Press::Short) if s.n == 0 && s.to == EntryFor::Setting(FreqSet::Aprs) => {
@@ -476,7 +540,16 @@ impl View for Entry {
             ferrite_ui::canvas::banded(lcd, 0, 21, 240, 92, BG, |lcd| {
                 w::badge(lcd, 8, 26, a, true, BG);
                 let what = self.what();
-                w::field(lcd, 28, 204, 24, 41, 37, what, const { &w::st(&UI_12, SUB, BG, Align::Left) });
+                w::field(
+                    lcd,
+                    28,
+                    204,
+                    24,
+                    41,
+                    37,
+                    what,
+                    const { &w::st(&UI_12, SUB, BG, Align::Left) },
+                );
                 // As home shows a frequency: MHz and three decimals big, the 10 Hz digits small, so the size never
                 // changes while typing (a digit lands in the size it will have on the card).
                 let t = self.typed();
@@ -494,26 +567,53 @@ impl View for Entry {
         }
         let Info { rows, note } = self.info(app, cx.store, cx.dev);
         for (i, (label, v, c)) in rows.iter().enumerate() {
-            app.kv(lcd, i, 116 + 22 * i as i32, 22, &w::KV_STATUS, label, v.as_bytes(), *c, false);
+            app.kv(
+                lcd,
+                i,
+                116 + 22 * i as i32,
+                22,
+                &w::KV_STATUS,
+                label,
+                v.as_bytes(),
+                *c,
+                false,
+            );
         }
         if app.dirty(R_NOTE, Mix::new().h(&note).get()) {
             para(lcd, 8, 210, 224, 2, 17, note, &UI_12, AMBER, BG);
         }
         let tip = self.tip();
         if app.dirty(R_HELP, Mix::new().h(&tip.0).get()) {
-            para(lcd, 8, 250, 224, 3, 15, crate::text::load(tip).as_bytes(), &UI_12, SUB, BG);
+            para(
+                lcd,
+                8,
+                250,
+                224,
+                3,
+                15,
+                crate::text::load(tip).as_bytes(),
+                &UI_12,
+                SUB,
+                BG,
+            );
         }
     }
 
     fn hints(self, _: &App) -> Hints {
-        let back = if self.n == 0 { ("BACK", "Back") } else { ("BACK", "Delete") };
+        let back = if self.n == 0 {
+            ("BACK", "Back")
+        } else {
+            ("BACK", "Delete")
+        };
         if self.accepts_star() {
             Hints::new(&[("*/OK", "Go"), back]) // VFO-24
         } else if self.wide_next() {
             Hints::new(&[("*", "again: 4-digit MHz"), back]) // VFO-21: "129." on 100-130
         } else if self.freq_mode() && self.wide && self.n == 3 {
             // VFO-21: "129" after \* \*: the fourth MHz digit's range (130 has only 1300 in reach)
-            let range = WIDE[(self.three() as usize).saturating_sub(100).min(WIDE.len() - 1)];
+            let range = WIDE[(self.three() as usize)
+                .saturating_sub(100)
+                .min(WIDE.len() - 1)];
             Hints::new(&[(if self.three() == 130 { "0" } else { "0-9" }, range), back])
         } else if self.to == EntryFor::OffsetAmount && !self.accepts_star() {
             Hints::new(&[("^v", "+/-"), ("OK", "Go"), back]) // VFO-26.5
@@ -605,7 +705,9 @@ fn commit(e: Entry, app: &mut App, store: &impl ChannelStore) {
             // Below 18 MHz [`refuse`] said HF mode's (CHAN-26). The channel's own rules (CHAN-22: a TX apart from RX
             // within 64-1000 MHz, or 18-64 MHz, CHAN-26.4)
             let ch = app.slots[app.active as usize].ch;
-            if let Some(Err(r)) = ch.map(|c| crate::chfield::check_edit(&crate::chan::Channel { rx: f, ..c })) {
+            if let Some(Err(r)) =
+                ch.map(|c| crate::chfield::check_edit(&crate::chan::Channel { rx: f, ..c }))
+            {
                 return app.refusal_toast(r);
             }
             super::chedit::edit(app, |c| c.rx = f);
@@ -646,7 +748,7 @@ pub struct Info {
 impl Entry {
     /// The header: what is being typed.
     pub fn what(self) -> &'static [u8] {
-match self.to {
+        match self.to {
             EntryFor::Vfo => b"Frequency, MHz",
             EntryFor::Channel => b"Channel number",
             EntryFor::ChannelFreq => b"Channel frequency, MHz",
@@ -655,80 +757,105 @@ match self.to {
             EntryFor::ScopeCentre => b"Scope centre, MHz",
             EntryFor::OffsetAmount => b"Offset, MHz",
             EntryFor::Setting(fs) => fs.label(),
-}
+        }
     }
 
     /// The rows and note for what is typed so far.
-    pub fn info(self, app: &App, store: &impl ChannelStore, dev: &ferrite_core::msg::Device) -> Info {
-            let mut rows: [(&'static [u8], Buf<40>, u16); 4] = [(b"", Buf::new(), TEXT), (b"", Buf::new(), TEXT), (b"", Buf::new(), TEXT), (b"", Buf::new(), TEXT)];
-            let mut note: &'static [u8] = b"";
-            if self.to == EntryFor::OffsetAmount {
-                // VFO-26: the offset now, and where this one would transmit
-                rows[0].0 = b"Now";
-                let mut b = Buf::<16>::new();
-                app.item_text(crate::slot::Item::Offset, true, &mut b);
-                rows[0].1.set(b.as_bytes());
-                // VFO-26.5: the sign it goes in with (▲ +, ▼ -), and where it would transmit
-                let sign = amount_sign(&self, app);
-                rows[1].0 = b"Shift";
-                rows[1].1.set(if sign < 0 { b"-" } else { b"+" });
-                if let Some(f) = self.freq().filter(|f| (OFFSET_MIN..=OFFSET_MAX).contains(f)) {
-                    rows[2].0 = b"TX";
-                    let rx = app.slot(app.active()).freq() as i64;
-                    rows[2].1.set(w::freq3((rx + sign as i64 * f as i64).max(0) as Freq10).as_bytes());
-                } else if self.n > 0 {
-                    note = b"10 kHz to 100 MHz";
-                }
-            } else if let EntryFor::Setting(fs) = self.to {
-                // MENU-31: what the setting holds now and what it takes; no band, step or transmit rows
-                rows[0].0 = b"Now";
-                match fs.current(app, store) {
-                    Some(f) => rows[0].1.set(w::freq3(f).as_bytes()),
-                    None => rows[0].1.set(b"-"),
-                }
-                rows[1].0 = b"Takes";
-                rows[1].1.set(fs.takes().as_bytes());
-            } else if self.freq_mode() {
-                if let Some(f) = self.freq() {
-                    // VFO-12: tuned exactly as typed; the step row says whether it sits on the step's grid.
-                    rows[0].0 = b"Band";
-                    rows[0].1.set(band_name(f).as_bytes());
-                    rows[1].0 = b"Step";
-                    let step = step_at(app, f);
-                    let name = STEPS.iter().find(|s| s.0 == step).map_or("", |s| s.1);
-                    rows[1].1.set(name.as_bytes());
-                    rows[1].1.push(if f % step == 0 { b", on it" } else { b", off it" });
-                    rows[2].0 = b"Transmit";
-                    match refuse(f) {
-                        Some(why) => {
-                            rows[2].1.set(b"-");
-                            (rows[2].2, note) = (AMBER, why.as_bytes());
-                        }
-                        None => match tx_text(app, f, dev.tx_built) {
-                            Ok(t) => (rows[2].1, rows[2].2) = (Buf::from(t.as_bytes()), GREEN),
-                            Err(t) => (rows[2].1, rows[2].2) = (Buf::from(t.as_bytes()), AMBER),
-                        },
-                    }
-                }
-            } else if let Some(num) = self.number() {
-                rows[0].0 = b"Channel";
-                let mut l = Buf::<32>::new();
-                chan_label(num, &mut l);
-                rows[0].1.set(l.as_bytes());
-                rows[1].0 = b"Name";
-                match store.get(num) {
-                    Some(c) => {
-                        rows[1].1.set(if c.name().is_empty() { b"(no name)" } else { c.name() });
-                        rows[2].0 = b"Zone";
-                        rows[2].1.set(store.zone_label(c.zone, b"None", b"?").as_bytes());
-                        rows[3].0 = b"Frequency";
-                        rows[3].1.set(w::freq3(c.rx).as_bytes());
-                    }
-                    None => (rows[1].1, rows[1].2) = (Buf::from(b"empty"), AMBER),
-                }
+    pub fn info(
+        self,
+        app: &App,
+        store: &impl ChannelStore,
+        dev: &ferrite_core::msg::Device,
+    ) -> Info {
+        let mut rows: [(&'static [u8], Buf<40>, u16); 4] = [
+            (b"", Buf::new(), TEXT),
+            (b"", Buf::new(), TEXT),
+            (b"", Buf::new(), TEXT),
+            (b"", Buf::new(), TEXT),
+        ];
+        let mut note: &'static [u8] = b"";
+        if self.to == EntryFor::OffsetAmount {
+            // VFO-26: the offset now, and where this one would transmit
+            rows[0].0 = b"Now";
+            let mut b = Buf::<16>::new();
+            app.item_text(crate::slot::Item::Offset, true, &mut b);
+            rows[0].1.set(b.as_bytes());
+            // VFO-26.5: the sign it goes in with (▲ +, ▼ -), and where it would transmit
+            let sign = amount_sign(&self, app);
+            rows[1].0 = b"Shift";
+            rows[1].1.set(if sign < 0 { b"-" } else { b"+" });
+            if let Some(f) = self
+                .freq()
+                .filter(|f| (OFFSET_MIN..=OFFSET_MAX).contains(f))
+            {
+                rows[2].0 = b"TX";
+                let rx = app.slot(app.active()).freq() as i64;
+                rows[2]
+                    .1
+                    .set(w::freq3((rx + sign as i64 * f as i64).max(0) as Freq10).as_bytes());
             } else if self.n > 0 {
-                note = b"Channels are 1 to 4000";
+                note = b"10 kHz to 100 MHz";
             }
+        } else if let EntryFor::Setting(fs) = self.to {
+            // MENU-31: what the setting holds now and what it takes; no band, step or transmit rows
+            rows[0].0 = b"Now";
+            match fs.current(app, store) {
+                Some(f) => rows[0].1.set(w::freq3(f).as_bytes()),
+                None => rows[0].1.set(b"-"),
+            }
+            rows[1].0 = b"Takes";
+            rows[1].1.set(fs.takes().as_bytes());
+        } else if self.freq_mode() {
+            if let Some(f) = self.freq() {
+                // VFO-12: tuned exactly as typed; the step row says whether it sits on the step's grid.
+                rows[0].0 = b"Band";
+                rows[0].1.set(band_name(f).as_bytes());
+                rows[1].0 = b"Step";
+                let step = step_at(app, f);
+                let name = STEPS.iter().find(|s| s.0 == step).map_or("", |s| s.1);
+                rows[1].1.set(name.as_bytes());
+                rows[1].1.push(if f % step == 0 {
+                    b", on it"
+                } else {
+                    b", off it"
+                });
+                rows[2].0 = b"Transmit";
+                match refuse(f) {
+                    Some(why) => {
+                        rows[2].1.set(b"-");
+                        (rows[2].2, note) = (AMBER, why.as_bytes());
+                    }
+                    None => match tx_text(app, f, dev.tx_built) {
+                        Ok(t) => (rows[2].1, rows[2].2) = (Buf::from(t.as_bytes()), GREEN),
+                        Err(t) => (rows[2].1, rows[2].2) = (Buf::from(t.as_bytes()), AMBER),
+                    },
+                }
+            }
+        } else if let Some(num) = self.number() {
+            rows[0].0 = b"Channel";
+            let mut l = Buf::<32>::new();
+            chan_label(num, &mut l);
+            rows[0].1.set(l.as_bytes());
+            rows[1].0 = b"Name";
+            match store.get(num) {
+                Some(c) => {
+                    rows[1].1.set(if c.name().is_empty() {
+                        b"(no name)"
+                    } else {
+                        c.name()
+                    });
+                    rows[2].0 = b"Zone";
+                    rows[2]
+                        .1
+                        .set(store.zone_label(c.zone, b"None", b"?").as_bytes());
+                    rows[3].0 = b"Frequency";
+                    rows[3].1.set(w::freq3(c.rx).as_bytes());
+                }
+                None => (rows[1].1, rows[1].2) = (Buf::from(b"empty"), AMBER),
+            }
+        } else if self.n > 0 {
+            note = b"Channels are 1 to 4000";
+        }
         Info { rows, note }
     }
 

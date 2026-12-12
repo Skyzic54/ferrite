@@ -96,7 +96,10 @@ impl Deframer {
             }
             self.low[j] = (c, i);
         }
-        self.pend = (conf.min(u16::MAX as u32 - 1) as u16, (self.len * 8 + self.nbits as usize) as u16);
+        self.pend = (
+            conf.min(u16::MAX as u32 - 1) as u16,
+            (self.len * 8 + self.nbits as usize) as u16,
+        );
     }
 
     /// The frame in `buf[..len]` failed its FCS: flip combinations of the least confident symbols (each two
@@ -108,7 +111,11 @@ impl Deframer {
         let mut n = 0;
         for &(c, i) in &self.low[..self.k as usize] {
             let i = i as usize;
-            if c == u16::MAX || i + 1 >= nbits || run(&self.buf, nbits, i) >= 5 || run(&self.buf, nbits, i + 1) >= 5 {
+            if c == u16::MAX
+                || i + 1 >= nbits
+                || run(&self.buf, nbits, i) >= 5
+                || run(&self.buf, nbits, i + 1) >= 5
+            {
                 continue;
             }
             cand[n] = i as u16;
@@ -118,7 +125,11 @@ impl Deframer {
                 if step <= i + 1 {
                     d ^= 1;
                 }
-                d = if d & 1 != 0 { (d >> 1) ^ 0x8408 } else { d >> 1 };
+                d = if d & 1 != 0 {
+                    (d >> 1) ^ 0x8408
+                } else {
+                    d >> 1
+                };
             }
             delta[n] = d;
             n += 1;
@@ -129,7 +140,9 @@ impl Deframer {
                 if mask.count_ones() as usize != size {
                     continue;
                 }
-                let x = (0..n).filter(|&j| mask >> j & 1 != 0).fold(0, |a, j| a ^ delta[j]);
+                let x = (0..n)
+                    .filter(|&j| mask >> j & 1 != 0)
+                    .fold(0, |a, j| a ^ delta[j]);
                 if x != syn {
                     continue;
                 }
@@ -233,8 +246,13 @@ impl Deframer {
 pub fn ax25_addresses_ok(f: &[u8]) -> bool {
     let mut n = 0;
     loop {
-        let Some(a) = f.get(n * 7..n * 7 + 7) else { return false };
-        if !a[..6].iter().all(|&c| c & 1 == 0 && matches!(c >> 1, b'A'..=b'Z' | b'0'..=b'9' | b' ')) {
+        let Some(a) = f.get(n * 7..n * 7 + 7) else {
+            return false;
+        };
+        if !a[..6]
+            .iter()
+            .all(|&c| c & 1 == 0 && matches!(c >> 1, b'A'..=b'Z' | b'0'..=b'9' | b' '))
+        {
             return false;
         }
         n += 1;
@@ -297,7 +315,16 @@ const FLAG: u8 = 0x7E;
 
 impl<'a> Framer<'a> {
     pub fn new(frame: &'a [u8], pre: u16, post: u16) -> Self {
-        Framer { frame, fcs: crc16_x25(frame).to_le_bytes(), pre, post, stage: 0, index: 0, bit: 0, ones: 0 }
+        Framer {
+            frame,
+            fcs: crc16_x25(frame).to_le_bytes(),
+            pre,
+            post,
+            stage: 0,
+            index: 0,
+            bit: 0,
+            ones: 0,
+        }
     }
 
     fn data_byte(&self) -> Option<u8> {

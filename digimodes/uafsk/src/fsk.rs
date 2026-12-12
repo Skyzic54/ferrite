@@ -40,7 +40,11 @@ pub struct Tones {
 }
 
 /// Bell 202: APRS and VHF packet.
-pub const BELL202: Tones = Tones { mark_hz: 1200, space_hz: 2200, baud: 1200 };
+pub const BELL202: Tones = Tones {
+    mark_hz: 1200,
+    space_hz: 2200,
+    baud: 1200,
+};
 
 /// Longest correlation window: 1.5 bits at 48 kHz.
 const MAX_WIN: usize = 60;
@@ -71,7 +75,13 @@ pub struct Config {
 impl Config {
     /// High-pass on, a 1.4-bit window, repair over the 3 least confident decisions, FX.25 on.
     pub const fn new(rate_hz: u32) -> Self {
-        Config { rate_hz, highpass: true, window: 1400, repair: 3, fx25: true }
+        Config {
+            rate_hz,
+            highpass: true,
+            window: 1400,
+            repair: 3,
+            fx25: true,
+        }
     }
 }
 
@@ -174,7 +184,13 @@ impl<const S: usize> Chain<S> {
             sums: [0; 4],
             tm: Tracker { peak: 0, valley: 0 },
             ts: Tracker { peak: 0, valley: 0 },
-            slicers: [Slicer { pll: 0, mark: false, score: 0, quiet: 0, dcd: false }; S],
+            slicers: [Slicer {
+                pll: 0,
+                mark: false,
+                score: 0,
+                quiet: 0,
+                dcd: false,
+            }; S],
         }
     }
 }
@@ -199,11 +215,21 @@ pub struct Fsk<const S: usize, const C: usize> {
 impl<const S: usize, const C: usize> Fsk<S, C> {
     /// `cfg.rate_hz` must give 8 to 40 samples per bit; `cfg.window` 1000 to 1500.
     pub fn new(cfg: Config, tones: Tones) -> Self {
-        assert!((1..=4).contains(&S) && (1..=2).contains(&C), "1 to 4 slicers, 1 or 2 chains");
+        assert!(
+            (1..=4).contains(&S) && (1..=2).contains(&C),
+            "1 to 4 slicers, 1 or 2 chains"
+        );
         let rate = cfg.rate_hz;
-        assert!((8..=40).contains(&((rate + tones.baud / 2) / tones.baud)), "rate must give 8 to 40 samples per bit");
-        assert!((1000..=1500).contains(&cfg.window), "window must be 1000 to 1500 thousandths of a bit");
-        let win = ((rate as u64 * cfg.window as u64 + tones.baud as u64 * 500) / (tones.baud as u64 * 1000)) as usize;
+        assert!(
+            (8..=40).contains(&((rate + tones.baud / 2) / tones.baud)),
+            "rate must give 8 to 40 samples per bit"
+        );
+        assert!(
+            (1000..=1500).contains(&cfg.window),
+            "window must be 1000 to 1500 thousandths of a bit"
+        );
+        let win = ((rate as u64 * cfg.window as u64 + tones.baud as u64 * 500)
+            / (tones.baud as u64 * 1000)) as usize;
         let rate_mhz = rate as u64 * 1000;
         let (m, s) = (tones.mark_hz as u64 * 1000, tones.space_hz as u64 * 1000);
         Fsk {
@@ -243,7 +269,11 @@ impl<const S: usize, const C: usize> Fsk<S, C> {
         self.phase_m = self.phase_m.wrapping_add(self.step_m);
         self.phase_s = self.phase_s.wrapping_add(self.step_s);
         let pos = self.pos;
-        self.pos = if self.pos + 1 == self.win { 0 } else { self.pos + 1 };
+        self.pos = if self.pos + 1 == self.win {
+            0
+        } else {
+            self.pos + 1
+        };
         for c in 0..C {
             let ch = &mut self.chains[c];
             let mut v = x as i32;
@@ -307,7 +337,9 @@ impl<const S: usize, const C: usize> Fsk<S, C> {
 
     /// Carrier detect: some slicer hears data at this rate, now.
     pub fn busy(&self) -> bool {
-        self.chains.iter().any(|c| c.tm.keyed() && c.ts.keyed() && c.slicers.iter().any(|s| s.dcd))
+        self.chains
+            .iter()
+            .any(|c| c.tm.keyed() && c.ts.keyed() && c.slicers.iter().any(|s| s.dcd))
     }
 }
 

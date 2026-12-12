@@ -38,7 +38,13 @@ pub fn write_all(dir: &std::path::Path, build: &str) -> Vec<(Kind, usize, usize)
         .iter()
         .map(|(k, body)| {
             let v = file(k, build, body);
-            assert!(v.len() <= k.slot.len(), "{}: {} bytes, the slot holds {}", k.file, v.len(), k.slot.len());
+            assert!(
+                v.len() <= k.slot.len(),
+                "{}: {} bytes, the slot holds {}",
+                k.file,
+                v.len(),
+                k.slot.len()
+            );
             std::fs::write(dir.join(k.file), &v).unwrap();
             (k.clone(), v.len(), body.len())
         })
@@ -50,7 +56,8 @@ pub fn write_all(dir: &std::path::Path, build: &str) -> Vec<(Kind, usize, usize)
 /// CRC) is checked, so Console can write a newer list to any build.
 pub fn airlines() -> Vec<u8> {
     let mut out = vec![0u8; ferrite_core::layout::AIRLINES.len()];
-    let p = ferrite_core::airlines::pack_csv(include_str!("../../tools/airlines.csv"), &mut out).expect("tools/airlines.csv packs");
+    let p = ferrite_core::airlines::pack_csv(include_str!("../../tools/airlines.csv"), &mut out)
+        .expect("tools/airlines.csv packs");
     out.truncate(p.len);
     out
 }
@@ -75,7 +82,14 @@ fn read(addr: u32, buf: &mut [u8]) -> bool {
 /// Loads the part files in `dir` (missing ones read as erased): which are good for this build, as
 /// `part::mount`'s bits.
 pub fn load(dir: &std::path::Path) -> u8 {
-    let chip = part::KINDS.iter().filter_map(|k| std::fs::read(dir.join(k.file)).ok().map(|b| (k.slot.start, b))).collect();
+    let chip = part::KINDS
+        .iter()
+        .filter_map(|k| {
+            std::fs::read(dir.join(k.file))
+                .ok()
+                .map(|b| (k.slot.start, b))
+        })
+        .collect();
     let _ = CHIP.set(chip);
     part::set_reader(read);
     part::mount()
@@ -90,9 +104,17 @@ pub fn none() -> u8 {
 
 /// `--parts DIR` or `--no-parts`, if given.
 pub fn from_args(args: &[String]) {
-    if let Some(dir) = args.iter().position(|a| a == "--parts").and_then(|i| args.get(i + 1)) {
+    if let Some(dir) = args
+        .iter()
+        .position(|a| a == "--parts")
+        .and_then(|i| args.get(i + 1))
+    {
         let ok = load(std::path::Path::new(dir));
-        eprintln!("parts from {dir}: {} of {} good for this build", ok.count_ones(), part::KINDS.len());
+        eprintln!(
+            "parts from {dir}: {} of {} good for this build",
+            ok.count_ones(),
+            part::KINDS.len()
+        );
     } else if args.iter().any(|a| a == "--no-parts") {
         none();
     }

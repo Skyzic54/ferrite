@@ -16,7 +16,11 @@ fn tone_search_applies_rx_then_asks() {
     r.expect_text("Set the TX tone too");
     assert_eq!(r.sim.app().slot(0).cfg().rx_tone, 1000, "RX tone applied");
     r.press(Key::Exit).wait(300);
-    assert_eq!(r.sim.app().slot(0).cfg().tx_tone, tx0, "TX untouched without a yes");
+    assert_eq!(
+        r.sim.app().slot(0).cfg().tx_tone,
+        tx0,
+        "TX untouched without a yes"
+    );
 }
 
 /// The GPS position page reads "stopped" for the course below 3 km/h (GPS-17).
@@ -51,7 +55,12 @@ fn compose_typing() {
     r.type_("43");
     let t = r.text();
     // The strip: three candidates and which page of them, e.g. "If He GE 1/5".
-    let strip = t.lines().find(|l| l.split_whitespace().last().is_some_and(|w| w.contains('/') && w.len() <= 5) && l.split_whitespace().count() == 4);
+    let strip = t.lines().find(|l| {
+        l.split_whitespace()
+            .last()
+            .is_some_and(|w| w.contains('/') && w.len() <= 5)
+            && l.split_whitespace().count() == 4
+    });
     assert!(strip.is_some(), "a strip of three candidates:\n{t}");
     let _ = Event::Message;
 }
@@ -66,9 +75,17 @@ fn no_ssb_patch() {
     r.run("menu 0 3 3; wait 3s; expect screen \"HF mode\"");
     for _ in 0..4 {
         r.press(Key::Side(2)); // HF-12: SIDE2 the mode (decision 349)
-        // the recent line may name an earlier frequency's mode; the badge and SIDE2's row may not
-        let t: String = r.text().lines().filter(|l| !l.contains("Recent")).collect::<Vec<_>>().join("\n");
-        assert!(!t.contains("USB") && !t.contains("LSB") && !t.contains(" CW"), "an SSB mode without the patch:\n{t}");
+                               // the recent line may name an earlier frequency's mode; the badge and SIDE2's row may not
+        let t: String = r
+            .text()
+            .lines()
+            .filter(|l| !l.contains("Recent"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            !t.contains("USB") && !t.contains("LSB") && !t.contains(" CW"),
+            "an SSB mode without the patch:\n{t}"
+        );
     }
 }
 
@@ -83,7 +100,11 @@ fn crossband_pauses_watch_and_scan() {
         r.wait(100);
         fs.insert(r.sim.radio().live.slots[2].freq);
     }
-    assert!(fs.len() <= 1, "C's scan paused while the repeater runs: it visited {} frequencies", fs.len());
+    assert!(
+        fs.len() <= 1,
+        "C's scan paused while the repeater runs: it visited {} frequencies",
+        fs.len()
+    );
 }
 
 /// A band scan: * on a hit leaves it and counts it as skipped for this scan (SCAN-18); stopping returns to
@@ -138,12 +159,22 @@ fn gps_power_backoff_and_beacon_wake() {
     // Outside: the next wake (at most 4 minutes away) fixes, then the minute wakes.
     r.sim.gps_model(Some(false));
     coarse(&mut r, 6 * 60_000, |_| {});
-    assert_eq!(r.sim.device().gps, GpsState::Fix, "a fix within the last minutes: solid");
+    assert_eq!(
+        r.sim.device().gps,
+        GpsState::Fix,
+        "a fix within the last minutes: solid"
+    );
     let n = r.sim.gps().unwrap().standbys().len();
     // APRS mode with a beacon every 10 minutes.
     // APRS-29.2: Off, Tracker, On first (Tracker's own beacon mode is put back as it leaves), then the beacon mode
     r.run("menu 0 5 3; press OK; press OK");
-    r.sim.store().data().request(Op::AprsCfg(ferrite_app::aprs::AprsCfg { beacon: 5, ..ferrite_app::aprs::AprsCfg::DEFAULT }));
+    r.sim
+        .store()
+        .data()
+        .request(Op::AprsCfg(ferrite_app::aprs::AprsCfg {
+            beacon: 5,
+            ..ferrite_app::aprs::AprsCfg::DEFAULT
+        }));
     r.home();
     assert!(r.sim.app().aprs_on());
     let (mut before, mut awake_before) = (0, 0);
@@ -157,10 +188,17 @@ fn gps_power_backoff_and_beacon_wake() {
         standby_text |= matches!(r.sim.device().gps_phase, GpsPhase::Standby(_));
     });
     assert!(before >= 4, "beacons came: {before}");
-    assert_eq!(awake_before, before, "awake with a fix 3 s before every beacon");
+    assert_eq!(
+        awake_before, before,
+        "awake with a fix 3 s before every beacon"
+    );
     assert!(standby_text);
     let s = r.sim.gps().unwrap().standbys();
-    assert!(s[n..].iter().all(|x| x.1 <= 60), "the minute wakes go on between beacons: {:?}", &s[n..]);
+    assert!(
+        s[n..].iter().all(|x| x.1 <= 60),
+        "the minute wakes go on between beacons: {:?}",
+        &s[n..]
+    );
     // Status (# on home) names the standby while the module sleeps.
     r.home();
     let mut seen = false;
@@ -184,8 +222,17 @@ fn gps_nmea_set_follows_wakes_and_screens() {
     r.sim.gps_model(Some(false));
     coarse(&mut r, 5_000, |_| {});
     let g = r.sim.gps().unwrap();
-    assert_eq!(g.sets().iter().map(|s| s.1).collect::<Vec<_>>(), ["$PCAS03,1,0,5,5,1,0,0,0*02"], "{:?}", g.log);
-    assert!(g.log.iter().position(|s| s.1 == "power on") < g.log.iter().position(|s| s.1.starts_with("$PCAS03")), "after power-on");
+    assert_eq!(
+        g.sets().iter().map(|s| s.1).collect::<Vec<_>>(),
+        ["$PCAS03,1,0,5,5,1,0,0,0*02"],
+        "{:?}",
+        g.log
+    );
+    assert!(
+        g.log.iter().position(|s| s.1 == "power on")
+            < g.log.iter().position(|s| s.1.starts_with("$PCAS03")),
+        "after power-on"
+    );
     // Through the cold start and the ephemeris hold to the first standby: GSV every 5th report.
     let gsv0 = g.gsv;
     coarse(&mut r, 100_000, |_| {});
@@ -196,19 +243,34 @@ fn gps_nmea_set_follows_wakes_and_screens() {
     coarse(&mut r, 5 * 60_000, |_| {});
     let g = r.sim.gps().unwrap();
     let (sets, standbys) = (g.sets().len(), g.standbys().len());
-    assert!(standbys >= 4 && sets >= standbys, "a set after every wake: {sets} sets, {standbys} standbys: {:?}", g.log);
+    assert!(
+        standbys >= 4 && sets >= standbys,
+        "a set after every wake: {sets} sets, {standbys} standbys: {:?}",
+        g.log
+    );
     // The position page: the sky variant (the byte wakes the module first if it sleeps); home: the normal one.
     r.run("menu 0 6 2");
     coarse(&mut r, 6_000, |_| {});
     let g = r.sim.gps().unwrap();
-    assert_eq!(g.sets().last().unwrap().1, "$PCAS03,1,0,1,1,1,0,0,0*02", "{:?}", &g.log[g.log.len().saturating_sub(4)..]);
+    assert_eq!(
+        g.sets().last().unwrap().1,
+        "$PCAS03,1,0,1,1,1,0,0,0*02",
+        "{:?}",
+        &g.log[g.log.len().saturating_sub(4)..]
+    );
     let gsv0 = g.gsv;
     coarse(&mut r, 10_000, |_| {});
-    assert!(r.sim.gps().unwrap().gsv - gsv0 >= 9, "GSV every report on the position page");
+    assert!(
+        r.sim.gps().unwrap().gsv - gsv0 >= 9,
+        "GSV every report on the position page"
+    );
     // Home: the module goes back to its standbys, and its next wake (a minute at most) gets the normal set.
     r.home();
     coarse(&mut r, 70_000, |_| {});
-    assert_eq!(r.sim.gps().unwrap().sets().last().unwrap().1, "$PCAS03,1,0,5,5,1,0,0,0*02");
+    assert_eq!(
+        r.sim.gps().unwrap().sets().last().unwrap().1,
+        "$PCAS03,1,0,5,5,1,0,0,0*02"
+    );
 }
 
 /// Issue #41, CHAN-26.1: a CB zone (26.965, 27.005 MHz) is a home slot's like any other: ◀▶ reaches it, leaves it
@@ -222,11 +284,25 @@ fn cb_zone_on_a_home_slot() {
     {
         let s = r.sim.store();
         let z = s.zones();
-        assert!(s.add_zone(b"CB", &ZoneCfg { shown: true, ..ZoneCfg::default() }));
+        assert!(s.add_zone(
+            b"CB",
+            &ZoneCfg {
+                shown: true,
+                ..ZoneCfg::default()
+            }
+        ));
         for (num, f, name) in [(100u16, 2_696_500, "CB 1"), (101, 2_700_500, "CB 3")] {
             let mut n = [0u8; 16];
             n[..name.len()].copy_from_slice(name.as_bytes());
-            let c = Channel { num, zone: z, rx: f, name: n, cfg: ferrite_app::slot::DEFAULT_CFG, flags: 0, tones: 0 };
+            let c = Channel {
+                num,
+                zone: z,
+                rx: f,
+                name: n,
+                cfg: ferrite_app::slot::DEFAULT_CFG,
+                flags: 0,
+                tones: 0,
+            };
             assert!(s.put_with_position(c, None));
         }
     }
@@ -247,13 +323,20 @@ fn cb_zone_on_a_home_slot() {
     r.expect_no_text("27.005");
     r.press(Key::Left).wait(300);
     r.expect_no_text("No channels");
-    assert!(r.has("26.965") || r.has("27.005"), "back in the CB zone:\n{}", r.text());
+    assert!(
+        r.has("26.965") || r.has("27.005"),
+        "back in the CB zone:\n{}",
+        r.text()
+    );
     // the zones page: OK on CB
     r.press(Key::Right).wait(300);
     r.hold(Key::VfoMem).wait(300);
     r.expect_screen("Zones");
     for _ in 0..40 {
-        if r.text().lines().any(|l| l.contains("> CB") || l.starts_with("CB")) {
+        if r.text()
+            .lines()
+            .any(|l| l.contains("> CB") || l.starts_with("CB"))
+        {
             break;
         }
         r.press(Key::Down).wait(100);
@@ -261,7 +344,11 @@ fn cb_zone_on_a_home_slot() {
     r.press(Key::Menu).wait(300);
     r.expect_screen("Home");
     r.expect_no_text("No channels");
-    assert!(r.has("26.965") || r.has("27.005"), "the zones page put A on CB:\n{}", r.text());
+    assert!(
+        r.has("26.965") || r.has("27.005"),
+        "the zones page put A on CB:\n{}",
+        r.text()
+    );
 }
 
 /// SCAN-27, SCAN-10 (ferrite#83): a range preset scanned from MENU 0 1 4 with SIDE2: the slot walks only the
@@ -275,12 +362,29 @@ fn a_range_preset_scans_its_range() {
     while d.presets() > 0 {
         assert!(d.request(Op::DeletePreset(0)));
     }
-    let step = ferrite_app::slot::STEPS.iter().position(|s| s.0 == 2_500).unwrap() as u8;
-    let p = RangePreset { name: ferrite_ui::text::Buf::from(b"TEST AIR"), start: 11_800_000, end: 12_100_000, step, mode: 2, narrow: false, skips: 0, resume: 1 };
+    let step = ferrite_app::slot::STEPS
+        .iter()
+        .position(|s| s.0 == 2_500)
+        .unwrap() as u8;
+    let p = RangePreset {
+        name: ferrite_ui::text::Buf::from(b"TEST AIR"),
+        start: 11_800_000,
+        end: 12_100_000,
+        step,
+        mode: 2,
+        narrow: false,
+        skips: 0,
+        resume: 1,
+    };
     assert!(d.request(Op::PutPreset(0, p)));
     let mut f = [0u32; SKIP_CHUNK];
     (f[0], f[1], f[2]) = (11_802_500, 11_805_000, 11_807_500);
-    assert!(d.request(Op::PresetSkips { preset: 0, at: 0, count: 3, f }));
+    assert!(d.request(Op::PresetSkips {
+        preset: 0,
+        at: 0,
+        count: 3,
+        f
+    }));
     r.run("menu 0 1 4; press SIDE2");
     // the sample's active slot is A (slot C already scans the airband band, the sample's own)
     r.wait(1000);
@@ -294,8 +398,14 @@ fn a_range_preset_scans_its_range() {
     }
     assert!(seen.len() > 10, "it moves: {} frequencies", seen.len());
     for &f in &seen {
-        assert!((11_800_000..=12_100_000).contains(&f), "inside the preset: {f}");
+        assert!(
+            (11_800_000..=12_100_000).contains(&f),
+            "inside the preset: {f}"
+        );
         assert_eq!((f - 11_800_000) % 2_500, 0, "on its 25 kHz step: {f}");
-        assert!(![11_802_500, 11_805_000, 11_807_500].contains(&f), "a skipped frequency: {f}");
+        assert!(
+            ![11_802_500, 11_805_000, 11_807_500].contains(&f),
+            "a skipped frequency: {f}"
+        );
     }
 }

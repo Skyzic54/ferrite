@@ -54,13 +54,25 @@ fn hf_23_every_ptt_stays_in_hf_mode_with_c_active() {
         for k in [PTT_A, PTT_B, PTT_ACTIVE] {
             let mut t = hf_on_c(aprs);
             let (held, c) = ptt(&mut t, k);
-            assert_eq!(refused(&t).or(match held {
-                Screen::TxRefused(r) => Some(r.why),
-                _ => None,
-            }), Some(Refusal::ReceiveOnlyHere), "aprs {aprs}, PTT {k}: {held:?}");
-            assert!(!c.iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })), "aprs {aprs}, PTT {k}: {c:?}");
+            assert_eq!(
+                refused(&t).or(match held {
+                    Screen::TxRefused(r) => Some(r.why),
+                    _ => None,
+                }),
+                Some(Refusal::ReceiveOnlyHere),
+                "aprs {aprs}, PTT {k}: {held:?}"
+            );
+            assert!(
+                !c.iter()
+                    .any(|c| matches!(c, RadioCmd::Transmit { on: true, .. })),
+                "aprs {aprs}, PTT {k}: {c:?}"
+            );
             t.tap(Key::Exit);
-            assert!(matches!(t.app.screen(), Screen::Hf(_)), "aprs {aprs}, PTT {k}: {:?}", t.app.screen());
+            assert!(
+                matches!(t.app.screen(), Screen::Hf(_)),
+                "aprs {aprs}, PTT {k}: {:?}",
+                t.app.screen()
+            );
         }
     }
 }
@@ -78,10 +90,29 @@ fn hf_23_every_ptt_keys_the_hf_frequency() {
             t.app.set.hf.freq = ferrite_core::freq::mhz(29) + 60_000;
             t.app.set.hf.mode = crate::screens::hf::FM;
             let (held, c) = ptt(&mut t, k);
-            assert!(matches!(held, Screen::Transmit(_)), "active {active}, PTT {k}: {held:?}");
-            assert!(c.contains(&RadioCmd::Transmit { slot: 3, on: true }), "active {active}, PTT {k}: {c:?}");
-            assert!(!c.iter().any(|c| matches!(c, RadioCmd::Transmit { slot: 0..=2, on: true })), "active {active}, PTT {k}: {c:?}");
-            assert!(matches!(t.app.screen(), Screen::Hf(_)), "active {active}, PTT {k}: {:?}", t.app.screen());
+            assert!(
+                matches!(held, Screen::Transmit(_)),
+                "active {active}, PTT {k}: {held:?}"
+            );
+            assert!(
+                c.contains(&RadioCmd::Transmit { slot: 3, on: true }),
+                "active {active}, PTT {k}: {c:?}"
+            );
+            assert!(
+                !c.iter().any(|c| matches!(
+                    c,
+                    RadioCmd::Transmit {
+                        slot: 0..=2,
+                        on: true
+                    }
+                )),
+                "active {active}, PTT {k}: {c:?}"
+            );
+            assert!(
+                matches!(t.app.screen(), Screen::Hf(_)),
+                "active {active}, PTT {k}: {:?}",
+                t.app.screen()
+            );
         }
     }
 }
@@ -92,8 +123,14 @@ fn key_7_7_off_in_hf_mode() {
     let mut t = hf_on_c(true);
     t.app.set.ptt_b = 1;
     let (held, c) = ptt(&mut t, PTT_B);
-    assert!(matches!(held, Screen::Hf(_)) && matches!(t.app.screen(), Screen::Hf(_)), "{held:?}");
-    assert!(!c.iter().any(|c| matches!(c, RadioCmd::Transmit { .. })), "{c:?}");
+    assert!(
+        matches!(held, Screen::Hf(_)) && matches!(t.app.screen(), Screen::Hf(_)),
+        "{held:?}"
+    );
+    assert!(
+        !c.iter().any(|c| matches!(c, RadioCmd::Transmit { .. })),
+        "{c:?}"
+    );
 }
 
 /// HF-23.2 (Discord report): on a screen over HF mode (its recent list, the Status page) every PTT is still HF
@@ -111,8 +148,17 @@ fn hf_23_2_ptt_over_hf_mode_stays_in_hf_mode() {
                 let (held, c) = ptt(&mut t, k);
                 let what = std::format!("{over:?}, aprs {aprs}, PTT {k}: {held:?} {c:?}");
                 assert_eq!(refused(&t), Some(Refusal::ReceiveOnlyHere), "{what}");
-                assert!(matches!(held, Screen::TxRefused(r) if r.slot == 3), "{what}");
-                assert!(!c.iter().any(|c| matches!(c, RadioCmd::Transmit { on: true, .. } | RadioCmd::Hf { on: false, .. })), "{what}");
+                assert!(
+                    matches!(held, Screen::TxRefused(r) if r.slot == 3),
+                    "{what}"
+                );
+                assert!(
+                    !c.iter().any(|c| matches!(
+                        c,
+                        RadioCmd::Transmit { on: true, .. } | RadioCmd::Hf { on: false, .. }
+                    )),
+                    "{what}"
+                );
                 assert_eq!(t.app.radio.mode, Mode::Hf, "{what}");
                 t.tap(Key::Exit);
                 assert_eq!(t.app.screen(), here, "{what}");
@@ -131,9 +177,25 @@ fn hf_23_2_ptt_b_over_hf_mode_keys_the_hf_frequency() {
     t.open(Dest::Status);
     let (held, c) = ptt(&mut t, PTT_B);
     assert!(matches!(held, Screen::Transmit(_)), "{held:?}");
-    assert!(c.contains(&RadioCmd::Transmit { slot: 3, on: true }), "{c:?}");
-    assert!(!c.iter().any(|c| matches!(c, RadioCmd::Transmit { slot: 0..=2, on: true } | RadioCmd::Hf { on: false, .. })), "{c:?}");
-    assert!(matches!(t.app.screen(), Screen::Status(_)), "{:?}", t.app.screen());
+    assert!(
+        c.contains(&RadioCmd::Transmit { slot: 3, on: true }),
+        "{c:?}"
+    );
+    assert!(
+        !c.iter().any(|c| matches!(
+            c,
+            RadioCmd::Transmit {
+                slot: 0..=2,
+                on: true
+            } | RadioCmd::Hf { on: false, .. }
+        )),
+        "{c:?}"
+    );
+    assert!(
+        matches!(t.app.screen(), Screen::Status(_)),
+        "{:?}",
+        t.app.screen()
+    );
     assert_eq!(t.app.radio.mode, Mode::Hf);
 }
 

@@ -5,7 +5,9 @@ use udsc::message::{Address, Message};
 
 /// The bits of a call as transmitted: dot pattern, phasing, DX/RX interleaved (as ITU-R M.493 and dsc_generator).
 fn bits(call: &[u8]) -> Vec<bool> {
-    let ph = [125u8, 111, 125, 110, 125, 109, 125, 108, 125, 107, 125, 106, 125, 105, 125, 104];
+    let ph = [
+        125u8, 111, 125, 110, 125, 109, 125, 108, 125, 107, 125, 106, 125, 105, 125, 104,
+    ];
     let mut seq: Vec<u8> = ph[..12].to_vec();
     seq.extend([call[0], ph[13], call[1], ph[15], call[2]]);
     for i in 0..call.len() - 3 {
@@ -42,18 +44,30 @@ fn run(b: &[bool]) -> Vec<(Vec<u8>, bool, u8)> {
     out
 }
 
-const ROUTINE: [u8; 19] = [120, 120, 36, 61, 23, 45, 0, 100, 23, 50, 12, 34, 0, 100, 126, 90, 0, 72, 117];
+const ROUTINE: [u8; 19] = [
+    120, 120, 36, 61, 23, 45, 0, 100, 23, 50, 12, 34, 0, 100, 126, 90, 0, 72, 117,
+];
 
 #[test]
 fn codewords_match_the_itu_table() {
     // From dsc_generator's table (ITU-R M.493 table 1): 0 = 0000000111, 1 = 1000000110, 125 = 1011111001.
-    for (v, bits) in [(0u8, "0000000111"), (1, "1000000110"), (100, "0010011100"), (125, "1011111001"), (127, "1111111000")] {
+    for (v, bits) in [
+        (0u8, "0000000111"),
+        (1, "1000000110"),
+        (100, "0010011100"),
+        (125, "1011111001"),
+        (127, "1111111000"),
+    ] {
         assert_eq!(encode(v), u32::from_str_radix(bits, 2).unwrap(), "{v}");
     }
     for v in 0..128u8 {
         assert_eq!(codeword(encode(v)), Some(v));
         for k in 0..10 {
-            assert_eq!(codeword(encode(v) ^ 1 << k), None, "a single error is always detected");
+            assert_eq!(
+                codeword(encode(v) ^ 1 << k),
+                None,
+                "a single error is always detected"
+            );
         }
     }
 }
@@ -115,16 +129,34 @@ fn noise_alone_finds_nothing() {
 #[test]
 fn message_fields() {
     let m = Message::parse(&ROUTINE).unwrap();
-    assert_eq!((m.format, m.address, m.category, m.self_id), (120, Address::Mmsi(366123450), 100, 235012340));
-    assert_eq!((m.tc1, m.tc2, m.channel, m.eos), (Some(100), Some(126), Some(72), 117));
+    assert_eq!(
+        (m.format, m.address, m.category, m.self_id),
+        (120, Address::Mmsi(366123450), 100, 235012340)
+    );
+    assert_eq!(
+        (m.tc1, m.tc2, m.channel, m.eos),
+        (Some(100), Some(126), Some(72), 117)
+    );
     // Distress: man overboard at 51°30' N 0°07' W, 12:34 UTC, then voice.
-    let d = Message::parse(&[112, 112, 23, 50, 12, 34, 0, 110, 15, 13, 0, 0, 7, 12, 34, 100, 127]).unwrap();
+    let d = Message::parse(&[
+        112, 112, 23, 50, 12, 34, 0, 110, 15, 13, 0, 0, 7, 12, 34, 100, 127,
+    ])
+    .unwrap();
     let x = d.distress.unwrap();
-    assert_eq!((x.mmsi, x.nature, x.utc, x.subsequent), (235012340, 110, Some((12, 34)), 100));
-    assert_eq!(x.position.map(|p| (p.lat_min, p.lon_min)), Some((51 * 60 + 30, -7)));
+    assert_eq!(
+        (x.mmsi, x.nature, x.utc, x.subsequent),
+        (235012340, 110, Some((12, 34)), 100)
+    );
+    assert_eq!(
+        x.position.map(|p| (p.lat_min, p.lon_min)),
+        Some((51 * 60 + 30, -7))
+    );
     // Too short for its format, digits out of range: nothing.
     assert!(Message::parse(&[120, 120, 36, 61, 117]).is_none());
-    assert!(Message::parse(&[120, 120, 36, 161, 23, 45, 0, 100, 23, 50, 12, 34, 0, 100, 126, 117]).is_none());
+    assert!(
+        Message::parse(&[120, 120, 36, 161, 23, 45, 0, 100, 23, 50, 12, 34, 0, 100, 126, 117])
+            .is_none()
+    );
 }
 
 /// Codeword `c` (0 = the first after the dot pattern) of a call from [`bits`] starts at this bit; codeword bit `k`
@@ -157,7 +189,13 @@ fn end_unrecognised_until_the_signal_goes() {
     // the call because its ECC agrees.
     let c = call(&ROUTINE);
     let mut b = bits(&c);
-    for at in [bit_of(DX_EOS, 0), bit_of(DX_EOS, 1), bit_of(RX_EOS, 2), bit_of(12 + 2 * 20, 0), bit_of(12 + 2 * 21, 0)] {
+    for at in [
+        bit_of(DX_EOS, 0),
+        bit_of(DX_EOS, 1),
+        bit_of(RX_EOS, 2),
+        bit_of(12 + 2 * 20, 0),
+        bit_of(12 + 2 * 21, 0),
+    ] {
         b[at] = !b[at];
     }
     b.extend([false; 200]);
@@ -221,7 +259,10 @@ fn call_too_short_is_dropped() {
 fn default_framer_is_new() {
     let mut f = Framer::default();
     let b = bits(&call(&ROUTINE));
-    let got: Vec<Vec<u8>> = b.iter().filter_map(|&x| f.push(x).map(|c| c.symbols.to_vec())).collect();
+    let got: Vec<Vec<u8>> = b
+        .iter()
+        .filter_map(|&x| f.push(x).map(|c| c.symbols.to_vec()))
+        .collect();
     assert_eq!(got, vec![ROUTINE.to_vec()]);
 }
 
@@ -230,39 +271,93 @@ fn message_formats_and_fields() {
     use udsc::message::Position;
     // All ships, safety: no address; telecommands, no channel.
     let m = Message::parse(&[116, 116, 108, 23, 50, 12, 34, 0, 100, 126, 127]).unwrap();
-    assert_eq!((m.format, m.address, m.category, m.self_id), (116, Address::All, 108, 235012340));
-    assert_eq!((m.tc1, m.tc2, m.channel, m.position, m.eos), (Some(100), Some(126), None, None, 127));
+    assert_eq!(
+        (m.format, m.address, m.category, m.self_id),
+        (116, Address::All, 108, 235012340)
+    );
+    assert_eq!(
+        (m.tc1, m.tc2, m.channel, m.position, m.eos),
+        (Some(100), Some(126), None, None, 127)
+    );
     // Area: quadrant 1 (NW), corner 51 N 7 W, 5 by 10 degrees.
-    let m = Message::parse(&[102, 102, 15, 10, 7, 5, 10, 110, 23, 50, 12, 34, 0, 100, 126, 117]).unwrap();
-    assert_eq!(m.address, Address::Area { quadrant: 1, lat: 51, lon: 7, dlat: 5, dlon: 10 });
+    let m = Message::parse(&[
+        102, 102, 15, 10, 7, 5, 10, 110, 23, 50, 12, 34, 0, 100, 126, 117,
+    ])
+    .unwrap();
+    assert_eq!(
+        m.address,
+        Address::Area {
+            quadrant: 1,
+            lat: 51,
+            lon: 7,
+            dlat: 5,
+            dlon: 10
+        }
+    );
     assert_eq!(m.category, 110);
     // A position call (telecommand 121) in each quadrant; quadrant digits above 3 and all nines give none.
     let pos = |p: [u8; 5]| {
-        let mut s = vec![120, 120, 36, 61, 23, 45, 0, 108, 23, 50, 12, 34, 0, 121, 126];
+        let mut s = vec![
+            120, 120, 36, 61, 23, 45, 0, 108, 23, 50, 12, 34, 0, 121, 126,
+        ];
         s.extend(p);
         s.push(127);
         Message::parse(&s).unwrap().position
     };
     // 33 52 S 151 12 E is 2 3352 15112.
-    assert_eq!(pos([23, 35, 21, 51, 12]), Some(Position { lat_min: -(33 * 60 + 52), lon_min: 151 * 60 + 12 }));
-    assert_eq!(pos([33, 35, 21, 51, 12]), Some(Position { lat_min: -(33 * 60 + 52), lon_min: -(151 * 60 + 12) }));
-    assert_eq!(pos([3, 35, 21, 51, 12]), Some(Position { lat_min: 33 * 60 + 52, lon_min: 151 * 60 + 12 }));
+    assert_eq!(
+        pos([23, 35, 21, 51, 12]),
+        Some(Position {
+            lat_min: -(33 * 60 + 52),
+            lon_min: 151 * 60 + 12
+        })
+    );
+    assert_eq!(
+        pos([33, 35, 21, 51, 12]),
+        Some(Position {
+            lat_min: -(33 * 60 + 52),
+            lon_min: -(151 * 60 + 12)
+        })
+    );
+    assert_eq!(
+        pos([3, 35, 21, 51, 12]),
+        Some(Position {
+            lat_min: 33 * 60 + 52,
+            lon_min: 151 * 60 + 12
+        })
+    );
     assert_eq!(pos([43, 35, 21, 51, 12]), None);
     assert_eq!(pos([99; 5]), None);
-    assert_eq!(pos([23, 35, 121, 51, 12]), None, "a symbol that is not two digits");
+    assert_eq!(
+        pos([23, 35, 121, 51, 12]),
+        None,
+        "a symbol that is not two digits"
+    );
     // A working channel field with a non-digit symbol: the call is rejected.
-    assert!(Message::parse(&[120, 120, 36, 61, 23, 45, 0, 100, 23, 50, 12, 34, 0, 100, 126, 90, 100, 72, 117]).is_none());
+    assert!(Message::parse(&[
+        120, 120, 36, 61, 23, 45, 0, 100, 23, 50, 12, 34, 0, 100, 126, 90, 100, 72, 117
+    ])
+    .is_none());
 }
 
 #[test]
 fn distress_acknowledgement_and_relay() {
     // All ships, distress category, telecommand 110 (acknowledgement): the vessel's MMSI and the alert's fields;
     // position unknown (all nines) and time unknown (88 88).
-    let s = [116, 116, 112, 23, 50, 12, 34, 0, 110, 36, 61, 23, 45, 0, 101, 99, 99, 99, 99, 99, 88, 88, 109, 127];
+    let s = [
+        116, 116, 112, 23, 50, 12, 34, 0, 110, 36, 61, 23, 45, 0, 101, 99, 99, 99, 99, 99, 88, 88,
+        109, 127,
+    ];
     let m = Message::parse(&s).unwrap();
-    assert_eq!((m.category, m.self_id, m.tc1, m.tc2), (112, 235012340, Some(110), None));
+    assert_eq!(
+        (m.category, m.self_id, m.tc1, m.tc2),
+        (112, 235012340, Some(110), None)
+    );
     let d = m.distress.unwrap();
-    assert_eq!((d.mmsi, d.nature, d.position, d.utc, d.subsequent), (366123450, 101, None, None, 109));
+    assert_eq!(
+        (d.mmsi, d.nature, d.position, d.utc, d.subsequent),
+        (366123450, 101, None, None, 109)
+    );
     // A relay (112) cut short before its subsequent-communications symbol: rejected.
     let mut r = s;
     r[8] = 112;
@@ -275,14 +370,18 @@ fn malformed_calls() {
     for s in [
         &[][..],
         &[120],
-        &[104, 104, 1, 2, 3, 117],                         // not a format specifier
-        &[112, 112, 23, 50, 12, 34, 0, 110, 15, 117],       // distress alert too short
-        &[112, 112, 23, 150, 12, 34, 0, 110, 15, 13, 0, 0, 7, 12, 34, 100, 127], // MMSI not digits
-        &[102, 102, 15, 10, 7, 5, 117],                     // area too short
-        &[102, 102, 15, 110, 7, 5, 10, 110, 23, 50, 12, 34, 0, 100, 126, 117], // area not digits
-        &[116, 116, 108, 23, 50, 12, 34, 0, 117],           // no telecommand
-        &[116, 116, 108, 23, 50, 12, 34, 0, 100, 117],      // no second telecommand
-        &[116, 116, 112, 23, 50, 12, 34, 0, 110, 36, 117],  // acknowledgement without the alert
+        &[104, 104, 1, 2, 3, 117], // not a format specifier
+        &[112, 112, 23, 50, 12, 34, 0, 110, 15, 117], // distress alert too short
+        &[
+            112, 112, 23, 150, 12, 34, 0, 110, 15, 13, 0, 0, 7, 12, 34, 100, 127,
+        ], // MMSI not digits
+        &[102, 102, 15, 10, 7, 5, 117], // area too short
+        &[
+            102, 102, 15, 110, 7, 5, 10, 110, 23, 50, 12, 34, 0, 100, 126, 117,
+        ], // area not digits
+        &[116, 116, 108, 23, 50, 12, 34, 0, 117], // no telecommand
+        &[116, 116, 108, 23, 50, 12, 34, 0, 100, 117], // no second telecommand
+        &[116, 116, 112, 23, 50, 12, 34, 0, 110, 36, 117], // acknowledgement without the alert
     ] {
         assert!(Message::parse(s).is_none(), "{s:?}");
     }
@@ -305,9 +404,12 @@ fn afsk(bits: &[bool]) -> Vec<i16> {
 
 #[test]
 fn receiver_reports_each_call_once() {
-    use udsc::receiver::{Receiver, DSC_VHF};
     use uafsk::fsk::Config;
-    assert_eq!((DSC_VHF.mark_hz, DSC_VHF.space_hz, DSC_VHF.baud), (1300, 2100, 1200));
+    use udsc::receiver::{Receiver, DSC_VHF};
+    assert_eq!(
+        (DSC_VHF.mark_hz, DSC_VHF.space_hz, DSC_VHF.baud),
+        (1300, 2100, 1200)
+    );
     let audio = afsk(&bits(&call(&ROUTINE)));
     // Four slicers (the default) each decode the call; it is reported once.
     let mut rx: Receiver = Receiver::new(Config::new(9600));
@@ -318,7 +420,10 @@ fn receiver_reports_each_call_once() {
         busy += rx.busy() as usize;
     }
     assert_eq!(got, vec![(ROUTINE.to_vec(), true)]);
-    assert!(busy > 0 && !rx.busy(), "carrier detect during the call only ({busy} samples)");
+    assert!(
+        busy > 0 && !rx.busy(),
+        "carrier detect during the call only ({busy} samples)"
+    );
     // The same call again a second later is a new call.
     let mut again = Vec::new();
     for &x in audio.iter().chain(&audio) {

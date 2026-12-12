@@ -26,9 +26,15 @@ pub struct Settle {
 
 impl Settle {
     /// At boot (to be tuned on the bench).
-    pub const DEFAULT: Settle = Settle { wake_ms: 2, sleep_ms: 1 };
+    pub const DEFAULT: Settle = Settle {
+        wake_ms: 2,
+        sleep_ms: 1,
+    };
     /// Stock's: no wait either way.
-    pub const STOCK: Settle = Settle { wake_ms: 0, sleep_ms: 0 };
+    pub const STOCK: Settle = Settle {
+        wake_ms: 0,
+        sleep_ms: 0,
+    };
 
     /// Both waits, if each is within [`MAX_MS`].
     pub fn new(wake_ms: u8, sleep_ms: u8) -> Option<Settle> {
@@ -54,7 +60,11 @@ mod tests {
         assert_eq!(s.wake_left(100, 101), 1);
         assert_eq!(s.wake_left(100, 102), 0);
         assert_eq!(s.wake_left(100, 5_000), 0, "long awake: none");
-        assert_eq!(s.wake_left(u32::MAX, 0), 1, "across the millisecond counter's wrap");
+        assert_eq!(
+            s.wake_left(u32::MAX, 0),
+            1,
+            "across the millisecond counter's wrap"
+        );
         assert_eq!(Settle::STOCK.wake_left(100, 100), 0, "0: stock's, no wait");
     }
 
@@ -62,7 +72,13 @@ mod tests {
     #[test]
     fn terminal_range() {
         assert_eq!(Settle::new(0, 0), Some(Settle::STOCK));
-        assert_eq!(Settle::new(20, 20), Some(Settle { wake_ms: 20, sleep_ms: 20 }));
+        assert_eq!(
+            Settle::new(20, 20),
+            Some(Settle {
+                wake_ms: 20,
+                sleep_ms: 20
+            })
+        );
         assert_eq!(Settle::new(21, 0), None);
         assert_eq!(Settle::new(0, 21), None);
     }

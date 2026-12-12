@@ -82,7 +82,10 @@ fn grid_cells() {
     t.knob(1);
     t.app.screen = Screen::ChEdit(ChEdit { cell: 7 }); // power
     t.draw();
-    assert!(t.px(240, 262, ferrite_ui::gfx::AMBER) > 0, "the note in amber");
+    assert!(
+        t.px(240, 262, ferrite_ui::gfx::AMBER) > 0,
+        "the note in amber"
+    );
     t.shows("Power: this channel is RX only");
 }
 
@@ -133,7 +136,8 @@ fn cb_channel_mode_cycles() {
     let mut t = editor();
     let a = t.app.active as usize;
     let mut c = t.app.slots[a].ch.unwrap();
-    (c.rx, c.cfg.offset, c.cfg.split, c.cfg.mode, c.cfg.narrow) = (mhz(27) + 18_500, 0, false, 0, false);
+    (c.rx, c.cfg.offset, c.cfg.split, c.cfg.mode, c.cfg.narrow) =
+        (mhz(27) + 18_500, 0, false, 0, false);
     t.app.slots[a].ch = Some(c);
     t.app.screen = Screen::ChEdit(ChEdit { cell: 3 }); // the grid's first cell: Mode
     let mut seen = std::vec::Vec::new();
@@ -143,7 +147,11 @@ fn cb_channel_mode_cycles() {
     }
     assert_eq!(seen, [1, 2, 0], "FM, NFM, AM round");
     t.knob(-1);
-    assert_eq!(t.app.slots[a].ch.unwrap().cfg.mode, 2, "back over WFM and NAM to AM");
+    assert_eq!(
+        t.app.slots[a].ch.unwrap().cfg.mode,
+        2,
+        "back over WFM and NAM to AM"
+    );
     t.knob(-1);
     let g = t.app.slots[a].ch.unwrap().cfg;
     assert_eq!((g.mode, g.narrow), (1, true), "NFM, narrow");

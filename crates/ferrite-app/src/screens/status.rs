@@ -3,9 +3,9 @@
 
 use super::nav::Dest;
 use super::shared::*;
+use super::table::{self, Act, Ctx, Go, Table, Val};
 use super::{Cx, Hints, View};
 use crate::chan::ChannelStore;
-use super::table::{self, Act, Ctx, Go, Table, Val};
 use crate::keys::KeyEvent;
 use crate::slot::{band_name, Item};
 use crate::{App, Screen, MENU_TIMEOUT_MS};
@@ -155,7 +155,8 @@ const ROWS: [(&str, Val<()>); 20] = [
             let f = c.app.fm_freq() as u32;
             let _ = uwrite!(b, "WFM {}.{}", f / 100, f % 100 / 10);
             if let Some(s) = c.app.bcast_slot() {
-                let _ = uwrite!(b, " on {}", w::LETTERS[s as usize % 3] as char); // BCR-27
+                let _ = uwrite!(b, " on {}", w::LETTERS[s as usize % 3] as char);
+                // BCR-27
             }
         } else if c.app.radio.mode == super::activity::Mode::Hf {
             b.set(b"HF mode");
@@ -174,12 +175,20 @@ const ROWS: [(&str, Val<()>); 20] = [
         TEXT
     }),
     ("Bluetooth", |c, b| {
-        b.set(if c.dev.bt { b"Connected".as_slice() } else { b"Off" });
+        b.set(if c.dev.bt {
+            b"Connected".as_slice()
+        } else {
+            b"Off"
+        });
         TEXT
     }),
     // SND-12: a speaker mic in the side connector (the internal speaker and mic are off).
     ("Speaker mic", |c, b| {
-        b.set(if c.dev.spkmic { b"Connected".as_slice() } else { b"None" });
+        b.set(if c.dev.spkmic {
+            b"Connected".as_slice()
+        } else {
+            b"None"
+        });
         TEXT
     }),
     ("Battery", |c, b| {
@@ -199,13 +208,11 @@ const ROWS: [(&str, Val<()>); 20] = [
         SUB
     }),
     // KEY-14: locked, what the lock covers
-    ("Key lock", |c, b| {
-        match c.app.lock_mode() {
-            None => on_off(b, false),
-            Some(m) => {
-                b.set(m.name().as_bytes());
-                TEXT
-            }
+    ("Key lock", |c, b| match c.app.lock_mode() {
+        None => on_off(b, false),
+        Some(m) => {
+            b.set(m.name().as_bytes());
+            TEXT
         }
     }),
     // VOX-1: VOX shows here when on.
@@ -250,7 +257,13 @@ const GO: [Go; 20] = [
     Go::Open(Dest::Mailbox),
 ];
 
-pub(crate) const PAGE: Table<()> = Table { rows: &ROWS, go: &GO, y: 20, h: 18, style: w::KV_STATUS };
+pub(crate) const PAGE: Table<()> = Table {
+    rows: &ROWS,
+    go: &GO,
+    y: 20,
+    h: 18,
+    style: w::KV_STATUS,
+};
 
 impl View for Status {
     fn name(self) -> &'static str {
@@ -274,7 +287,10 @@ impl View for Status {
     }
 
     fn knob(self, app: &mut App, d: i32, _: &impl ChannelStore) {
-        app.screen = Screen::Status(Status { row: table::knob(&PAGE, self.row, d), ..self });
+        app.screen = Screen::Status(Status {
+            row: table::knob(&PAGE, self.row, d),
+            ..self
+        });
     }
 
     fn render(self, app: &mut App, lcd: &mut impl Panel, cx: &Cx<impl ChannelStore>) {
@@ -295,7 +311,15 @@ mod tests {
     fn region_row(app: &App) -> Buf<40> {
         let mut b = Buf::new();
         let (live, dev) = (LiveAll::default(), Device::default());
-        (ROWS[1].1)(&Ctx { app, live: &live, dev: &dev, x: &() }, &mut b);
+        (ROWS[1].1)(
+            &Ctx {
+                app,
+                live: &live,
+                dev: &dev,
+                x: &(),
+            },
+            &mut b,
+        );
         b
     }
 
@@ -306,7 +330,10 @@ mod tests {
         assert_eq!(ROWS[1].0, "Region");
         assert_eq!(region_row(&app).as_bytes(), b"Not set");
         app.settings_mut().set_region(Some(Region::Uk));
-        assert_eq!(region_row(&app).as_bytes(), app.settings().region_name().as_bytes());
+        assert_eq!(
+            region_row(&app).as_bytes(),
+            app.settings().region_name().as_bytes()
+        );
         assert_ne!(region_row(&app).as_bytes(), b"Not set");
     }
 
@@ -314,13 +341,27 @@ mod tests {
     #[test]
     fn speaker_mic_row() {
         let app = App::new(crate::tests::set(), crate::tests::alert());
-        let i = ROWS.iter().position(|r| r.0 == "Speaker mic").expect("a Speaker mic row");
+        let i = ROWS
+            .iter()
+            .position(|r| r.0 == "Speaker mic")
+            .expect("a Speaker mic row");
         assert!(matches!(GO[i], Go::Later));
         let row = |on: bool| {
             let mut b = Buf::<40>::new();
             let live = LiveAll::default();
-            let dev = Device { spkmic: on, ..Device::default() };
-            (ROWS[i].1)(&Ctx { app: &app, live: &live, dev: &dev, x: &() }, &mut b);
+            let dev = Device {
+                spkmic: on,
+                ..Device::default()
+            };
+            (ROWS[i].1)(
+                &Ctx {
+                    app: &app,
+                    live: &live,
+                    dev: &dev,
+                    x: &(),
+                },
+                &mut b,
+            );
             b
         };
         assert_eq!(row(false).as_bytes(), b"None");
@@ -335,7 +376,15 @@ mod tests {
         let row = |app: &App| {
             let mut b = Buf::<40>::new();
             let (live, dev) = (LiveAll::default(), Device::default());
-            (ROWS[i].1)(&Ctx { app, live: &live, dev: &dev, x: &() }, &mut b);
+            (ROWS[i].1)(
+                &Ctx {
+                    app,
+                    live: &live,
+                    dev: &dev,
+                    x: &(),
+                },
+                &mut b,
+            );
             b
         };
         assert_eq!(row(&app).as_bytes(), b"Off");

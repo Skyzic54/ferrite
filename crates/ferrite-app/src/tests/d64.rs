@@ -19,8 +19,21 @@ fn mode_follows_the_region() {
     assert_eq!(t.app.slot(0).cfg().mode, 1);
     t.app.set_region(Some(Region::Australia), false);
     assert_eq!(t.app.slot(0).cfg().mode, 0);
-    assert_eq!(crate::slot::band_mode(2, Some(Region::Uk)), crate::slot::NAM, "airband is NAM (VFO-4.2)");
-    for (r, m) in [(Region::Us, 0), (Region::Canada, 0), (Region::NewZealand, 0), (Region::Europe, 1), (Region::Japan, 1), (Region::Other, 1), (Region::LatinAmerica, 0), (Region::Philippines, 1)] {
+    assert_eq!(
+        crate::slot::band_mode(2, Some(Region::Uk)),
+        crate::slot::NAM,
+        "airband is NAM (VFO-4.2)"
+    );
+    for (r, m) in [
+        (Region::Us, 0),
+        (Region::Canada, 0),
+        (Region::NewZealand, 0),
+        (Region::Europe, 1),
+        (Region::Japan, 1),
+        (Region::Other, 1),
+        (Region::LatinAmerica, 0),
+        (Region::Philippines, 1),
+    ] {
         assert_eq!(crate::slot::band_mode(3, Some(r)), m, "{r:?}");
     }
 }
@@ -41,16 +54,28 @@ fn vfo_2_a_band_change_brings_the_regions_default_mode() {
     let here = t.freq();
     t.tap(Key::Right);
     assert_eq!(crate::slot::band_name(t.freq()), "Marine");
-    assert_eq!(mode(&t), (1, true), "◀▶: the band's default for the region, not the user's FM");
+    assert_eq!(
+        mode(&t),
+        (1, true),
+        "◀▶: the band's default for the region, not the user's FM"
+    );
     t.tap(Key::Left);
     assert_eq!(t.freq(), here, "VFO-1: the frequency comes back");
     assert_eq!(mode(&t), (1, true), "the mode doesn't (ferrite#460)");
     t.app.change(crate::slot::Item::Mode, -1);
     assert_eq!(mode(&t), (0, false));
     crate::screens::entry::tune_vfo(&mut t.app, 0, here + 2_500);
-    assert_eq!(mode(&t), (0, false), "a frequency on the same band keeps the mode");
+    assert_eq!(
+        mode(&t),
+        (0, false),
+        "a frequency on the same band keeps the mode"
+    );
     crate::screens::entry::tune_vfo(&mut t.app, 0, mhz(446));
-    assert_eq!(mode(&t), (1, true), "a frequency on another band: its default");
+    assert_eq!(
+        mode(&t),
+        (1, true),
+        "a frequency on another band: its default"
+    );
 }
 
 /// TSRCH-9: on a channel # saves the found tone into the record.
@@ -59,7 +84,11 @@ fn tone_search_hash_saves() {
     let mut t = T::new();
     t.tap(Key::VfoMem);
     while t.app.pop_write().is_some() {}
-    t.live.mode = ModeLive::Probe { freq: 0, rssi: -80, tone: 1000 };
+    t.live.mode = ModeLive::Probe {
+        freq: 0,
+        rssi: -80,
+        tone: 1000,
+    };
     t.open(crate::screens::nav::Dest::ToneSearch);
     t.wait(100);
     t.tap(Key::Hash);
@@ -87,14 +116,21 @@ fn channel_only_mode() {
     t.hold(Key::Digit(9));
     assert_eq!(t.app.screen(), Screen::Home, "no copy to the VFO");
     t.hold(Key::VfoMem);
-    assert!(matches!(t.app.screen(), Screen::Zones(_)), "zone browsing works: {:?}", t.app.screen());
+    assert!(
+        matches!(t.app.screen(), Screen::Zones(_)),
+        "zone browsing works: {:?}",
+        t.app.screen()
+    );
     t.tap(Key::Exit);
     t.hold(Key::Menu);
     assert_eq!(t.app.screen(), Screen::Home, "no MENU 0");
     t.tap(Key::Menu);
     assert_eq!(t.app.screen(), Screen::Home, "no quick settings");
     t.hold(Key::Hash);
-    assert!(!t.app.set.chan_only && !t.app.locked(), "hold # leaves, and doesn't lock");
+    assert!(
+        !t.app.set.chan_only && !t.app.locked(),
+        "hold # leaves, and doesn't lock"
+    );
     // With a PIN: asked first.
     (t.app.set.pin, t.app.set.pin_len) = (1234, 4);
     crate::screens::groups::change(&mut t.app, &[9, 3, 2], 1);

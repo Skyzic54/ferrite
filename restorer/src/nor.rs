@@ -55,7 +55,10 @@ impl Chip {
                         BusyDelay.delay_us(100);
                     }
                 }
-                Chip { spi: Some(spi), size }
+                Chip {
+                    spi: Some(spi),
+                    size,
+                }
             }
             Err(_) => Chip { spi: None, size: 0 },
         }
@@ -96,7 +99,10 @@ impl Chip {
 
 impl Nor for Chip {
     fn read(&mut self, addr: u32, buf: &mut [u8]) -> Result {
-        if addr.checked_add(buf.len() as u32).is_none_or(|e| e > self.size) {
+        if addr
+            .checked_add(buf.len() as u32)
+            .is_none_or(|e| e > self.size)
+        {
             return Err(NorError);
         }
         let spi = self.spi.as_mut().ok_or(NorError)?;

@@ -52,13 +52,27 @@ impl Ref {
         let (la, lo) = (lat.to_radians(), lon.to_radians());
         let n = a / (1.0 - e2 * la.sin().powi(2)).sqrt();
         let h = alt_m / 1000.0;
-        let obs = [(n + h) * la.cos() * lo.cos(), (n + h) * la.cos() * lo.sin(), (n * (1.0 - e2) + h) * la.sin()];
-        Ref { c: sgp4::Constants::from_elements(g).unwrap(), epoch, lat: la, lon: lo, obs }
+        let obs = [
+            (n + h) * la.cos() * lo.cos(),
+            (n + h) * la.cos() * lo.sin(),
+            (n * (1.0 - e2) + h) * la.sin(),
+        ];
+        Ref {
+            c: sgp4::Constants::from_elements(g).unwrap(),
+            epoch,
+            lat: la,
+            lon: lo,
+            obs,
+        }
     }
 
     fn look(&self, unix: u32) -> (f64, f64, f64) {
-        let p = self.c.propagate(sgp4::MinutesSinceEpoch((unix as f64 - self.epoch) / 60.0)).unwrap();
-        let th = sgp4::iau_epoch_to_sidereal_time((unix as f64 - 946_728_000.0) / 86_400.0 / 365.25);
+        let p = self
+            .c
+            .propagate(sgp4::MinutesSinceEpoch((unix as f64 - self.epoch) / 60.0))
+            .unwrap();
+        let th =
+            sgp4::iau_epoch_to_sidereal_time((unix as f64 - 946_728_000.0) / 86_400.0 / 365.25);
         let (st, ct) = th.sin_cos();
         let w = 7.2921159e-5;
         let r = p.position;
@@ -70,7 +84,12 @@ impl Ref {
         let d = [x - self.obs[0], y - self.obs[1], r[2] - self.obs[2]];
         let range = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
         let rate = (d[0] * vx + d[1] * vy + d[2] * v[2]) / range;
-        let (sl, cl, so, co) = (self.lat.sin(), self.lat.cos(), self.lon.sin(), self.lon.cos());
+        let (sl, cl, so, co) = (
+            self.lat.sin(),
+            self.lat.cos(),
+            self.lon.sin(),
+            self.lon.cos(),
+        );
         let s = sl * co * d[0] + sl * so * d[1] - cl * d[2];
         let e = -so * d[0] + co * d[1];
         let z = cl * co * d[0] + cl * so * d[1] + sl * d[2];
@@ -87,7 +106,10 @@ fn apart(a: (f64, f64), b: (f64, f64)) -> f64 {
         [el.cos() * az.cos(), el.cos() * az.sin(), el.sin()]
     };
     let (p, q) = (v(a.0, a.1), v(b.0, b.1));
-    (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]).clamp(-1.0, 1.0).acos().to_degrees()
+    (p[0] * q[0] + p[1] * q[1] + p[2] * q[2])
+        .clamp(-1.0, 1.0)
+        .acos()
+        .to_degrees()
 }
 
 const OBSERVERS: [(f64, f64, f64); 2] = [(45.3, -75.7, 70.0), (49.25, -123.1, 30.0)];
@@ -127,7 +149,13 @@ fn pointing_and_doppler_over_14_days() {
 #[test]
 fn rises_within_10_s_over_14_days() {
     let fx = fixture();
-    let sats: Vec<Sat> = fx.iter().map(|(_, e)| Sat { el: *e, ..Default::default() }).collect();
+    let sats: Vec<Sat> = fx
+        .iter()
+        .map(|(_, e)| Sat {
+            el: *e,
+            ..Default::default()
+        })
+        .collect();
     let mut checked = 0;
     let mut worst = 0i64;
     let mut worst_el = 0f64;
@@ -141,7 +169,10 @@ fn rises_within_10_s_over_14_days() {
             p.restart(t0 + day * 86_400, 1, Some(obs));
             while !p.step(&List(&sats), 500) {}
             for q in p.list() {
-                if seen.iter().any(|&(s, a)| s == q.sat && a.abs_diff(q.aos) < 60) {
+                if seen
+                    .iter()
+                    .any(|&(s, a)| s == q.sat && a.abs_diff(q.aos) < 60)
+                {
                     continue; // the same pass from the day before
                 }
                 seen.push((q.sat, q.aos));
@@ -173,7 +204,11 @@ fn rises_within_10_s_over_14_days() {
                     None if el < 0.0 => below = true,
                     Some((s, m)) if el < 0.0 => {
                         if m > 2.0 {
-                            assert!(seen.iter().any(|&(k, a)| k as usize == i && a.abs_diff(s) <= 20), "sat {i} pass at {s} ({m:.1}°) missed");
+                            assert!(
+                                seen.iter()
+                                    .any(|&(k, a)| k as usize == i && a.abs_diff(s) <= 20),
+                                "sat {i} pass at {s} ({m:.1}°) missed"
+                            );
                         }
                         start = None;
                     }
@@ -184,7 +219,9 @@ fn rises_within_10_s_over_14_days() {
             }
         }
     }
-    std::println!("SAT-6: {checked} passes: worst rise {worst} s, worst highest point {worst_el:.2}°");
+    std::println!(
+        "SAT-6: {checked} passes: worst rise {worst} s, worst highest point {worst_el:.2}°"
+    );
     assert!(checked > 100);
     assert!(worst_el <= 0.6, "highest point {worst_el}°");
 }
@@ -193,7 +230,13 @@ fn rises_within_10_s_over_14_days() {
 #[test]
 fn adaptive_step_finds_every_pass() {
     let fx = fixture();
-    let sats: Vec<Sat> = fx.iter().map(|(_, e)| Sat { el: *e, ..Default::default() }).collect();
+    let sats: Vec<Sat> = fx
+        .iter()
+        .map(|(_, e)| Sat {
+            el: *e,
+            ..Default::default()
+        })
+        .collect();
     let (mut work, mut plain_work) = (0, 0);
     for &(lat, lon, alt) in &OBSERVERS {
         let obs = Observer::new((lat * 1e7) as i32, (lon * 1e7) as i32, alt as i32);
@@ -209,22 +252,40 @@ fn adaptive_step_finds_every_pass() {
             let (a, b) = (run(true), run(false));
             // the same passes: rise, length and azimuths; the top within 15 s and 1° (its search starts from a
             // different coarse sample, and a low pass's top is flat to f32's noise)
-            let key = |p: &Plan| p.list().iter().map(|q| (q.sat, q.aos, q.dur, q.aos_az, q.los_az)).collect::<Vec<_>>();
+            let key = |p: &Plan| {
+                p.list()
+                    .iter()
+                    .map(|q| (q.sat, q.aos, q.dur, q.aos_az, q.los_az))
+                    .collect::<Vec<_>>()
+            };
             assert_eq!(key(&a), key(&b), "day {day}");
             for (x, y) in a.list().iter().zip(b.list()) {
-                assert!(x.tmax.abs_diff(y.tmax) <= 15 && x.max_el.abs_diff(y.max_el) <= 1, "day {day}: {x:?} {y:?}");
+                assert!(
+                    x.tmax.abs_diff(y.tmax) <= 15 && x.max_el.abs_diff(y.max_el) <= 1,
+                    "day {day}: {x:?} {y:?}"
+                );
             }
             (work, plain_work) = (work + a.work, plain_work + b.work);
         }
     }
-    std::println!("SAT-6: adaptive step {} propagations a day for 6 satellites, plain 30 s {}", work / 28, plain_work / 28);
+    std::println!(
+        "SAT-6: adaptive step {} propagations a day for 6 satellites, plain 30 s {}",
+        work / 28,
+        plain_work / 28
+    );
     assert!(work * 2 < plain_work);
 }
 
 #[test]
 fn prediction_speed() {
     let fx = fixture();
-    let sats: Vec<Sat> = fx.iter().map(|(_, e)| Sat { el: *e, ..Default::default() }).collect();
+    let sats: Vec<Sat> = fx
+        .iter()
+        .map(|(_, e)| Sat {
+            el: *e,
+            ..Default::default()
+        })
+        .collect();
     let obs = Observer::new(453_000_000, -757_000_000, 70);
     let t0 = fx[0].1.epoch_unix() + 3_600;
     let mut p = Plan::new();
@@ -267,7 +328,13 @@ fn each_alone(sats: &[Sat], obs: Observer, t0: u32, span: u32) -> Vec<super::pas
 #[test]
 fn soonest_satellite_first() {
     let fx = fixture();
-    let sats: Vec<Sat> = fx.iter().map(|(_, e)| Sat { el: *e, ..Default::default() }).collect();
+    let sats: Vec<Sat> = fx
+        .iter()
+        .map(|(_, e)| Sat {
+            el: *e,
+            ..Default::default()
+        })
+        .collect();
     let obs = Observer::new(453_000_000, -757_000_000, 70);
     let t0 = fx.iter().map(|(_, e)| e.epoch_unix()).max().unwrap();
     for h in 0..12 {
@@ -276,10 +343,18 @@ fn soonest_satellite_first() {
         p.restart(from, 1, Some(obs));
         while p.progress().0 == 0 && !p.step(&List(&sats), 50) {}
         let first = p.list().iter().map(|q| q.sat).collect::<Vec<_>>();
-        assert!(!first.is_empty() && first.iter().all(|&s| s == first[0]), "one satellite's passes at once: {first:?}");
+        assert!(
+            !first.is_empty() && first.iter().all(|&s| s == first[0]),
+            "one satellite's passes at once: {first:?}"
+        );
         let soonest = p.list()[0];
         while !p.step(&List(&sats), 500) {}
-        assert_eq!(p.list()[0], soonest, "hour {}: the soonest pass came first", h * 2);
+        assert_eq!(
+            p.list()[0],
+            soonest,
+            "hour {}: the soonest pass came first",
+            h * 2
+        );
     }
 }
 
@@ -287,7 +362,13 @@ fn soonest_satellite_first() {
 #[test]
 fn cap_keeps_the_earliest_64() {
     let fx = fixture();
-    let sats: Vec<Sat> = fx.iter().map(|(_, e)| Sat { el: *e, ..Default::default() }).collect();
+    let sats: Vec<Sat> = fx
+        .iter()
+        .map(|(_, e)| Sat {
+            el: *e,
+            ..Default::default()
+        })
+        .collect();
     let obs = Observer::new(453_000_000, -757_000_000, 70);
     let t0 = fx.iter().map(|(_, e)| e.epoch_unix()).max().unwrap();
     let span = 3 * 86_400;
@@ -306,7 +387,13 @@ fn cap_keeps_the_earliest_64() {
 #[test]
 fn minimum_elevation_hides_low_passes() {
     let fx = fixture();
-    let sats: Vec<Sat> = fx.iter().map(|(_, e)| Sat { el: *e, ..Default::default() }).collect();
+    let sats: Vec<Sat> = fx
+        .iter()
+        .map(|(_, e)| Sat {
+            el: *e,
+            ..Default::default()
+        })
+        .collect();
     let obs = Observer::new(453_000_000, -757_000_000, 70);
     let t0 = fx.iter().map(|(_, e)| e.epoch_unix()).max().unwrap();
     let all = each_alone(&sats, obs, t0, 86_400);
@@ -314,7 +401,14 @@ fn minimum_elevation_hides_low_passes() {
     p.restart(t0, 1, Some(obs));
     p.min_el = 10;
     while !p.step(&List(&sats), 300) {}
-    let want: Vec<_> = all.iter().filter(|q| q.max_el >= 10).map(|q| (q.sat, q.aos)).collect();
+    let want: Vec<_> = all
+        .iter()
+        .filter(|q| q.max_el >= 10)
+        .map(|q| (q.sat, q.aos))
+        .collect();
     assert!(want.len() < all.len(), "some low passes to hide");
-    assert_eq!(p.list().iter().map(|q| (q.sat, q.aos)).collect::<Vec<_>>(), want);
+    assert_eq!(
+        p.list().iter().map(|q| (q.sat, q.aos)).collect::<Vec<_>>(),
+        want
+    );
 }

@@ -40,11 +40,20 @@ fn tick(s: &mut Sim, n: usize) {
 }
 
 fn tune(chip: u8, slot: u8, kind: u8) -> Ev {
-    Ev::Tune { chip, slot: Some(slot), wx: false, kind }
+    Ev::Tune {
+        chip,
+        slot: Some(slot),
+        wx: false,
+        kind,
+    }
 }
 
 fn signal(slot: u8, open: bool) -> Ev {
-    Ev::Signal { slot, open, toned: true }
+    Ev::Signal {
+        slot,
+        open,
+        toned: true,
+    }
 }
 
 /// A on chip 0 (VHF), B on chip 1 (UHF), settled, nothing heard.
@@ -69,15 +78,22 @@ fn golden(name: &str, s: &mut Sim, evs: &[Ev]) {
     s.record(true);
     ok(s, evs);
     let got = s.take_log().join("\n") + "\n";
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/chipaudio").join(format!("{name}.txt"));
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/chipaudio")
+        .join(format!("{name}.txt"));
     if bless() {
         std::fs::write(&path, &got).unwrap();
         return;
     }
-    let want = std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("{name}: no golden (run with FERRITE_BLESS=1 to add it)"));
+    let want = std::fs::read_to_string(&path)
+        .unwrap_or_else(|_| panic!("{name}: no golden (run with FERRITE_BLESS=1 to add it)"));
     if got != want {
         let (g, w): (Vec<_>, Vec<_>) = (got.lines().collect(), want.lines().collect());
-        let at = g.iter().zip(&w).position(|(a, b)| a != b).unwrap_or(g.len().min(w.len()));
+        let at = g
+            .iter()
+            .zip(&w)
+            .position(|(a, b)| a != b)
+            .unwrap_or(g.len().min(w.len()));
         panic!(
             "{name}: the write sequence changed at line {} (got {} lines, golden {}):\n  got:    {:?}\n  golden: {:?}\n(FERRITE_BLESS=1 re-blesses it, on purpose only)",
             at + 1,
@@ -97,14 +113,26 @@ fn heard(s: &Sim, n: Option<u8>) {
     assert_eq!(s.heard.audio_chip, n, "{}", s.state());
     if let Some(n) = n {
         let r = s.regs(n);
-        assert!(r.mode() == ChipMode::Rx && r.dac() && r.route_open() && s.speaker && s.amp == [true; 2], "{}", s.state());
+        assert!(
+            r.mode() == ChipMode::Rx
+                && r.dac()
+                && r.route_open()
+                && s.speaker
+                && s.amp == [true; 2],
+            "{}",
+            s.state()
+        );
         assert_eq!(r.read(bk4829::reg::AF_GAIN), AF_GAIN_RX);
     }
 }
 
 /// No REG_30 = 0 on chip `n` meanwhile (its DAC kept on: no click).
 fn no_click(s: &Sim, n: u8, offs: u32) {
-    assert_eq!(s.regs(n).dac_offs, offs, "chip {n}: REG_30 went to 0 with its audio open");
+    assert_eq!(
+        s.regs(n).dac_offs,
+        offs,
+        "chip {n}: REG_30 went to 0 with its audio open"
+    );
 }
 
 // ----- the receive side -----
@@ -123,7 +151,11 @@ fn scan_step() {
 #[test]
 fn scan_stop() {
     let mut s = two_slots();
-    golden("scan_stop", &mut s, &[tune(0, A, 0), Ev::Tick, signal(A, true), Ev::Tick]);
+    golden(
+        "scan_stop",
+        &mut s,
+        &[tune(0, A, 0), Ev::Tick, signal(A, true), Ev::Tick],
+    );
     heard(&s, Some(0));
 }
 
@@ -133,7 +165,11 @@ fn scan_stop() {
 fn channel_switch_other_setup() {
     let mut s = a_heard();
     let offs = s.regs(0).dac_offs;
-    golden("channel_switch_other_setup", &mut s, &[tune(0, A, 2), Ev::Tick]);
+    golden(
+        "channel_switch_other_setup",
+        &mut s,
+        &[tune(0, A, 2), Ev::Tick],
+    );
     heard(&s, Some(0));
     no_click(&s, 0, offs);
 }
@@ -142,7 +178,11 @@ fn channel_switch_other_setup() {
 #[test]
 fn retune_same_setup_closed() {
     let mut s = two_slots();
-    golden("retune_same_setup_closed", &mut s, &[tune(0, A, 0), Ev::Tick]);
+    golden(
+        "retune_same_setup_closed",
+        &mut s,
+        &[tune(0, A, 0), Ev::Tick],
+    );
     heard(&s, None);
 }
 
@@ -151,7 +191,11 @@ fn retune_same_setup_closed() {
 fn retune_other_setup_closed() {
     let mut s = two_slots();
     let offs = s.regs(0).dac_offs;
-    golden("retune_other_setup_closed", &mut s, &[tune(0, A, 1), Ev::Tick]);
+    golden(
+        "retune_other_setup_closed",
+        &mut s,
+        &[tune(0, A, 1), Ev::Tick],
+    );
     heard(&s, None);
     assert_eq!(s.regs(0).dac_offs, offs + 1);
 }
@@ -160,7 +204,11 @@ fn retune_other_setup_closed() {
 #[test]
 fn watch_hop_other_chip() {
     let mut s = a_heard();
-    golden("watch_hop_other_chip", &mut s, &[signal(A, false), signal(B, true), Ev::Tick]);
+    golden(
+        "watch_hop_other_chip",
+        &mut s,
+        &[signal(A, false), signal(B, true), Ev::Tick],
+    );
     heard(&s, Some(1));
     assert!(!s.regs(0).route_open());
 }
@@ -170,7 +218,11 @@ fn watch_hop_other_chip() {
 fn watch_hop_same_chip() {
     let mut s = a_heard();
     let offs = s.regs(0).dac_offs;
-    golden("watch_hop_same_chip", &mut s, &[signal(C, true), tune(0, C, 0), Ev::Tick]);
+    golden(
+        "watch_hop_same_chip",
+        &mut s,
+        &[signal(C, true), tune(0, C, 0), Ev::Tick],
+    );
     heard(&s, Some(0));
     no_click(&s, 0, offs);
 }
@@ -179,7 +231,20 @@ fn watch_hop_same_chip() {
 #[test]
 fn band_change_chip_swap() {
     let mut s = a_heard();
-    golden("band_change_chip_swap", &mut s, &[tune(1, A, 0), Ev::Tune { chip: 0, slot: None, wx: false, kind: 0 }, Ev::Tick]);
+    golden(
+        "band_change_chip_swap",
+        &mut s,
+        &[
+            tune(1, A, 0),
+            Ev::Tune {
+                chip: 0,
+                slot: None,
+                wx: false,
+                kind: 0,
+            },
+            Ev::Tick,
+        ],
+    );
     heard(&s, Some(1));
     assert_eq!(s.regs(0).mode(), ChipMode::Off);
 }
@@ -198,11 +263,42 @@ fn monitor_on_off() {
 #[test]
 fn tone_squelch_open_close() {
     let mut s = two_slots();
-    golden("tone_squelch_open_close", &mut s, &[Ev::Signal { slot: A, open: true, toned: false }, Ev::Tick]);
+    golden(
+        "tone_squelch_open_close",
+        &mut s,
+        &[
+            Ev::Signal {
+                slot: A,
+                open: true,
+                toned: false,
+            },
+            Ev::Tick,
+        ],
+    );
     heard(&s, None);
-    ok(&mut s, &[Ev::Signal { slot: A, open: true, toned: true }, Ev::Tick]);
+    ok(
+        &mut s,
+        &[
+            Ev::Signal {
+                slot: A,
+                open: true,
+                toned: true,
+            },
+            Ev::Tick,
+        ],
+    );
     heard(&s, Some(0));
-    ok(&mut s, &[Ev::Signal { slot: A, open: true, toned: false }, Ev::Tick]);
+    ok(
+        &mut s,
+        &[
+            Ev::Signal {
+                slot: A,
+                open: true,
+                toned: false,
+            },
+            Ev::Tick,
+        ],
+    );
     heard(&s, None);
 }
 
@@ -210,7 +306,11 @@ fn tone_squelch_open_close() {
 #[test]
 fn quick_mute_and_off() {
     let mut s = a_heard();
-    golden("quick_mute_and_off", &mut s, &[Ev::Mute { slot: A, on: true }, Ev::Tick]);
+    golden(
+        "quick_mute_and_off",
+        &mut s,
+        &[Ev::Mute { slot: A, on: true }, Ev::Tick],
+    );
     heard(&s, None);
     ok(&mut s, &[Ev::Mute { slot: A, on: false }, Ev::Tick]);
     heard(&s, Some(0));
@@ -244,7 +344,11 @@ fn battery_save_sleep_wake() {
 #[test]
 fn broadcast_beside_a_slot() {
     let mut s = two_slots();
-    golden("broadcast_beside_a_slot", &mut s, &[Ev::Bcast(true), Ev::Tick]);
+    golden(
+        "broadcast_beside_a_slot",
+        &mut s,
+        &[Ev::Bcast(true), Ev::Tick],
+    );
     heard(&s, None);
     assert!(s.speaker, "the broadcast plays");
     ok(&mut s, &[signal(A, true), Ev::Tick]);
@@ -261,7 +365,21 @@ fn broadcast_beside_a_slot() {
 fn decoders_set_up_on_a_heard_chip() {
     let mut s = a_heard();
     let offs = s.regs(0).dac_offs;
-    golden("decoders_set_up_on_a_heard_chip", &mut s, &[Ev::Tune { chip: 0, slot: Some(A), wx: true, kind: 0 }, Ev::Tick, Ev::Tick, Ev::Tick]);
+    golden(
+        "decoders_set_up_on_a_heard_chip",
+        &mut s,
+        &[
+            Ev::Tune {
+                chip: 0,
+                slot: Some(A),
+                wx: true,
+                kind: 0,
+            },
+            Ev::Tick,
+            Ev::Tick,
+            Ev::Tick,
+        ],
+    );
     heard(&s, Some(0));
     assert_eq!(s.decoder_on(0), Some(Use::Same));
     no_click(&s, 0, offs);
@@ -273,7 +391,10 @@ fn decoders_set_up_on_a_heard_chip() {
     assert_eq!(s.decoder_on(0), Some(Use::Pager));
     // DTMF detection on both, A heard
     let s = a_heard();
-    assert_eq!((s.decoder_on(0), s.decoder_on(1)), (Some(Use::Dtmf), Some(Use::Dtmf)));
+    assert_eq!(
+        (s.decoder_on(0), s.decoder_on(1)),
+        (Some(Use::Dtmf), Some(Use::Dtmf))
+    );
 }
 
 // ----- beeps -----
@@ -283,7 +404,11 @@ fn decoders_set_up_on_a_heard_chip() {
 #[test]
 fn beep_with_nothing_heard() {
     let mut s = two_slots();
-    golden("beep_with_nothing_heard", &mut s, &[Ev::Beep(false), Ev::Tick]);
+    golden(
+        "beep_with_nothing_heard",
+        &mut s,
+        &[Ev::Beep(false), Ev::Tick],
+    );
     heard(&s, None);
 }
 
@@ -315,7 +440,17 @@ fn alert_over_audio_and_back() {
 #[test]
 fn ptt_key_up_and_unkey() {
     let mut s = a_heard();
-    golden("ptt_key_up_and_unkey", &mut s, &[Ev::KeyUp(Key::Ptt, 0), Ev::Tick, Ev::Unkey, Ev::Tick, Ev::Tick]);
+    golden(
+        "ptt_key_up_and_unkey",
+        &mut s,
+        &[
+            Ev::KeyUp(Key::Ptt, 0),
+            Ev::Tick,
+            Ev::Unkey,
+            Ev::Tick,
+            Ev::Tick,
+        ],
+    );
     heard(&s, Some(0));
     assert!(!s.path_muted);
 }
@@ -324,7 +459,17 @@ fn ptt_key_up_and_unkey() {
 #[test]
 fn beacon_key_up_and_unkey() {
     let mut s = a_heard();
-    golden("beacon_key_up_and_unkey", &mut s, &[Ev::KeyUp(Key::Beacon, 1), Ev::Tick, Ev::Unkey, Ev::Tick, Ev::Tick]);
+    golden(
+        "beacon_key_up_and_unkey",
+        &mut s,
+        &[
+            Ev::KeyUp(Key::Beacon, 1),
+            Ev::Tick,
+            Ev::Unkey,
+            Ev::Tick,
+            Ev::Tick,
+        ],
+    );
     heard(&s, Some(0));
 }
 
@@ -336,17 +481,46 @@ fn beacon_key_up_and_unkey() {
 fn tx_46_uhf_high_unkey_never_leaves_transmit_with_the_pa_driven() {
     let mut s = a_heard();
     s.record(true);
-    ok(&mut s, &[Ev::KeyUp(Key::Ptt, B), Ev::Tick, Ev::Unkey, Ev::Tick, Ev::Tick]);
+    ok(
+        &mut s,
+        &[
+            Ev::KeyUp(Key::Ptt, B),
+            Ev::Tick,
+            Ev::Unkey,
+            Ev::Tick,
+            Ev::Tick,
+        ],
+    );
     let log = s.take_log();
-    assert!(log.iter().any(|l| l == "pin Sel(UhfTx)=1"), "keyed on the UHF path: {log:?}");
+    assert!(
+        log.iter().any(|l| l == "pin Sel(UhfTx)=1"),
+        "keyed on the UHF path: {log:?}"
+    );
     // the PA driven: from its first non-zero level to its drive back to 0
-    let up = log.iter().position(|l| l.starts_with("pa ") && l != "pa 0").expect("the PA driven");
-    let down = up + log[up..].iter().position(|l| l == "pa 0").expect("the PA back to 0 at the unkey");
+    let up = log
+        .iter()
+        .position(|l| l.starts_with("pa ") && l != "pa 0")
+        .expect("the PA driven");
+    let down = up
+        + log[up..]
+            .iter()
+            .position(|l| l == "pa 0")
+            .expect("the PA back to 0 at the unkey");
     let reg30 = |l: &str| l.strip_prefix("bk1 30=").map(str::to_owned);
     let keyed: Vec<_> = log[up..down].iter().filter_map(|l| reg30(l)).collect();
-    assert!(keyed.iter().any(|v| v == "C3FA"), "the end tone switched to tone transmit: {keyed:?}");
-    assert!(keyed.iter().all(|v| v == "C1FE" || v == "C3FA"), "REG_30 left transmit with the PA driven: {keyed:?}");
-    assert_eq!(log[down..].iter().find_map(|l| reg30(l)).as_deref(), Some("0000"), "REG_30 off after the PA, not before");
+    assert!(
+        keyed.iter().any(|v| v == "C3FA"),
+        "the end tone switched to tone transmit: {keyed:?}"
+    );
+    assert!(
+        keyed.iter().all(|v| v == "C1FE" || v == "C3FA"),
+        "REG_30 left transmit with the PA driven: {keyed:?}"
+    );
+    assert_eq!(
+        log[down..].iter().find_map(|l| reg30(l)).as_deref(),
+        Some("0000"),
+        "REG_30 off after the PA, not before"
+    );
     heard(&s, Some(0));
 }
 
@@ -357,7 +531,21 @@ fn crossband_start_pass_stop() {
     golden(
         "crossband_start_pass_stop",
         &mut s,
-        &[Ev::Mode(Some(Excl::Crossband)), Ev::Tick, signal(AWAY, true), Ev::Tick, Ev::KeyUp(Key::Crossband, 1), Ev::Tick, Ev::Unkey, Ev::Tick, signal(AWAY, false), Ev::Tick, Ev::Mode(None), Ev::Tick, Ev::Tick],
+        &[
+            Ev::Mode(Some(Excl::Crossband)),
+            Ev::Tick,
+            signal(AWAY, true),
+            Ev::Tick,
+            Ev::KeyUp(Key::Crossband, 1),
+            Ev::Tick,
+            Ev::Unkey,
+            Ev::Tick,
+            signal(AWAY, false),
+            Ev::Tick,
+            Ev::Mode(None),
+            Ev::Tick,
+            Ev::Tick,
+        ],
     );
     heard(&s, Some(0));
 }
@@ -366,7 +554,23 @@ fn crossband_start_pass_stop() {
 
 fn mode_in_out(name: &str, m: Excl) {
     let mut s = a_heard();
-    golden(name, &mut s, &[Ev::Mode(Some(m)), Ev::Tick, signal(AWAY, true), Ev::Tick, Ev::ModeStep, Ev::Tick, signal(AWAY, false), Ev::Tick, Ev::Mode(None), Ev::Tick, Ev::Tick]);
+    golden(
+        name,
+        &mut s,
+        &[
+            Ev::Mode(Some(m)),
+            Ev::Tick,
+            signal(AWAY, true),
+            Ev::Tick,
+            Ev::ModeStep,
+            Ev::Tick,
+            signal(AWAY, false),
+            Ev::Tick,
+            Ev::Mode(None),
+            Ev::Tick,
+            Ev::Tick,
+        ],
+    );
     heard(&s, Some(0));
 }
 
@@ -423,7 +627,15 @@ fn incident_console_51_ferrite_70_broadcast_clicks_on_hops_and_scan_steps() {
     ok(&mut s, &[Ev::Bcast(true), Ev::Tick]);
     let offs = s.regs(0).dac_offs;
     for i in 0..10 {
-        ok(&mut s, &[tune(0, if i % 2 == 0 { C } else { A }, 0), Ev::Tick, tune(0, A, 0), Ev::Tick]);
+        ok(
+            &mut s,
+            &[
+                tune(0, if i % 2 == 0 { C } else { A }, 0),
+                Ev::Tick,
+                tune(0, A, 0),
+                Ev::Tick,
+            ],
+        );
     }
     no_click(&s, 0, offs);
     assert!(s.speaker);
@@ -438,7 +650,10 @@ fn incident_ferrite_179_set_up_otherwise_beside_broadcast() {
         ok(&mut s, &[Ev::Bcast(true), Ev::Tick]);
         let offs = s.regs(0).dac_offs;
         for _ in 0..5 {
-            ok(&mut s, &[tune(0, C, kind), Ev::Tick, tune(0, A, 0), Ev::Tick]);
+            ok(
+                &mut s,
+                &[tune(0, C, kind), Ev::Tick, tune(0, A, 0), Ev::Tick],
+            );
         }
         no_click(&s, 0, offs);
     }
@@ -449,7 +664,15 @@ fn incident_ferrite_179_set_up_otherwise_beside_broadcast() {
 #[test]
 fn incident_ferrite_79_92_satellite_doppler_steps() {
     let mut s = a_heard();
-    ok(&mut s, &[Ev::Mode(Some(Excl::Satellite)), Ev::Tick, signal(AWAY, true), Ev::Tick]);
+    ok(
+        &mut s,
+        &[
+            Ev::Mode(Some(Excl::Satellite)),
+            Ev::Tick,
+            signal(AWAY, true),
+            Ev::Tick,
+        ],
+    );
     heard(&s, Some(0));
     let offs = s.regs(0).dac_offs;
     for _ in 0..10 {
@@ -474,7 +697,25 @@ fn incident_decision_494_set_up_otherwise_with_a_slot_heard() {
 #[test]
 fn incident_decision_102_reg48_at_stocks_level() {
     let mut s = a_heard();
-    ok(&mut s, &[Ev::KeyUp(Key::Ptt, 0), Ev::Unkey, Ev::Tick, Ev::Tick, Ev::Mode(Some(Excl::Scope)), Ev::Tick, Ev::Mode(None), Ev::Tick, Ev::Tick, Ev::Sleep, Ev::Tick, Ev::Wake, Ev::Tick, Ev::Tick]);
+    ok(
+        &mut s,
+        &[
+            Ev::KeyUp(Key::Ptt, 0),
+            Ev::Unkey,
+            Ev::Tick,
+            Ev::Tick,
+            Ev::Mode(Some(Excl::Scope)),
+            Ev::Tick,
+            Ev::Mode(None),
+            Ev::Tick,
+            Ev::Tick,
+            Ev::Sleep,
+            Ev::Tick,
+            Ev::Wake,
+            Ev::Tick,
+            Ev::Tick,
+        ],
+    );
     heard(&s, Some(0));
 }
 
@@ -493,7 +734,17 @@ fn incident_decision_123_no_key_beep_over_audio() {
 #[test]
 fn incident_ferrite_129_monitor_on_another_slot() {
     let mut s = two_slots();
-    ok(&mut s, &[Ev::Active(B), Ev::Monitor(true), Ev::Tick, Ev::Active(A), signal(A, true), Ev::Tick]);
+    ok(
+        &mut s,
+        &[
+            Ev::Active(B),
+            Ev::Monitor(true),
+            Ev::Tick,
+            Ev::Active(A),
+            signal(A, true),
+            Ev::Tick,
+        ],
+    );
     heard(&s, Some(0));
     assert_eq!(s.monitor, 0);
 }
@@ -516,9 +767,26 @@ fn incident_path_unmuted_after_the_unkey() {
 #[test]
 fn incident_ferrite_130_hf_after_a_key_up() {
     let mut s = two_slots();
-    ok(&mut s, &[Ev::Mode(Some(Excl::Hf)), Ev::Tick, signal(AWAY, true), Ev::Tick]);
+    ok(
+        &mut s,
+        &[
+            Ev::Mode(Some(Excl::Hf)),
+            Ev::Tick,
+            signal(AWAY, true),
+            Ev::Tick,
+        ],
+    );
     heard(&s, Some(1));
-    ok(&mut s, &[Ev::KeyUp(Key::Ptt, 1), Ev::Tick, Ev::Unkey, Ev::Tick, Ev::Tick]);
+    ok(
+        &mut s,
+        &[
+            Ev::KeyUp(Key::Ptt, 1),
+            Ev::Tick,
+            Ev::Unkey,
+            Ev::Tick,
+            Ev::Tick,
+        ],
+    );
     heard(&s, Some(1));
 }
 
@@ -527,11 +795,22 @@ fn incident_ferrite_130_hf_after_a_key_up() {
 #[test]
 fn incident_kept_chip_after_the_other_chips_key_up() {
     let mut s = Sim::new();
-    ok(&mut s, &[Ev::Aprs(true), tune(0, C, 0), tune(1, B, 0), signal(C, true)]);
+    ok(
+        &mut s,
+        &[
+            Ev::Aprs(true),
+            tune(0, C, 0),
+            tune(1, B, 0),
+            signal(C, true),
+        ],
+    );
     tick(&mut s, 4);
     heard(&s, Some(0));
     let offs = s.regs(0).dac_offs;
-    ok(&mut s, &[Ev::KeyUp(Key::Ptt, 1), Ev::Unkey, Ev::Tick, Ev::Tick]);
+    ok(
+        &mut s,
+        &[Ev::KeyUp(Key::Ptt, 1), Ev::Unkey, Ev::Tick, Ev::Tick],
+    );
     no_click(&s, 0, offs);
     heard(&s, Some(0));
 }

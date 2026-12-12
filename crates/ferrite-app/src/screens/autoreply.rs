@@ -63,7 +63,8 @@ impl View for AutoReply {
         use Press::*;
         match (e.key, e.press) {
             (Key::Up | Key::Down, Short | Repeat) => {
-                let row = (self.row as i32 + if e.key == Key::Up { -1 } else { 1 }).rem_euclid(ROWS as i32) as u8;
+                let row = (self.row as i32 + if e.key == Key::Up { -1 } else { 1 })
+                    .rem_euclid(ROWS as i32) as u8;
                 app.screen = Screen::AutoReply(AutoReply { row });
             }
             (Key::Menu, Short) => match self.row {
@@ -94,11 +95,18 @@ impl View for AutoReply {
             b"" | b"*" => b"Everyone (*)",
             t => t,
         };
-        let text: &[u8] = if c.reply_text().is_empty() { b"None" } else { c.reply_text() };
+        let text: &[u8] = if c.reply_text().is_empty() {
+            b"None"
+        } else {
+            c.reply_text()
+        };
         let rows: [(&[u8], &[u8]); 4] = [
             (b"Auto reply", if c.reply_on() { b"On" } else { b"Off" }),
             (b"Reply to", to),
-            (b"Delay", REPLY_DELAY_NAMES[(c.reply >> 4) as usize % REPLY_DELAY_NAMES.len()].as_bytes()),
+            (
+                b"Delay",
+                REPLY_DELAY_NAMES[(c.reply >> 4) as usize % REPLY_DELAY_NAMES.len()].as_bytes(),
+            ),
             (b"Message", text),
         ];
         for (k, (name, v)) in rows.iter().enumerate() {

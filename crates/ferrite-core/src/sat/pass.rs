@@ -100,7 +100,15 @@ impl Default for Plan {
     }
 }
 
-const NO_PASS: Pass = Pass { aos: 0, dur: 0, tmax: 0, sat: 0, max_el: 0, aos_az: 0, los_az: 0 };
+const NO_PASS: Pass = Pass {
+    aos: 0,
+    dur: 0,
+    tmax: 0,
+    sat: 0,
+    max_el: 0,
+    aos_az: 0,
+    los_az: 0,
+};
 
 impl Plan {
     pub const fn new() -> Plan {
@@ -131,8 +139,23 @@ impl Plan {
     /// Start again from `now` (the passes are kept until the new ones replace them: the list doesn't empty while
     /// predicting).
     pub fn restart(&mut self, now: u32, version: u32, obs: Option<Observer>) {
-        (self.from, self.version, self.obs, self.next, self.scan, self.done, self.work) = (now, version, obs, 0, None, obs.is_none(), 0);
-        (self.span, self.only, self.count, self.probed, self.sorted, self.nf) = (SPAN_S, None, 0, 0, false, 0);
+        (
+            self.from,
+            self.version,
+            self.obs,
+            self.next,
+            self.scan,
+            self.done,
+            self.work,
+        ) = (now, version, obs, 0, None, obs.is_none(), 0);
+        (
+            self.span,
+            self.only,
+            self.count,
+            self.probed,
+            self.sorted,
+            self.nf,
+        ) = (SPAN_S, None, 0, 0, false, 0);
         if obs.is_none() {
             self.n = 0;
         }
@@ -141,7 +164,14 @@ impl Plan {
     /// SAT-6's progress: satellites done and in all (the pass list's "Predicting 7 of 19").
     pub fn progress(&self) -> (u8, u8) {
         let scanning = self.scan.is_some_and(|s| !s.probe) as u8;
-        (if self.sorted { self.next.saturating_sub(scanning) } else { 0 }, self.count)
+        (
+            if self.sorted {
+                self.next.saturating_sub(scanning)
+            } else {
+                0
+            },
+            self.count,
+        )
     }
 
     /// The passes, soonest first.
@@ -171,14 +201,30 @@ impl Plan {
             self.next += 1;
             self.order[self.next as usize - 1]
         };
-        let t = if probe { self.from.saturating_sub(BACK_S) } else { self.start[i as usize] };
+        let t = if probe {
+            self.from.saturating_sub(BACK_S)
+        } else {
+            self.start[i as usize]
+        };
         if t == NONE || self.only.is_some_and(|o| o != i) {
             return true;
         }
         let Some(sat) = src.get(i) else { return true };
-        let Ok(tr) = Tracker::new(&sat.el, obs) else { return true };
+        let Ok(tr) = Tracker::new(&sat.el, obs) else {
+            return true;
+        };
         self.work += 1;
-        self.scan = Some(Scan { tr, sat: i, probe, t, prev: -90.0, aos: None, aos_az: 0.0, best: (0, -90.0), prev_t: t });
+        self.scan = Some(Scan {
+            tr,
+            sat: i,
+            probe,
+            t,
+            prev: -90.0,
+            aos: None,
+            aos_az: 0.0,
+            best: (0, -90.0),
+            prev_t: t,
+        });
         true
     }
 
@@ -227,7 +273,11 @@ impl Plan {
         let back = self.from.saturating_sub(BACK_S);
         while *left > 0 && s.t <= end {
             // SAT-6: with the list full, nothing rising after its last pass can join
-            if !s.probe && s.aos.is_none() && self.n as usize == MAX && s.prev_t >= self.passes[MAX - 1].aos {
+            if !s.probe
+                && s.aos.is_none()
+                && self.n as usize == MAX
+                && s.prev_t >= self.passes[MAX - 1].aos
+            {
                 return false;
             }
             let el = el_at(&s.tr, s.t);
@@ -265,7 +315,10 @@ impl Plan {
                     *left = left.saturating_sub(n);
                     self.work += n;
                     let max_el = (max_el + 0.5).clamp(0.0, 90.0) as u8;
-                    if los > self.from && (max_el >= self.min_el || self.only.is_some()) && (self.nf as usize) < FRESH {
+                    if los > self.from
+                        && (max_el >= self.min_el || self.only.is_some())
+                        && (self.nf as usize) < FRESH
+                    {
                         self.fresh[self.nf as usize] = Pass {
                             aos,
                             dur: (los - aos).min(u16::MAX as u32) as u16,
@@ -299,7 +352,10 @@ impl Plan {
     /// they were found in).
     fn insert(&mut self, p: Pass) {
         let n = self.n as usize;
-        let at = self.passes[..n].iter().position(|q| q.aos > p.aos).unwrap_or(n);
+        let at = self.passes[..n]
+            .iter()
+            .position(|q| q.aos > p.aos)
+            .unwrap_or(n);
         if at >= MAX {
             return;
         }
@@ -367,12 +423,19 @@ mod tests {
     fn insert_keeps_order_and_drops_the_latest() {
         let mut p = Plan::new();
         for k in 0..70u32 {
-            p.insert(Pass { aos: 1000 + (k * 37 % 70) * 10, ..Default::default() });
+            p.insert(Pass {
+                aos: 1000 + (k * 37 % 70) * 10,
+                ..Default::default()
+            });
         }
         assert_eq!(p.n as usize, MAX);
         assert!(p.list().windows(2).all(|w| w[0].aos <= w[1].aos));
         assert_eq!(p.list()[0].aos, 1000);
-        assert_eq!(p.list()[MAX - 1].aos, 1000 + 63 * 10, "the six latest dropped");
+        assert_eq!(
+            p.list()[MAX - 1].aos,
+            1000 + 63 * 10,
+            "the six latest dropped"
+        );
     }
 
     #[test]

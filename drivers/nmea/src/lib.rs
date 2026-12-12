@@ -31,10 +31,10 @@ pub struct Nmea {
     pub alt_dm: i32,
     pub lat_e7: i32, // degrees x 1e7, south and west negative
     pub lon_e7: i32,
-    pub utc_hms: u32,  // hhmmss
-    pub date_dmy: u32, // ddmmyy, from RMC
+    pub utc_hms: u32,    // hhmmss
+    pub date_dmy: u32,   // ddmmyy, from RMC
     pub speed_kn10: u32, // speed over ground, tenths of a knot (RMC)
-    pub course10: u16,   // course over ground, tenths of a degree from true north (RMC; 0 when not moving)
+    pub course10: u16, // course over ground, tenths of a degree from true north (RMC; 0 when not moving)
     line: [u8; 88],
     len: u8,
     in_sentence: bool,
@@ -95,9 +95,13 @@ fn coord(s: &[u8], h: &[u8], out: &mut i32) {
     }
     let (deg, min_e5) = (v / 10_000_000, v % 10_000_000);
     let e7 = deg * 10_000_000 + (min_e5 * 10 + 3) / 6; // minutes / 60, rounded
-    // a number past i32 would have wrapped into some other position: refused
+                                                       // a number past i32 would have wrapped into some other position: refused
     let Ok(e7) = i32::try_from(e7) else { return };
-    *out = if h[0] == b'S' || h[0] == b'W' { -e7 } else { e7 };
+    *out = if h[0] == b'S' || h[0] == b'W' {
+        -e7
+    } else {
+        e7
+    };
 }
 
 fn hexval(c: u8) -> Option<u8> {
@@ -113,10 +117,31 @@ impl Default for Nmea {
 impl Nmea {
     pub const fn new() -> Self {
         Nmea {
-            sentences: 0, checksum_errors: 0, overlong: 0, last_type: [0; 5], valid: false, quality: 0,
-            sats_used: 0, sats_view: 0, gsv_view: [0; 6], sat: [Sat { prn: 0, snr: 0, talker: 0 }; 24], nsat: 0,
-            hdop10: 0, alt_dm: 0, lat_e7: 0, lon_e7: 0, utc_hms: 0, date_dmy: 0, speed_kn10: 0, course10: 0,
-            line: [0; 88], len: 0,
+            sentences: 0,
+            checksum_errors: 0,
+            overlong: 0,
+            last_type: [0; 5],
+            valid: false,
+            quality: 0,
+            sats_used: 0,
+            sats_view: 0,
+            gsv_view: [0; 6],
+            sat: [Sat {
+                prn: 0,
+                snr: 0,
+                talker: 0,
+            }; 24],
+            nsat: 0,
+            hdop10: 0,
+            alt_dm: 0,
+            lat_e7: 0,
+            lon_e7: 0,
+            utc_hms: 0,
+            date_dmy: 0,
+            speed_kn10: 0,
+            course10: 0,
+            line: [0; 88],
+            len: 0,
             in_sentence: false,
         }
     }
@@ -172,7 +197,9 @@ impl Nmea {
     }
 
     fn parse(&mut self, body: &[u8]) {
-        let Some(addr) = field(body, 0).filter(|a| a.len() == 5) else { return };
+        let Some(addr) = field(body, 0).filter(|a| a.len() == 5) else {
+            return;
+        };
         self.last_type.copy_from_slice(addr);
         match &addr[2..] {
             b"GGA" => {
@@ -214,7 +241,9 @@ impl Nmea {
                 }
             }
             b"GSV" => {
-                let Some(slot) = TALKERS.iter().position(|t| addr[..2] == t[..]) else { return };
+                let Some(slot) = TALKERS.iter().position(|t| addr[..2] == t[..]) else {
+                    return;
+                };
                 // Each constellation reports its own total in view; the sum is what the receiver sees.
                 if let Some(v) = num(body, 3, 0) {
                     self.gsv_view[slot] = v as u8;
@@ -240,7 +269,11 @@ impl Nmea {
                     if prn <= 0 || prn > 255 || self.nsat as usize >= self.sat.len() {
                         continue;
                     }
-                    self.sat[self.nsat as usize] = Sat { prn: prn as u8, snr: snr.clamp(0, 99) as u8, talker: slot as u8 };
+                    self.sat[self.nsat as usize] = Sat {
+                        prn: prn as u8,
+                        snr: snr.clamp(0, 99) as u8,
+                        talker: slot as u8,
+                    };
                     self.nsat += 1;
                 }
             }
@@ -248,4 +281,3 @@ impl Nmea {
         }
     }
 }
-

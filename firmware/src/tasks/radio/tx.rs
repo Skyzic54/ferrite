@@ -73,10 +73,18 @@ impl Radio {
         let Some((_, freq)) = self.tuned[n as usize] else {
             return false;
         };
-        let high = self.tx.data.unwrap_or(self.tx.power[self.live.tx.slot as usize % 4]) == 2;
+        let high = self
+            .tx
+            .data
+            .unwrap_or(self.tx.power[self.live.tx.slot as usize % 4])
+            == 2;
         // CAL-12, CAL-13: the chip holds the trimmed word (`tx_chip_setup`).
         let freq = self.tx.cal.map_or(freq, |c| c.tx_word(freq));
-        let want = radio_chip::TxExpect { freq, reg3b: self.tx.reg3b[n as usize], narrow: self.tx.narrow };
+        let want = radio_chip::TxExpect {
+            freq,
+            reg3b: self.tx.reg3b[n as usize],
+            narrow: self.tx.narrow,
+        };
         match radio_chip::key_mic(&mut self.chip(n), high, &want) {
             Ok(()) => true,
             Err(r) => {
@@ -159,16 +167,24 @@ impl Radio {
         let testing = test.is_some() || fsk;
         #[cfg(not(feature = "bench"))]
         let testing = false; // TERM-38: `txtest` is a bench build's
-        // TX audit F11: the UI's refusals made again here from the Radio task's own state. HF mode: AM on chip 1
-        // is receive only; the SI4732's frequencies and modes (HF-24) and HF mode already left refuse.
+                             // TX audit F11: the UI's refusals made again here from the Radio task's own state. HF mode: AM on chip 1
+                             // is receive only; the SI4732's frequencies and modes (HF-24) and HF mode already left refuse.
         let hf = if home { None } else { Some(self.hf) };
         let req = Req {
             tx: f,
             rx,
-            kind: if data.is_some() || testing { TxKind::Data } else { TxKind::Voice },
+            kind: if data.is_some() || testing {
+                TxKind::Data
+            } else {
+                TxKind::Voice
+            },
             person: data.is_none(),
             confirmed, // only the emergency prompt's second PTT (TX-3, TX-35)
-            am: if home { self.slots[s].am } else { self.hf.is_some_and(|h| h.mode == 2) },
+            am: if home {
+                self.slots[s].am
+            } else {
+                self.hf.is_some_and(|h| h.mode == 2)
+            },
             rx_only: home && self.slots[s].rx_only,
             busy: home && self.slots[s].busy && self.live.slots[s].carrier, // SQL-13.1: a carrier, not level 0 or monitor
             hf_si: hf.is_some_and(|h| h.is_none_or(|h| h.si)),
@@ -200,7 +216,10 @@ impl Radio {
         }
         // TX-43 (TX audit F9): the cable stops before the key-up, not after it; the snapshot after this command
         // sets RF_STATE as it turned out. GPS-22 (F15): PB10 low now, as stock's PTT press (0x0801C6D4).
-        crate::chan::RF_STATE.fetch_or(crate::chan::RF_BUSY_KEYED, core::sync::atomic::Ordering::Relaxed);
+        crate::chan::RF_STATE.fetch_or(
+            crate::chan::RF_BUSY_KEYED,
+            core::sync::atomic::Ordering::Relaxed,
+        );
         crate::tasks::gps::pb10_low_now();
         speaker(false);
         // PWR-4: no Battery Save sleep from here on; decision 111: the other chip sleeps while keyed, unless a kept
@@ -208,22 +227,28 @@ impl Radio {
         let a = self.save.activity(now_ms());
         self.apply(a).await;
         let kept = self.kept();
-        if !self.tuned[n as usize ^ 1].is_some_and(|(s, _)| (s as usize) < SLOTS && kept & 1 << s != 0) {
+        if !self.tuned[n as usize ^ 1]
+            .is_some_and(|(s, _)| (s as usize) < SLOTS && kept & 1 << s != 0)
+        {
             self.tune_chip(n ^ 1, None).await;
         }
         self.tuned[n as usize] = Some((slot, f)); // not the receive frequency: retuned after the unkey
         self.ldo_on(n);
         let tone = self.tx.tone[s];
         // The keyed slot's bandwidth (HF mode's NFM is its mode 1).
-        let narrow = if slot < SLOTS as u8 { self.slots[s].narrow } else { self.hf.is_some_and(|h| h.mode == 1) };
+        let narrow = if slot < SLOTS as u8 {
+            self.slots[s].narrow
+        } else {
+            self.hf.is_some_and(|h| h.mode == 1)
+        };
         self.tx_take(n);
         let setup = self.tx_chip_setup(f, narrow, tone, data.is_some() || testing);
         radio_chip::tx_setup(&mut self.chip(n), &setup);
         self.tx.pre_raised = (setup.pre != ferrite_core::vox::PRE_STOCK).then_some(n); // VOX-15.3: put back at the unkey
         self.rx_set[n as usize] = None; // SQL-18.10: the next receive tune is the full one
-        // APRS-14 (decision 135): an APRS burst (a data key-up) goes out with the `data` TX audio set-up, as
-        // `txtest`'s `data`; a test with `flat` or `data` its own; both put back at the unkey. `afsk-bk` and `voice`
-        // leave the chip's voice settings.
+                                        // APRS-14 (decision 135): an APRS burst (a data key-up) goes out with the `data` TX audio set-up, as
+                                        // `txtest`'s `data`; a test with `flat` or `data` its own; both put back at the unkey. `afsk-bk` and `voice`
+                                        // leave the chip's voice settings.
         #[cfg(feature = "bench")]
         let filters = ferrite_core::txtest::key_up_filters(data.is_some(), test);
         #[cfg(not(feature = "bench"))]
@@ -234,9 +259,14 @@ impl Radio {
         // TERM-33.15, TERM-33.16: a test's `bypass` (REG_47<0>, the soft limiter off) and its equaliser's gain
         // stages (REG_7D, REG_40), over the set-up just made; put back at the unkey before it.
         #[cfg(feature = "bench")]
-        if let Some(t) = test.filter(|t| filters.is_some() && (t.bypass || t.eq != ferrite_core::txeq::Eq::Off)) {
+        if let Some(t) =
+            test.filter(|t| filters.is_some() && (t.bypass || t.eq != ferrite_core::txeq::Eq::Off))
+        {
             let dev = (t.eq != ferrite_core::txeq::Eq::Off).then(|| t.eq.deviation());
-            self.tx.test_extra = Some((n, radio_chip::tx_test_extra(&mut self.chip(n), t.bypass, t.eq.mic_steps(), dev)));
+            self.tx.test_extra = Some((
+                n,
+                radio_chip::tx_test_extra(&mut self.chip(n), t.bypass, t.eq.mic_steps(), dev),
+            ));
         }
         // TERM-42.3: the bench's held registers over the transmit set-up too, last, so a transmit-side register can
         // be pinned for a whole key-up (the mic boost search, Nov 23, 2026); the unkey's retune writes them again.
@@ -250,12 +280,28 @@ impl Radio {
         self.tx.pa = pa;
         self.tx.fault = false;
         let mic_src = self.mic_route(); // SND-12.7: the PTT pressed picks the mic
-        self.live.tx = TxLive { keyed: false, slot, mic: 0, refused: None, refusals: self.live.tx.refusals, dtmf_sent: self.live.tx.dtmf_sent, voice: self.live.tx.voice, ptt_stuck: self.live.tx.ptt_stuck, mic_src };
+        self.live.tx = TxLive {
+            keyed: false,
+            slot,
+            mic: 0,
+            refused: None,
+            refusals: self.live.tx.refusals,
+            dtmf_sent: self.live.tx.dtmf_sent,
+            voice: self.live.tx.voice,
+            ptt_stuck: self.live.tx.ptt_stuck,
+            mic_src,
+        };
         (self.tx.slot, self.tx.dialled) = (slot, false);
         // TONE-21.3: a talk permit for a voice key-up with a PTT held (not VOX or a remote key-up, which hold none),
         // a sequence set and no bench test on DAC1; the sequencer gates the microphone for a person's voice only.
-        let permit = !testing && data.is_none() && ptt_pressed() != 0 && ferrite_core::permit::any(&self.permit);
-        let r = self.tx.seq.key_gated(&req, permit, &mut self.path, now, &mut st);
+        let permit = !testing
+            && data.is_none()
+            && ptt_pressed() != 0
+            && ferrite_core::permit::any(&self.permit);
+        let r = self
+            .tx
+            .seq
+            .key_gated(&req, permit, &mut self.path, now, &mut st);
         if let Err(r) = r {
             self.unkeyed();
             return self.refuse(slot, r);
@@ -315,18 +361,37 @@ impl Radio {
     /// The chip set-up for a key-up (TX-23; TX audit F1, F2, F7, F14): the calibration's sub-tone deviation at the
     /// Subtone level (TONE-1, TONE-16), the mic gain (VOX-15) or V0.29's fixed 0x34 for a data burst (VOX-6). Notes
     /// the bandwidth for the keying steps (F3). The calibration is there: `TxSeq::check` refused before this if not.
-    pub(super) fn tx_chip_setup(&mut self, freq: Freq10, narrow: bool, tone: u16, data: bool) -> radio_chip::TxSetup {
+    pub(super) fn tx_chip_setup(
+        &mut self,
+        freq: Freq10,
+        narrow: bool,
+        tone: u16,
+        data: bool,
+    ) -> radio_chip::TxSetup {
         self.tx.narrow = narrow;
         let tone_dev = self.tx.cal.map_or(0, |c| c.tone_dev(tone, self.tone_level));
         // VOX-15.2: a key-up on the speaker mic (its PTT, or VOX/the link with one plugged in, SND-12.7) one step up
-        let spk = ferrite_radio::ptt::mic_src(acc_plugged(), ptt_pressed()) == ferrite_core::msg::MIC_SRC_SPK;
+        let spk = ferrite_radio::ptt::mic_src(acc_plugged(), ptt_pressed())
+            == ferrite_core::msg::MIC_SRC_SPK;
         // VOX-15.3: Mic gain 10 to 12 go on through the pre-emphasis gain; a data key-up keeps stock's
-        let (mic, pre) = if data { (ferrite_core::vox::MIC_DATA, ferrite_core::vox::PRE_STOCK) } else { ferrite_core::vox::mic_reg_for(self.tx.mic, spk) };
+        let (mic, pre) = if data {
+            (ferrite_core::vox::MIC_DATA, ferrite_core::vox::PRE_STOCK)
+        } else {
+            ferrite_core::vox::mic_reg_for(self.tx.mic, spk)
+        };
         self.tx.meter_gain = (mic, pre); // TX-12.5
         let freq = self.tx.cal.map_or(freq, |c| c.tx_word(freq)); // CAL-12: the factory crystal trim
-        // SND-15.1: 0 8 8 6 and 0 8 8 7 on the mic's voice (the chip keeps the high-pass in with a sub-tone,
-        // `radio_chip::tx_setup`); a data key-up keeps stock's filters
-        radio_chip::TxSetup { freq, narrow, tone, tone_dev, mic, pre, voice_off: if data { 0 } else { self.tx_af_off } }
+                                                                  // SND-15.1: 0 8 8 6 and 0 8 8 7 on the mic's voice (the chip keeps the high-pass in with a sub-tone,
+                                                                  // `radio_chip::tx_setup`); a data key-up keeps stock's filters
+        radio_chip::TxSetup {
+            freq,
+            narrow,
+            tone,
+            tone_dev,
+            mic,
+            pre,
+            voice_off: if data { 0 } else { self.tx_af_off },
+        }
     }
 
     /// While keyed: the sequencer's own unkeys (timeout backstop, duty limit, battery under load).
@@ -339,7 +404,8 @@ impl Radio {
         if let Some(n) = self.tx.chip.filter(|&n| self.has(n)) {
             // TX-12.5 (ferrite#180): with the gain applied, as REG_64 reads before it
             let (mic, pre) = self.tx.meter_gain;
-            self.live.tx.mic = tonegen::mic_meter(self.chip(n).read(tonegen::REG_VOICE_AMP), mic, pre);
+            self.live.tx.mic =
+                tonegen::mic_meter(self.chip(n).read(tonegen::REG_VOICE_AMP), mic, pre);
         }
         let mut st = Steps::default();
         let cfg = self.tx_cfg();
@@ -377,7 +443,9 @@ impl Radio {
     /// shift (0 8 8 3) on CTCSS, the 134.4 Hz turn-off code on DCS. The 55 Hz tone at the calibration's CTCSS byte
     /// (0xF210 byte 1), as stock (TX audit F7).
     pub(super) async fn tail_elim(&mut self) {
-        let Some(n) = self.tx.chip.filter(|&n| self.has(n)) else { return };
+        let Some(n) = self.tx.chip.filter(|&n| self.has(n)) else {
+            return;
+        };
         let dev = self.tx.cal.map_or(0, |c| c.tail_dev());
         let kind = radio_chip::tail(self.tx.tone[self.tx.slot as usize % 4], self.tx.phase, dev);
         self.chip(n).tail_tx(Some(kind));
@@ -396,7 +464,12 @@ impl Radio {
         }
         self.tx.dialled = true;
         let at = (now_ms() as u32).wrapping_add(self.tx.dtmf.1 as u32 * 10);
-        self.tx.dial = Some(Dial { k: 0, len: len.min(16), on: false, at });
+        self.tx.dial = Some(Dial {
+            k: 0,
+            len: len.min(16),
+            on: false,
+            at,
+        });
     }
 
     /// When the dial's next step is due (the main loop's wait), while one runs.
@@ -481,7 +554,9 @@ impl Radio {
     /// off and the tones' REG_40 (TONE-19), silent for [`tonegen::TONE_LEAD_MS`] while the generator settles
     /// (TONE-10), then each step's tone (0 = silence) for its time; REG_40 back after.
     pub(super) async fn play_keyed(&mut self, steps: impl Iterator<Item = tonegen::Step>) {
-        let Some(n) = self.tx.chip.filter(|&n| self.has(n)) else { return };
+        let Some(n) = self.tx.chip.filter(|&n| self.has(n)) else {
+            return;
+        };
         radio_chip::tones_begin(&mut self.chip(n));
         Timer::after_millis(tonegen::TONE_LEAD_MS as u64).await;
         for (hz, ms) in steps {
@@ -498,9 +573,20 @@ impl Radio {
     /// plays it after the first tick past the unkey, so the receivers are back first and the UI has the unkey.
     pub(super) async fn end_tone_heard(&mut self) {
         let e = self.tx.end_heard.take_due();
-        let Some(notes) = tonegen::END_TONES.get(e as usize).copied().filter(|n| !n.is_empty()) else { return };
+        let Some(notes) = tonegen::END_TONES
+            .get(e as usize)
+            .copied()
+            .filter(|n| !n.is_empty())
+        else {
+            return;
+        };
         let playing = SPEAKER_ON.load(core::sync::atomic::Ordering::Relaxed);
-        if !ferrite_core::audioout::beep_plays(self.dac_taken(), playing, notes[0].0, ferrite_app::ALERT_HZ) {
+        if !ferrite_core::audioout::beep_plays(
+            self.dac_taken(),
+            playing,
+            notes[0].0,
+            ferrite_app::ALERT_HZ,
+        ) {
             return;
         }
         self.dac_notes(notes, self.beep_level, false).await;
@@ -539,14 +625,24 @@ impl Radio {
 
     pub(super) fn refuse(&mut self, slot: u8, why: Refusal) {
         let refusals = self.live.tx.refusals.wrapping_add(1); // TX-50
-        // TX-24.2: refused because a transmission is under way: that one carries on, still keyed (reporting it
-        // unkeyed stopped an SSTV picture when an APRS frame or a PTT came due during it)
+                                                              // TX-24.2: refused because a transmission is under way: that one carries on, still keyed (reporting it
+                                                              // unkeyed stopped an SSTV picture when an APRS frame or a PTT came due during it)
         if why == Refusal::InProgress {
             (self.live.tx.refused, self.live.tx.refusals) = (Some(why), refusals);
             log(b"tx refused ", why as u32);
             return;
         }
-        self.live.tx = TxLive { keyed: false, slot, mic: 0, refused: Some(why), refusals, dtmf_sent: self.live.tx.dtmf_sent, voice: self.live.tx.voice, ptt_stuck: self.live.tx.ptt_stuck, mic_src: 0 };
+        self.live.tx = TxLive {
+            keyed: false,
+            slot,
+            mic: 0,
+            refused: Some(why),
+            refusals,
+            dtmf_sent: self.live.tx.dtmf_sent,
+            voice: self.live.tx.voice,
+            ptt_stuck: self.live.tx.ptt_stuck,
+            mic_src: 0,
+        };
         log(b"tx refused ", why as u32);
     }
 }
@@ -557,7 +653,9 @@ impl Radio {
 fn ptt_pressed() -> u8 {
     use crate::board::{KEY_PTT, KEY_SIDE1, KEY_SIDE2};
     use ferrite_radio::ptt;
-    (if KEY_PTT.read() { 0 } else { ptt::PTT_A }) | (if KEY_SIDE1.read() { 0 } else { ptt::PTT_B }) | (if KEY_SIDE2.read() { 0 } else { ptt::PTT_EXT })
+    (if KEY_PTT.read() { 0 } else { ptt::PTT_A })
+        | (if KEY_SIDE1.read() { 0 } else { ptt::PTT_B })
+        | (if KEY_SIDE2.read() { 0 } else { ptt::PTT_EXT })
 }
 
 /// SND-12: a speaker mic plugged in (the input task's debounced detect).

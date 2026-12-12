@@ -44,7 +44,14 @@ impl Default for Leader {
 
 impl Leader {
     pub const fn new() -> Self {
-        Leader { s1: 0.0, s2: 0.0, energy: 0.0, n: 0, run: 0, miss: false }
+        Leader {
+            s1: 0.0,
+            s2: 0.0,
+            energy: 0.0,
+            n: 0,
+            run: 0,
+            miss: false,
+        }
     }
 
     /// One sample at [`RATE`]: true once, when a leader has lasted [`RUN`] blocks.
@@ -66,7 +73,11 @@ impl Leader {
             (false, false) if self.run > 0 => (self.run, true), // one weak block let pass
             _ => (0, false),
         };
-        *self = Leader { run, miss, ..Leader::new() };
+        *self = Leader {
+            run,
+            miss,
+            ..Leader::new()
+        };
         tone && run == RUN
     }
 }
@@ -101,7 +112,9 @@ mod tests {
                 }
             }
             let mut seed = 7u64;
-            let mut a: std::vec::Vec<i16> = (0..12_000).map(|_| (3000.0 * rng(&mut seed)) as i16).collect();
+            let mut a: std::vec::Vec<i16> = (0..12_000)
+                .map(|_| (3000.0 * rng(&mut seed)) as i16)
+                .collect();
             let lead = a.len();
             for _ in 0..24_000 {
                 let Some(s) = e.next(&mut Grey) else { break };
@@ -122,7 +135,11 @@ mod tests {
             let mut d = usstv::Decoder::new(RATE);
             let mut got = Starts(std::vec::Vec::new());
             d.feed(&a[found + 2400..], &mut got);
-            assert_eq!(got.0.first(), Some(&vis), "{vis}: the decoder still gets its VIS");
+            assert_eq!(
+                got.0.first(),
+                Some(&vis),
+                "{vis}: the decoder still gets its VIS"
+            );
         }
     }
 
@@ -130,25 +147,54 @@ mod tests {
     #[test]
     fn not_noise_voice_or_a_beep() {
         let mut seed = 3u64;
-        assert_eq!(heard((0..240_000).map(|_| (20_000.0 * rng(&mut seed)) as i16)), None, "noise");
+        assert_eq!(
+            heard((0..240_000).map(|_| (20_000.0 * rng(&mut seed)) as i16)),
+            None,
+            "noise"
+        );
         assert_eq!(heard(std::iter::repeat_n(0, 24_000)), None, "silence");
-        let tone = |f: f32, n: usize| (0..n).map(move |i| (6000.0 * libm_sin(2.0 * core::f32::consts::PI * f * i as f32 / RATE as f32)) as i16);
+        let tone = |f: f32, n: usize| {
+            (0..n).map(move |i| {
+                (6000.0 * libm_sin(2.0 * core::f32::consts::PI * f * i as f32 / RATE as f32)) as i16
+            })
+        };
         let voice: std::vec::Vec<i16> = (0..240_000)
             .map(|i| {
                 let t = i as f32 / RATE as f32;
                 let f0 = 140.0 + 40.0 * libm_sin(3.0 * t);
-                (2000.0 * (libm_sin(2.0 * core::f32::consts::PI * f0 * t) + 0.7 * libm_sin(2.0 * core::f32::consts::PI * 3.0 * f0 * t) + 0.5 * libm_sin(2.0 * core::f32::consts::PI * 13.0 * f0 * t))) as i16
+                (2000.0
+                    * (libm_sin(2.0 * core::f32::consts::PI * f0 * t)
+                        + 0.7 * libm_sin(2.0 * core::f32::consts::PI * 3.0 * f0 * t)
+                        + 0.5 * libm_sin(2.0 * core::f32::consts::PI * 13.0 * f0 * t)))
+                    as i16
             })
             .collect();
         assert_eq!(heard(voice), None, "voice-like");
-        assert_eq!(heard(tone(1900.0, 2400).chain(std::iter::repeat_n(0, 4800))), None, "a 100 ms beep");
-        assert!(heard(tone(1900.0, 4800)).is_some(), "200 ms of 1900 Hz: a leader");
-        assert_eq!(heard(tone(3800.0, 24_000)), None, "3800 Hz (what the first version listened for): nothing");
+        assert_eq!(
+            heard(tone(1900.0, 2400).chain(std::iter::repeat_n(0, 4800))),
+            None,
+            "a 100 ms beep"
+        );
+        assert!(
+            heard(tone(1900.0, 4800)).is_some(),
+            "200 ms of 1900 Hz: a leader"
+        );
+        assert_eq!(
+            heard(tone(3800.0, 24_000)),
+            None,
+            "3800 Hz (what the first version listened for): nothing"
+        );
         // the leader as a satellite gives it: 1900 Hz under heavy noise, with a dropout
         let mut seed = 11u64;
         let weak: std::vec::Vec<i16> = tone(1900.0, 7200)
             .enumerate()
-            .map(|(i, x)| if (2400..2640).contains(&i) { (3000.0 * rng(&mut seed)) as i16 } else { (x as f32 * 0.6 + 3000.0 * rng(&mut seed)) as i16 })
+            .map(|(i, x)| {
+                if (2400..2640).contains(&i) {
+                    (3000.0 * rng(&mut seed)) as i16
+                } else {
+                    (x as f32 * 0.6 + 3000.0 * rng(&mut seed)) as i16
+                }
+            })
             .collect();
         assert!(heard(weak).is_some(), "a noisy leader with a 10 ms dropout");
     }

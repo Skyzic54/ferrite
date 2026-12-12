@@ -15,12 +15,20 @@ pub const fn codeword(code: u16, inverted: bool) -> u32 {
         i -= 1;
     }
     let w = data | r << 12;
-    if inverted { !w & 0x7F_FFFF } else { w }
+    if inverted {
+        !w & 0x7F_FFFF
+    } else {
+        w
+    }
 }
 
 /// The code in `table` with polarity `inverted` whose word is `w` turned by some rotation, if any.
 fn find(w: u32, inverted: bool, table: &[u16]) -> Option<u16> {
-    let mut x = if inverted { !w & 0x7F_FFFF } else { w & 0x7F_FFFF };
+    let mut x = if inverted {
+        !w & 0x7F_FFFF
+    } else {
+        w & 0x7F_FFFF
+    };
     for _ in 0..23 {
         let c = (x & 0x1FF) as u16;
         if x & 0xE00 == 0x800 && codeword(c, false) == x && table.contains(&c) {

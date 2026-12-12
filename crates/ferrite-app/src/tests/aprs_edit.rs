@@ -34,7 +34,12 @@ fn line(app: &mut App, what: &str, changed: Option<bool>) -> String {
     while let Some(c) = app.pop_cmd() {
         cmds.push(format!("{c:?}"));
     }
-    format!("{what} -> {changed:?} st={:#04x} {:?} cmds=[{}]\n", app.aprs_st, app.aprs_cfg(), cmds.join(", "))
+    format!(
+        "{what} -> {changed:?} st={:#04x} {:?} cmds=[{}]\n",
+        app.aprs_st,
+        app.aprs_cfg(),
+        cmds.join(", ")
+    )
 }
 
 fn sweep(out: &mut String, name: &str, start: &dyn Fn() -> App) {
@@ -42,7 +47,11 @@ fn sweep(out: &mut String, name: &str, start: &dyn Fn() -> App) {
         for d in [-1, 1, 5] {
             let mut app = start();
             let r = groups::change(&mut app, &p, d);
-            out.push_str(&line(&mut app, &format!("{name} change {p:?} {d:+}"), Some(r)));
+            out.push_str(&line(
+                &mut app,
+                &format!("{name} change {p:?} {d:+}"),
+                Some(r),
+            ));
         }
         let mut app = start();
         groups::reset(&mut app, &p);

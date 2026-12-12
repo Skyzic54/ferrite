@@ -57,7 +57,10 @@ impl Page {
 
     /// The page as a screen, its first cell focused.
     pub fn screen(self) -> Screen {
-        Screen::QGrid(QGrid { page: self, cell: 0 })
+        Screen::QGrid(QGrid {
+            page: self,
+            cell: 0,
+        })
     }
 }
 
@@ -90,7 +93,11 @@ impl QGrid {
     }
 
     /// Cell `i`'s value as shown, and whether it is greyed (the UI readback reads it too).
-    pub(crate) fn value(app: &App, dev: &ferrite_core::msg::Device, p: &[u8]) -> (Buf<24>, bool, bool) {
+    pub(crate) fn value(
+        app: &App,
+        dev: &ferrite_core::msg::Device,
+        p: &[u8],
+    ) -> (Buf<24>, bool, bool) {
         let mut v = Buf::<24>::new();
         let dot = match groups::wired(app, dev, p, &mut v) {
             Some(d) => d,
@@ -113,8 +120,21 @@ pub(crate) fn short(v: &[u8]) -> (&[u8], bool) {
     if f.len() == v.len() {
         return (v, false);
     }
-    let cut = if v[f.len()] == b' ' { f.len() } else { f.iter().rposition(|&c| c == b' ' || c == b',').filter(|&i| i > 0).unwrap_or(f.len()) };
-    (f[..cut].trim_ascii_end().strip_suffix(b",").unwrap_or(f[..cut].trim_ascii_end()), true)
+    let cut = if v[f.len()] == b' ' {
+        f.len()
+    } else {
+        f.iter()
+            .rposition(|&c| c == b' ' || c == b',')
+            .filter(|&i| i > 0)
+            .unwrap_or(f.len())
+    };
+    (
+        f[..cut]
+            .trim_ascii_end()
+            .strip_suffix(b",")
+            .unwrap_or(f[..cut].trim_ascii_end()),
+        true,
+    )
 }
 
 impl View for QGrid {
@@ -164,20 +184,51 @@ impl View for QGrid {
         let page = self.page;
         app.page(lcd, page);
         if app.dirty(R_TOP, Mix::new().h(&(page as u8)).get()) {
-            w::field(lcd, 8, 224, 22, 50, 42, page.name().as_bytes(), const { &w::st(&UI_15B, TEXT, BG, Align::Left) });
-            w::field(lcd, 120, 112, 26, 46, 42, b"Quick settings", const { &w::st(&UI_12, SUB, BG, Align::Right) });
+            w::field(
+                lcd,
+                8,
+                224,
+                22,
+                50,
+                42,
+                page.name().as_bytes(),
+                const { &w::st(&UI_15B, TEXT, BG, Align::Left) },
+            );
+            w::field(
+                lcd,
+                120,
+                112,
+                26,
+                46,
+                42,
+                b"Quick settings",
+                const { &w::st(&UI_12, SUB, BG, Align::Right) },
+            );
         }
         for (i, (label, p)) in page.cells().iter().enumerate() {
             let (v, _, grey) = QGrid::value(app, cx.dev, p);
             let (x, y) = (7 + (i as i32 % 3) * 77, 56 + (i as i32 / 3) * 46);
-            app.grid_cell(lcd, i, x, y, 72, 40, label.as_bytes(), short(v.as_bytes()).0, i as u8 == self.cell, grey);
+            app.grid_cell(
+                lcd,
+                i,
+                x,
+                y,
+                72,
+                40,
+                label.as_bytes(),
+                short(v.as_bytes()).0,
+                i as u8 == self.cell,
+                grey,
+            );
         }
         // The help box: why the focused cell is greyed, its whole value when the cell had to cut it, or its menu
         // help line; with its path.
         let (path, help) = self.help(app);
         let (v, _, _) = QGrid::value(app, cx.dev, self.at().1);
         match help {
-            groups::Help::Note(_) if short(v.as_bytes()).1 => app.help_box(lcd, 202, 44, v.as_bytes(), path.as_bytes()),
+            groups::Help::Note(_) if short(v.as_bytes()).1 => {
+                app.help_box(lcd, 202, 44, v.as_bytes(), path.as_bytes())
+            }
             _ => app.help_note(lcd, 202, 44, help, path.as_bytes()),
         }
     }

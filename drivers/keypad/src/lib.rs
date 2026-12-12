@@ -29,18 +29,39 @@ pub struct Matrix<O: OutPin, I: InPin, P: InPin, const R: usize, const C: usize,
     settle_us: u32,
 }
 
-impl<O: OutPin, I: InPin, P: InPin, const R: usize, const C: usize, const D: usize> Matrix<O, I, P, R, C, D> {
+impl<O: OutPin, I: InPin, P: InPin, const R: usize, const C: usize, const D: usize>
+    Matrix<O, I, P, R, C, D>
+{
     /// `settle_us`: wait after driving a row, for the pull-ups' RC (20 us on the RT-950 Pro). Rows are released
     /// (high) here.
-    pub fn new(mut rows: [O; R], cols: [I; C], direct: [P; D], ground: Option<[u8; C]>, codes: [[u8; C]; R], direct_codes: [u8; D], settle_us: u32) -> Self {
+    pub fn new(
+        mut rows: [O; R],
+        cols: [I; C],
+        direct: [P; D],
+        ground: Option<[u8; C]>,
+        codes: [[u8; C]; R],
+        direct_codes: [u8; D],
+        settle_us: u32,
+    ) -> Self {
         for r in rows.iter_mut() {
             r.set(true);
         }
-        Matrix { rows, cols, direct, ground, codes, direct_codes, settle_us }
+        Matrix {
+            rows,
+            cols,
+            direct,
+            ground,
+            codes,
+            direct_codes,
+            settle_us,
+        }
     }
 
     fn cols_low(&mut self) -> u32 {
-        self.cols.iter_mut().enumerate().fold(0, |m, (c, p)| if p.is_high() { m } else { m | 1 << c })
+        self.cols
+            .iter_mut()
+            .enumerate()
+            .fold(0, |m, (c, p)| if p.is_high() { m } else { m | 1 << c })
     }
 
     /// One scan: bit `code` set for every key down.
@@ -157,7 +178,10 @@ impl Keys {
             if !self.long_sent && self.long_ticks > 0 && self.held >= self.long_ticks {
                 self.long_sent = true;
                 out(Event::Long(code));
-            } else if self.long_sent && self.repeat_ticks > 0 && (self.held - self.long_ticks).is_multiple_of(self.repeat_ticks) {
+            } else if self.long_sent
+                && self.repeat_ticks > 0
+                && (self.held - self.long_ticks).is_multiple_of(self.repeat_ticks)
+            {
                 out(Event::Repeat(code));
             }
         }
@@ -174,7 +198,11 @@ pub struct Encoder {
 impl Encoder {
     /// `per_detent`: quadrature transitions per click (4 for most mechanical encoders, 2 or 1 for some).
     pub const fn new(per_detent: i8) -> Self {
-        Encoder { last: 0, acc: 0, per_detent }
+        Encoder {
+            last: 0,
+            acc: 0,
+            per_detent,
+        }
     }
 
     pub fn update(&mut self, a: bool, b: bool) -> i8 {

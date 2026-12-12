@@ -4,7 +4,11 @@ use super::*;
 use crate::settings::Settings;
 
 fn dev(pct: u8, low: bool) -> Device {
-    Device { battery_pct: pct, battery_low: low, ..Default::default() }
+    Device {
+        battery_pct: pct,
+        battery_low: low,
+        ..Default::default()
+    }
 }
 
 /// The screen goes dark after the backlight time; the key that wakes it does nothing else; PTT acts at once.
@@ -50,7 +54,11 @@ fn led_heartbeat() {
     let l = t.app.leds(&t.live, &dev(90, false));
     assert!(l.green && !l.red);
     (t.live.slots[1].squelch_open, t.live.slots[1].carrier) = (false, false);
-    assert_eq!(t.app.leds(&t.live, &dev(90, false)), crate::lights::Leds::default(), "lit screen: no heartbeat");
+    assert_eq!(
+        t.app.leds(&t.live, &dev(90, false)),
+        crate::lights::Leds::default(),
+        "lit screen: no heartbeat"
+    );
     // Dark: sample a whole 5 s period in 10 ms steps and count the flashes and their colour.
     t.wait(16_000);
     let count = |t: &mut T, d: Device, period: u32| {
@@ -71,12 +79,32 @@ fn led_heartbeat() {
         }
         (flashes, colour)
     };
-    assert_eq!(count(&mut t, dev(90, false), 5000), (1, (false, true)), "green above 80 %");
-    assert_eq!(count(&mut t, dev(50, false), 5000), (1, (true, true)), "yellow: both");
-    assert_eq!(count(&mut t, dev(10, true), 5000), (1, (true, false)), "red at the low warning");
-    assert_eq!(count(&mut t, dev(25, false), 5000), (1, (true, false)), "SBAR-9.1: red at 30 % and below");
+    assert_eq!(
+        count(&mut t, dev(90, false), 5000),
+        (1, (false, true)),
+        "green above 80 %"
+    );
+    assert_eq!(
+        count(&mut t, dev(50, false), 5000),
+        (1, (true, true)),
+        "yellow: both"
+    );
+    assert_eq!(
+        count(&mut t, dev(10, true), 5000),
+        (1, (true, false)),
+        "red at the low warning"
+    );
+    assert_eq!(
+        count(&mut t, dev(25, false), 5000),
+        (1, (true, false)),
+        "SBAR-9.1: red at 30 % and below"
+    );
     t.app.inbox = 1;
-    assert_eq!(count(&mut t, dev(90, false), 2000).0, 3, "three flashes every 2 s while unread");
+    assert_eq!(
+        count(&mut t, dev(90, false), 2000).0,
+        3,
+        "three flashes every 2 s while unread"
+    );
     let mut seen = std::vec::Vec::new();
     for _ in 0..200 {
         let l = t.app.leds(&t.live, &dev(50, false));
@@ -87,7 +115,11 @@ fn led_heartbeat() {
         t.t += 10;
         t.app.tick(t.t, &t.live, &store());
     }
-    assert_eq!(seen, [(true, false), (false, true), (true, false)], "red, green, red");
+    assert_eq!(
+        seen,
+        [(true, false), (false, true), (true, false)],
+        "red, green, red"
+    );
     let lit = (0..200).filter(|_| {
         let l = t.app.leds(&t.live, &dev(50, false));
         t.t += 10;
@@ -96,7 +128,11 @@ fn led_heartbeat() {
     });
     assert_eq!(lit.count(), 36, "DISP-21.2: three 120 ms flashes in 2 s");
     t.app.set.leds = 1;
-    assert_eq!(count(&mut t, dev(90, false), 5000).0, 0, "RX and TX only: no heartbeat");
+    assert_eq!(
+        count(&mut t, dev(90, false), 5000).0,
+        0,
+        "RX and TX only: no heartbeat"
+    );
 }
 
 /// KEY-20 (and KEY-15, which names it): the keys lock after the set time without a key; receiving doesn't
@@ -114,7 +150,11 @@ fn auto_key_lock() {
     assert_eq!(t.app.lock_mode(), Some(crate::settings::Lock::Keypad));
     assert!(t.app.toast.is_none(), "no popup");
     t.tap(Key::Star);
-    assert_eq!(t.app.lock_mode(), Some(crate::settings::Lock::Keypad), "* doesn't choose");
+    assert_eq!(
+        t.app.lock_mode(),
+        Some(crate::settings::Lock::Keypad),
+        "* doesn't choose"
+    );
     t.hold(Key::Hash);
     assert!(!t.app.locked(), "hold # unlocks");
 }
@@ -186,10 +226,22 @@ fn wake_screen_on() {
     // Broadcast FM never wakes it, nor lights the LED.
     t.wait(16_000);
     assert!(t.app.dark());
-    t.live.mode = ferrite_core::msg::ModeLive::Fm { freq: 10_050, ps: [b' '; 8], rt: [0; 64], rssi: 40, snr: 20, stereo: true, pty: 0, heard: true };
+    t.live.mode = ferrite_core::msg::ModeLive::Fm {
+        freq: 10_050,
+        ps: [b' '; 8],
+        rt: [0; 64],
+        rssi: 40,
+        snr: 20,
+        stereo: true,
+        pty: 0,
+        heard: true,
+    };
     t.wait(1_000);
     assert!(t.app.dark(), "broadcast plays: still dark");
-    assert!(!t.app.leds(&t.live, &dev(90, false)).green, "no receive LED for broadcast");
+    assert!(
+        !t.app.leds(&t.live, &dev(90, false)).green,
+        "no receive LED for broadcast"
+    );
 }
 
 /// DISP-15.7: the APRS slot receiving leaves a dark screen dark (auto power off still counts it); a voice slot
@@ -237,7 +289,10 @@ fn backlight_on_transmit() {
     t.wait(5_000);
     t.live.tx.keyed = true;
     t.wait(60_000);
-    assert!(!t.app.dark() && t.app.backlight_duty() > 0, "lit through the transmission");
+    assert!(
+        !t.app.dark() && t.app.backlight_duty() > 0,
+        "lit through the transmission"
+    );
     t.live.tx.keyed = false;
     t.wait(16_000);
     assert!(t.app.dark(), "the timeout runs again after it");
@@ -263,16 +318,28 @@ fn brightness_levels() {
     t.app.set.backlight = 3;
     assert_eq!(Settings::DEFAULT.brightness, 7);
     assert_eq!(t.app.backlight_duty(), BRIGHTNESS[6]);
-    assert!(BRIGHTNESS.windows(2).all(|w| w[0] < w[1]) && BRIGHTNESS[9] == 1000 && BRIGHTNESS[0] == 45);
+    assert!(
+        BRIGHTNESS.windows(2).all(|w| w[0] < w[1]) && BRIGHTNESS[9] == 1000 && BRIGHTNESS[0] == 45
+    );
     // Roughly geometric: each step between 1.3 and 1.5 times the last.
-    assert!(BRIGHTNESS.windows(2).all(|w| (130..=150).contains(&(w[1] as u32 * 100 / w[0] as u32))));
+    assert!(BRIGHTNESS
+        .windows(2)
+        .all(|w| (130..=150).contains(&(w[1] as u32 * 100 / w[0] as u32))));
     assert!(crate::screens::groups::change(&mut t.app, &[7, 4, 2], 5));
-    assert_eq!((t.app.set.brightness, t.app.backlight_duty()), (10, 1000), "10 at most");
+    assert_eq!(
+        (t.app.set.brightness, t.app.backlight_duty()),
+        (10, 1000),
+        "10 at most"
+    );
     // Night red: its own level (3 by default), set apart from the others'.
     t.app.set.theme = crate::settings::NIGHT_RED;
     assert_eq!(t.app.backlight_duty(), BRIGHTNESS[2]);
     assert!(crate::screens::groups::change(&mut t.app, &[7, 4, 2], -5));
-    assert_eq!((t.app.set.brightness_night, t.app.set.brightness), (1, 10), "1 at least; the day level untouched");
+    assert_eq!(
+        (t.app.set.brightness_night, t.app.set.brightness),
+        (1, 10),
+        "1 at least; the day level untouched"
+    );
     t.app.set.theme = 0;
     assert_eq!(t.app.backlight_duty(), 1000);
     t.wait(16_000);
@@ -290,15 +357,25 @@ fn keypad_light_dims_with_the_screen() {
     t.app.set.keypad_light = 1;
     assert_eq!(t.app.keypad_duty(), half(t.app.backlight_duty()));
     assert!(crate::screens::groups::change(&mut t.app, &[7, 4, 2], -3));
-    assert_eq!((t.app.keypad_duty(), t.app.backlight_duty()), (half(BRIGHTNESS[3]), BRIGHTNESS[3]));
+    assert_eq!(
+        (t.app.keypad_duty(), t.app.backlight_duty()),
+        (half(BRIGHTNESS[3]), BRIGHTNESS[3])
+    );
     t.app.set.theme = crate::settings::NIGHT_RED;
-    assert_eq!(t.app.keypad_duty(), half(BRIGHTNESS[t.app.set.brightness_night as usize - 1]));
+    assert_eq!(
+        t.app.keypad_duty(),
+        half(BRIGHTNESS[t.app.set.brightness_night as usize - 1])
+    );
     t.app.set.theme = 0;
     t.app.set.keypad_light = 0;
     assert_eq!(t.app.keypad_duty(), 0, "off");
     t.app.set.keypad_light = 3;
     t.wait(16_000);
-    assert_eq!((t.app.backlight_duty(), t.app.keypad_duty()), (0, half(BRIGHTNESS[3])), "always: lit while the screen is dark");
+    assert_eq!(
+        (t.app.backlight_duty(), t.app.keypad_duty()),
+        (0, half(BRIGHTNESS[3])),
+        "always: lit while the screen is dark"
+    );
     t.app.set.keypad_light = 1;
     assert_eq!(t.app.keypad_duty(), 0, "with the screen: dark with it");
     assert_eq!(half(1000), 500, "DISP-22.1: a 50 % top");
@@ -331,8 +408,12 @@ fn remote_key_wakes_and_acts() {
     t.wait(16_000);
     assert!(t.app.dark());
     let f = t.freq();
-    let up = (0..=ferrite_core::link::key::LAST_CODE).find(|&c| ferrite_core::keys::key(c) == Some(Key::Up)).unwrap();
-    t.app.remote_press(up, Press::Short, BY_BT, t.t, &store()).unwrap();
+    let up = (0..=ferrite_core::link::key::LAST_CODE)
+        .find(|&c| ferrite_core::keys::key(c) == Some(Key::Up))
+        .unwrap();
+    t.app
+        .remote_press(up, Press::Short, BY_BT, t.t, &store())
+        .unwrap();
     assert!(!t.app.dark(), "lit");
     assert_ne!(t.freq(), f, "and the key acted");
     t.wait(16_000);
@@ -353,9 +434,17 @@ fn waking_key_raises_the_clock() {
     t.app.set.backlight = 3;
     t.wait(16_000);
     assert!(t.app.dark());
-    assert_eq!(t.app.clock_reasons(&t.live, t.t) & why::INPUT, 0, "dark and idle: no input reason");
+    assert_eq!(
+        t.app.clock_reasons(&t.live, t.t) & why::INPUT,
+        0,
+        "dark and idle: no input reason"
+    );
     t.tap(Key::Up);
-    assert_eq!(t.app.clock_reasons(&t.live, t.t) & why::INPUT, why::INPUT, "the waking key");
+    assert_eq!(
+        t.app.clock_reasons(&t.live, t.t) & why::INPUT,
+        why::INPUT,
+        "the waking key"
+    );
 }
 
 /// SQL-13.1: level 0 or monitor opens the audio, not the carrier: the green LED and the receive activity that keeps
@@ -364,9 +453,15 @@ fn waking_key_raises_the_clock() {
 fn an_open_squelch_without_a_carrier_lights_nothing() {
     let mut t = T::new();
     (t.live.slots[0].squelch_open, t.live.slots[0].carrier) = (true, false); // level 0 on an empty channel
-    assert!(!t.app.leds(&t.live, &dev(90, false)).green, "no carrier: no green");
+    assert!(
+        !t.app.leds(&t.live, &dev(90, false)).green,
+        "no carrier: no green"
+    );
     t.live.slots[0].carrier = true;
-    assert!(t.app.leds(&t.live, &dev(90, false)).green, "a carrier: green");
+    assert!(
+        t.app.leds(&t.live, &dev(90, false)).green,
+        "a carrier: green"
+    );
 }
 
 /// DISP-22.2 (decision 507): the keypad light is off while keyed, any key-up (PTT, a beacon: the live transmit
@@ -380,12 +475,21 @@ fn keypad_light_off_while_keyed() {
         t.app.set.keypad_light = kl;
         t.tap(Key::Up);
         t.wait(100);
-        assert!(t.app.keypad_lit() && t.app.keypad_duty() > 0, "lit before ({kl})");
+        assert!(
+            t.app.keypad_lit() && t.app.keypad_duty() > 0,
+            "lit before ({kl})"
+        );
         t.live.tx.keyed = true; // a key-up: PTT, VOX or a beacon alike
         t.wait(100);
-        assert!(!t.app.keypad_lit() && t.app.keypad_duty() == 0, "off while keyed ({kl})");
+        assert!(
+            !t.app.keypad_lit() && t.app.keypad_duty() == 0,
+            "off while keyed ({kl})"
+        );
         t.live.tx.keyed = false;
         t.wait(100);
-        assert!(t.app.keypad_lit() && t.app.keypad_duty() > 0, "back after the unkey ({kl})");
+        assert!(
+            t.app.keypad_lit() && t.app.keypad_duty() > 0,
+            "back after the unkey ({kl})"
+        );
     }
 }

@@ -27,7 +27,12 @@ pub struct Search {
 
 impl Search {
     pub const fn new() -> Self {
-        Search { reads: [0; AVG], n: 0, last: 0, found: 0 }
+        Search {
+            reads: [0; AVG],
+            n: 0,
+            last: 0,
+            found: 0,
+        }
     }
 
     /// One CTCSS reading (0.1 Hz, from the scan detector) through the average (TSRCH-3.1): the mean of the last
@@ -84,7 +89,10 @@ mod tests {
         assert!(!s.step(true, Some(D023I)), "a disagreeing read");
         assert!(s.step(true, Some(D023I)));
         assert_eq!(s.found, D023I, "a different tone replaces it");
-        assert!(!s.step(true, None) && !s.step(true, Some(885)), "a gap breaks the agreement");
+        assert!(
+            !s.step(true, None) && !s.step(true, Some(885)),
+            "a gap breaks the agreement"
+        );
     }
 
     /// TSRCH-3.1: CTCSS reads are averaged over the last four with the carrier before snapping: none until four,
@@ -97,8 +105,16 @@ mod tests {
         assert_eq!(s.average(true, Some(2540)), None);
         assert_eq!(s.average(true, Some(2490)), None);
         assert_eq!(s.average(true, Some(2512)), Some(2503), "the mean of four");
-        assert_eq!(s.average(true, Some(2500)), Some(2511), "sliding: the oldest drops");
-        assert_eq!(s.average(false, Some(2500)), None, "no carrier: starts again");
+        assert_eq!(
+            s.average(true, Some(2500)),
+            Some(2511),
+            "sliding: the oldest drops"
+        );
+        assert_eq!(
+            s.average(false, Some(2500)),
+            None,
+            "no carrier: starts again"
+        );
         assert_eq!(s.average(true, Some(885)), None);
         assert_eq!(s.average(true, None), None, "no reading: starts again");
     }

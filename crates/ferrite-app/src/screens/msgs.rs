@@ -59,7 +59,14 @@ struct Walk<'a> {
 
 impl<'a> Walk<'a> {
     fn new(d: &'a dyn crate::data::Data, pages: u16) -> Self {
-        Walk { d, pos: 0, k: 0, j: 0, pages, left: pages }
+        Walk {
+            d,
+            pos: 0,
+            k: 0,
+            j: 0,
+            pages,
+            left: pages,
+        }
     }
 
     /// The next page at or after `j`, with its age.
@@ -68,7 +75,11 @@ impl<'a> Walk<'a> {
             return None;
         }
         while self.j < self.d.events() {
-            if self.d.event_head(self.j).is_some_and(|h| h.src == crate::data::Src::Pocsag && !h.part) {
+            if self
+                .d
+                .event_head(self.j)
+                .is_some_and(|h| h.src == crate::data::Src::Pocsag && !h.part)
+            {
                 if let Some(e) = self.d.event(self.j) {
                     return Some((self.j, e.ago_s));
                 }
@@ -80,12 +91,18 @@ impl<'a> Walk<'a> {
 
     fn at(&mut self, sel: u16) -> Option<At> {
         let g = self.d.notices();
-        let Some(r) = sel.checked_sub(g) else { return Some(At::Notice(sel)) };
+        let Some(r) = sel.checked_sub(g) else {
+            return Some(At::Notice(sel));
+        };
         if r < self.pos {
             (self.pos, self.k, self.j, self.left) = (0, 0, 0, self.pages);
         }
         loop {
-            let m = (self.k < self.d.messages()).then(|| self.d.message(self.k).map_or(crate::data::AGO_UNKNOWN, |m| m.ago_s));
+            let m = (self.k < self.d.messages()).then(|| {
+                self.d
+                    .message(self.k)
+                    .map_or(crate::data::AGO_UNKNOWN, |m| m.ago_s)
+            });
             let p = self.page();
             let here = match (m, p) {
                 (Some(ma), Some((j, pa))) if pa < ma => At::Page(j),
@@ -111,7 +128,10 @@ fn pages(app: &mut App, d: &dyn crate::data::Data) -> (u16, u16) {
     let v = d.version();
     if app.msg_pages.0 != v {
         let (mut n, mut new) = (0, 0);
-        for h in (0..d.events()).filter_map(|i| d.event_head(i)).filter(|h| h.src == crate::data::Src::Pocsag && !h.part) {
+        for h in (0..d.events())
+            .filter_map(|i| d.event_head(i))
+            .filter(|h| h.src == crate::data::Src::Pocsag && !h.part)
+        {
             n += 1;
             new += h.unread as u16;
         }
@@ -149,7 +169,10 @@ fn open_page(app: &mut App, m: Msgs, d: &dyn crate::data::Data) -> u8 {
         0
     } else if notice_at(m.cur.sel, d).is_some() {
         1
-    } else if msg_index(app, m.cur.sel, d).and_then(|k| d.message(k)).is_some() {
+    } else if msg_index(app, m.cur.sel, d)
+        .and_then(|k| d.message(k))
+        .is_some()
+    {
         2
     } else {
         3
@@ -224,11 +247,21 @@ fn compose(app: &mut App, store: &impl ChannelStore, to: &[u8]) {
 pub(crate) fn stop_or_resend(app: &mut App, store: &impl ChannelStore, stop: bool) {
     let Screen::Msgs(s) = app.screen else { return };
     let data = store.data();
-    let Some(k) = msg_index(app, s.cur.sel, data) else { return };
+    let Some(k) = msg_index(app, s.cur.sel, data) else {
+        return;
+    };
     let Some(m) = data.message(k) else { return };
     if stop {
         let ok = data.request(Op::StopMessage(k));
-        return app.show_toast(if ok { b"Sending stopped" } else { b"Not sending" }, m.peer.as_bytes(), false);
+        return app.show_toast(
+            if ok {
+                b"Sending stopped"
+            } else {
+                b"Not sending"
+            },
+            m.peer.as_bytes(),
+            false,
+        );
     }
     if app.remote_tx_refused() {
         return;
@@ -236,7 +269,10 @@ pub(crate) fn stop_or_resend(app: &mut App, store: &impl ChannelStore, stop: boo
     if let Some(why) = app.kiss_holds_aprs() {
         return app.show_toast(b"Not sent", why.as_bytes(), false);
     }
-    if !data.callsign().is_some_and(|c| crate::data::ax25_call_ok(c.as_bytes())) {
+    if !data
+        .callsign()
+        .is_some_and(|c| crate::data::ax25_call_ok(c.as_bytes()))
+    {
         return app.show_toast(b"Not sent", b"MENU 0 8 6 1", false); // APRS-8, SETUP-13.1
     }
     if !data.send_room() {
@@ -244,7 +280,10 @@ pub(crate) fn stop_or_resend(app: &mut App, store: &impl ChannelStore, stop: boo
     }
     if data.request(Op::ResendMessage(k)) {
         // the new one is the newest: the list's first row
-        app.screen = Screen::Msgs(Msgs { cur: Cursor::default(), ..s });
+        app.screen = Screen::Msgs(Msgs {
+            cur: Cursor::default(),
+            ..s
+        });
         app.show_toast(b"Message queued", m.peer.as_bytes(), false);
     } else {
         app.show_toast(b"Not sent", b"try again", false);
@@ -255,7 +294,9 @@ pub(crate) fn stop_or_resend(app: &mut App, store: &impl ChannelStore, stop: boo
 pub(crate) fn delete(app: &mut App, store: &impl ChannelStore) {
     let Screen::Msgs(s) = app.screen else { return };
     let data = store.data();
-    let Some(k) = msg_index(app, s.cur.sel, data) else { return };
+    let Some(k) = msg_index(app, s.cur.sel, data) else {
+        return;
+    };
     let Some(m) = data.message(k) else { return };
     if !data.request(Op::DeleteMessage(k)) {
         return app.show_toast(b"Not deleted", b"try again", false);
@@ -278,7 +319,11 @@ impl View for Msgs {
     }
 
     fn name(self) -> &'static str {
-        if self.open { "APRS message" } else { "APRS messages" }
+        if self.open {
+            "APRS message"
+        } else {
+            "APRS messages"
+        }
     }
 
     fn title(self, _: &App, b: &mut Buf<10>) {
@@ -292,7 +337,9 @@ impl View for Msgs {
         let m = k.and_then(|k| d.message(k));
         let note = notice_at(self.cur.sel, d);
         match (e.key, e.press) {
-            (Key::Up | Key::Down, Short | Repeat) => self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store),
+            (Key::Up | Key::Down, Short | Repeat) => {
+                self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store)
+            }
             (Key::Menu, Long) => {
                 let of = match m.map(|m| (m.inbound, m.state)) {
                     Some((false, MsgState::Pending | MsgState::Retrying(_))) => Of::MsgSending,
@@ -304,7 +351,9 @@ impl View for Msgs {
             }
             // DEC-22: a page opens as the event log's detail, read there (INBOX-7) and in the badge
             (Key::Menu, Short) if !self.open && page_at(app, self.cur.sel, d).is_some() => {
-                let Some(j) = page_at(app, self.cur.sel, d) else { return };
+                let Some(j) = page_at(app, self.cur.sel, d) else {
+                    return;
+                };
                 d.request(Op::Read(j));
                 if let Some(e) = d.event(j) {
                     app.event_read(&e);
@@ -321,7 +370,10 @@ impl View for Msgs {
                 let unread = m.is_some_and(|m| m.inbound && m.state == MsgState::Unread);
                 if k.is_some_and(|k| d.request(Op::MessageRead(k))) && unread {
                     // INBOX-3.1: one message fewer; INBOX-7.1: its log entry read with it.
-                    (app.inbox, app.log_unread) = (app.inbox.saturating_sub(1), app.log_unread.saturating_sub(1));
+                    (app.inbox, app.log_unread) = (
+                        app.inbox.saturating_sub(1),
+                        app.log_unread.saturating_sub(1),
+                    );
                 }
                 app.screen = Screen::Msgs(Msgs { open: true, ..self });
             }
@@ -333,7 +385,12 @@ impl View for Msgs {
                 }
             }
             (Key::Hash, Short) if !self.open => compose(app, store, b""),
-            (Key::Exit, Short) if self.open => app.screen = Screen::Msgs(Msgs { open: false, ..self }),
+            (Key::Exit, Short) if self.open => {
+                app.screen = Screen::Msgs(Msgs {
+                    open: false,
+                    ..self
+                })
+            }
             (Key::Exit, Short) => app.back(),
             _ => {}
         }
@@ -344,10 +401,17 @@ impl View for Msgs {
         let cur = self.cur.step(d, rows_of(app, data), ROWS2, &ALL);
         if self.open && cur.sel != self.cur.sel && notice_at(cur.sel, data).is_some() {
             data.notice_read(cur.sel);
-        } else if let Some(k) = msg_index(app, cur.sel, data).filter(|_| self.open && cur.sel != self.cur.sel) {
-            let unread = data.message(k).is_some_and(|m| m.inbound && m.state == MsgState::Unread);
+        } else if let Some(k) =
+            msg_index(app, cur.sel, data).filter(|_| self.open && cur.sel != self.cur.sel)
+        {
+            let unread = data
+                .message(k)
+                .is_some_and(|m| m.inbound && m.state == MsgState::Unread);
             if data.request(Op::MessageRead(k)) && unread {
-                (app.inbox, app.log_unread) = (app.inbox.saturating_sub(1), app.log_unread.saturating_sub(1)); // INBOX-3.1, INBOX-7.1
+                (app.inbox, app.log_unread) = (
+                    app.inbox.saturating_sub(1),
+                    app.log_unread.saturating_sub(1),
+                ); // INBOX-3.1, INBOX-7.1
             }
         }
         app.screen = Screen::Msgs(Msgs { cur, ..self });
@@ -376,7 +440,8 @@ impl View for Msgs {
                 app.empty(lcd, b"No such message", b"");
             }
             if let Some(m) = k.and_then(|k| data.message(k)) {
-                let (mut time, mut st, mut age) = (Buf::<12>::new(), Buf::<16>::new(), Buf::<12>::new());
+                let (mut time, mut st, mut age) =
+                    (Buf::<12>::new(), Buf::<16>::new(), Buf::<12>::new());
                 let c = row(&m, &mut time, &mut st);
                 age_text(m.ago_s, &mut age);
                 // APRS-6.5: a message to us says which of our addresses it was sent to (with or without the SSID)
@@ -387,14 +452,39 @@ impl View for Msgs {
                 } else {
                     to.push(if m.inbound { b"Received" } else { b"Sent" });
                 }
-                let top = Row2 { tag: if m.inbound { b"From" } else { b"To" }, title: m.peer.as_bytes(), big: true, right: time.as_bytes(), sub: to.as_bytes(), ..Row2::default() };
+                let top = Row2 {
+                    tag: if m.inbound { b"From" } else { b"To" },
+                    title: m.peer.as_bytes(),
+                    big: true,
+                    right: time.as_bytes(),
+                    sub: to.as_bytes(),
+                    ..Row2::default()
+                };
                 if app.dirty(R_TOP, Mix::new().any(&top).get()) {
                     row2(lcd, 22, &top, w::Cue::default());
                 }
                 let mut b = Buf::<40>::new();
                 // The clock time is in the header: here how long ago, and for a sent message its state.
-                let y = app.kv(lcd, 0, 58, 0, &w::KV_DETAIL, b"Age", if m.ago_s == crate::data::AGO_UNKNOWN { &b"Before restart"[..] } else { ferrite_ui::v!(b, "{} ago", Txt(age.as_bytes())) }, TEXT, false);
-                let (l, v): (&[u8], &[u8]) = if m.inbound { (b"", b"") } else { (b"State", st.as_bytes()) };
+                let y = app.kv(
+                    lcd,
+                    0,
+                    58,
+                    0,
+                    &w::KV_DETAIL,
+                    b"Age",
+                    if m.ago_s == crate::data::AGO_UNKNOWN {
+                        &b"Before restart"[..]
+                    } else {
+                        ferrite_ui::v!(b, "{} ago", Txt(age.as_bytes()))
+                    },
+                    TEXT,
+                    false,
+                );
+                let (l, v): (&[u8], &[u8]) = if m.inbound {
+                    (b"", b"")
+                } else {
+                    (b"State", st.as_bytes())
+                };
                 app.kv(lcd, 1, y, 0, &w::KV_DETAIL, l, v, c, false);
                 if app.dirty(R_NOTE, Mix::new().h(&m.text).get()) {
                     ferrite_ui::canvas::banded(lcd, 0, 100, 240, 196, BG, |b| {
@@ -407,8 +497,12 @@ impl View for Msgs {
         let g = data.notices();
         let (pn, pnew) = pages(app, data);
         let n = g + data.messages() + pn;
-        let new = (0..data.messages()).filter(|&i| data.message(i).is_some_and(|m| m.state == MsgState::Unread)).count()
-            + (0..g).filter(|&i| data.notice(i).is_some_and(|m| m.unread)).count()
+        let new = (0..data.messages())
+            .filter(|&i| data.message(i).is_some_and(|m| m.state == MsgState::Unread))
+            .count()
+            + (0..g)
+                .filter(|&i| data.notice(i).is_some_and(|m| m.unread))
+                .count()
             + pnew as usize;
         let mut walk = Walk::new(data, pn);
         let mut l = Buf::<24>::new();
@@ -422,7 +516,16 @@ impl View for Msgs {
                 // APRS-6.4: a message to everyone: its addressee as the tag, the sender, how long ago
                 let mut time = Buf::<12>::new();
                 clock_text(cx.dev.clock_min, m.ago_s, &mut time);
-                let r2 = Row2 { tag: m.to.as_bytes(), title: m.from.as_bytes(), big: true, right: time.as_bytes(), sub: m.text.as_bytes(), dot: m.unread, selected: i == self.cur.sel, ..Row2::default() };
+                let r2 = Row2 {
+                    tag: m.to.as_bytes(),
+                    title: m.from.as_bytes(),
+                    big: true,
+                    right: time.as_bytes(),
+                    sub: m.text.as_bytes(),
+                    dot: m.unread,
+                    selected: i == self.cur.sel,
+                    ..Row2::default()
+                };
                 return app.row2(lcd, r, &r2);
             }
             let at = walk.at(i);
@@ -440,7 +543,16 @@ impl View for Msgs {
                 } else {
                     cap.push(e.name.as_bytes());
                 }
-                let r2 = Row2 { tag: b"Page", title: cap.as_bytes(), big: true, right: time.as_bytes(), sub: e.text.as_bytes(), dot: e.unread, selected: i == self.cur.sel, ..Row2::default() };
+                let r2 = Row2 {
+                    tag: b"Page",
+                    title: cap.as_bytes(),
+                    big: true,
+                    right: time.as_bytes(),
+                    sub: e.text.as_bytes(),
+                    dot: e.unread,
+                    selected: i == self.cur.sel,
+                    ..Row2::default()
+                };
                 return app.row2(lcd, r, &r2);
             }
             if let Some(m) = match at {
@@ -463,7 +575,11 @@ impl View for Msgs {
                     right: time.as_bytes(),
                     sub: sub.as_bytes(),
                     sub_right: st.as_bytes(),
-                    sub_c: if matches!(m.state, MsgState::Failed | MsgState::Rejected) { c } else { 0 },
+                    sub_c: if matches!(m.state, MsgState::Failed | MsgState::Rejected) {
+                        c
+                    } else {
+                        0
+                    },
                     dot: m.state == MsgState::Unread,
                     selected: i == self.cur.sel,
                     ..Row2::default()
@@ -488,19 +604,41 @@ impl View for Msgs {
 }
 
 /// APRS-6.4: a message to everyone, opened: as a message to us, its addressee (CQ, QST or ALL) under the sender.
-fn notice_page(app: &mut App, lcd: &mut impl Panel, clock_min: Option<u16>, n: &crate::data::Notice) {
+fn notice_page(
+    app: &mut App,
+    lcd: &mut impl Panel,
+    clock_min: Option<u16>,
+    n: &crate::data::Notice,
+) {
     let (mut time, mut age) = (Buf::<12>::new(), Buf::<12>::new());
     clock_text(clock_min, n.ago_s, &mut time);
     age_text(n.ago_s, &mut age);
     let mut sub = Buf::<16>::new();
     sub.push(b"To ");
     sub.push(n.to.as_bytes());
-    let top = Row2 { tag: b"From", title: n.from.as_bytes(), big: true, right: time.as_bytes(), sub: sub.as_bytes(), ..Row2::default() };
+    let top = Row2 {
+        tag: b"From",
+        title: n.from.as_bytes(),
+        big: true,
+        right: time.as_bytes(),
+        sub: sub.as_bytes(),
+        ..Row2::default()
+    };
     if app.dirty(R_TOP, Mix::new().any(&top).get()) {
         row2(lcd, 22, &top, w::Cue::default());
     }
     let mut b = Buf::<40>::new();
-    let y = app.kv(lcd, 0, 58, 0, &w::KV_DETAIL, b"Age", ferrite_ui::v!(b, "{} ago", Txt(age.as_bytes())), TEXT, false);
+    let y = app.kv(
+        lcd,
+        0,
+        58,
+        0,
+        &w::KV_DETAIL,
+        b"Age",
+        ferrite_ui::v!(b, "{} ago", Txt(age.as_bytes())),
+        TEXT,
+        false,
+    );
     app.kv(lcd, 1, y, 0, &w::KV_DETAIL, b"", b"", TEXT, false);
     if app.dirty(R_NOTE, Mix::new().h(&n.text).get()) {
         ferrite_ui::canvas::banded(lcd, 0, 100, 240, 196, BG, |b| {
@@ -512,7 +650,18 @@ fn notice_page(app: &mut App, lcd: &mut impl Panel, clock_min: Option<u16>, n: &
 // ---- compose (A16) ----
 
 /// Multi-tap letters per digit (KEY-12); 1 has the punctuation, the same marks as predictive's (TEXT-2.1).
-const TAPS: [&[u8]; 10] = [b" 0", b".,?!'/-@:+1", b"abc2", b"def3", b"ghi4", b"jkl5", b"mno6", b"pqrs7", b"tuv8", b"wxyz9"];
+const TAPS: [&[u8]; 10] = [
+    b" 0",
+    b".,?!'/-@:+1",
+    b"abc2",
+    b"def3",
+    b"ghi4",
+    b"jkl5",
+    b"mno6",
+    b"pqrs7",
+    b"tuv8",
+    b"wxyz9",
+];
 /// The same key again within this many ms changes the last letter instead of adding one.
 pub const TAP_MS: u32 = 1000;
 /// APRS limits: an addressee of 9, a message of 67 characters.
@@ -566,12 +715,29 @@ const UNSET: u8 = 255;
 
 impl Compose {
     pub fn new() -> Self {
-        Compose { field: UNSET, case: 0, key: 0, taps: 0, at: 0, pick: 0, pcase: 0, punct: 0, quick: 0, edit: DRAFT, list: 0, tail: 0 }
+        Compose {
+            field: UNSET,
+            case: 0,
+            key: 0,
+            taps: 0,
+            at: 0,
+            pick: 0,
+            pcase: 0,
+            punct: 0,
+            quick: 0,
+            edit: DRAFT,
+            list: 0,
+            tail: 0,
+        }
     }
 
     /// Quick message `i` in the editor (TEXT-7).
     pub fn quick_edit(i: u8) -> Self {
-        Compose { field: 1, edit: i, ..Compose::new() }
+        Compose {
+            field: 1,
+            edit: i,
+            ..Compose::new()
+        }
     }
 
     fn resolved(self, store: &impl ChannelStore) -> Self {
@@ -583,7 +749,13 @@ impl Compose {
         }
         let to_set = !d.to.is_empty();
         // a message already begun goes on in lower case; a new one (or after . ? !) starts with a capital
-        Compose { field: to_set as u8, case: if to_set { 0 } else { 1 }, pcase: next_case(d.text.as_bytes(), 2), list, ..self }
+        Compose {
+            field: to_set as u8,
+            case: if to_set { 0 } else { 1 },
+            pcase: next_case(d.text.as_bytes(), 2),
+            list,
+            ..self
+        }
     }
 
     /// Predictive entry for this message: TEXT-10's choice, but never to a service (APRS-39).
@@ -603,7 +775,11 @@ impl Compose {
 
     /// 0 5 5 3's comment in the editor (APRS-50).
     pub fn comment_edit() -> Self {
-        Compose { field: 1, edit: COMMENT, ..Compose::new() }
+        Compose {
+            field: 1,
+            edit: COMMENT,
+            ..Compose::new()
+        }
     }
 
     fn comment_on(self) -> bool {
@@ -612,7 +788,11 @@ impl Compose {
 
     /// APRS-57: auto reply's text in the editor (0 5 9 9).
     pub fn reply_edit() -> Self {
-        Compose { field: 1, edit: REPLY, ..Compose::new() }
+        Compose {
+            field: 1,
+            edit: REPLY,
+            ..Compose::new()
+        }
     }
 
     fn reply_on(self) -> bool {
@@ -634,26 +814,41 @@ impl Compose {
 impl Compose {
     /// What compose shows, for the UI readback (LINK-19): the recipient, the count against the 67 (TEXT-5), the
     /// message as drawn (the word being predicted in it), and which field has the cursor (0 to, 1 text).
-    pub(crate) fn shown(self, app: &App, store: &impl ChannelStore) -> (Buf<16>, Buf<12>, Buf<84>, u8) {
+    pub(crate) fn shown(
+        self,
+        app: &App,
+        store: &impl ChannelStore,
+    ) -> (Buf<16>, Buf<12>, Buf<84>, u8) {
         let me = self.resolved(store);
         let d = store.data().draft();
         let keys = app.text;
         let head = text_of(app, store, me);
         let full = full_of(app, store, me);
-        let (word, _, drop) = if me.pred(app) && !keys.is_empty() { pending(keys.as_bytes(), head.as_bytes(), me) } else { (Buf::new(), true, 0) };
+        let (word, _, drop) = if me.pred(app) && !keys.is_empty() {
+            pending(keys.as_bytes(), head.as_bytes(), me)
+        } else {
+            (Buf::new(), true, 0)
+        };
         let mut c = Buf::<12>::new();
         let _ = uwrite!(c, "{}/{}", full.len() - drop + word.len(), me.max());
         let mut all = Buf::<84>::from(&head.as_bytes()[..head.len() - drop]);
         all.push(word.as_bytes());
         all.push(&full.as_bytes()[head.len().min(full.len())..]);
-        let to = if me.quick_edit_on() { Buf::new() } else { Buf::from(d.to.as_bytes()) };
+        let to = if me.quick_edit_on() {
+            Buf::new()
+        } else {
+            Buf::from(d.to.as_bytes())
+        };
         (to, c, all, me.field)
     }
 }
 
 /// Quick message `i` (TEXT-7): the owner's, kept with the APRS store, or the factory text.
 pub(crate) fn quick_text(store: &impl ChannelStore, i: usize) -> Buf<67> {
-    store.data().quick(i).unwrap_or_else(|| Buf::from(crate::words::quick(i)))
+    store
+        .data()
+        .quick(i)
+        .unwrap_or_else(|| Buf::from(crate::words::quick(i)))
 }
 
 /// The text being composed: the draft's, the quick message being edited, or the comment (APRS-50).
@@ -688,7 +883,10 @@ fn put_text(app: &mut App, store: &impl ChannelStore, s: Compose, head: Buf<67>)
     } else if s.quick_edit_on() {
         data.request(Op::Quick(s.edit, Some(t)));
     } else {
-        data.request(Op::Draft(Draft { text: t, ..data.draft() }));
+        data.request(Op::Draft(Draft {
+            text: t,
+            ..data.draft()
+        }));
     }
 }
 
@@ -704,7 +902,14 @@ fn candidate(keys: &[u8], head: &[u8], i: usize) -> Option<Cand> {
         let w = crate::words::nth(keys, n)?;
         let short = crate::words::short(w.text.as_bytes()).map(|s| (s, 0));
         let phrase = crate::words::phrase(head, w.text.as_bytes());
-        for c in [Some((w.text, w.caps, 0)), short.map(|(s, d)| (Buf::from(s), true, d)), phrase.map(|(s, d)| (Buf::from(s), true, d))].into_iter().flatten() {
+        for c in [
+            Some((w.text, w.caps, 0)),
+            short.map(|(s, d)| (Buf::from(s), true, d)),
+            phrase.map(|(s, d)| (Buf::from(s), true, d)),
+        ]
+        .into_iter()
+        .flatten()
+        {
             if k == i {
                 return Some(c);
             }
@@ -715,7 +920,9 @@ fn candidate(keys: &[u8], head: &[u8], i: usize) -> Option<Cand> {
 }
 
 fn candidates(keys: &[u8], head: &[u8]) -> usize {
-    (0..).take_while(|&i| candidate(keys, head, i).is_some()).count()
+    (0..)
+        .take_while(|&i| candidate(keys, head, i).is_some())
+        .count()
 }
 
 /// A word as it goes in: capitals for Q-codes and shorthand, else the case chosen (Capital, CAPS, lower).
@@ -723,7 +930,11 @@ fn cased(w: &[u8], caps: bool, pcase: u8) -> Buf<16> {
     let mut b = Buf::<16>::from(w);
     let mut t = [0u8; 16];
     for (i, (o, &c)) in t.iter_mut().zip(b.as_bytes()).enumerate() {
-        *o = if caps || pcase == 1 || (pcase == 0 && i == 0) { c.to_ascii_uppercase() } else { c };
+        *o = if caps || pcase == 1 || (pcase == 0 && i == 0) {
+            c.to_ascii_uppercase()
+        } else {
+            c
+        };
     }
     let n = b.len();
     b.set(&t[..n]);
@@ -753,11 +964,23 @@ fn next_case(t: &[u8], pcase: u8) -> u8 {
 fn refuse_full(app: &mut App, s: Compose) {
     app.beep_refused();
     if s.comment_on() {
-        app.show_toast("40 characters".as_bytes(), "the comment limit".as_bytes(), false);
+        app.show_toast(
+            "40 characters".as_bytes(),
+            "the comment limit".as_bytes(),
+            false,
+        );
     } else if s.reply_on() {
-        app.show_toast("45 characters".as_bytes(), "the reply limit".as_bytes(), false);
+        app.show_toast(
+            "45 characters".as_bytes(),
+            "the reply limit".as_bytes(),
+            false,
+        );
     } else {
-        app.show_toast("67 characters".as_bytes(), "the APRS limit".as_bytes(), false);
+        app.show_toast(
+            "67 characters".as_bytes(),
+            "the APRS limit".as_bytes(),
+            false,
+        );
     }
 }
 
@@ -797,7 +1020,11 @@ impl Compose {
         let mut s = self;
         let mut t = text_of(app, store, s);
         let keys = app.text;
-        let quick_list = t.is_empty() && s.tail == 0 && keys.is_empty() && !s.quick_edit_on() && s.list & WRITE == 0;
+        let quick_list = t.is_empty()
+            && s.tail == 0
+            && keys.is_empty()
+            && !s.quick_edit_on()
+            && s.list & WRITE == 0;
         match (e.key, e.press) {
             (Key::Digit(d @ 2..=9), Short) => {
                 if t.len() + keys.len() + 1 > room(s) || keys.len() >= crate::words::WORD_MAX {
@@ -908,7 +1135,11 @@ impl Compose {
         if full_of(app, store, self).is_empty() && !self.quick_edit_on() {
             if self.list & WRITE != 0 {
                 // TEXT-6.1: the quick list back on an empty message
-                app.screen = Screen::Compose(Compose { list: self.list & !WRITE, tail: 0, ..self });
+                app.screen = Screen::Compose(Compose {
+                    list: self.list & !WRITE,
+                    tail: 0,
+                    ..self
+                });
                 return true;
             }
             let quick = (self.quick as i32 + d).rem_euclid(crate::words::QUICK as i32) as u8;
@@ -922,7 +1153,9 @@ impl Compose {
 /// OK on the text, or PTT in compose (APRS-18): the message goes to the APRS task's queue, a word being
 /// predicted taken as it stands.
 pub(crate) fn send(app: &mut App, store: &impl ChannelStore) {
-    let Screen::Compose(c) = app.screen else { return };
+    let Screen::Compose(c) = app.screen else {
+        return;
+    };
     if app.remote_tx_refused() {
         return; // LINK-19: a message is a transmission
     }
@@ -936,7 +1169,12 @@ pub(crate) fn send(app: &mut App, store: &impl ChannelStore) {
             return; // it said why
         }
         put_text(app, store, s, t);
-        app.screen = Screen::Compose(Compose { key: 0, pick: 0, punct: 0, ..s });
+        app.screen = Screen::Compose(Compose {
+            key: 0,
+            pick: 0,
+            punct: 0,
+            ..s
+        });
     }
     let data = store.data();
     let d = data.draft();
@@ -944,12 +1182,24 @@ pub(crate) fn send(app: &mut App, store: &impl ChannelStore) {
     if data.callsign().is_none() {
         return app.show_toast("No callsign".as_bytes(), "MENU 0 8 6 1".as_bytes(), false);
     }
-    if !data.callsign().is_some_and(|c| crate::data::ax25_call_ok(c.as_bytes())) {
-        return app.show_toast("Callsign over 6".as_bytes(), "no APRS".as_bytes(), false); // SETUP-13.1
+    if !data
+        .callsign()
+        .is_some_and(|c| crate::data::ax25_call_ok(c.as_bytes()))
+    {
+        return app.show_toast("Callsign over 6".as_bytes(), "no APRS".as_bytes(), false);
+        // SETUP-13.1
     }
     let text = full_of(app, store, s);
     if d.to.is_empty() || text.is_empty() {
-        return app.show_toast("Nothing to send".as_bytes(), if d.to.is_empty() { "add a recipient".as_bytes() } else { "write a message".as_bytes() }, false);
+        return app.show_toast(
+            "Nothing to send".as_bytes(),
+            if d.to.is_empty() {
+                "add a recipient".as_bytes()
+            } else {
+                "write a message".as_bytes()
+            },
+            false,
+        );
     }
     if !data.send_room() {
         // APRS-13.3: four being tried already; the draft stays for later
@@ -1003,21 +1253,35 @@ impl View for Compose {
             let n = b.len();
             let at = (s.quick as u16).min(n - 1);
             let book = match (e.key, e.press) {
-                (Key::Up | Key::Down, Short | Repeat) => Some((at as i32 + if e.key == Key::Up { -1 } else { 1 }).rem_euclid(n as i32) as u16),
-                (Key::Left | Key::Right, Short | Repeat) => Some(b.jump(at, if e.key == Key::Left { -1 } else { 1 })),
+                (Key::Up | Key::Down, Short | Repeat) => Some(
+                    (at as i32 + if e.key == Key::Up { -1 } else { 1 }).rem_euclid(n as i32) as u16,
+                ),
+                (Key::Left | Key::Right, Short | Repeat) => {
+                    Some(b.jump(at, if e.key == Key::Left { -1 } else { 1 }))
+                }
                 (Key::Menu, Short) => {
                     if let Some((_, call, _)) = b.row(d, at) {
                         let mut to = Buf::<9>::new();
                         to.set(call.as_bytes());
                         d.request(Op::Draft(Draft { to, ..d.draft() }));
-                        app.screen = Screen::Compose(Compose { field: 1, case: 0, key: 0, tail: 0, quick: 0, ..s });
+                        app.screen = Screen::Compose(Compose {
+                            field: 1,
+                            case: 0,
+                            key: 0,
+                            tail: 0,
+                            quick: 0,
+                            ..s
+                        });
                     }
                     return;
                 }
                 _ => None,
             };
             if let Some(k) = book {
-                app.screen = Screen::Compose(Compose { quick: k as u8, ..s });
+                app.screen = Screen::Compose(Compose {
+                    quick: k as u8,
+                    ..s
+                });
                 return;
             }
         }
@@ -1029,8 +1293,17 @@ impl View for Compose {
             }
             put_text(app, store, s, t);
             let n = full_of(app, store, s).len() as u8;
-            s.tail = if e.key == Key::Left { (s.tail + 1).min(n) } else { s.tail.saturating_sub(1) };
-            app.screen = Screen::Compose(Compose { key: 0, pick: 0, punct: 0, ..s });
+            s.tail = if e.key == Key::Left {
+                (s.tail + 1).min(n)
+            } else {
+                s.tail.saturating_sub(1)
+            };
+            app.screen = Screen::Compose(Compose {
+                key: 0,
+                pick: 0,
+                punct: 0,
+                ..s
+            });
             return;
         }
         if s.field == 1 && s.pred(app) && s.pred_key(app, e, store) {
@@ -1044,19 +1317,34 @@ impl View for Compose {
         let now = (app.now / 64) as u16;
         let to = s.field == 0;
         // the field being typed in, as one buffer
-        let mut cur: Buf<67> = if to { Buf::from(d.to.as_bytes()) } else { text_of(app, store, s) };
+        let mut cur: Buf<67> = if to {
+            Buf::from(d.to.as_bytes())
+        } else {
+            text_of(app, store, s)
+        };
         let max = if to { TO_MAX } else { room(s) };
         s.punct = 0; // 1 starts a new mark after anything else (a BACK, too)
         match (e.key, e.press) {
             (Key::Digit(k), Short) => {
                 let set = TAPS[k as usize];
                 let ch = |taps: u8| {
-                    let c = if s.case == 2 { b'0' + k } else { set[taps as usize % set.len()] };
-                    if s.case == 1 || to { c.to_ascii_uppercase() } else { c }
+                    let c = if s.case == 2 {
+                        b'0' + k
+                    } else {
+                        set[taps as usize % set.len()]
+                    };
+                    if s.case == 1 || to {
+                        c.to_ascii_uppercase()
+                    } else {
+                        c
+                    }
                 };
                 // the recipient takes capitals, digits and "-" only
                 let ok = |c: u8| !to || c.is_ascii_alphanumeric() || c == b'-';
-                let again = s.key == k + 1 && now.wrapping_sub(s.at) < (TAP_MS / 64) as u16 && s.case != 2 && !cur.is_empty();
+                let again = s.key == k + 1
+                    && now.wrapping_sub(s.at) < (TAP_MS / 64) as u16
+                    && s.case != 2
+                    && !cur.is_empty();
                 s.taps = if again { s.taps.wrapping_add(1) } else { 0 };
                 while !ok(ch(s.taps)) {
                     s.taps = s.taps.wrapping_add(1);
@@ -1080,7 +1368,14 @@ impl View for Compose {
                 app.set.predictive = true;
                 app.text.clear();
                 let t = text_of(app, store, s);
-                app.screen = Screen::Compose(Compose { case: 0, key: 0, pick: 0, punct: 0, pcase: next_case(t.as_bytes(), 2), ..s });
+                app.screen = Screen::Compose(Compose {
+                    case: 0,
+                    key: 0,
+                    pick: 0,
+                    punct: 0,
+                    pcase: next_case(t.as_bytes(), 2),
+                    ..s
+                });
                 return;
             }
             (Key::Hash, Short) => {
@@ -1118,13 +1413,21 @@ impl View for Compose {
             (Key::Menu, Short) if s.comment_on() => {
                 app.back();
                 let gone = app.aprs_cfg().comment_text().is_empty();
-                return app.show_toast("Comment".as_bytes(), if gone { b"cleared" } else { b"kept" }, false);
+                return app.show_toast(
+                    "Comment".as_bytes(),
+                    if gone { b"cleared" } else { b"kept" },
+                    false,
+                );
             }
             // APRS-57: the reply as typed; an empty one sends none
             (Key::Menu, Short) if s.reply_on() => {
                 app.back();
                 let gone = app.aprs_cfg().reply_text().is_empty();
-                return app.show_toast("Auto reply".as_bytes(), if gone { b"cleared" } else { b"kept" }, false);
+                return app.show_toast(
+                    "Auto reply".as_bytes(),
+                    if gone { b"cleared" } else { b"kept" },
+                    false,
+                );
             }
             (Key::Menu, Short) if s.quick_edit_on() => {
                 app.back();
@@ -1146,7 +1449,10 @@ impl View for Compose {
         let s = self.resolved(store);
         if s.book_up(store) {
             let n = super::contacts::Book::new(store.data()).len() as i32;
-            app.screen = Screen::Compose(Compose { quick: (s.quick as i32 + d).rem_euclid(n) as u8, ..s });
+            app.screen = Screen::Compose(Compose {
+                quick: (s.quick as i32 + d).rem_euclid(n) as u8,
+                ..s
+            });
         } else if s.field == 1 && s.pred(app) {
             s.pred_knob(app, d, store);
         }
@@ -1171,17 +1477,37 @@ impl View for Compose {
         let keys = app.text;
         let head = text_of(app, cx.store, self);
         let full = full_of(app, cx.store, self);
-        let (word, matched, drop) = if pred && !keys.is_empty() { pending(keys.as_bytes(), head.as_bytes(), self) } else { (Buf::new(), true, 0) };
+        let (word, matched, drop) = if pred && !keys.is_empty() {
+            pending(keys.as_bytes(), head.as_bytes(), self)
+        } else {
+            (Buf::new(), true, 0)
+        };
         // a phrase's short form shows in place of the words it replaces (TEXT-4)
         let text = Buf::<67>::from(&head.as_bytes()[..head.len() - drop]);
-        let quick_list = pred && self.field == 1 && full.is_empty() && keys.is_empty() && !self.quick_edit_on() && self.list & WRITE == 0;
+        let quick_list = pred
+            && self.field == 1
+            && full.is_empty()
+            && keys.is_empty()
+            && !self.quick_edit_on()
+            && self.list & WRITE == 0;
         let listed = quick_list || self.book_up(cx.store);
         if listed != (self.list & LISTED != 0) {
-            app.screen = Screen::Compose(Compose { list: self.list & (SVC | WRITE) | listed as u8, ..self });
+            app.screen = Screen::Compose(Compose {
+                list: self.list & (SVC | WRITE) | listed as u8,
+                ..self
+            });
         }
         let pending_tap = self.key != 0;
         // the recipient, or which quick message this is
-        if app.dirty(R_TOP, Mix::new().h(&d.to).h(&self.field).h(&(pending_tap && self.field == 0)).h(&self.edit).get()) {
+        if app.dirty(
+            R_TOP,
+            Mix::new()
+                .h(&d.to)
+                .h(&self.field)
+                .h(&(pending_tap && self.field == 0))
+                .h(&self.edit)
+                .get(),
+        ) {
             if self.quick_edit_on() {
                 ferrite_ui::canvas::banded(lcd, 0, 24, 240, 60, BG, |lcd| {
                     let mut b = Buf::<40>::new();
@@ -1203,7 +1529,16 @@ impl View for Compose {
                     lcd.text4(8, 56, sub.as_bytes(), &UI_12, SUB, BG);
                 });
             } else {
-                field_box(lcd, 24, 34, b"To", d.to.as_bytes(), self.field == 0, pending_tap && self.field == 0, "callsign-SSID".as_bytes());
+                field_box(
+                    lcd,
+                    24,
+                    34,
+                    b"To",
+                    d.to.as_bytes(),
+                    self.field == 0,
+                    pending_tap && self.field == 0,
+                    "callsign-SSID".as_bytes(),
+                );
             }
         }
         let (y, h) = (86, 120);
@@ -1219,41 +1554,78 @@ impl View for Compose {
             app.forget(R_LIST_GATE, 1); // the book draws whole when it comes back
             let focus = self.field == 1;
             let bg = if focus { focus_fill() } else { SURFACE };
-            let key = Mix::new().h(&full).h(&self.tail).h(&word).h(&self.field).h(&(pending_tap && self.field == 1)).h(&quick_list).get();
+            let key = Mix::new()
+                .h(&full)
+                .h(&self.tail)
+                .h(&word)
+                .h(&self.field)
+                .h(&(pending_tap && self.field == 1))
+                .h(&quick_list)
+                .get();
             // DISP-28: the quick list's box once; its rows below, each when it changes.
-            let boxed = app.dirty(R_LIST_BOX, if quick_list { Mix::new().h(&2u8).h(&self.field).get() } else { Mix::new().h(&9u8).h(&key).get() });
+            let boxed = app.dirty(
+                R_LIST_BOX,
+                if quick_list {
+                    Mix::new().h(&2u8).h(&self.field).get()
+                } else {
+                    Mix::new().h(&9u8).h(&key).get()
+                },
+            );
             let full_box = boxed || !quick_list;
             if app.dirty(R_ROW, key) || boxed {
-                ferrite_ui::canvas::banded(lcd, 0, y, 240, if full_box { h + 24 } else { 18 }, BG, |lcd| {
-                    let label = if quick_list {
-                        "Quick messages".as_bytes()
-                    } else if self.comment_on() {
-                        b"Comment".as_slice()
-                    } else {
-                        b"Message".as_slice()
-                    };
-                    lcd.text4(8, y + 12, label, &UI_12, SUB, BG);
-                    let mut c = Buf::<12>::new();
-                    let _ = uwrite!(c, "{}/{}", full.len() - drop + word.len(), self.max()); // TEXT-5, APRS-50
-                    let cw = text4_width(c.as_bytes(), &UI_12);
-                    lcd.text4(232 - cw, y + 12, c.as_bytes(), &UI_12, SUB, BG);
-                    if !full_box {
-                        return;
-                    }
-                    lcd.fill_r(8, y + 18, 224, h, 2, bg);
-                    lcd.frame_r(8, y + 18, 224, h, 2, if focus { BLUE } else { LINE });
-                    if !quick_list {
-                        let mut all = Buf::<84>::from(text.as_bytes());
-                        all.push(word.as_bytes());
-                        let at = all.len();
-                        all.push(&full.as_bytes()[head.len().min(full.len())..]);
-                        wrap_in(lcd, 14, y + 22, 212, y + 18 + h - 4, all.as_bytes(), bg);
-                        if focus {
-                            let under = if !word.is_empty() { text4_width(word.as_bytes(), &UI_12) } else if pending_tap { 7 } else { 0 };
-                            caret(lcd, all.as_bytes(), at, 14, y + 22, 212, under, if matched { BLUE } else { AMBER });
+                ferrite_ui::canvas::banded(
+                    lcd,
+                    0,
+                    y,
+                    240,
+                    if full_box { h + 24 } else { 18 },
+                    BG,
+                    |lcd| {
+                        let label = if quick_list {
+                            "Quick messages".as_bytes()
+                        } else if self.comment_on() {
+                            b"Comment".as_slice()
+                        } else {
+                            b"Message".as_slice()
+                        };
+                        lcd.text4(8, y + 12, label, &UI_12, SUB, BG);
+                        let mut c = Buf::<12>::new();
+                        let _ = uwrite!(c, "{}/{}", full.len() - drop + word.len(), self.max()); // TEXT-5, APRS-50
+                        let cw = text4_width(c.as_bytes(), &UI_12);
+                        lcd.text4(232 - cw, y + 12, c.as_bytes(), &UI_12, SUB, BG);
+                        if !full_box {
+                            return;
                         }
-                    }
-                });
+                        lcd.fill_r(8, y + 18, 224, h, 2, bg);
+                        lcd.frame_r(8, y + 18, 224, h, 2, if focus { BLUE } else { LINE });
+                        if !quick_list {
+                            let mut all = Buf::<84>::from(text.as_bytes());
+                            all.push(word.as_bytes());
+                            let at = all.len();
+                            all.push(&full.as_bytes()[head.len().min(full.len())..]);
+                            wrap_in(lcd, 14, y + 22, 212, y + 18 + h - 4, all.as_bytes(), bg);
+                            if focus {
+                                let under = if !word.is_empty() {
+                                    text4_width(word.as_bytes(), &UI_12)
+                                } else if pending_tap {
+                                    7
+                                } else {
+                                    0
+                                };
+                                caret(
+                                    lcd,
+                                    all.as_bytes(),
+                                    at,
+                                    14,
+                                    y + 22,
+                                    212,
+                                    under,
+                                    if matched { BLUE } else { AMBER },
+                                );
+                            }
+                        }
+                    },
+                );
             }
             if full_box {
                 app.forget(R_LIST_ROW, LIST_VIS);
@@ -1264,7 +1636,19 @@ impl View for Compose {
         }
         let callsign = cx.store.data().callsign();
         let marks = pred && self.field == 1 && keys.is_empty() && self.punct > 0;
-        let strip = (pred, self.field, keys, self.pick, self.pcase, self.case, callsign, quick_list, head, self.list & SVC, (marks, self.punct, full.is_empty()));
+        let strip = (
+            pred,
+            self.field,
+            keys,
+            self.pick,
+            self.pcase,
+            self.case,
+            callsign,
+            quick_list,
+            head,
+            self.list & SVC,
+            (marks, self.punct, full.is_empty()),
+        );
         if app.dirty(R_NOTE, Mix::new().any(&strip).get()) {
             let y = 236;
             ferrite_ui::canvas::banded(lcd, 0, y, 240, 60, BG, |lcd| {
@@ -1282,7 +1666,11 @@ impl View for Compose {
                     } else if pred && self.field == 1 {
                         b.push(b"Typing: T9"); // TEXT-10
                     } else {
-                        let _ = uwrite!(b, "Typing: {}", ["abc", "ABC", "123"][self.case as usize % 3]);
+                        let _ = uwrite!(
+                            b,
+                            "Typing: {}",
+                            ["abc", "ABC", "123"][self.case as usize % 3]
+                        );
                     }
                     if !b.is_empty() {
                         lcd.text4(8, y + 13, b.as_bytes(), &UI_12, SUB, BG);
@@ -1295,7 +1683,14 @@ impl View for Compose {
                         lcd.text4(8, y + 37, f.as_bytes(), &UI_12, SUB, BG);
                     }
                     None if !self.quick_edit_on() => {
-                        lcd.text4(8, y + 37, "No callsign: set one to send".as_bytes(), &UI_12, AMBER, BG);
+                        lcd.text4(
+                            8,
+                            y + 37,
+                            "No callsign: set one to send".as_bytes(),
+                            &UI_12,
+                            AMBER,
+                            BG,
+                        );
                     }
                     _ => {}
                 }
@@ -1319,7 +1714,8 @@ impl View for Compose {
     fn hints(self, app: &App) -> Hints {
         let pred = self.pred(app) && self.field == 1;
         if self.field == 0 && self.list & LISTED != 0 {
-            Hints::new(&[("Knob", "Pick"), ("OK", "Use"), (ARROWS_LR, "Group")]) // APRS-38
+            Hints::new(&[("Knob", "Pick"), ("OK", "Use"), (ARROWS_LR, "Group")])
+        // APRS-38
         } else if self.field == 0 {
             Hints::new(&[("OK", "Next"), ("#", "Case"), ("BACK", "Delete")])
         } else if pred && !app.text.is_empty() {
@@ -1335,8 +1731,16 @@ impl View for Compose {
                 (false, _) if self.list & SVC != 0 => "abc",
                 (false, _) => "T9",
             };
-            let ok = if self.quick_edit_on() { ("OK", "Keep") } else { ("OK", "Send") };
-            if pred { Hints::new(&[ok, ("1", "Mark"), ("#", next)]) } else { Hints::new(&[ok, ("#", next), ("BACK", "Delete")]) }
+            let ok = if self.quick_edit_on() {
+                ("OK", "Keep")
+            } else {
+                ("OK", "Send")
+            };
+            if pred {
+                Hints::new(&[ok, ("1", "Mark"), ("#", next)])
+            } else {
+                Hints::new(&[ok, ("#", next), ("BACK", "Delete")])
+            }
         }
     }
 }
@@ -1351,15 +1755,33 @@ const LIST_VIS: usize = 6;
 /// The address book on an empty recipient (APRS-38), in the message box's place: which group and where in it,
 /// then six rows (group, callsign, and a name, age or what a service does), the highlighted one in blue.
 #[allow(clippy::too_many_arguments)]
-fn book_rows(app: &mut App, lcd: &mut impl Panel, d: &dyn crate::data::Data, b: &super::contacts::Book, sel: u16, y: i32, h: i32, ver: u32) {
+fn book_rows(
+    app: &mut App,
+    lcd: &mut impl Panel,
+    d: &dyn crate::data::Data,
+    b: &super::contacts::Book,
+    sel: u16,
+    y: i32,
+    h: i32,
+    ver: u32,
+) {
     let n = b.len();
     let sel = sel.min(n - 1);
     let (g, from, len) = b.group(sel);
-    if app.dirty(R_ROW, Mix::new().h(&3u8).h(&sel).h(&from).h(&len).h(&g).get()) {
+    if app.dirty(
+        R_ROW,
+        Mix::new().h(&3u8).h(&sel).h(&from).h(&len).h(&g).get(),
+    ) {
         ferrite_ui::canvas::banded(lcd, 0, y, 240, 18, BG, |lcd| {
             lcd.text4(8, y + 12, "Address book".as_bytes(), &UI_12, SUB, BG);
             let mut c = Buf::<20>::new();
-            let _ = uwrite!(c, "{}/{} {}", sel - from + 1, len, super::contacts::GROUPS[g]);
+            let _ = uwrite!(
+                c,
+                "{}/{} {}",
+                sel - from + 1,
+                len,
+                super::contacts::GROUPS[g]
+            );
             let cw = text4_width(c.as_bytes(), &UI_12);
             lcd.text4(232 - cw, y + 12, c.as_bytes(), &UI_12, SUB, BG);
         });
@@ -1376,17 +1798,33 @@ fn book_rows(app: &mut App, lcd: &mut impl Panel, d: &dyn crate::data::Data, b: 
     for k in 0..LIST_VIS {
         let i = top + k as u16;
         let on = i == sel;
-        if !app.dirty(R_LIST_ROW + k, Mix::new().h(&i).h(&on).h(&ver).h(&(i < n)).get()) {
+        if !app.dirty(
+            R_LIST_ROW + k,
+            Mix::new().h(&i).h(&on).h(&ver).h(&(i < n)).get(),
+        ) {
             continue;
         }
         let ry = y + 22 + k as i32 * 19;
-        let (fg, dim, rb) = if on { (BLUE_FG, BLUE_FG, BLUE) } else { (TEXT, SUB, focus_fill()) };
+        let (fg, dim, rb) = if on {
+            (BLUE_FG, BLUE_FG, BLUE)
+        } else {
+            (TEXT, SUB, focus_fill())
+        };
         ferrite_ui::canvas::banded(lcd, 10, ry, 220, 19, focus_fill(), |lcd| {
-            let Some((g, call, sub)) = (i < n).then(|| b.row(d, i)).flatten() else { return };
+            let Some((g, call, sub)) = (i < n).then(|| b.row(d, i)).flatten() else {
+                return;
+            };
             if on {
                 lcd.fill_r(10, ry, 220, 19, 1, BLUE);
             }
-            lcd.text4(14, ry + 14, ["Saved", "Recent", "Heard", "Svc"][g].as_bytes(), &UI_12, dim, rb);
+            lcd.text4(
+                14,
+                ry + 14,
+                ["Saved", "Recent", "Heard", "Svc"][g].as_bytes(),
+                &UI_12,
+                dim,
+                rb,
+            );
             lcd.text4(64, ry + 14, call.as_bytes(), &UI_12B, fg, rb);
             let cx = text4_width(call.as_bytes(), &UI_12B);
             let sw = text4_width(sub.as_bytes(), &UI_12);
@@ -1400,8 +1838,18 @@ fn book_rows(app: &mut App, lcd: &mut impl Panel, d: &dyn crate::data::Data, b: 
 /// The quick messages on an empty message (TEXT-6): the highlighted one in blue, scrolled to keep it in view; each
 /// row repaints only when it changes (DISP-28).
 #[allow(clippy::too_many_arguments)]
-fn quick_rows(app: &mut App, store: &impl ChannelStore, lcd: &mut impl Panel, y: i32, sel: usize, bg: u16, ver: u32) {
-    let top = sel.saturating_sub(LIST_VIS - 1).min(crate::words::QUICK - LIST_VIS);
+fn quick_rows(
+    app: &mut App,
+    store: &impl ChannelStore,
+    lcd: &mut impl Panel,
+    y: i32,
+    sel: usize,
+    bg: u16,
+    ver: u32,
+) {
+    let top = sel
+        .saturating_sub(LIST_VIS - 1)
+        .min(crate::words::QUICK - LIST_VIS);
     for k in 0..LIST_VIS {
         let i = top + k;
         let on = i == sel;
@@ -1416,8 +1864,22 @@ fn quick_rows(app: &mut App, store: &impl ChannelStore, lcd: &mut impl Panel, y:
             }
             let mut n = Buf::<4>::new();
             let _ = uwrite!(n, "{}", i + 1);
-            lcd.text4(16, ry + 14, n.as_bytes(), &UI_12, if on { BLUE_FG } else { SUB }, rb);
-            lcd.text4(32, ry + 14, w::fit(quick_text(store, i).as_bytes(), &UI_12, 192), &UI_12, fg, rb);
+            lcd.text4(
+                16,
+                ry + 14,
+                n.as_bytes(),
+                &UI_12,
+                if on { BLUE_FG } else { SUB },
+                rb,
+            );
+            lcd.text4(
+                32,
+                ry + 14,
+                w::fit(quick_text(store, i).as_bytes(), &UI_12, 192),
+                &UI_12,
+                fg,
+                rb,
+            );
         });
     }
 }
@@ -1427,7 +1889,14 @@ fn quick_rows(app: &mut App, store: &impl ChannelStore, lcd: &mut impl Panel, y:
 fn candidate_strip(lcd: &mut impl Panel, y: i32, keys: &[u8], head: &[u8], s: Compose) {
     let n = candidates(keys, head);
     if n == 0 {
-        lcd.text4(8, y + 11, "No word: # to spell it".as_bytes(), &UI_12, AMBER, BG);
+        lcd.text4(
+            8,
+            y + 11,
+            "No word: # to spell it".as_bytes(),
+            &UI_12,
+            AMBER,
+            BG,
+        );
         return;
     }
     let from = s.pick as usize / 3 * 3;
@@ -1439,8 +1908,20 @@ fn candidate_strip(lcd: &mut impl Panel, y: i32, keys: &[u8], head: &[u8], s: Co
             k += 1;
         }
     }
-    let items: [&[u8]; 3] = [words[0].as_bytes(), words[1].as_bytes(), words[2].as_bytes()];
-    w::chips_sel(lcd, 8, y, 184, &items[..k], Some(s.pick as usize - from), BG);
+    let items: [&[u8]; 3] = [
+        words[0].as_bytes(),
+        words[1].as_bytes(),
+        words[2].as_bytes(),
+    ];
+    w::chips_sel(
+        lcd,
+        8,
+        y,
+        184,
+        &items[..k],
+        Some(s.pick as usize - from),
+        BG,
+    );
     let mut c = Buf::<12>::new();
     let _ = uwrite!(c, "{}/{}", s.pick as usize + 1, n);
     let cw = text4_width(c.as_bytes(), &UI_12);
@@ -1470,7 +1951,11 @@ fn mark_strip(lcd: &mut impl Panel, y: i32, punct: u8) {
 /// the selected row's red bar was lost in it (a Discord report, ferrite#119): red text on black, the selection the
 /// one red bar.
 fn focus_fill() -> u16 {
-    if ferrite_ui::theme::get() == ferrite_ui::theme::NIGHT_RED { BG } else { FOCUS }
+    if ferrite_ui::theme::get() == ferrite_ui::theme::NIGHT_RED {
+        BG
+    } else {
+        FOCUS
+    }
 }
 
 fn pop<const N: usize>(b: &mut Buf<N>) {
@@ -1479,7 +1964,16 @@ fn pop<const N: usize>(b: &mut Buf<N>) {
 }
 
 /// A one-line field: label, a box with the value, a hint when empty.
-fn field_box(lcd: &mut impl Panel, y: i32, h: i32, label: &[u8], v: &[u8], focus: bool, pending: bool, empty: &[u8]) {
+fn field_box(
+    lcd: &mut impl Panel,
+    y: i32,
+    h: i32,
+    label: &[u8],
+    v: &[u8],
+    focus: bool,
+    pending: bool,
+    empty: &[u8],
+) {
     ferrite_ui::canvas::banded(lcd, 0, y, 240, h + 26, BG, |lcd| {
         lcd.text4(8, y + 12, label, &UI_12, SUB, BG);
         let bg = if focus { focus_fill() } else { SURFACE };
@@ -1532,7 +2026,16 @@ fn cut_line(s: &[u8], w_: i32) -> usize {
 
 /// The caret at `at` in the wrapped text (TEXT-12; the end when nothing is after the cursor): an underline under
 /// the `under` pixels before it (a letter still being tapped, or the predicted word in progress), else a bar.
-fn caret(lcd: &mut impl Panel, text: &[u8], at: usize, x: i32, y: i32, w_: i32, under: i32, c: u16) {
+fn caret(
+    lcd: &mut impl Panel,
+    text: &[u8],
+    at: usize,
+    x: i32,
+    y: i32,
+    w_: i32,
+    under: i32,
+    c: u16,
+) {
     // the line the cursor is on, and its text up to the cursor
     let (mut rest, mut start, mut line) = (text, 0, 0);
     let mut last: &[u8] = b"";
@@ -1574,7 +2077,9 @@ impl View for QuickMsgs {
         use Press::*;
         let i = self.cur.sel as usize;
         match (e.key, e.press) {
-            (Key::Up | Key::Down, Short | Repeat) => self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store),
+            (Key::Up | Key::Down, Short | Repeat) => {
+                self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store)
+            }
             (Key::Menu, Short) => {
                 app.text.clear();
                 app.open_screen(Screen::Compose(Compose::quick_edit(i as u8)));
@@ -1599,22 +2104,32 @@ impl View for QuickMsgs {
             return;
         }
         app.list_head(lcd, "Shown on an empty message".as_bytes(), b"");
-        let rows = self.cur.rows(crate::words::QUICK as u16, ROWS2, &ALL, |r, i| {
-            let mut n = Buf::<4>::new();
-            let _ = uwrite!(n, "{}", i + 1);
-            let own = cx.store.data().quick(i as usize).is_some();
-            let q = quick_text(cx.store, i as usize);
-            let r2 = Row2 {
-                tag: n.as_bytes(),
-                title: q.as_bytes(),
-                sub: if own { b"yours" } else { b"factory" },
-                selected: i == self.cur.sel,
-                ..Row2::default()
-            };
-            app.row2(lcd, r, &r2);
-        });
+        let rows = self
+            .cur
+            .rows(crate::words::QUICK as u16, ROWS2, &ALL, |r, i| {
+                let mut n = Buf::<4>::new();
+                let _ = uwrite!(n, "{}", i + 1);
+                let own = cx.store.data().quick(i as usize).is_some();
+                let q = quick_text(cx.store, i as usize);
+                let r2 = Row2 {
+                    tag: n.as_bytes(),
+                    title: q.as_bytes(),
+                    sub: if own { b"yours" } else { b"factory" },
+                    selected: i == self.cur.sel,
+                    ..Row2::default()
+                };
+                app.row2(lcd, r, &r2);
+            });
         app.rows_end(lcd, rows, ROWS2, ROW2_H);
-        app.list_cue(lcd, self.cur, crate::words::QUICK as u16, ROWS2, ROW2_H, rows, &ALL);
+        app.list_cue(
+            lcd,
+            self.cur,
+            crate::words::QUICK as u16,
+            ROWS2,
+            ROW2_H,
+            rows,
+            &ALL,
+        );
     }
 
     fn hints(self, _: &App) -> Hints {

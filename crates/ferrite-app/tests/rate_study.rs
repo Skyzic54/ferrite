@@ -9,7 +9,11 @@ use ferrite_core::audio::ADC_HZ;
 /// A recording of the test data (`ferrite_fuzzkit::testdata_dir`'s rule), when present, else a skip note: the
 /// off-air APRS recordings (`aprs/`) are private, the WA8LMF CD comes from the testdata repo's `fetch/all.sh`.
 fn testdata(rel: &str) -> Option<std::path::PathBuf> {
-    if rel.starts_with("aprs/") { ferrite_fuzzkit::testdata_private_file(rel) } else { ferrite_fuzzkit::testdata_file(rel) }
+    if rel.starts_with("aprs/") {
+        ferrite_fuzzkit::testdata_private_file(rel)
+    } else {
+        ferrite_fuzzkit::testdata_file(rel)
+    }
 }
 
 fn read_wav(path: &std::path::Path) -> Option<(Vec<i16>, u32)> {
@@ -21,7 +25,14 @@ fn read_wav(path: &std::path::Path) -> Option<(Vec<i16>, u32)> {
         let body = &d[i + 8..(i + 8 + len).min(d.len())];
         match &d[i..i + 4] {
             b"fmt " => rate = u32::from_le_bytes(body[4..8].try_into().unwrap()),
-            b"data" => data = body.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect(),
+            b"data" => {
+                data = body
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| i16::from_le_bytes(*c))
+                    .collect()
+            }
             _ => {}
         }
         i += 8 + len + (len & 1);
@@ -38,7 +49,9 @@ fn as_adc(s: &[i16], rate: u32, peak: i32) -> Vec<u16> {
             let (i, f) = (t as usize, t.fract());
             let a = s[i.min(s.len() - 1)] as f64;
             let b = s[(i + 1).min(s.len() - 1)] as f64;
-            (2048.0 + (a + (b - a) * f) * peak as f64 / 32768.0).round().clamp(0.0, 4095.0) as u16
+            (2048.0 + (a + (b - a) * f) * peak as f64 / 32768.0)
+                .round()
+                .clamp(0.0, 4095.0) as u16
         })
         .collect()
 }
@@ -59,7 +72,11 @@ fn taps(cut_hz: f64) -> Vec<i32> {
     let w: Vec<f64> = (0..n)
         .map(|i| {
             let m = i as f64 - (n - 1) as f64 / 2.0;
-            let sinc = if m == 0.0 { 2.0 * fc } else { (2.0 * std::f64::consts::PI * fc * m).sin() / (std::f64::consts::PI * m) };
+            let sinc = if m == 0.0 {
+                2.0 * fc
+            } else {
+                (2.0 * std::f64::consts::PI * fc * m).sin() / (std::f64::consts::PI * m)
+            };
             let r = 2.0 * i as f64 / (n - 1) as f64 - 1.0;
             sinc * bessel_i0(6.0 * (1.0 - r * r).sqrt()) / bessel_i0(6.0)
         })
@@ -74,7 +91,9 @@ fn frames(adc: &[u16], rate: u32, cut_hz: f64) -> u32 {
     let t = taps(cut_hz);
     let mut hist = vec![0i16; t.len()];
     let (mut at, mut phase, mut dc) = (0usize, 0usize, 2048i32 << 16);
-    let mut d = Box::new(ferrite_core::audio::uafsk::Demodulator::<3, 1>::new(ferrite_core::audio::uafsk::fsk::Config::new(rate)));
+    let mut d = Box::new(ferrite_core::audio::uafsk::Demodulator::<3, 1>::new(
+        ferrite_core::audio::uafsk::fsk::Config::new(rate),
+    ));
     let mut n = 0;
     for &a in adc {
         let x = (a as i32) << 16;
@@ -84,7 +103,9 @@ fn frames(adc: &[u16], rate: u32, cut_hz: f64) -> u32 {
         phase += 1;
         if phase == step {
             phase = 0;
-            let acc: i32 = (0..t.len()).map(|k| hist[(at + k) % t.len()] as i32 * t[k]).sum();
+            let acc: i32 = (0..t.len())
+                .map(|k| hist[(at + k) % t.len()] as i32 * t[k])
+                .sum();
             let y = (acc >> 15).clamp(-32768, 32767) as i16;
             d.push(y, |_| n += 1);
             d.release_fx25();
@@ -102,14 +123,27 @@ fn decoder_rate_study() {
         ("Off-air 1 (45 min)", "aprs/10212026_113050.wav"),
         ("Off-air 2 (25 min)", "aprs/10212026_175026.wav"),
     ];
-    println!("\n{:<20} {:>8} {:>8} {:>8} {:>8} {:>8}", "audio", "12k/5k", "16k/5k", "16k/6.5k", "24k/5k", "24k/9k");
+    println!(
+        "\n{:<20} {:>8} {:>8} {:>8} {:>8} {:>8}",
+        "audio", "12k/5k", "16k/5k", "16k/6.5k", "24k/5k", "24k/9k"
+    );
     for (name, rel) in audio {
         let Some((s, rate)) = testdata(rel).and_then(|p| read_wav(&p)) else {
             println!("{name}: skipped");
             continue;
         };
         let adc = as_adc(&s, rate, 1500);
-        let r = [(12_000, 5_000.0), (16_000, 5_000.0), (16_000, 6_500.0), (24_000, 5_000.0), (24_000, 9_000.0)].map(|(hz, cut)| frames(&adc, hz, cut));
-        println!("{:<20} {:>8} {:>8} {:>8} {:>8} {:>8}", name, r[0], r[1], r[2], r[3], r[4]);
+        let r = [
+            (12_000, 5_000.0),
+            (16_000, 5_000.0),
+            (16_000, 6_500.0),
+            (24_000, 5_000.0),
+            (24_000, 9_000.0),
+        ]
+        .map(|(hz, cut)| frames(&adc, hz, cut));
+        println!(
+            "{:<20} {:>8} {:>8} {:>8} {:>8} {:>8}",
+            name, r[0], r[1], r[2], r[3], r[4]
+        );
     }
 }

@@ -8,7 +8,12 @@
 /// Stock's code table (0x0802F706 in V0.27). The ground row: keys from the sense lines straight to ground.
 pub const GROUND_ROW: [u8; 4] = [10, 14, 18, 13];
 /// Rows with PC0..PC3 driven low; columns PD7, PD6, PD5, PD4.
-pub const ROWS: [[u8; 4]; 4] = [[6, 3, 9, 2], [12, 16, 20, 21], [11, 15, 19, 17], [7, 8, 4, 5]];
+pub const ROWS: [[u8; 4]; 4] = [
+    [6, 3, 9, 2],
+    [12, 16, 20, 21],
+    [11, 15, 19, 17],
+    [7, 8, 4, 5],
+];
 /// PE5 and PA12, read before the matrix.
 pub const DIRECT: [u8; 2] = [0, 1];
 
@@ -100,14 +105,22 @@ mod tests {
     #[test]
     fn every_code_once() {
         let mut seen = 0u32;
-        for c in GROUND_ROW.iter().chain(ROWS.iter().flatten()).chain(&DIRECT) {
+        for c in GROUND_ROW
+            .iter()
+            .chain(ROWS.iter().flatten())
+            .chain(&DIRECT)
+        {
             assert_eq!(seen >> c & 1, 0, "code {c} twice");
             seen |= 1 << c;
         }
         assert_eq!(seen, 0x003F_FFFF, "codes 0-21");
         assert_eq!(key(CODE_PTT_A), Some(Key::Ptt(0)));
         assert_eq!(key(CODE_PTT_B), Some(Key::Ptt(1)), "PTT B keys slot B");
-        assert_eq!((key(0), key(1)), (Some(Key::Side(1)), Some(Key::Side(2))), "PF1 = SIDE1, PF2 = SIDE2");
+        assert_eq!(
+            (key(0), key(1)),
+            (Some(Key::Side(1)), Some(Key::Side(2))),
+            "PF1 = SIDE1, PF2 = SIDE2"
+        );
         assert_eq!(key(99), None);
     }
 
@@ -115,10 +128,26 @@ mod tests {
     #[test]
     fn front_keys_as_measured() {
         let want = [
-            (6, Key::Menu), (7, Key::Up), (8, Key::Down), (4, Key::Left), (5, Key::Right), (3, Key::Slot),
-            (9, Key::Exit), (2, Key::VfoMem), (13, Key::Star), (21, Key::Hash), (17, Key::Digit(0)),
-            (10, Key::Digit(1)), (11, Key::Digit(2)), (12, Key::Digit(3)), (14, Key::Digit(4)), (15, Key::Digit(5)),
-            (16, Key::Digit(6)), (18, Key::Digit(7)), (19, Key::Digit(8)), (20, Key::Digit(9)),
+            (6, Key::Menu),
+            (7, Key::Up),
+            (8, Key::Down),
+            (4, Key::Left),
+            (5, Key::Right),
+            (3, Key::Slot),
+            (9, Key::Exit),
+            (2, Key::VfoMem),
+            (13, Key::Star),
+            (21, Key::Hash),
+            (17, Key::Digit(0)),
+            (10, Key::Digit(1)),
+            (11, Key::Digit(2)),
+            (12, Key::Digit(3)),
+            (14, Key::Digit(4)),
+            (15, Key::Digit(5)),
+            (16, Key::Digit(6)),
+            (18, Key::Digit(7)),
+            (19, Key::Digit(8)),
+            (20, Key::Digit(9)),
         ];
         for (c, k) in want {
             assert_eq!(key(c), Some(k), "code {c}");
@@ -133,7 +162,18 @@ mod tests {
             *k = key(c as u8);
             assert!(k.is_some(), "code {c} unmapped");
         }
-        let front = [Key::Menu, Key::Exit, Key::Up, Key::Down, Key::Left, Key::Right, Key::Slot, Key::VfoMem, Key::Star, Key::Hash];
+        let front = [
+            Key::Menu,
+            Key::Exit,
+            Key::Up,
+            Key::Down,
+            Key::Left,
+            Key::Right,
+            Key::Slot,
+            Key::VfoMem,
+            Key::Star,
+            Key::Hash,
+        ];
         for f in front.iter().copied().chain((0..10).map(Key::Digit)) {
             assert_eq!(keys.iter().filter(|k| **k == Some(f)).count(), 1, "{f:?}");
         }

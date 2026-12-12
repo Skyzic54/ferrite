@@ -14,5 +14,5 @@ pub mod hdlc;
 pub mod modulate;
 
 pub use demod::{Demodulator, Fx25Block, Fx25Frame, Miss, MISS_HEAD};
-pub use ufx25;
 pub use modulate::{Modulator, TxConfig};
+pub use ufx25;

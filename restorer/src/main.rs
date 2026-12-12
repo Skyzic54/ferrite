@@ -141,7 +141,8 @@ fn now_ms() -> u32 {
     let d = c.wrapping_sub(LAST.swap(c, Relaxed)) as u64 + PART.load(Relaxed) as u64;
     let per = clock::mhz() as u64 * 1000;
     PART.store((d % per) as u32, Relaxed);
-    MS.fetch_add((d / per) as u32, Relaxed).wrapping_add((d / per) as u32)
+    MS.fetch_add((d / per) as u32, Relaxed)
+        .wrapping_add((d / per) as u32)
 }
 
 // ---- the power switch ----
@@ -177,11 +178,17 @@ fn power_off(why: &[u8]) -> ! {
     cortex_m::peripheral::SCB::sys_reset()
 }
 
-
 // ---- the restore ----
 
 fn screen(lcd: &mut screen::Screen, note: &[u8]) {
-    let b = BootInfo { version: ferrite_core::VERSION, callsign: None, line: Some(b"Back to stock"), owner: None, checks: &[], note: Some(note) };
+    let b = BootInfo {
+        version: ferrite_core::VERSION,
+        callsign: None,
+        line: Some(b"Back to stock"),
+        owner: None,
+        checks: &[],
+        note: Some(note),
+    };
     boot::draw(lcd, &b);
 }
 
@@ -211,7 +218,9 @@ fn main() -> ! {
         if power.off() {
             power_off(b"");
         }
-        let Some(b) = uart::getc(UART_CPS) else { continue };
+        let Some(b) = uart::getc(UART_CPS) else {
+            continue;
+        };
         if b != 0 {
             if rn < rx.len() {
                 rx[rn] = b;
@@ -243,7 +252,8 @@ fn main() -> ! {
                     started = true;
                     screen(&mut lcd, b"Restoring: keep the cable in");
                 }
-                let (n, after) = ferrite_store::block(serve(&mut chip, size, ranges, uid, &p[..pl], &mut ans));
+                let (n, after) =
+                    ferrite_store::block(serve(&mut chip, size, ranges, uid, &p[..pl], &mut ans));
                 (ty, seq, n, after)
             }
         };

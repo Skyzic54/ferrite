@@ -87,7 +87,18 @@ impl T {
         let mut app = App::new(crate::tests::set(), crate::tests::alert());
         while app.pop_cmd().is_some() {}
         app.set.layout = layout;
-        let mut t = T { app, t: 1000, st: Count { s: Sample::new(), looks: Cell::new(0) }, lcd: Rec { fb: FrameBuffer::new(), texts: Vec::new() } };
+        let mut t = T {
+            app,
+            t: 1000,
+            st: Count {
+                s: Sample::new(),
+                looks: Cell::new(0),
+            },
+            lcd: Rec {
+                fb: FrameBuffer::new(),
+                texts: Vec::new(),
+            },
+        };
         t.app.slots[1].ch = t.st.s.get(11);
         t.app.slots[1].vfo_mode = false;
         t.tap(Key::Slot);
@@ -108,7 +119,12 @@ impl T {
     }
 
     fn draw(&mut self) {
-        self.app.render(&mut self.lcd, &LiveAll::default(), &Device::default(), &self.st);
+        self.app.render(
+            &mut self.lcd,
+            &LiveAll::default(),
+            &Device::default(),
+            &self.st,
+        );
     }
 
     /// Card `slot`'s readback line (LINK-19).
@@ -116,7 +132,14 @@ impl T {
         let mut l = crate::term::cmd::Line::new();
         let mut i = 0;
         let want = std::format!("card {slot} ");
-        while crate::uistate::line(&self.app, &self.st, &Device::default(), &LiveAll::default(), i, &mut l) {
+        while crate::uistate::line(
+            &self.app,
+            &self.st,
+            &Device::default(),
+            &LiveAll::default(),
+            i,
+            &mut l,
+        ) {
             let s = String::from_utf8_lossy(l.as_bytes()).into_owned();
             if s.starts_with(&want) {
                 return s;
@@ -129,7 +152,12 @@ impl T {
 
 /// The place channel 11 is at from HERE, in `units`.
 fn want(units: u8) -> String {
-    let (m, deg) = dist_bearing(HERE, Sample::new().position(11).expect("Club repeater has a position"));
+    let (m, deg) = dist_bearing(
+        HERE,
+        Sample::new()
+            .position(11)
+            .expect("Club repeater has a position"),
+    );
     let mut b = Buf::<12>::new();
     place_text(m, deg, units, &mut b);
     String::from_utf8_lossy(b.as_bytes()).into_owned()
@@ -145,7 +173,11 @@ fn shown_in_every_layout_with_a_fix_and_a_channel_position() {
     for layout in 0..3 {
         let t = T::new(layout);
         let line = t.card('B');
-        assert_eq!(place_of(&line), Some(want(0).as_str()), "layout {layout}: {line}");
+        assert_eq!(
+            place_of(&line),
+            Some(want(0).as_str()),
+            "layout {layout}: {line}"
+        );
         assert!(want(0).ends_with("km"), "{}", want(0));
         // the other cards never show one
         assert_eq!(place_of(&t.card('A')), None);
@@ -201,7 +233,11 @@ fn found_once_not_per_frame() {
 /// The activity layout's value line holds the longest place between the longest tone and power.
 #[test]
 fn fits_the_activity_value_line() {
-    assert!(super::super::layouts::place_fits(b"NW 99.9km", b"T100.0*", b"No TX"));
+    assert!(super::super::layouts::place_fits(
+        b"NW 99.9km",
+        b"T100.0*",
+        b"No TX"
+    ));
     assert!(!super::super::layouts::place_fits(b"", b"", b""));
 }
 
@@ -209,6 +245,10 @@ fn fits_the_activity_value_line() {
 fn drawn_where_the_readback_says() {
     for layout in 0..3 {
         let t = T::new(layout);
-        assert!(t.lcd.texts.iter().any(|x| *x == want(0)), "layout {layout}: {:?}", t.lcd.texts);
+        assert!(
+            t.lcd.texts.iter().any(|x| *x == want(0)),
+            "layout {layout}: {:?}",
+            t.lcd.texts
+        );
     }
 }

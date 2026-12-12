@@ -18,7 +18,9 @@ impl Data for Events {
     /// Changes with what it holds, as the store's does with each write (the inbox counts its pages once per
     /// version, INBOX-6.2).
     fn version(&self) -> u32 {
-        self.ev.iter().fold(self.ev.len() as u32, |h, e| h.wrapping_mul(31).wrapping_add(e.id ^ e.part as u32))
+        self.ev.iter().fold(self.ev.len() as u32, |h, e| {
+            h.wrapping_mul(31).wrapping_add(e.id ^ e.part as u32)
+        })
     }
     fn events(&self) -> u16 {
         self.ev.len() as u16
@@ -52,24 +54,112 @@ impl ChannelStore for Events {
     }
 }
 
-fn ev(src: Src, id: u32, x: u16, y: u16, freq: u32, name: &str, text: &str, pos: Option<Pos>) -> Event {
-    Event { part: 0, src, ago_s: 300, freq, slot: 1, unread: true, id, x, y, pos, name: Buf::from(name.as_bytes()), text: Buf::from(text.as_bytes()) }
+fn ev(
+    src: Src,
+    id: u32,
+    x: u16,
+    y: u16,
+    freq: u32,
+    name: &str,
+    text: &str,
+    pos: Option<Pos>,
+) -> Event {
+    Event {
+        part: 0,
+        src,
+        ago_s: 300,
+        freq,
+        slot: 1,
+        unread: true,
+        id,
+        x,
+        y,
+        pos,
+        name: Buf::from(name.as_bytes()),
+        text: Buf::from(text.as_bytes()),
+    }
 }
 
 fn store() -> Events {
-    let near = Pos { lat: 454_300_000, lon: -756_900_000 };
+    let near = Pos {
+        lat: 454_300_000,
+        lon: -756_900_000,
+    };
     Events {
         ev: std::vec![
-            ev(Src::Dsc, 316_001_234, 3, 0, mhz(156) + 52_500, "", "Distress: sinking", Some(near)),
-            ev(Src::Ais, 316_005_678, 270, 125, mhz(161) + 97_500, "MAPLE LEAF", "", Some(near)),
+            ev(
+                Src::Dsc,
+                316_001_234,
+                3,
+                0,
+                mhz(156) + 52_500,
+                "",
+                "Distress: sinking",
+                Some(near)
+            ),
+            ev(
+                Src::Ais,
+                316_005_678,
+                270,
+                125,
+                mhz(161) + 97_500,
+                "MAPLE LEAF",
+                "",
+                Some(near)
+            ),
             ev(Src::Dtmf, 0, 0, 0, mhz(146) + 52_000, "", "*79#", None),
             ev(Src::Selcall, 12345, 0, 0, 0, "ZVEI", "12345", None),
             ev(Src::Gps, 0, 0, 0, 0, "Club shack", "Arrived, 40 m", None),
-            ev(Src::Same, 0, 0, 0, mhz(162) + 55_000, "", "ZCZC-CIV-CEM-035001+0130-2761410-KOTT/NWS-", None),
-            ev(Src::Same, 0, 0, 0, mhz(162) + 55_000, "", "ZCZC-EAS-XYZ-035001-035003-035005+0200-2761410-KOTT/NWS-", None),
-            ev(Src::Same, 0, 0, 0, mhz(162) + 55_000, "", "ZCZC-PEP-EAN-035001", None),
-            ev(Src::Same, 0, 0, 0, mhz(162) + 55_000, "", "ZCZC-ABC-RWT-035001+0010-27614", None),
-            ev(Src::Pocsag, 1_234_567, 1200, 3, mhz(439) + 98_750, "", "AVERYLONGWORDWITHOUTANYSPACESTHATCANNOTWRAPATALLONONELINEOFTHEBOX", None),
+            ev(
+                Src::Same,
+                0,
+                0,
+                0,
+                mhz(162) + 55_000,
+                "",
+                "ZCZC-CIV-CEM-035001+0130-2761410-KOTT/NWS-",
+                None
+            ),
+            ev(
+                Src::Same,
+                0,
+                0,
+                0,
+                mhz(162) + 55_000,
+                "",
+                "ZCZC-EAS-XYZ-035001-035003-035005+0200-2761410-KOTT/NWS-",
+                None
+            ),
+            ev(
+                Src::Same,
+                0,
+                0,
+                0,
+                mhz(162) + 55_000,
+                "",
+                "ZCZC-PEP-EAN-035001",
+                None
+            ),
+            ev(
+                Src::Same,
+                0,
+                0,
+                0,
+                mhz(162) + 55_000,
+                "",
+                "ZCZC-ABC-RWT-035001+0010-27614",
+                None
+            ),
+            ev(
+                Src::Pocsag,
+                1_234_567,
+                1200,
+                3,
+                mhz(439) + 98_750,
+                "",
+                "AVERYLONGWORDWITHOUTANYSPACESTHATCANNOTWRAPATALLONONELINEOFTHEBOX",
+                None
+            ),
         ],
         fix: Sample::sample_fix(),
     }
@@ -77,7 +167,14 @@ fn store() -> Events {
 
 /// Opens the log on `st` and the detail of event `i`.
 fn detail(t: &mut T, st: &Events, i: u16) {
-    t.app.screen = Screen::Log(Log { cur: crate::screens::lists::Cursor { sel: i, top: i.saturating_sub(3) }, detail: true, ..Log::new() });
+    t.app.screen = Screen::Log(Log {
+        cur: crate::screens::lists::Cursor {
+            sel: i,
+            top: i.saturating_sub(3),
+        },
+        detail: true,
+        ..Log::new()
+    });
     t.app.render(&mut t.fb, &t.live, &t.dev, st);
 }
 
@@ -89,7 +186,14 @@ fn rows_for_every_source() {
     t.open(Dest::EventLog);
     t.app.render(&mut t.fb, &t.live, &t.dev, &st);
     let s = t.texts_in(&st);
-    for want in ["MMSI 316001234", "MAPLE LEAF", "270\u{b0} \u{b7} 12.5 kn", "*79#", "Slot B", "ZVEI 12345"] {
+    for want in [
+        "MMSI 316001234",
+        "MAPLE LEAF",
+        "270\u{b0} \u{b7} 12.5 kn",
+        "*79#",
+        "Slot B",
+        "ZVEI 12345",
+    ] {
         assert!(s.contains(want), "{want:?} in {s}");
     }
 }
@@ -116,7 +220,14 @@ fn dsc_detail() {
     t.open(Dest::EventLog);
     detail(&mut t, &st, 0);
     let s = t.texts_in(&st);
-    for want in ["Marine DSC", "Distress", "316001234", "Distress: sinking", "Position", "Distance"] {
+    for want in [
+        "Marine DSC",
+        "Distress",
+        "316001234",
+        "Distress: sinking",
+        "Position",
+        "Distance",
+    ] {
         assert!(s.contains(want), "{want:?} in {s}");
     }
     assert!(t.px(50, 80, ferrite_ui::gfx::RED) > 10, "distress in red");
@@ -132,7 +243,16 @@ fn other_details() {
         (1, &["AIS position", "Vessel", "MAPLE LEAF", "Course"][..]),
         (2, &["DTMF sequence", "Sequence", "*79#", "Slot"][..]),
         (3, &["Selcall", "Format", "ZVEI", "Unit", "Sent"][..]),
-        (4, &["Waypoint arrival", "Waypoint", "Club shack", "Arrival", "Arrived, 40 m"][..]),
+        (
+            4,
+            &[
+                "Waypoint arrival",
+                "Waypoint",
+                "Club shack",
+                "Arrival",
+                "Arrived, 40 m",
+            ][..],
+        ),
     ] {
         detail(&mut t, &st, i);
         let s = t.texts_in(&st);
@@ -150,9 +270,24 @@ fn same_details() {
     let st = store();
     t.open(Dest::EventLog);
     for (i, wants) in [
-        (5, &["Weather alert (SAME)", "Civil Emergency Message", "Civil authority", "1 h 30", "14:10 UTC, day 276"][..]),
-        (6, &["Broadcast station", "Alert", "035001 and 2 more", "2 h"][..]),
-        (7, &["Primary entry point", "Emergency Action", "Notification"][..]),
+        (
+            5,
+            &[
+                "Weather alert (SAME)",
+                "Civil Emergency Message",
+                "Civil authority",
+                "1 h 30",
+                "14:10 UTC, day 276",
+            ][..],
+        ),
+        (
+            6,
+            &["Broadcast station", "Alert", "035001 and 2 more", "2 h"][..],
+        ),
+        (
+            7,
+            &["Primary entry point", "Emergency Action", "Notification"][..],
+        ),
         (8, &["Required Weekly Test", "10 min"][..]),
     ] {
         detail(&mut t, &st, i);
@@ -255,14 +390,23 @@ fn dec_4_5_long_page_one_row_whole_text() {
     t.open(Dest::Pages);
     t.app.render(&mut t.fb, &t.live, &t.dev, &st);
     let s = t.texts_in(&st);
-    assert!(s.contains("1 event \u{b7} 1 new") && !s.contains("END150"), "one row: {s}");
+    assert!(
+        s.contains("1 event \u{b7} 1 new") && !s.contains("END150"),
+        "one row: {s}"
+    );
     t.open(Dest::EventLog);
     t.app.render(&mut t.fb, &t.live, &t.dev, &st);
     let s = t.texts_in(&st);
-    assert!(s.contains("2 events \u{b7} 2 new"), "the page and the DTMF event: {s}");
+    assert!(
+        s.contains("2 events \u{b7} 2 new"),
+        "the page and the DTMF event: {s}"
+    );
     detail(&mut t, &st, 3);
     let s = t.texts_in(&st);
-    assert!(s.contains("WORD00") && s.contains("WORD12") && s.contains("END150"), "the whole text: {s}");
+    assert!(
+        s.contains("WORD00") && s.contains("WORD12") && s.contains("END150"),
+        "the whole text: {s}"
+    );
     // 240 characters, the most a page keeps, fit under the detail's rows
     let mut text: Vec<u8> = page_words()[..143].to_vec();
     while text.len() < 233 {
@@ -276,8 +420,14 @@ fn dec_4_5_long_page_one_row_whole_text() {
     let st = Events { ev, fix: None };
     detail(&mut t, &st, 3);
     let s = t.texts_in(&st);
-    assert!(s.contains("WORD00") && s.contains("END240"), "the whole text: {s}");
-    assert!(s.contains("1200 \u{b7} function 3 (D)") && !s.contains("Function"), "baud and function on one row: {s}");
+    assert!(
+        s.contains("WORD00") && s.contains("END240"),
+        "the whole text: {s}"
+    );
+    assert!(
+        s.contains("1200 \u{b7} function 3 (D)") && !s.contains("Function"),
+        "baud and function on one row: {s}"
+    );
 }
 
 /// DEC-4.5: parts left behind when the log has dropped their page's first record (it wraps a sector at a time,
@@ -295,17 +445,26 @@ fn dec_4_5_orphan_parts_not_shown() {
     t.open(Dest::Pages);
     t.app.render(&mut t.fb, &t.live, &t.dev, &st);
     let s = t.texts_in(&st);
-    assert!(s.contains("Nothing logged") && !s.contains("7777"), "no page: {s}");
+    assert!(
+        s.contains("Nothing logged") && !s.contains("7777"),
+        "no page: {s}"
+    );
     t.open(Dest::EventLog);
     t.app.render(&mut t.fb, &t.live, &t.dev, &st);
     let s = t.texts_in(&st);
-    assert!(s.contains("1 event") && !s.contains("WORD"), "the DTMF event alone: {s}");
+    assert!(
+        s.contains("1 event") && !s.contains("WORD"),
+        "the DTMF event alone: {s}"
+    );
     t.open(Dest::AprsMessages);
     t.app.render(&mut t.fb, &t.live, &t.dev, &st);
     let s = t.texts_in(&st);
     assert!(s.contains("No messages"), "no page among the messages: {s}");
     // a first record alone: its 64 characters
-    let st = Events { ev: long_page(1_234_567, &text).split_off(2), fix: None };
+    let st = Events {
+        ev: long_page(1_234_567, &text).split_off(2),
+        fix: None,
+    };
     t.open(Dest::EventLog);
     detail(&mut t, &st, 0);
     let s = t.texts_in(&st);

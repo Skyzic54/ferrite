@@ -83,7 +83,10 @@ fn no_zones() {
     let mut t = T::new();
     t.app.settings_mut().local = 0;
     t.app.screen = Screen::Zones(Zones::new());
-    let empty = crate::chan::Table { zones: &[], channels: &[] };
+    let empty = crate::chan::Table {
+        zones: &[],
+        channels: &[],
+    };
     let s = t.texts_in(&empty);
     assert!(s.contains("No zones"), "{s}");
 }

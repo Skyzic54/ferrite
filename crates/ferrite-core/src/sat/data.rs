@@ -38,7 +38,13 @@ pub struct Prefs {
 impl Prefs {
     /// The starting choices from the satellite's flags (Console's, SAT-11).
     pub fn of(s: &Sat) -> Prefs {
-        Prefs { trim: 0, hd: s.flags & Sat::HD != 0, uhf_only: s.flags & Sat::UHF_ONLY != 0, tp: 0, power: 0 }
+        Prefs {
+            trim: 0,
+            hd: s.flags & Sat::HD != 0,
+            uhf_only: s.flags & Sat::UHF_ONLY != 0,
+            tp: 0,
+            power: 0,
+        }
     }
 }
 
@@ -157,7 +163,20 @@ const JUMP_S: u32 = 60;
 
 impl<S: SatSource> Live<S> {
     pub fn new(src: S) -> Self {
-        Live { src, plan: Plan::new(), track: Cell::new(None), obs: None, expect: None, version: 1, no_clock: true, open: false, alarm: None, refining: false, min_el: 0, seek: None }
+        Live {
+            src,
+            plan: Plan::new(),
+            track: Cell::new(None),
+            obs: None,
+            expect: None,
+            version: 1,
+            no_clock: true,
+            open: false,
+            alarm: None,
+            refining: false,
+            min_el: 0,
+            seek: None,
+        }
     }
 
     /// The prediction's own counters (propagations, satellites done): for the speed check.
@@ -177,7 +196,13 @@ impl<S: SatSource> Live<S> {
     /// The alarm's pass from the passes found: the same satellite's nearest rise within half an hour.
     fn follow_alarm(&mut self) {
         if let Some(a) = self.alarm {
-            if let Some(p) = self.plan.list().iter().filter(|p| p.sat == a.sat && p.aos.abs_diff(a.aos) < 1_800).min_by_key(|p| p.aos.abs_diff(a.aos)) {
+            if let Some(p) = self
+                .plan
+                .list()
+                .iter()
+                .filter(|p| p.sat == a.sat && p.aos.abs_diff(a.aos) < 1_800)
+                .min_by_key(|p| p.aos.abs_diff(a.aos))
+            {
                 self.alarm = Some(*p);
             }
         }
@@ -209,10 +234,16 @@ impl<S: SatSource> SatData for Live<S> {
         self.src.get(i)
     }
     fn passes(&self) -> u8 {
-        if self.refining { 0 } else { self.plan.n }
+        if self.refining {
+            0
+        } else {
+            self.plan.n
+        }
     }
     fn pass(&self, i: u8) -> Option<Pass> {
-        (!self.refining).then(|| self.plan.list().get(i as usize).copied()).flatten()
+        (!self.refining)
+            .then(|| self.plan.list().get(i as usize).copied())
+            .flatten()
     }
     fn look(&self, sat: u8, t: u32) -> Option<Look> {
         self.tracker(sat)?.look(t).ok()
@@ -222,7 +253,9 @@ impl<S: SatSource> SatData for Live<S> {
         self.no_clock = now.is_none();
         let Some(now) = now else { return };
         let moved = match (self.obs, obs) {
-            (Some(a), Some(b)) => (a.lat - b.lat).abs() > MOVED_RAD || (a.lon - b.lon).abs() > MOVED_RAD,
+            (Some(a), Some(b)) => {
+                (a.lat - b.lat).abs() > MOVED_RAD || (a.lon - b.lon).abs() > MOVED_RAD
+            }
             (a, b) => a.is_some() != b.is_some(),
         };
         let jumped = self.expect.is_some_and(|e| now.abs_diff(e) > JUMP_S);
@@ -254,7 +287,11 @@ impl<S: SatSource> SatData for Live<S> {
             self.version = self.version.wrapping_add(1);
         } else if !open && (moved || jumped || changed) {
             if let Some(a) = self.alarm {
-                self.plan.restart(a.aos.saturating_sub(1_800).max(now), self.src.version(), self.obs);
+                self.plan.restart(
+                    a.aos.saturating_sub(1_800).max(now),
+                    self.src.version(),
+                    self.obs,
+                );
                 (self.plan.span, self.plan.only, self.refining) = (3_600, Some(a.sat), true);
             }
         }
@@ -271,7 +308,14 @@ impl<S: SatSource> SatData for Live<S> {
             self.seek = None;
             // ISS-1: the first pass high enough is the alarm's; the plan's passes go (the list is the screen's)
             let min = self.min_el;
-            self.alarm = self.plan.list().iter().filter(|p| p.sat == sat && p.max_el >= min && p.los() > self.plan.from).min_by_key(|p| p.aos).copied().or(self.alarm);
+            self.alarm = self
+                .plan
+                .list()
+                .iter()
+                .filter(|p| p.sat == sat && p.max_el >= min && p.los() > self.plan.from)
+                .min_by_key(|p| p.aos)
+                .copied()
+                .or(self.alarm);
             self.plan.n = 0;
             self.version = self.version.wrapping_add(1);
             return;
@@ -325,7 +369,9 @@ impl<S: SatSource> SatData for Live<S> {
 
 /// A satellite's choices: as kept (the store's, SAT-2), else the starting ones from its flags.
 pub fn prefs_of<S: SatSource>(src: &S, sat: u8) -> Prefs {
-    src.prefs(sat).or_else(|| src.get(sat).map(|s| Prefs::of(&s))).unwrap_or_default()
+    src.prefs(sat)
+        .or_else(|| src.get(sat).map(|s| Prefs::of(&s)))
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -358,7 +404,11 @@ mod tests {
     /// after a move, dropped on close; closed, only the alarm's pass is found again (and gone after it).
     #[test]
     fn predicts_while_open_and_keeps_only_the_alarm() {
-        let sats = [Sat { id: 25_544, el: tle::parse(L1, L2).unwrap(), ..Default::default() }];
+        let sats = [Sat {
+            id: 25_544,
+            el: tle::parse(L1, L2).unwrap(),
+            ..Default::default()
+        }];
         let mut d = Live::new(Kept(List(&sats), Cell::new(None)));
         let here = Observer::new(453_000_000, -757_000_000, 70);
         let now = 1_793_480_000;
@@ -401,13 +451,23 @@ mod tests {
         d.tick(Some(now + 5), Some(here), false, 10_000);
         let a = d.alarm().unwrap();
         assert_eq!(a.sat, p.sat);
-        assert!(a.aos.abs_diff(p.aos) < 120 && a != p, "refined for the new place");
+        assert!(
+            a.aos.abs_diff(p.aos) < 120 && a != p,
+            "refined for the new place"
+        );
         assert_eq!(d.passes(), 0);
         d.tick(Some(a.los() + 1), Some(here), false, 10);
         assert!(d.alarm().is_none(), "gone when the pass ends");
         // prefs start from the flags and are kept
         assert!(!d.prefs(0).hd);
-        d.set_prefs(0, Prefs { trim: 20, hd: true, ..Default::default() });
+        d.set_prefs(
+            0,
+            Prefs {
+                trim: 20,
+                hd: true,
+                ..Default::default()
+            },
+        );
         assert_eq!(d.prefs(0).trim, 20);
     }
 }

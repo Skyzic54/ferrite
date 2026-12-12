@@ -32,12 +32,20 @@ impl View for Coming {
         self.dest.heading(&mut h);
         let s = h.as_bytes();
         // Whole words only: up to the last space that fits.
-        let cut = if s.len() <= 10 { s.len() } else { s[..11].iter().rposition(|&c| c == b' ').unwrap_or(10) };
+        let cut = if s.len() <= 10 {
+            s.len()
+        } else {
+            s[..11].iter().rposition(|&c| c == b' ').unwrap_or(10)
+        };
         b.set(&s[..cut]);
     }
 
     fn timeout(self) -> Option<u32> {
-        matches!(self.dest, Dest::Group(_) | Dest::Sub(..) | Dest::Value(_) | Dest::Tones).then_some(MENU_TIMEOUT_MS)
+        matches!(
+            self.dest,
+            Dest::Group(_) | Dest::Sub(..) | Dest::Value(_) | Dest::Tones
+        )
+        .then_some(MENU_TIMEOUT_MS)
     }
 
     fn key(self, app: &mut App, e: KeyEvent, _: &impl ChannelStore) {
@@ -82,13 +90,40 @@ impl View for Coming {
             let mut t = Buf::<40>::new();
             t.push(h.as_bytes());
             t.push(b": coming");
-            w::field(lcd, 8, 224, 130, 147, 143, t.as_bytes(), const { &w::st(&UI_12B, TEXT, BG, Align::Center) });
+            w::field(
+                lcd,
+                8,
+                224,
+                130,
+                147,
+                143,
+                t.as_bytes(),
+                const { &w::st(&UI_12B, TEXT, BG, Align::Center) },
+            );
             let (_, ch, id) = self.dest.info();
             let mut m = Buf::<40>::new();
             let _ = uwrite!(m, "Manual chapter {} \u{b7} {}", ch, id);
-            w::field(lcd, 8, 224, 152, 169, 165, m.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Center) });
+            w::field(
+                lcd,
+                8,
+                224,
+                152,
+                169,
+                165,
+                m.as_bytes(),
+                const { &w::st(&UI_12, SUB, BG, Align::Center) },
+            );
             if self.dest.menu_path(&mut [0; 3]).is_some() {
-                w::field(lcd, 8, 224, 174, 191, 187, b"Digits follow the menu path", const { &w::st(&UI_12, DIM, BG, Align::Center) });
+                w::field(
+                    lcd,
+                    8,
+                    224,
+                    174,
+                    191,
+                    187,
+                    b"Digits follow the menu path",
+                    const { &w::st(&UI_12, DIM, BG, Align::Center) },
+                );
             }
         }
     }

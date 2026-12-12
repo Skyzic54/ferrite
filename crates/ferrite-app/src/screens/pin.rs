@@ -52,22 +52,37 @@ pub struct Pin {
 
 impl Pin {
     pub fn power_on() -> Self {
-        Pin { digits: [0; 3], n: 0, purpose: POWER_ON, first: [0; 3], first_n: 0 }
+        Pin {
+            digits: [0; 3],
+            n: 0,
+            purpose: POWER_ON,
+            first: [0; 3],
+            first_n: 0,
+        }
     }
 
     pub fn unlock() -> Self {
-        Pin { purpose: UNLOCK, ..Pin::power_on() }
+        Pin {
+            purpose: UNLOCK,
+            ..Pin::power_on()
+        }
     }
 
     /// Setting a new PIN, then PIN lock mode `mode` (PIN_MODES).
     pub fn set(mode: u8) -> Self {
-        Pin { purpose: SET + mode, ..Pin::power_on() }
+        Pin {
+            purpose: SET + mode,
+            ..Pin::power_on()
+        }
     }
 
     /// 0 9 3 3 Change PIN: the old one first when there is one.
     pub fn change(app: &App) -> Self {
         if app.set.pin_len > 0 {
-            Pin { purpose: CHANGE, ..Pin::power_on() }
+            Pin {
+                purpose: CHANGE,
+                ..Pin::power_on()
+            }
         } else {
             Pin::set(app.set.pin_mode)
         }
@@ -75,12 +90,18 @@ impl Pin {
 
     /// Turning PIN lock off: the PIN first.
     pub fn off() -> Self {
-        Pin { purpose: OFF, ..Pin::power_on() }
+        Pin {
+            purpose: OFF,
+            ..Pin::power_on()
+        }
     }
 
     /// Leaving channel-only mode: the PIN first (PIN-5).
     pub fn leave() -> Self {
-        Pin { purpose: LEAVE, ..Pin::power_on() }
+        Pin {
+            purpose: LEAVE,
+            ..Pin::power_on()
+        }
     }
 
     /// A new PIN being typed (first or again): its digits show.
@@ -104,7 +125,12 @@ impl Pin {
         }
         if !self.new_pin() {
             let left = TRIES.saturating_sub(app.set.pin_misses);
-            let _ = uwrite!(line, "{} attempt{} left", left, if left == 1 { "" } else { "s" });
+            let _ = uwrite!(
+                line,
+                "{} attempt{} left",
+                left,
+                if left == 1 { "" } else { "s" }
+            );
             return (line, left < TRIES);
         }
         (line, false)
@@ -129,7 +155,11 @@ impl Pin {
         if owed == 0 {
             return 0;
         }
-        let gone = if app.pin_wait_at == 0 { 0 } else { (app.now.wrapping_sub(app.pin_wait_at) as i32).max(0) as u32 };
+        let gone = if app.pin_wait_at == 0 {
+            0
+        } else {
+            (app.now.wrapping_sub(app.pin_wait_at) as i32).max(0) as u32
+        };
         owed.saturating_sub(gone).div_ceil(1000) as u16
     }
 
@@ -159,7 +189,11 @@ impl Pin {
         }
         if self.purpose >= AGAIN {
             // The second entry must match the first.
-            let first = Pin { digits: self.first, n: self.first_n, ..self };
+            let first = Pin {
+                digits: self.first,
+                n: self.first_n,
+                ..self
+            };
             if first.value() != self.value() || self.first_n != self.n {
                 Pin::set(self.purpose - AGAIN).put(app);
                 return app.show_toast(b"PINs differ", b"type it again", false);
@@ -170,7 +204,13 @@ impl Pin {
             return app.show_toast(b"PIN set", b"", false);
         }
         if self.purpose >= SET && self.purpose != LEAVE {
-            let again = Pin { digits: [0; 3], n: 0, purpose: self.purpose - SET + AGAIN, first: self.digits, first_n: self.n };
+            let again = Pin {
+                digits: [0; 3],
+                n: 0,
+                purpose: self.purpose - SET + AGAIN,
+                first: self.digits,
+                first_n: self.n,
+            };
             return again.put(app);
         }
         if self.value() == app.set.pin && self.n == app.set.pin_len {
@@ -220,10 +260,27 @@ fn owner_lines(app: &App, lcd: &mut impl Panel) {
     let email = s.owner_line(2);
     let (e1, e2) = w::two_lines(email.as_bytes(), &UI_12B, 220);
     let up = if e2.is_empty() { 0 } else { 4 };
-    lcd.text4_aligned(120, 206 - up / 2, Align::Center, b"IF FOUND, PLEASE CONTACT", &UI_12, SUB, BG);
+    lcd.text4_aligned(
+        120,
+        206 - up / 2,
+        Align::Center,
+        b"IF FOUND, PLEASE CONTACT",
+        &UI_12,
+        SUB,
+        BG,
+    );
     // PIN-2.1: the name first and larger (what a finder reads), then the callsign, phone and e-mail.
     let mut y = 228 - up;
-    for (k, line) in [s.owner[0].as_bytes(), s.callsign.as_bytes(), s.owner[1].as_bytes(), e1, e2].into_iter().enumerate() {
+    for (k, line) in [
+        s.owner[0].as_bytes(),
+        s.callsign.as_bytes(),
+        s.owner[1].as_bytes(),
+        e1,
+        e2,
+    ]
+    .into_iter()
+    .enumerate()
+    {
         if line.is_empty() {
             continue;
         }
@@ -373,9 +430,17 @@ impl View for Pin {
         let wait = self.waiting(app);
         match e.key {
             Key::Digit(d) if wait == 0 && self.n < MAX => self.typed(d).put(app),
-            Key::Left => Pin { n: self.n.saturating_sub(1), ..self }.put(app),
+            Key::Left => Pin {
+                n: self.n.saturating_sub(1),
+                ..self
+            }
+            .put(app),
             Key::Menu if wait == 0 => self.submit(app),
-            Key::Exit if self.blocks() => Pin { n: self.n.saturating_sub(1), ..self }.put(app),
+            Key::Exit if self.blocks() => Pin {
+                n: self.n.saturating_sub(1),
+                ..self
+            }
+            .put(app),
             Key::Exit => app.back(),
             _ => {}
         }
@@ -397,8 +462,26 @@ impl View for Pin {
             _ => (b"Enter PIN", b"This radio has a PIN."),
         };
         if app.dirty(R_TOP, Mix::new().h(&head).get()) {
-            w::field(lcd, 10, 220, 40, 66, 60, head, const { &w::st(&UI_15B, TEXT, BG, Align::Center) });
-            w::field(lcd, 10, 220, 70, 88, 84, t, const { &w::st(&UI_12, SUB, BG, Align::Center) });
+            w::field(
+                lcd,
+                10,
+                220,
+                40,
+                66,
+                60,
+                head,
+                const { &w::st(&UI_15B, TEXT, BG, Align::Center) },
+            );
+            w::field(
+                lcd,
+                10,
+                220,
+                70,
+                88,
+                84,
+                t,
+                const { &w::st(&UI_12, SUB, BG, Align::Center) },
+            );
         }
         // Six boxes: a dot per digit typed (PIN-2), the digit itself when setting.
         let n = self.n;
@@ -412,7 +495,15 @@ impl View for Pin {
                 ferrite_ui::canvas::banded(lcd, bx, 110, 24, 32, BG, |lcd| {
                     lcd.frame_r(bx, 110, 24, 32, 2, if i == n as i32 { BLUE } else { LINE });
                     if filled && set {
-                        lcd.text4_aligned(bx + 12, 132, Align::Center, &digits[i as usize..i as usize + 1], &UI_15B, TEXT, BG);
+                        lcd.text4_aligned(
+                            bx + 12,
+                            132,
+                            Align::Center,
+                            &digits[i as usize..i as usize + 1],
+                            &UI_15B,
+                            TEXT,
+                            BG,
+                        );
                     } else if filled {
                         lcd.fill_r(bx + 8, 122, 8, 8, 4, TEXT);
                     }
@@ -422,11 +513,29 @@ impl View for Pin {
         let (line, amber) = self.note(app);
         let c = if amber { AMBER } else { SUB };
         if app.dirty(R_NOTE, Mix::new().h(&line).h(&c).get()) {
-            w::field(lcd, 10, 220, 156, 174, 170, line.as_bytes(), &w::st(&UI_12, c, BG, Align::Center));
+            w::field(
+                lcd,
+                10,
+                220,
+                156,
+                174,
+                170,
+                line.as_bytes(),
+                &w::st(&UI_12, c, BG, Align::Center),
+            );
         }
         // No "forgot it" hint on the screen (Alex, Oct 15, 2026): the way out (hold MENU at power on, PIN-6) is in the
         // manual only.
-        if self.blocks() && app.dirty(R_HELP, Mix::new().h(&app.set.owner).h(&app.set.email_more).h(&app.set.callsign).get()) {
+        if self.blocks()
+            && app.dirty(
+                R_HELP,
+                Mix::new()
+                    .h(&app.set.owner)
+                    .h(&app.set.email_more)
+                    .h(&app.set.callsign)
+                    .get(),
+            )
+        {
             owner_lines(app, lcd);
         }
     }

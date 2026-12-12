@@ -49,7 +49,8 @@ impl Shot {
                 }
             }
             self.app.tick(self.t, &self.radio.live, &self.store);
-            self.app.render(&mut self.fb, &self.radio.live, &self.dev, &self.store);
+            self.app
+                .render(&mut self.fb, &self.radio.live, &self.dev, &self.store);
             self.t += 20;
         }
     }
@@ -85,7 +86,8 @@ impl Shot {
         self.radio.live.slots[2].squelch_open = true;
         for _ in 0..3 {
             self.app.tick(self.t, &self.radio.live, &self.store);
-            self.app.render(&mut self.fb, &self.radio.live, &self.dev, &self.store);
+            self.app
+                .render(&mut self.fb, &self.radio.live, &self.dev, &self.store);
             self.t += 20;
         }
         crate::save(&self.fb, name, self.scale);
@@ -103,7 +105,15 @@ pub fn run(scale: u32) {
     app.settings_mut().backlight = 0;
     let mut radio = fake::FakeRadio::new();
     fake::sample(&mut app, &store, &mut radio);
-    let mut s = Shot { app, store, dev, radio, t: 0, scale, fb: FrameBuffer::new() };
+    let mut s = Shot {
+        app,
+        store,
+        dev,
+        radio,
+        t: 0,
+        scale,
+        fb: FrameBuffer::new(),
+    };
     s.run(500);
     use Key::Digit as D;
 
@@ -147,7 +157,7 @@ pub fn run(scale: u32) {
     s.save("aprsmode-card");
     s.save_rx("aprsmode-card-rx");
     s.keys(&[Key::Slot, Key::Slot]); // C
-    // APRS-17.2.4: the unread messages read: the second station again; APRS-17.2.5: no fix: ages only
+                                     // APRS-17.2.4: the unread messages read: the second station again; APRS-17.2.5: no fix: ages only
     s.store.request(Op::MessagesReadAll);
     s.run(200);
     s.save("aprsmode-card-read-big");
@@ -165,9 +175,15 @@ pub fn run(scale: u32) {
 
     // PTT A with C (the APRS slot) active: compose; PTT sends. One to a station heard (acked on its second
     // try), one to nobody (retrying).
-    for (to, text) in [("VE3KPW-9", "On my way, 10 min"), ("VE3ZZZ", "Are you QRV?")] {
+    for (to, text) in [
+        ("VE3KPW-9", "On my way, 10 min"),
+        ("VE3ZZZ", "Are you QRV?"),
+    ] {
         s.press(Key::Ptt(0), 80);
-        let d = Draft { to: Buf::from(to.as_bytes()), text: Buf::from(text.as_bytes()) };
+        let d = Draft {
+            to: Buf::from(to.as_bytes()),
+            text: Buf::from(text.as_bytes()),
+        };
         s.store.request(Op::Draft(d));
         s.run(200);
         if to == "VE3KPW-9" {

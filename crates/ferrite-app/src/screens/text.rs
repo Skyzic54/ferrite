@@ -107,7 +107,10 @@ impl TextFor {
             TextFor::Channel(n) => store.get(n).map_or(Buf::new(), |c| Buf::from(c.name())),
             TextFor::SaveName => app.text,
             TextFor::Zone(z) => store.zone_name(z).unwrap_or_default(),
-            TextFor::Preset(i) => store.data().preset(i).map_or(Buf::new(), |p| Buf::from(p.name.as_bytes())),
+            TextFor::Preset(i) => store
+                .data()
+                .preset(i)
+                .map_or(Buf::new(), |p| Buf::from(p.name.as_bytes())),
             TextFor::Callsign => Buf::from(app.set.callsign.as_bytes()),
             TextFor::PowerOn => Buf::from(app.set.pon_text.as_bytes()),
             TextFor::DtmfName(i) => Buf::from(store.data().dtmf_name(i).as_bytes()),
@@ -122,17 +125,26 @@ impl TextFor {
             TextFor::AprsPath => Buf::from(app.aprs_custom_path()),
             TextFor::ReplyTo => Buf::from(app.aprs_cfg().reply_to_text()),
             TextFor::ContactCall => Buf::from(app.contact_call.as_bytes()),
-            TextFor::ContactName => store.data().contact_of(app.contact_call.as_bytes()).map_or(Buf::new(), |c| Buf::from(c.name.as_bytes())),
+            TextFor::ContactName => store
+                .data()
+                .contact_of(app.contact_call.as_bytes())
+                .map_or(Buf::new(), |c| Buf::from(c.name.as_bytes())),
         }
     }
 
     fn kind(self) -> Kind {
         match self {
-            TextFor::Callsign | TextFor::GridFixed | TextFor::GridWaypoint | TextFor::ContactCall => Kind::Caps,
+            TextFor::Callsign
+            | TextFor::GridFixed
+            | TextFor::GridWaypoint
+            | TextFor::ContactCall => Kind::Caps,
             TextFor::Capcode | TextFor::Clock => Kind::Digits,
             TextFor::AprsPath => Kind::Path,
             TextFor::ReplyTo => Kind::Pattern,
-            TextFor::ChannelName | TextFor::Channel(_) | TextFor::SaveName | TextFor::ContactName => Kind::Name,
+            TextFor::ChannelName
+            | TextFor::Channel(_)
+            | TextFor::SaveName
+            | TextFor::ContactName => Kind::Name,
             _ => Kind::Any,
         }
     }
@@ -144,18 +156,32 @@ impl TextFor {
 }
 
 /// Multi-tap: what each key types in each mode (KEY-12). Mode 2 (digits) types the digit itself.
-pub(crate) const UPPER: [&[u8]; 10] = [b"0", b".-/1", b"ABC2", b"DEF3", b"GHI4", b"JKL5", b"MNO6", b"PQRS7", b"TUV8", b"WXYZ9"];
-pub(crate) const LOWER: [&[u8]; 10] = [b"0", b".-/1", b"abc2", b"def3", b"ghi4", b"jkl5", b"mno6", b"pqrs7", b"tuv8", b"wxyz9"];
-const SYMBOLS: [&[u8]; 10] = [b"0", b".,?!", b"-/_'", b"()&+", b"@#*=", b":;%\"", b"<>[]", b"$^~|", b"{}\\`", b"0123"];
+pub(crate) const UPPER: [&[u8]; 10] = [
+    b"0", b".-/1", b"ABC2", b"DEF3", b"GHI4", b"JKL5", b"MNO6", b"PQRS7", b"TUV8", b"WXYZ9",
+];
+pub(crate) const LOWER: [&[u8]; 10] = [
+    b"0", b".-/1", b"abc2", b"def3", b"ghi4", b"jkl5", b"mno6", b"pqrs7", b"tuv8", b"wxyz9",
+];
+const SYMBOLS: [&[u8]; 10] = [
+    b"0", b".,?!", b"-/_'", b"()&+", b"@#*=", b":;%\"", b"<>[]", b"$^~|", b"{}\\`", b"0123",
+];
 /// A channel name's symbols (CHAN-31): only those the name set has, on the keys that type them in [`SYMBOLS`].
-const NAME_SYMBOLS: [&[u8]; 10] = [b"0", b".!", b"-/_'", b"()&+", b"#", b"5", b"6", b"7", b"8", b"9"];
+const NAME_SYMBOLS: [&[u8]; 10] = [
+    b"0", b".!", b"-/_'", b"()&+", b"#", b"5", b"6", b"7", b"8", b"9",
+];
 const DIGITS: [&[u8]; 10] = [b"0", b"1", b"2", b"3", b"4", b"5", b"6", b"7", b"8", b"9"];
 /// Callsigns' capitals (APRS-37, SETUP-12): an APRS callsign, pattern or path takes only "-" besides capitals and
 /// digits (AX.25: `VE7XYZ-9`, `WIDE1-1`); the station callsign (0 8 6 1) "-" and "/" (`VE7XYZ-7`, `VE7XYZ/P`), as setup's page; a grid
 /// square none.
-const APRS_CALL: [&[u8]; 10] = [b"0", b"-1", b"ABC2", b"DEF3", b"GHI4", b"JKL5", b"MNO6", b"PQRS7", b"TUV8", b"WXYZ9"];
-const STATION_CALL: [&[u8]; 10] = [b"0", b"-/1", b"ABC2", b"DEF3", b"GHI4", b"JKL5", b"MNO6", b"PQRS7", b"TUV8", b"WXYZ9"];
-const GRID: [&[u8]; 10] = [b"0", b"1", b"ABC2", b"DEF3", b"GHI4", b"JKL5", b"MNO6", b"PQRS7", b"TUV8", b"WXYZ9"];
+const APRS_CALL: [&[u8]; 10] = [
+    b"0", b"-1", b"ABC2", b"DEF3", b"GHI4", b"JKL5", b"MNO6", b"PQRS7", b"TUV8", b"WXYZ9",
+];
+const STATION_CALL: [&[u8]; 10] = [
+    b"0", b"-/1", b"ABC2", b"DEF3", b"GHI4", b"JKL5", b"MNO6", b"PQRS7", b"TUV8", b"WXYZ9",
+];
+const GRID: [&[u8]; 10] = [
+    b"0", b"1", b"ABC2", b"DEF3", b"GHI4", b"JKL5", b"MNO6", b"PQRS7", b"TUV8", b"WXYZ9",
+];
 pub(crate) const MODES: [&str; 4] = ["ABC", "abc", "123", "Sym"];
 /// A key tapped again within this steps through its letters.
 pub(crate) const TAP_MS: u32 = 1000;
@@ -175,7 +201,13 @@ pub struct Text {
 impl Text {
     pub fn new(to: TextFor) -> Self {
         let mode = if to.kind() == Kind::Digits { 2 } else { 0 };
-        Text { to, mode, last: 0, tail: 0, at: 0 }
+        Text {
+            to,
+            mode,
+            last: 0,
+            tail: 0,
+            at: 0,
+        }
     }
 
     /// The layout the keys type in ([`legend`]): a channel name's symbols in place of the full set (CHAN-31).
@@ -212,17 +244,37 @@ pub(crate) fn open(app: &mut App, to: TextFor, store: &impl ChannelStore) {
 /// The characters key d types in a mode (4: a channel name's symbols, CHAN-31; 5-7 the capitals of an APRS
 /// callsign, the station callsign and a grid square).
 pub(crate) fn legend(mode: u8, d: u8) -> &'static [u8] {
-    [UPPER, LOWER, DIGITS, SYMBOLS, NAME_SYMBOLS, APRS_CALL, STATION_CALL, GRID][mode as usize % 8][d as usize % 10]
+    [
+        UPPER,
+        LOWER,
+        DIGITS,
+        SYMBOLS,
+        NAME_SYMBOLS,
+        APRS_CALL,
+        STATION_CALL,
+        GRID,
+    ][mode as usize % 8][d as usize % 10]
 }
 
 /// One digit key into a text: a new character, or the next one on the same key within [`TAP_MS`]. Returns
 /// the (last, at) pair to remember. Shared with setup's callsign page.
-pub(crate) fn tap(b: &mut Buf<16>, max: usize, mode: u8, d: u8, last: u8, at: u32, now: u32) -> (u8, u32) {
+pub(crate) fn tap(
+    b: &mut Buf<16>,
+    max: usize,
+    mode: u8,
+    d: u8,
+    last: u8,
+    at: u32,
+    now: u32,
+) -> (u8, u32) {
     let keys = legend(mode, d);
     let again = last == d + 1 && now.wrapping_sub(at) < TAP_MS && !b.is_empty() && keys.len() > 1;
     if again {
         let cur = b.as_bytes()[b.len() - 1];
-        let i = keys.iter().position(|&c| c == cur).map_or(0, |i| (i + 1) % keys.len());
+        let i = keys
+            .iter()
+            .position(|&c| c == cur)
+            .map_or(0, |i| (i + 1) % keys.len());
         let mut t = Buf::<16>::from(&b.as_bytes()[..b.len() - 1]);
         t.push(&keys[i..i + 1]);
         *b = t;
@@ -281,7 +333,12 @@ impl View for Text {
                 s.last = 0;
             }
             // KEY-12: * (marked _) the space; a path's comma.
-            (Key::Star, Press::Short) if matches!(self.to.kind(), Kind::Any | Kind::Name | Kind::Path | Kind::Pattern) => {
+            (Key::Star, Press::Short)
+                if matches!(
+                    self.to.kind(),
+                    Kind::Any | Kind::Name | Kind::Path | Kind::Pattern
+                ) =>
+            {
                 if app.text.len() < max {
                     app.text.push(match self.to.kind() {
                         Kind::Path => b",",
@@ -291,7 +348,9 @@ impl View for Text {
                 }
                 s.last = 0;
             }
-            (Key::Exit, Press::Short) if app.text.is_empty() && after.is_empty() => return app.back(),
+            (Key::Exit, Press::Short) if app.text.is_empty() && after.is_empty() => {
+                return app.back()
+            }
             (Key::Exit, Press::Short) => {
                 delete(&mut app.text); // at the start, nothing before the cursor to delete
                 s.last = 0;
@@ -308,8 +367,25 @@ impl View for Text {
 
     fn render(self, app: &mut App, lcd: &mut impl Panel, _: &Cx<impl ChannelStore>) {
         let t = app.text;
-        if app.dirty(R_TOP, Mix::new().any(&self.to).h(&t).h(&self.mode).h(&self.tail).get()) {
-            w::field(lcd, 8, 224, 24, 41, 37, self.to.label().as_bytes(), const { &w::st(&UI_12B, TEXT, BG, Align::Left) });
+        if app.dirty(
+            R_TOP,
+            Mix::new()
+                .any(&self.to)
+                .h(&t)
+                .h(&self.mode)
+                .h(&self.tail)
+                .get(),
+        ) {
+            w::field(
+                lcd,
+                8,
+                224,
+                24,
+                41,
+                37,
+                self.to.label().as_bytes(),
+                const { &w::st(&UI_12B, TEXT, BG, Align::Left) },
+            );
             field_box(lcd, 8, 44, 224, 30, b"", t.as_bytes(), true, self.tail == 0);
             if self.tail > 0 {
                 // TEXT-12: the cursor inside the text, where field_box draws it (8 px in, baseline 64)
@@ -319,9 +395,25 @@ impl View for Text {
             }
             let mut c = Buf::<16>::new();
             let _ = uwrite!(c, "{}/{}", t.len(), self.to.max());
-            w::field(lcd, 8, 100, 78, 95, 91, c.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Left) });
+            w::field(
+                lcd,
+                8,
+                100,
+                78,
+                95,
+                91,
+                c.as_bytes(),
+                const { &w::st(&UI_12, SUB, BG, Align::Left) },
+            );
             ferrite_ui::canvas::banded(lcd, 108, 78, 132, 17, BG, |lcd| {
-                w::tag(lcd, 232, 78, MODES[self.mode as usize % 4].as_bytes(), BLUE, BG);
+                w::tag(
+                    lcd,
+                    232,
+                    78,
+                    MODES[self.mode as usize % 4].as_bytes(),
+                    BLUE,
+                    BG,
+                );
             });
         }
         if app.dirty(R_HELP, Mix::new().h(&self.mode).any(&self.to).get()) {
@@ -336,7 +428,11 @@ impl View for Text {
                         Kind::Pattern => b"any",
                         _ => b"",
                     },
-                    if self.mode == 0 { b"digits" } else { b"letters" },
+                    if self.mode == 0 {
+                        b"digits"
+                    } else {
+                        b"letters"
+                    },
                 )
             } else {
                 (b"space", MODES[self.next_mode() as usize].as_bytes())
@@ -355,16 +451,35 @@ impl View for Text {
             } else {
                 txt!("Tap a key again for its next letter; # changes case, * is a space.")
             };
-            para(lcd, 8, 206, 224, 2, 17, crate::text::load(tip).as_bytes(), &UI_12, SUB, BG);
+            para(
+                lcd,
+                8,
+                206,
+                224,
+                2,
+                17,
+                crate::text::load(tip).as_bytes(),
+                &UI_12,
+                SUB,
+                BG,
+            );
         }
     }
 
     fn hints(self, app: &App) -> Hints {
-        let back = if app.text.is_empty() { ("BACK", "Back") } else { ("BACK", "Delete") };
+        let back = if app.text.is_empty() {
+            ("BACK", "Back")
+        } else {
+            ("BACK", "Delete")
+        };
         if self.to.kind() == Kind::Digits {
             return Hints::new(&[("OK", "Keep"), back]);
         }
-        Hints::new(&[("#", MODES[self.next_mode() as usize]), ("OK", "Keep"), back])
+        Hints::new(&[
+            ("#", MODES[self.next_mode() as usize]),
+            ("OK", "Keep"),
+            back,
+        ])
     }
 }
 
@@ -372,14 +487,20 @@ impl View for Text {
 fn keep(to: TextFor, app: &mut App, store: &impl ChannelStore) {
     let t = app.text;
     match to {
-        TextFor::ContactCall | TextFor::ContactName => return super::contacts::typed(app, to, t.as_bytes(), store),
+        TextFor::ContactCall | TextFor::ContactName => {
+            return super::contacts::typed(app, to, t.as_bytes(), store)
+        }
         TextFor::ChannelName => super::chedit::edit(app, |c| c.set_name(t.as_bytes())),
         TextFor::Channel(n) => {
             if let Some(mut c) = store.get(n) {
                 c.set_name(t.as_bytes());
                 app.write(crate::chan::ChanWrite::Put { ch: c, from: None });
                 // A slot on that channel shows the new name too.
-                for s in app.slots.iter_mut().filter(|s| s.ch.is_some_and(|c| c.num == n)) {
+                for s in app
+                    .slots
+                    .iter_mut()
+                    .filter(|s| s.ch.is_some_and(|c| c.num == n))
+                {
                     if let Some(sc) = &mut s.ch {
                         sc.set_name(t.as_bytes());
                     }
@@ -403,14 +524,20 @@ fn keep(to: TextFor, app: &mut App, store: &impl ChannelStore) {
         }
         TextFor::PowerOn => {
             app.set.pon_text = crate::settings::Text::EMPTY;
-            t.as_bytes().iter().for_each(|&c| _ = app.set.pon_text.push(c));
+            t.as_bytes()
+                .iter()
+                .for_each(|&c| _ = app.set.pon_text.push(c));
         }
         TextFor::DtmfName(i) => {
-            store.data().request(crate::data::Op::DtmfName(i, Buf::from(t.as_bytes())));
+            store
+                .data()
+                .request(crate::data::Op::DtmfName(i, Buf::from(t.as_bytes())));
         }
         TextFor::Capcode => {
             // DEC-4: one capcode (21 bits, up to 2,097,151); empty keeps every capcode
-            let v = t.as_bytes().iter().fold(0u32, |a, &c| a.saturating_mul(10).saturating_add((c - b'0') as u32));
+            let v = t.as_bytes().iter().fold(0u32, |a, &c| {
+                a.saturating_mul(10).saturating_add((c - b'0') as u32)
+            });
             if v > ferrite_core::decoders::CAPCODE_MAX {
                 return app.show_toast(b"Capcode", b"up to 2097151", false);
             }
@@ -428,7 +555,11 @@ fn keep(to: TextFor, app: &mut App, store: &impl ChannelStore) {
         }
         TextFor::ReplyTo => {
             // APRS-57.1: empty is everyone, as *
-            app.set_aprs_reply_to(if t.is_empty() { b"*".as_slice() } else { t.as_bytes() });
+            app.set_aprs_reply_to(if t.is_empty() {
+                b"*".as_slice()
+            } else {
+                t.as_bytes()
+            });
         }
         TextFor::AprsPath => {
             // APRS-26: up to 2 entries like WIDE2-1, chosen at once
@@ -447,7 +578,10 @@ fn keep(to: TextFor, app: &mut App, store: &impl ChannelStore) {
                 (app.set.fixed, app.set.fixed_on) = (p, true);
                 return app.show_toast(b"Fixed position", &super::lists::grid(p), false);
             }
-            if store.data().request(crate::data::Op::AddWaypoint(p, Buf::from(t.as_bytes()))) {
+            if store
+                .data()
+                .request(crate::data::Op::AddWaypoint(p, Buf::from(t.as_bytes())))
+            {
                 app.show_toast(b"Waypoint added", t.as_bytes(), false);
             } else {
                 app.show_toast(b"Waypoint", b"no room", false);
@@ -472,14 +606,25 @@ mod tests {
     fn chan_31_name_symbols() {
         use ferrite_core::name::{name_char, NAME_SYMBOLS};
         for to in [TextFor::ChannelName, TextFor::Channel(3), TextFor::SaveName] {
-            let t = Text { mode: 3, ..Text::new(to) };
+            let t = Text {
+                mode: 3,
+                ..Text::new(to)
+            };
             assert_eq!(t.keys(), 4);
-            let all: std::vec::Vec<u8> = (0..10).flat_map(|d| legend(t.keys(), d).iter().copied()).collect();
+            let all: std::vec::Vec<u8> = (0..10)
+                .flat_map(|d| legend(t.keys(), d).iter().copied())
+                .collect();
             assert!(all.iter().all(|&c| name_char(c)), "{to:?}");
-            assert!(NAME_SYMBOLS.iter().all(|c| all.contains(c) || *c == b' '), "{to:?}: a symbol missing");
+            assert!(
+                NAME_SYMBOLS.iter().all(|c| all.contains(c) || *c == b' '),
+                "{to:?}: a symbol missing"
+            );
         }
         for to in [TextFor::Zone(0), TextFor::PowerOn] {
-            let t = Text { mode: 3, ..Text::new(to) };
+            let t = Text {
+                mode: 3,
+                ..Text::new(to)
+            };
             assert_eq!(t.keys(), 3);
             assert!(legend(t.keys(), 4).contains(&b'@'));
         }
@@ -490,11 +635,23 @@ mod tests {
     /// letters and digits alone. Never lower case.
     #[test]
     fn callsign_keys() {
-        let typed = |t: Text| -> std::vec::Vec<u8> { (0..10).flat_map(|d| legend(t.keys(), d).iter().copied()).collect() };
+        let typed = |t: Text| -> std::vec::Vec<u8> {
+            (0..10)
+                .flat_map(|d| legend(t.keys(), d).iter().copied())
+                .collect()
+        };
         for to in [TextFor::ContactCall, TextFor::ReplyTo, TextFor::AprsPath] {
             for mode in [0, Text::new(to).next_mode()] {
-                let all = typed(Text { mode, ..Text::new(to) });
-                assert!(all.iter().all(|&c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'-'), "{to:?} mode {mode}: {:?}", core::str::from_utf8(&all));
+                let all = typed(Text {
+                    mode,
+                    ..Text::new(to)
+                });
+                assert!(
+                    all.iter()
+                        .all(|&c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'-'),
+                    "{to:?} mode {mode}: {:?}",
+                    core::str::from_utf8(&all)
+                );
             }
             assert!(typed(Text::new(to)).contains(&b'-'), "{to:?}: the SSID's -");
         }
@@ -512,4 +669,3 @@ mod tests {
         assert_eq!(b.as_bytes(), b"-");
     }
 }
-

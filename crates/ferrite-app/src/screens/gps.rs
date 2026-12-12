@@ -37,7 +37,10 @@ pub struct Gps {
 
 impl Gps {
     pub fn new(page: Page) -> Self {
-        Gps { page, cur: Cursor::default() }
+        Gps {
+            page,
+            cur: Cursor::default(),
+        }
     }
 }
 
@@ -50,7 +53,14 @@ impl View for Gps {
     }
 
     fn options(self, app: &mut App) -> bool {
-        app.open_screen(if matches!(self.page, Page::Waypoints | Page::Go) { Of::Waypoints } else { Of::Gps }.screen());
+        app.open_screen(
+            if matches!(self.page, Page::Waypoints | Page::Go) {
+                Of::Waypoints
+            } else {
+                Of::Gps
+            }
+            .screen(),
+        );
         true
     }
 
@@ -79,10 +89,20 @@ impl View for Gps {
         match (e.key, e.press, self.page) {
             (Key::Left | Key::Right, Short, Page::Position) => app.screen = to(Page::Satellites),
             (Key::Left | Key::Right, Short, Page::Satellites) => app.screen = to(Page::Position),
-            (Key::Left | Key::Right, Short | Repeat, _) => self.knob(app, if e.key == Key::Right { 1 } else { -1 }, store),
-            (Key::Up | Key::Down, Short | Repeat, Page::Waypoints | Page::Go) => self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store),
+            (Key::Left | Key::Right, Short | Repeat, _) => {
+                self.knob(app, if e.key == Key::Right { 1 } else { -1 }, store)
+            }
+            (Key::Up | Key::Down, Short | Repeat, Page::Waypoints | Page::Go) => {
+                self.knob(app, if e.key == Key::Up { -1 } else { 1 }, store)
+            }
             (Key::Menu, Short, Page::Waypoints) if d.waypoints() > 0 => app.screen = to(Page::Go),
-            (Key::Menu, Short, Page::Position | Page::Satellites) => app.screen = to(if self.page == Page::Position { Page::Satellites } else { Page::Position }),
+            (Key::Menu, Short, Page::Position | Page::Satellites) => {
+                app.screen = to(if self.page == Page::Position {
+                    Page::Satellites
+                } else {
+                    Page::Position
+                })
+            }
             (Key::Hash, Short, _) => {
                 // GPS-10: a waypoint at this fix
                 if d.request(Op::MarkHere) {
@@ -109,7 +129,14 @@ impl View for Gps {
         app.page(lcd, self.page);
         let fix = data.fix().filter(|_| cx.dev.gps == GpsState::Fix);
         let set = (app.set.units, app.set.coord_fmt, app.set.tz, app.set.clock);
-        if !app.gate((self, data.version(), cx.dev.gps as u8, cx.dev.clock_min, fix, set)) {
+        if !app.gate((
+            self,
+            data.version(),
+            cx.dev.gps as u8,
+            cx.dev.clock_min,
+            fix,
+            set,
+        )) {
             return;
         }
         match self.page {
@@ -122,8 +149,12 @@ impl View for Gps {
 
     fn hints(self, _: &App) -> Hints {
         match self.page {
-            Page::Position => Hints::new(&[(ARROWS_LR, "Sats"), ("#", "Mark"), ("Hold MENU", "More")]),
-            Page::Satellites => Hints::new(&[(ARROWS_LR, "Position"), ("#", "Mark"), ("BACK", "Back")]),
+            Page::Position => {
+                Hints::new(&[(ARROWS_LR, "Sats"), ("#", "Mark"), ("Hold MENU", "More")])
+            }
+            Page::Satellites => {
+                Hints::new(&[(ARROWS_LR, "Position"), ("#", "Mark"), ("BACK", "Back")])
+            }
             Page::Waypoints => Hints::new(&[("OK", "Go to"), ("#", "Mark"), ("Hold MENU", "More")]),
             Page::Go => Hints::new(&[(ARROWS_UD, "Next"), ("BACK", "List")]),
         }
@@ -147,7 +178,17 @@ pub(crate) fn dist_u(m: u32, units: u8, b: &mut Buf<16>) {
         }
         2 => {
             let h = m as u64 * 100 / 1852; // hundredths of a nautical mile
-            if h < 1000 { uwrite!(b, "{}.{}{} nmi", (h / 100) as u32, (h / 10 % 10) as u32, (h % 10) as u32) } else { uwrite!(b, "{} nmi", ((h + 50) / 100) as u32) }
+            if h < 1000 {
+                uwrite!(
+                    b,
+                    "{}.{}{} nmi",
+                    (h / 100) as u32,
+                    (h / 10 % 10) as u32,
+                    (h % 10) as u32
+                )
+            } else {
+                uwrite!(b, "{} nmi", ((h + 50) / 100) as u32)
+            }
         }
         _ => match m {
             0..=999 => uwrite!(b, "{} m", m),
@@ -168,14 +209,28 @@ pub(crate) fn speed_u(kmh: u16, units: u8, b: &mut Buf<40>) {
 
 /// An altitude: feet in imperial, metres otherwise.
 pub(crate) fn alt_u(m: i32, units: u8, b: &mut Buf<40>) {
-    let _ = if units == 1 { uwrite!(b, "{} ft", m * 3281 / 1000) } else { uwrite!(b, "{} m", m) };
+    let _ = if units == 1 {
+        uwrite!(b, "{} ft", m * 3281 / 1000)
+    } else {
+        uwrite!(b, "{} m", m)
+    };
 }
-
 
 /// A time of day from seconds: "14:32", or "2:32 pm" with the 12 h clock.
 fn hhmm(t: u32, h12: bool, b: &mut Buf<40>) {
     let (h, m) = (t / 3600 % 24, t / 60 % 60);
-    let _ = if h12 { uwrite!(b, "{}:{}{} {}", (h + 11) % 12 + 1, z(m), m, if h < 12 { "am" } else { "pm" }) } else { uwrite!(b, "{}{}:{}{}", z(h), h, z(m), m) };
+    let _ = if h12 {
+        uwrite!(
+            b,
+            "{}:{}{} {}",
+            (h + 11) % 12 + 1,
+            z(m),
+            m,
+            if h < 12 { "am" } else { "pm" }
+        )
+    } else {
+        uwrite!(b, "{}{}:{}{}", z(h), h, z(m), m)
+    };
 }
 
 /// GPS-17: below this, the GPS course is noise (no magnetic compass), so it reads "stopped".
@@ -195,7 +250,16 @@ fn tile(lcd: &mut impl Panel, k: i32, label: &[u8], value: &[u8], c: u16) {
     let (x, y) = (if k % 2 == 0 { 6 } else { 122 }, TILE_Y + k / 2 * TILE_DY);
     ferrite_ui::canvas::banded(lcd, x, y, TILE_W, TILE_H, BG, |lcd| {
         lcd.text4_rows(x + 8, y + 15, label, &UI_12, SUB, BG, y + 1, y + 18);
-        lcd.text4_rows(x + 8, y + 35, w::fit(value, &UI_15B, TILE_W - 14), &UI_15B, c, BG, y + 18, y + TILE_H - 1);
+        lcd.text4_rows(
+            x + 8,
+            y + 35,
+            w::fit(value, &UI_15B, TILE_W - 14),
+            &UI_15B,
+            c,
+            BG,
+            y + 18,
+            y + TILE_H - 1,
+        );
         lcd.frame_r(x, y, TILE_W, TILE_H, 2, LINE);
     });
 }
@@ -208,15 +272,35 @@ fn position(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<Fi
     // Status line (GPS-15): fix, satellites, accuracy; the fix's age at the right, amber once stale (GPS-2).
     let (l, age) = status_line(gps, fix, seen);
     let stale = fix.is_some_and(|f| f.age_s > 10);
-    if app.dirty(R_TOP, Mix::new().h(&l.as_bytes()).h(&age.as_bytes()).h(&stale).get()) {
+    if app.dirty(
+        R_TOP,
+        Mix::new()
+            .h(&l.as_bytes())
+            .h(&age.as_bytes())
+            .h(&stale)
+            .get(),
+    ) {
         // the age gets just its own width at the right, and the status text is fitted to what is left, so
         // neither clears part of the other ("±5 m" lost its m)
         let aw = text4_width(age.as_bytes(), &UI_12);
         head(lcd, w::fit(l.as_bytes(), &UI_12, 232 - aw - 16 - 8), b"");
-        w::field(lcd, 232 - aw, aw, HEAD_Y, HEAD_Y + 20, HEAD_Y + 14, age.as_bytes(), &w::st(&UI_12, if stale { AMBER } else { SUB }, BG, Align::Right));
+        w::field(
+            lcd,
+            232 - aw,
+            aw,
+            HEAD_Y,
+            HEAD_Y + 20,
+            HEAD_Y + 14,
+            age.as_bytes(),
+            &w::st(&UI_12, if stale { AMBER } else { SUB }, BG, Align::Right),
+        );
     }
     // Between a fix and none, the page's layout changes: clear it and redraw every part.
-    let none: (&[u8], &[u8]) = if gps == GpsState::Off { (b"GPS is off", b"MENU 0 6 1 turns it on") } else { (b"No fix yet", b"Left or right: the satellites") };
+    let none: (&[u8], &[u8]) = if gps == GpsState::Off {
+        (b"GPS is off", b"MENU 0 6 1 turns it on")
+    } else {
+        (b"No fix yet", b"Left or right: the satellites")
+    };
     if app.dirty(R_HELP, Mix::new().h(&fix.is_some()).get()) {
         app.drawn.hash[R_ROW..R_ROW + 8].fill(0);
         app.drawn.hash[R_NOTE] = 0;
@@ -241,10 +325,37 @@ fn position(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<Fi
             let (big, small) = position_lines(f, fmt);
             if fmt == 3 {
                 lcd.text4(10, 72, big.as_bytes(), &NAME_26, TEXT, BG);
-                lcd.text4_rows(10, 98, w::fit(small.as_bytes(), &UI_12, 222), &UI_12, SUB, BG, 84, 104);
+                lcd.text4_rows(
+                    10,
+                    98,
+                    w::fit(small.as_bytes(), &UI_12, 222),
+                    &UI_12,
+                    SUB,
+                    BG,
+                    84,
+                    104,
+                );
             } else {
-                lcd.text4_rows(10, 67, w::fit(big.as_bytes(), &NAME_22, 224), &NAME_22, TEXT, BG, 42, 74);
-                lcd.text4_rows(10, 97, w::fit(small.as_bytes(), &NAME_22, 224), &NAME_22, TEXT, BG, 74, 106);
+                lcd.text4_rows(
+                    10,
+                    67,
+                    w::fit(big.as_bytes(), &NAME_22, 224),
+                    &NAME_22,
+                    TEXT,
+                    BG,
+                    42,
+                    74,
+                );
+                lcd.text4_rows(
+                    10,
+                    97,
+                    w::fit(small.as_bytes(), &NAME_22, 224),
+                    &NAME_22,
+                    TEXT,
+                    BG,
+                    74,
+                    106,
+                );
             }
         });
     }
@@ -253,7 +364,13 @@ fn position(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<Fi
     for (k, (label, what)) in TILES.into_iter().enumerate() {
         let v = tile_value(app, f, dev, what);
         if app.dirty(R_ROW + 1 + k, Mix::new().h(&v.as_bytes()).h(&k).get()) {
-            tile(lcd, k as i32, label, v.as_bytes(), if what == 3 && !moving { SUB } else { TEXT });
+            tile(
+                lcd,
+                k as i32,
+                label,
+                v.as_bytes(),
+                if what == 3 && !moving { SUB } else { TEXT },
+            );
         }
     }
     // The nearest waypoint (GPS-15): name, distance and bearing, a small arrow.
@@ -262,18 +379,54 @@ fn position(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<Fi
     if app.dirty(R_NOTE, Mix::new().h(&key).h(&units).get()) {
         let y = NEAR_Y;
         ferrite_ui::canvas::banded(lcd, 6, y, 228, 47, BG, |lcd| {
-            lcd.text4_rows(14, y + 15, b"Nearest waypoint", &UI_12, SUB, BG, y + 1, y + 18);
+            lcd.text4_rows(
+                14,
+                y + 15,
+                b"Nearest waypoint",
+                &UI_12,
+                SUB,
+                BG,
+                y + 1,
+                y + 18,
+            );
             match near {
                 Some(((m, deg), wp)) => {
                     let d = near_text(m, deg, units);
                     let dw = text4_width(d.as_bytes(), &UI_12B);
                     // the arrow keeps 6 px from the frame, the distance 8 px from the arrow
-                    lcd.text4_rows(14, y + 37, w::fit(wp.name.as_bytes(), &UI_15B, 176 - dw), &UI_15B, TEXT, BG, y + 19, y + 46);
-                    lcd.text4_rows(196 - dw, y + 37, d.as_bytes(), &UI_12B, TEXT, BG, y + 19, y + 46);
+                    lcd.text4_rows(
+                        14,
+                        y + 37,
+                        w::fit(wp.name.as_bytes(), &UI_15B, 176 - dw),
+                        &UI_15B,
+                        TEXT,
+                        BG,
+                        y + 19,
+                        y + 46,
+                    );
+                    lcd.text4_rows(
+                        196 - dw,
+                        y + 37,
+                        d.as_bytes(),
+                        &UI_12B,
+                        TEXT,
+                        BG,
+                        y + 19,
+                        y + 46,
+                    );
                     arrow(lcd, 215, y + 30, 10, deg as i32, BLUE, BG);
                 }
                 None => {
-                    lcd.text4_rows(14, y + 37, b"None: # marks one here", &UI_12, DIM, BG, y + 19, y + 46);
+                    lcd.text4_rows(
+                        14,
+                        y + 37,
+                        b"None: # marks one here",
+                        &UI_12,
+                        DIM,
+                        BG,
+                        y + 19,
+                        y + 46,
+                    );
                 }
             }
             lcd.frame_r(6, y, 228, 47, 2, LINE);
@@ -292,7 +445,14 @@ fn status_line(gps: GpsState, fix: Option<Fix>, seen: u8) -> (Buf<40>, Buf<12>) 
         }
         (_, Some(f)) => {
             let m = ((f.hdop_x10 as u32 * 5 + 5) / 10).max(1);
-            let _ = uwrite!(l, "{} fix \u{b7} {}/{} sats \u{b7} \u{b1}{} m", if f.three_d { "3D" } else { "2D" }, f.used, seen, m);
+            let _ = uwrite!(
+                l,
+                "{} fix \u{b7} {}/{} sats \u{b7} \u{b1}{} m",
+                if f.three_d { "3D" } else { "2D" },
+                f.used,
+                seen,
+                m
+            );
             let _ = uwrite!(age, "{} s", f.age_s);
         }
     }
@@ -318,7 +478,14 @@ fn position_lines(f: Fix, fmt: u8) -> (Buf<48>, Buf<48>) {
 }
 
 /// The six tiles (GPS-15.3): label and which.
-const TILES: [(&[u8], u8); 6] = [(b"Grid", 0), (b"Altitude", 1), (b"Speed", 2), (b"Course", 3), (b"Local time", 4), (b"UTC", 5)];
+const TILES: [(&[u8], u8); 6] = [
+    (b"Grid", 0),
+    (b"Altitude", 1),
+    (b"Speed", 2),
+    (b"Course", 3),
+    (b"Local time", 4),
+    (b"UTC", 5),
+];
 
 fn tile_value(app: &App, f: Fix, dev: &Device, what: u8) -> Buf<40> {
     let (units, h12) = (app.set.units, app.set.clock == 1);
@@ -346,7 +513,10 @@ fn tile_value(app: &App, f: Fix, dev: &Device, what: u8) -> Buf<40> {
 
 /// The nearest waypoint (GPS-15.4): its distance and bearing, and the waypoint.
 fn nearest(data: &dyn Data, f: Fix) -> Option<((u32, u16), crate::data::Waypoint)> {
-    (0..data.waypoints()).filter_map(|i| data.waypoint(i)).map(|wp| (dist_bearing(f.pos, wp.pos), wp)).min_by_key(|((m, _), _)| *m)
+    (0..data.waypoints())
+        .filter_map(|i| data.waypoint(i))
+        .map(|wp| (dist_bearing(f.pos, wp.pos), wp))
+        .min_by_key(|((m, _), _)| *m)
 }
 
 /// "1.2 km NE".
@@ -377,8 +547,19 @@ pub(crate) fn position_shown(app: &App, data: &dyn Data, dev: &Device) -> PosSho
         }
         (a, b, t)
     });
-    let near = fix.and_then(|f| nearest(data, f)).map(|((m, deg), wp)| (Buf::from(wp.name.as_bytes()), near_text(m, deg, app.set.units), deg));
-    PosShown { status, age, fix: fix_lines, near }
+    let near = fix.and_then(|f| nearest(data, f)).map(|((m, deg), wp)| {
+        (
+            Buf::from(wp.name.as_bytes()),
+            near_text(m, deg, app.set.units),
+            deg,
+        )
+    });
+    PosShown {
+        status,
+        age,
+        fix: fix_lines,
+        near,
+    }
 }
 
 /// The tiles' labels.
@@ -395,7 +576,9 @@ const SKY: (i32, i32, i32) = (120, 117, 70);
 fn satellites(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<Fix>) {
     let n = data.sats().min(12);
     let mut l = Buf::<32>::new();
-    let used = (0..n).filter(|&i| data.sat(i).is_some_and(|s| s.used)).count();
+    let used = (0..n)
+        .filter(|&i| data.sat(i).is_some_and(|s| s.used))
+        .count();
     let _ = uwrite!(l, "{} in view \u{b7} {} used", n, used);
     let mut r = Buf::<16>::new();
     match fix {
@@ -410,7 +593,10 @@ fn satellites(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<
         return;
     }
     // The sky plot.
-    let sky = (0..n).filter_map(|i| data.sat(i)).fold(0u32, |h, s| h.wrapping_mul(31).wrapping_add(s.prn as u32 * 7 + s.elev as u32 * 3 + s.azim as u32 + s.used as u32));
+    let sky = (0..n).filter_map(|i| data.sat(i)).fold(0u32, |h, s| {
+        h.wrapping_mul(31)
+            .wrapping_add(s.prn as u32 * 7 + s.elev as u32 * 3 + s.azim as u32 + s.used as u32)
+    });
     if app.dirty(R_ROW, sky) {
         let (cx, cy, rr) = SKY;
         ferrite_ui::canvas::banded(lcd, 0, cy - rr - 4, 240, 2 * rr + 9, BG, |lcd| {
@@ -419,7 +605,12 @@ fn satellites(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<
             ring(lcd, cx, cy, rr / 3, 1, LINE);
             lcd.fill(cx - rr, cy, 2 * rr + 1, 1, LINE);
             lcd.fill(cx, cy - rr, 1, 2 * rr + 1, LINE);
-            for (t, x, y) in [(b"N", cx - 3, cy - rr + 14), (b"S", cx - 3, cy + rr - 4), (b"E", cx + rr - 11, cy + 5), (b"W", cx - rr + 4, cy + 5)] {
+            for (t, x, y) in [
+                (b"N", cx - 3, cy - rr + 14),
+                (b"S", cx - 3, cy + rr - 4),
+                (b"E", cx + rr - 11, cy + 5),
+                (b"W", cx - rr + 4, cy + 5),
+            ] {
                 lcd.text4(x, y, t, &UI_12, SUB, BG);
             }
             for i in 0..n {
@@ -441,8 +632,19 @@ fn satellites(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<
                 let _ = uwrite!(p, "{}", s.prn);
                 // to the right of the dot, unless that would cross the horizon ring (or the E): then to its left
                 let pw = text4_width(p.as_bytes(), &UI_12);
-                let lx = if x + 6 + pw > cx + rr - 12 { x - 6 - pw } else { x + 6 };
-                lcd.text4(lx, y + 4, p.as_bytes(), &UI_12, if s.used { TEXT } else { SUB }, BG);
+                let lx = if x + 6 + pw > cx + rr - 12 {
+                    x - 6 - pw
+                } else {
+                    x + 6
+                };
+                lcd.text4(
+                    lx,
+                    y + 4,
+                    p.as_bytes(),
+                    &UI_12,
+                    if s.used { TEXT } else { SUB },
+                    BG,
+                );
             }
         });
     }
@@ -451,24 +653,58 @@ fn satellites(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<
     let bw = 224 / n as i32;
     for i in 0..n {
         let Some(s) = data.sat(i) else { continue };
-        if !app.dirty(R_ROW + 1 + i as usize, Mix::new().h(&s.prn).h(&s.snr).h(&s.used).h(&s.beidou).h(&bw).get()) {
+        if !app.dirty(
+            R_ROW + 1 + i as usize,
+            Mix::new()
+                .h(&s.prn)
+                .h(&s.snr)
+                .h(&s.used)
+                .h(&s.beidou)
+                .h(&bw)
+                .get(),
+        ) {
             continue;
         }
         let x = 8 + i as i32 * bw;
         let h = (s.snr.min(50) as i32 * (base - top) / 50).max(2);
         ferrite_ui::canvas::banded(lcd, x, top, bw, base - top + 21, BG, |lcd| {
-            lcd.fill_r(x + 2, base - h, bw - 4, h, 1, match (s.used, s.beidou) {
-                (false, _) => DIM,
-                (true, false) => BLUE,
-                (true, true) => VIOLET,
-            });
+            lcd.fill_r(
+                x + 2,
+                base - h,
+                bw - 4,
+                h,
+                1,
+                match (s.used, s.beidou) {
+                    (false, _) => DIM,
+                    (true, false) => BLUE,
+                    (true, true) => VIOLET,
+                },
+            );
             let mut p = Buf::<4>::new();
             let _ = uwrite!(p, "{}", s.prn);
-            w::field(lcd, x, bw, base + 3, base + 20, base + 16, p.as_bytes(), &w::st(&UI_12, if s.used { TEXT } else { SUB }, BG, Align::Center));
+            w::field(
+                lcd,
+                x,
+                bw,
+                base + 3,
+                base + 20,
+                base + 16,
+                p.as_bytes(),
+                &w::st(&UI_12, if s.used { TEXT } else { SUB }, BG, Align::Center),
+            );
         });
     }
     if app.dirty(R_NOTE, 1) {
-        w::field(lcd, 8, 224, 278, 296, 291, b"Used: blue GPS, violet BeiDou", const { &w::st(&UI_12, DIM, BG, Align::Left) });
+        w::field(
+            lcd,
+            8,
+            224,
+            278,
+            296,
+            291,
+            b"Used: blue GPS, violet BeiDou",
+            const { &w::st(&UI_12, DIM, BG, Align::Left) },
+        );
     }
 }
 
@@ -486,7 +722,15 @@ fn waypoints(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<F
     let n = data.waypoints();
     let mut l = Buf::<24>::new();
     let _ = uwrite!(l, "{} {}", n, if n == 1 { "waypoint" } else { "waypoints" });
-    app.list_head(lcd, l.as_bytes(), if fix.is_some() { b"from here" } else { b"no GPS fix" });
+    app.list_head(
+        lcd,
+        l.as_bytes(),
+        if fix.is_some() {
+            b"from here"
+        } else {
+            b"no GPS fix"
+        },
+    );
     let units = app.set.units;
     let rows = cur.rows(n, ROWS2, &ALL, |row, i| {
         if let Some(wp) = data.waypoint(i) {
@@ -497,7 +741,15 @@ fn waypoints(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<F
                 dist_u(m, units, &mut d);
                 Some(deg)
             });
-            let r = Row2 { tag: src_name(wp.src), title: wp.name.as_bytes(), right: d.as_bytes(), arrow, sub: p.as_bytes(), selected: i == cur.sel, ..Row2::default() };
+            let r = Row2 {
+                tag: src_name(wp.src),
+                title: wp.name.as_bytes(),
+                right: d.as_bytes(),
+                arrow,
+                sub: p.as_bytes(),
+                selected: i == cur.sel,
+                ..Row2::default()
+            };
             app.row2(lcd, row, &r);
         }
     });
@@ -511,25 +763,48 @@ fn waypoints(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<F
 /// The go-to dial (GPS-19): a ring with N; course up while moving (the ring turns so the direction of travel is
 /// up and N moves round it, a tick marks "ahead"), north up when stopped; the arrow points to the waypoint.
 fn dial(lcd: &mut impl Panel, cx: i32, cy: i32, r: i32, course: Option<u16>, bearing: Option<u16>) {
-    ferrite_ui::canvas::banded(lcd, cx - r - 7, cy - r - 9, 2 * r + 15, 2 * r + 17, BG, |lcd| {
-        ring(lcd, cx, cy, r, 2, LINE);
-        let up = course.unwrap_or(0) as i32;
-        let a = (360 - up) * 10; // where north sits, clockwise from up
-        // N sits on the ring, like a compass bezel: a gap is cleared in the ring behind it
-        let (nx, ny) = (cx + r * sin10(a) / 4096, cy - r * cos10(a) / 4096);
-        lcd.fill(nx - 6, ny - 7, 13, 14, BG);
-        lcd.text4(nx - 3, ny + 5, b"N", &UI_12B, if course.is_some() { AMBER } else { SUB }, BG);
-        if course.is_some() {
-            lcd.tri(cx - 4, cy - r - 9, 9, 1, TEXT); // ahead
-        }
-        match bearing {
-            Some(b) => {
-                arrow(lcd, cx, cy, r / 2, (b as i32 - up).rem_euclid(360), BLUE, BG);
-                lcd.fill_r(cx - 2, cy - 2, 5, 5, 2, TEXT);
+    ferrite_ui::canvas::banded(
+        lcd,
+        cx - r - 7,
+        cy - r - 9,
+        2 * r + 15,
+        2 * r + 17,
+        BG,
+        |lcd| {
+            ring(lcd, cx, cy, r, 2, LINE);
+            let up = course.unwrap_or(0) as i32;
+            let a = (360 - up) * 10; // where north sits, clockwise from up
+                                     // N sits on the ring, like a compass bezel: a gap is cleared in the ring behind it
+            let (nx, ny) = (cx + r * sin10(a) / 4096, cy - r * cos10(a) / 4096);
+            lcd.fill(nx - 6, ny - 7, 13, 14, BG);
+            lcd.text4(
+                nx - 3,
+                ny + 5,
+                b"N",
+                &UI_12B,
+                if course.is_some() { AMBER } else { SUB },
+                BG,
+            );
+            if course.is_some() {
+                lcd.tri(cx - 4, cy - r - 9, 9, 1, TEXT); // ahead
             }
-            None => lcd.fill(cx - 6, cy, 13, 2, SUB),
-        }
-    });
+            match bearing {
+                Some(b) => {
+                    arrow(
+                        lcd,
+                        cx,
+                        cy,
+                        r / 2,
+                        (b as i32 - up).rem_euclid(360),
+                        BLUE,
+                        BG,
+                    );
+                    lcd.fill_r(cx - 2, cy - 2, 5, 5, 2, TEXT);
+                }
+                None => lcd.fill(cx - 6, cy, 13, 2, SUB),
+            }
+        },
+    );
 }
 
 /// C15: one waypoint: the dial, its distance big, the bearing and, while moving, the time to get there.
@@ -539,12 +814,18 @@ fn go(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<Fix>, i:
     };
     let units = app.set.units;
     let where_ = fix.map(|f| dist_bearing(f.pos, wp.pos));
-    let course = fix.filter(|f| f.speed_kmh >= MOVING_KMH).map(|f| (f.heading, f.speed_kmh));
+    let course = fix
+        .filter(|f| f.speed_kmh >= MOVING_KMH)
+        .map(|f| (f.heading, f.speed_kmh));
     if app.dirty(R_TOP, Mix::new().any(&wp).h(&where_).get()) {
         ferrite_ui::canvas::banded(lcd, 0, 20, 240, 50, BG, |lcd| {
             lcd.text4(8, 42, wp.name.as_bytes(), &UI_12B, TEXT, BG);
             // the position page's coordinate format (deg-min under a grid square), not the lists' compact one
-            let fmt = if app.set.coord_fmt == 3 { 1 } else { app.set.coord_fmt };
+            let fmt = if app.set.coord_fmt == 3 {
+                1
+            } else {
+                app.set.coord_fmt
+            };
             let (mut la, mut lo) = (Buf::<24>::new(), Buf::<24>::new());
             coord(wp.pos.lat, "N", "S", fmt, &mut la);
             coord(wp.pos.lon, "E", "W", fmt, &mut lo);
@@ -565,7 +846,16 @@ fn go(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<Fix>, i:
             }
             None => t.set(b"North up"),
         }
-        w::field(lcd, 8, 224, 204, 221, 217, t.as_bytes(), const { &w::st(&UI_12, SUB, BG, Align::Center) });
+        w::field(
+            lcd,
+            8,
+            224,
+            204,
+            221,
+            217,
+            t.as_bytes(),
+            const { &w::st(&UI_12, SUB, BG, Align::Center) },
+        );
     }
     if app.dirty(R_HELP, Mix::new().h(&where_).h(&course).h(&units).get()) {
         ferrite_ui::canvas::banded(lcd, 0, 222, 240, 76, BG, |lcd| {
@@ -573,8 +863,15 @@ fn go(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<Fix>, i:
                 Some((m, deg)) => {
                     let mut d = Buf::<16>::new();
                     dist_u(m, units, &mut d);
-                    let (num, unit) = d.as_bytes().split_at(d.as_bytes().iter().position(|&c| c == b' ').unwrap_or(d.len()));
-                    let wn = text4_width(num, &DIG_46) + 4 + text4_width(unit.trim_ascii_start(), &UI_12B);
+                    let (num, unit) = d.as_bytes().split_at(
+                        d.as_bytes()
+                            .iter()
+                            .position(|&c| c == b' ')
+                            .unwrap_or(d.len()),
+                    );
+                    let wn = text4_width(num, &DIG_46)
+                        + 4
+                        + text4_width(unit.trim_ascii_start(), &UI_12B);
                     let x = 120 - wn / 2;
                     let x2 = x + lcd.text4(x, 270, num, &DIG_46, TEXT, BG);
                     lcd.text4(x2 + 4, 270, unit.trim_ascii_start(), &UI_12B, TEXT, BG);
@@ -583,12 +880,39 @@ fn go(app: &mut App, lcd: &mut impl Panel, data: &dyn Data, fix: Option<Fix>, i:
                     if let Some((_, kmh)) = course {
                         // ETA at the present speed
                         let s = m as u64 * 36 / (kmh as u64 * 10).max(1);
-                        let _ = if s < 3600 { uwrite!(b, " \u{b7} ETA {} min", (s / 60).max(1) as u32) } else { uwrite!(b, " \u{b7} ETA {} h {}", (s / 3600) as u32, (s / 60 % 60) as u32) };
+                        let _ = if s < 3600 {
+                            uwrite!(b, " \u{b7} ETA {} min", (s / 60).max(1) as u32)
+                        } else {
+                            uwrite!(
+                                b,
+                                " \u{b7} ETA {} h {}",
+                                (s / 3600) as u32,
+                                (s / 60 % 60) as u32
+                            )
+                        };
                     }
-                    w::field(lcd, 8, 224, 277, 296, 292, b.as_bytes(), const { &w::st(&UI_12B, TEXT, BG, Align::Center) });
+                    w::field(
+                        lcd,
+                        8,
+                        224,
+                        277,
+                        296,
+                        292,
+                        b.as_bytes(),
+                        const { &w::st(&UI_12B, TEXT, BG, Align::Center) },
+                    );
                 }
                 None => {
-                    w::field(lcd, 8, 224, 240, 260, 255, b"No GPS fix: no distance", const { &w::st(&UI_12, SUB, BG, Align::Center) });
+                    w::field(
+                        lcd,
+                        8,
+                        224,
+                        240,
+                        260,
+                        255,
+                        b"No GPS fix: no distance",
+                        const { &w::st(&UI_12, SUB, BG, Align::Center) },
+                    );
                 }
             }
         });

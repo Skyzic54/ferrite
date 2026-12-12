@@ -98,9 +98,19 @@ fn fuzz_text_entry() {
                 }
                 if let Screen::Text(x) = app.screen() {
                     let to = x.to;
-                    assert!(app.text.len() <= to.max(), "{:?}: {} bytes, takes {}", to, app.text.len(), to.max());
+                    assert!(
+                        app.text.len() <= to.max(),
+                        "{:?}: {} bytes, takes {}",
+                        to,
+                        app.text.len(),
+                        to.max()
+                    );
                     if matches!(to, TextFor::Capcode | TextFor::Clock) {
-                        assert!(app.text.as_bytes().iter().all(u8::is_ascii_digit), "{to:?}: {:?}", app.text.as_bytes());
+                        assert!(
+                            app.text.as_bytes().iter().all(u8::is_ascii_digit),
+                            "{to:?}: {:?}",
+                            app.text.as_bytes()
+                        );
                     }
                 }
                 app.render(&mut fb, &live, &dev, &st);
@@ -116,7 +126,10 @@ fn fuzz_word_lookup() {
             let mut v = vec![r.below(8) as u8];
             if r.one_in(2) {
                 // a real word's keys, whole, cut short or run on
-                let w = *r.pick(&["the", "you", "thanks", "received", "repeater", "meet", "home", "qsl", "way", "on", "my", "are", "see", "later", "good", "morning", "net", "check"]);
+                let w = *r.pick(&[
+                    "the", "you", "thanks", "received", "repeater", "meet", "home", "qsl", "way",
+                    "on", "my", "are", "see", "later", "good", "morning", "net", "check",
+                ]);
                 v.extend(w.bytes().map(words::key_of));
                 v.truncate(1 + r.below(w.len() + 1));
                 if r.one_in(3) {
@@ -124,7 +137,13 @@ fn fuzz_word_lookup() {
                 }
             } else {
                 let n = r.len(words::WORD_MAX + 2);
-                v.extend((0..n).map(|_| if r.one_in(12) { r.byte() } else { b'2' + r.below(8) as u8 }));
+                v.extend((0..n).map(|_| {
+                    if r.one_in(12) {
+                        r.byte()
+                    } else {
+                        b'2' + r.below(8) as u8
+                    }
+                }));
             }
             v
         },
@@ -134,9 +153,23 @@ fn fuzz_word_lookup() {
             for i in 0..count.min(n as usize + 1) {
                 let w = words::nth(keys, i).expect("as many words as the count");
                 assert!(w.text.len() <= words::WORD_MAX);
-                let typed: Vec<u8> = w.text.as_bytes().iter().map(|&c| words::key_of(c)).collect();
-                assert_eq!(typed, keys, "{:?} isn't typed with {:?}", w.text.as_bytes(), keys);
-                let _ = (words::short(w.text.as_bytes()), words::phrase(keys, w.text.as_bytes()));
+                let typed: Vec<u8> = w
+                    .text
+                    .as_bytes()
+                    .iter()
+                    .map(|&c| words::key_of(c))
+                    .collect();
+                assert_eq!(
+                    typed,
+                    keys,
+                    "{:?} isn't typed with {:?}",
+                    w.text.as_bytes(),
+                    keys
+                );
+                let _ = (
+                    words::short(w.text.as_bytes()),
+                    words::phrase(keys, w.text.as_bytes()),
+                );
             }
             assert!(words::nth(keys, count).is_none(), "a word past the count");
             let _ = words::quick(n as usize);

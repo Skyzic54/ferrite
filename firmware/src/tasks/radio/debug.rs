@@ -8,16 +8,26 @@ impl Radio {
     /// terminal). Memory requests are the UI task's.
     pub(super) fn debug(&mut self, d: DebugReq) -> DebugAns {
         match d {
-            DebugReq::BkRead { chip, .. } | DebugReq::BkWrite { chip, .. } if chip > 1 || self.chips & 1 << chip == 0 => {
+            DebugReq::BkRead { chip, .. } | DebugReq::BkWrite { chip, .. }
+                if chip > 1 || self.chips & 1 << chip == 0 =>
+            {
                 DebugAns::Refused("that BK4829 didn't answer at start-up")
             }
-            DebugReq::BkRead { chip, reg } if reg < 0x80 => DebugAns::Reg { chip, reg, val: self.chip(chip).read(reg) },
+            DebugReq::BkRead { chip, reg } if reg < 0x80 => DebugAns::Reg {
+                chip,
+                reg,
+                val: self.chip(chip).read(reg),
+            },
             DebugReq::BkWrite { chip, reg, val } => {
                 if let Some(why) = bk_write_refused(reg, val) {
                     return DebugAns::Refused(why);
                 }
                 self.chip(chip).write(reg, val);
-                DebugAns::Reg { chip, reg, val: self.chip(chip).read(reg) }
+                DebugAns::Reg {
+                    chip,
+                    reg,
+                    val: self.chip(chip).read(reg),
+                }
             }
             // TERM-31, PWR-21: the settle waits, set or asked; from the next wake or sleep on.
             DebugReq::Settle(set) => {
@@ -38,7 +48,13 @@ impl Radio {
                 let stock = bk4829::wire::HALF_US * 1000;
                 let half = half.map_or(before.0, |h| h as u32 * 100);
                 self.wire.set_speeds(stock, stock);
-                let was = [0u8, 1].map(|n| if self.chips & 1 << n != 0 { self.chip(n).read(bk4829::reg::AF_GAIN) } else { 0 });
+                let was = [0u8, 1].map(|n| {
+                    if self.chips & 1 << n != 0 {
+                        self.chip(n).read(bk4829::reg::AF_GAIN)
+                    } else {
+                        0
+                    }
+                });
                 // Reads (the chip's ID) and writes (REG_48 in four bit patterns) at the half period tested; each write
                 // read back at stock's, so a write is judged apart from the reads. REG_48 ends as it was.
                 let (mut rd, mut wr) = ([u16::MAX; 2], [u16::MAX; 2]);
@@ -68,14 +84,23 @@ impl Radio {
                     }
                 }
                 let ops = reads as u32 * self.chips.count_ones() * 3;
-                let us = (crate::hal::time::cycles().wrapping_sub(c0) / crate::hal::clock::mhz()).checked_div(ops).unwrap_or(0);
+                let us = (crate::hal::time::cycles().wrapping_sub(c0) / crate::hal::clock::mhz())
+                    .checked_div(ops)
+                    .unwrap_or(0);
                 self.wire.set_speeds(before.0, before.1);
                 // A write at a failing speed may have hit another register: every slot's receive set-up again.
                 if reads > 0 {
                     (0..SLOTS as u8).for_each(|s| self.retune(s));
                 }
                 let now = self.wire.speeds();
-                DebugAns::Spi { half: (half / 100) as u8, reads, rd, wr, us, now: [(now.0 / 100) as u8, (now.1 / 100) as u8] }
+                DebugAns::Spi {
+                    half: (half / 100) as u8,
+                    reads,
+                    rd,
+                    wr,
+                    us,
+                    now: [(now.0 / 100) as u8, (now.1 / 100) as u8],
+                }
             }
             // WATCH-17.1 (decision 262): the turns the chips took, read and maybe zeroed.
             DebugReq::Turns { reset } => DebugAns::Turns(self.turns.take(reset)),
@@ -96,7 +121,10 @@ impl Radio {
             DebugReq::Meter(set) => {
                 if let Some(on) = set {
                     crate::tasks::dsp::meter_reset(on);
-                    if crate::chan::DSP.try_send(ferrite_core::msg::DspCmd::Meter(on)).is_err() {
+                    if crate::chan::DSP
+                        .try_send(ferrite_core::msg::DspCmd::Meter(on))
+                        .is_err()
+                    {
                         return DebugAns::Refused("the DSP task is busy; try again");
                     }
                 }
@@ -107,7 +135,14 @@ impl Radio {
             DebugReq::Pin { which, mode } => {
                 use crate::board::{ACC_ROUTE, AMP_EN, MIC_INJECT, PC9_AUDIO, REPEAT_AUDIO};
                 use ferrite_core::msg::PinMode;
-                let p = [REPEAT_AUDIO, MIC_INJECT, PC9_AUDIO, AMP_EN[0], ACC_ROUTE, AMP_EN[1]][which as usize % 6];
+                let p = [
+                    REPEAT_AUDIO,
+                    MIC_INJECT,
+                    PC9_AUDIO,
+                    AMP_EN[0],
+                    ACC_ROUTE,
+                    AMP_EN[1],
+                ][which as usize % 6];
                 match mode {
                     PinMode::Low => p.output(false, Mode::OutPp),
                     PinMode::High => p.output(true, Mode::OutPp),
@@ -115,12 +150,19 @@ impl Radio {
                     PinMode::PullDown => p.config(Mode::InPd),
                 }
                 crate::hal::time::delay_us(50); // the level settles (a pull through a few k into a few nF)
-                DebugAns::Pin { which, mode, high: p.read() }
+                DebugAns::Pin {
+                    which,
+                    mode,
+                    high: p.read(),
+                }
             }
             // TERM-54: DAC1's tone now, wherever the pins route it
             DebugReq::Dac { hz, level } => {
                 crate::hal::tone::start(hz as u32, level);
-                DebugAns::Dac { hz: crate::hal::tone::hz() as u16, level: if hz == 0 { 0 } else { level } }
+                DebugAns::Dac {
+                    hz: crate::hal::tone::hz() as u16,
+                    level: if hz == 0 { 0 } else { level },
+                }
             }
             // TERM-45 (decision 318): tone-generator 4FSK while keyed (transmit builds)
             #[cfg(feature = "tx")]
@@ -150,8 +192,13 @@ impl Radio {
             DebugReq::TxTest(ask) => {
                 use ferrite_core::txtest::{Ask, Signal};
                 match ask {
-                    Ask::Set(Some(a)) if a.signal == Signal::Suite && self.tx.timeout_s < ferrite_core::txsuite::TIMEOUT_MIN_S => {
-                        return DebugAns::Refused("the suite runs 60 s: set the TX timeout (0 8 1) to 90 s or more first");
+                    Ask::Set(Some(a))
+                        if a.signal == Signal::Suite
+                            && self.tx.timeout_s < ferrite_core::txsuite::TIMEOUT_MIN_S =>
+                    {
+                        return DebugAns::Refused(
+                            "the suite runs 60 s: set the TX timeout (0 8 1) to 90 s or more first",
+                        );
                     }
                     Ask::Set(a) => {
                         if a.is_some() && self.fsk.as_ref().is_some_and(|r| r.tx_armed()) {
@@ -169,12 +216,16 @@ impl Radio {
                 DebugAns::TxTest(self.tx.test)
             }
             #[cfg(not(feature = "tx"))]
-            DebugReq::TxTest(_) => DebugAns::Refused("the receive-only build has no transmit: txtest needs the tx-bench build"),
+            DebugReq::TxTest(_) => DebugAns::Refused(
+                "the receive-only build has no transmit: txtest needs the tx-bench build",
+            ),
             DebugReq::Si { cmd, n, reply } => {
                 let (n, rn) = ((n as usize).min(8), (reply as usize).clamp(1, 16));
                 // TERM-24: powered down (and in reset) outside FM broadcast and HF mode: nothing is sent then.
                 if self.si.mode().is_none() {
-                    return DebugAns::Refused("the SI4732 is powered down: FM broadcast or HF mode powers it up");
+                    return DebugAns::Refused(
+                        "the SI4732 is powered down: FM broadcast or HF mode powers it up",
+                    );
                 }
                 let mut data = [0u8; 16];
                 match self.si.command(&cmd[..n], &mut data[..rn], &mut BusyDelay) {
@@ -190,18 +241,26 @@ impl Radio {
     /// PE12), back to one, or ask. Refused while keyed, in HF mode (its path and the relay) and while the crossband
     /// repeater runs (it owns both chips' paths). RAM only: off at boot.
     pub(super) async fn rx_both(&mut self, on: Option<bool>) -> DebugAns {
-        let Some(on) = on else { return DebugAns::RxBoth(self.path.both()) };
+        let Some(on) = on else {
+            return DebugAns::RxBoth(self.path.both());
+        };
         if self.hf.is_some() {
-            return DebugAns::Refused("HF mode is on: it has the HF path and the relay; leave HF mode first");
+            return DebugAns::Refused(
+                "HF mode is on: it has the HF path and the relay; leave HF mode first",
+            );
         }
         #[cfg(feature = "tx")]
         if self.xb.is_some() {
-            return DebugAns::Refused("the crossband repeater is running: it owns both chips' paths");
+            return DebugAns::Refused(
+                "the crossband repeater is running: it owns both chips' paths",
+            );
         }
         let mut s = Steps::default();
         match self.path.set_both(on, &mut s) {
             Err(Blocked::Keyed) => DebugAns::Refused("transmitting: try again after the unkey"),
-            Err(_) => DebugAns::Refused("an HF slot has the relay energised: tune VHF or UHF first"),
+            Err(_) => {
+                DebugAns::Refused("an HF slot has the relay energised: tune VHF or UHF first")
+            }
             Ok(()) => {
                 self.run(&s).await;
                 DebugAns::RxBoth(on)
