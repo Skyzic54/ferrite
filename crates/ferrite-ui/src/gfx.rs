@@ -635,6 +635,7 @@ mod tests {
         assert_eq!(text4_width(b"1", &DIG_46), text4_width(b"8", &DIG_46), "digits not tabular");
         fb.text4(-30, 10, b"146.520", &DIG_46, TEXT, BG); // off the left and top edges
         fb.text4(200, 330, b"146.520", &DIG_46, TEXT, BG); // off the right and bottom edges
+        for &c in b"VDP-950" { assert!(WORD_40.glyph(c as u32).is_some(), "glyphe manquant: {}", c as char); }
         fb.text4_aligned(120, 160, Align::Center, b"FERRITE", &WORD_40, TEXT, BG);
         let (mut l, mut r) = (W, 0);
         let top = 160 - WORD_40.ascent as i32;

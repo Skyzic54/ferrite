@@ -496,6 +496,10 @@ fn main() {
         ("range-preset", Dest::RangePresets, &[(Key::Down, 100), (Key::Down, 100), (Key::Menu, 100), (Key::Down, 100)]),
         ("skip-list", Dest::SkipList, &[]),
         ("hf-recent", Dest::HfRecent, &[]),
+        ("decode-acars", Dest::Decode, &[]),
+        ("decode-pocsag-page", Dest::Decode, &[(Key::Right, 100)]),
+        ("decode-sstv-page", Dest::Decode, &[(Key::Right, 100), (Key::Right, 100)]),
+        ("decode-sondes-page", Dest::Decode, &[(Key::Left, 100)]),
         ("gps-position", Dest::GpsPosition, &[]),
         ("gps-satellites", Dest::GpsPosition, &[(Key::Right, 100)]),
         ("waypoints", Dest::Waypoints, &[(Key::Down, 100)]),
@@ -569,12 +573,25 @@ fn themed(scale: u32) {
         Check { label: "SI4732", value: "not tested", state: State::Off },
         Check { label: "Calibration", value: "", state: State::Pending },
     ];
-    use ferrite_ui::theme::{COLOR, CYBERPUNK, DAYLIGHT, NIGHT_RED};
+    use ferrite_ui::theme as th;
     let shots = [
-        (NIGHT_RED, 0, "night"), (DAYLIGHT, 0, "day"), (CYBERPUNK, 0, "cyber"), (COLOR, 0, "terminal"), (COLOR, 1, "amber"),
-        (COLOR, 2, "teal"), (COLOR, 3, "ice"), (COLOR, 4, "purple"), (COLOR, 5, "pink"), (COLOR, 6, "white"),
+        (th::NIGHT_RED, 0, "night", false),
+        (th::DAYLIGHT, 0, "day", false),
+        (th::CYBERPUNK, 0, "cyber", false),
+        (th::YAESU, 0, "yaesu", false),
+        (th::KENWOOD, 0, "kenwood", false),
+        (th::MARINE, 0, "marine", false),
+        (th::DARK, 0, "mix", true),
+        (th::KENWOOD, 0, "kenwood-mix", true),
+        (th::COLOR, 0, "terminal", false),
+        (th::COLOR, 1, "amber", false),
+        (th::COLOR, 2, "teal", false),
+        (th::COLOR, 3, "ice", false),
+        (th::COLOR, 4, "purple", false),
+        (th::COLOR, 5, "pink", false),
+        (th::COLOR, 6, "white", false),
     ];
-    for (theme, color, suffix) in shots {
+    for (theme, color, suffix, mix) in shots {
         let name = |n: &str| format!("{n}-{suffix}");
         let mut fb = FrameBuffer::new();
         ferrite_ui::theme::set(theme);
@@ -591,6 +608,8 @@ fn themed(scale: u32) {
         fake::sample(&mut app, &store, &mut radio);
         app.settings_mut().theme = theme;
         app.settings_mut().theme_color = color;
+        app.settings_mut().smeter_mix = mix;
+        ferrite_ui::theme::set_mix(mix);
         let mut t = 0u32;
         let mut run = |app: &mut App, fb: &mut FrameBuffer, until: u32, t: &mut u32| {
             while *t <= until {

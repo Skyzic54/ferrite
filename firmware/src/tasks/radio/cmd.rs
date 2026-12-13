@@ -185,6 +185,7 @@ impl Radio {
             | RadioCmd::ScanEntryTx { .. } => {}
             RadioCmd::SlotParam { slot, param, value } => self.param(slot, param, value),
             RadioCmd::Watch(m) => self.watch_set = m,
+            RadioCmd::KeepFirst(on) => self.keep_first = on,
             RadioCmd::Awake(m) => self.keep = m,
             RadioCmd::AprsSlot(m) => {
                 // APRS-55: a slot that gains or loses APRS retunes, for the receive set-up (the unkey retunes anyway).
@@ -292,6 +293,14 @@ impl Radio {
                     if si_apply(&mut self.si, o).is_err() {
                         log(b"si opts FAILED", 0);
                     }
+                    // SSB-18 v2 (local build): HF mode's filter on chip 1's SSB, straight to REG_43.
+                    if self.hf.as_ref().is_some_and(|h| !h.si && hf::is_ssb(h.mode)) && self.tuned[1].is_some_and(|(s, _)| s == HF_SLOT) {
+                        self.chip(1).write(bk4829::reg::RF_FILTER, radio_chip::SSB_FILTERS[o.am_filter as usize % 4]);
+                        // SSB-21: and its AGC setting
+                        if let Some(was) = self.agc_saved[1] {
+                            self.chip(1).write(radio_chip::REG_AGC, radio_chip::ssb_agc(was, o.am_agc));
+                        }
+                    }
                 }
             }
             RadioCmd::Lease => {} // MODE-3: renewed above (`Lease::note`)
@@ -301,6 +310,14 @@ impl Radio {
             RadioCmd::PermitStep { i, hz, ms } => {
                 if let Some(s) = self.permit.get_mut(i as usize) {
                     *s = (hz, ms);
+                }
+            }
+            RadioCmd::ToneId(on) => self.tone_id = on,
+            RadioCmd::Sonde(v) => {
+                let was = self.sonde_on;
+                (self.sonde_on, self.sonde_variant) = (v != 0, v.saturating_sub(1));
+                if was != self.sonde_on && self.path.keyed().is_none() {
+                    self.retune(self.active);
                 }
             }
             #[cfg(feature = "tx")]

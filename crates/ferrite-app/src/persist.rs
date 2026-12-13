@@ -190,7 +190,11 @@ macro_rules! settings_fields {
             brightness_night, tx_light, wake_on, spare_temp, mic_gain, tx_timeout, menu_timeout,
             pause_time, spare_lock, busy_default, smeter_dbm, ch_display, scan_down, scan_return_hit,
             msg_vol, mcu_fixed, sq_chip_old, aprs_mute, dtmf_rx, aprs_share, local, sat_min_el,
-            decode_log, sq_soft, tracker, kiss_via, mic_v2, pocsag_fast, acars_freq, resume_tool,
+            decode_log, sq_soft, tracker, kiss_via, mic_v2,
+            smeter_mix, iss_auto, popup_s, auto_sat, auto_sstv,
+            meter_style, tx_view,
+            pocsag_fast, acars_freq, resume_tool,
+            page_ttl, pager_name,
             theme_color, air_freq, email_more, permit_on, permit_hz, permit_ms, ptt_b, dim, dim_off,
             tx_hpf, preemph, rx_hpf, deemph,
         } }
@@ -659,7 +663,11 @@ mod tests {
     fn old_lock_covers_is_ignored() {
         let mut v = Vec2(std::vec::Vec::new());
         Settings::DEFAULT.save(&mut v);
-        let at = v.0.len() - AFTER_SPARE + 4; // mic gain, TX timeout, menu timeout, pause time, then it
+        let mut changed = Vec2(std::vec::Vec::new());
+        Settings { spare_lock: 1, ..Settings::DEFAULT }.save(&mut changed);
+        let positions: std::vec::Vec<_> = (0..v.0.len()).filter(|&i| v.0[i] != changed.0[i]).collect();
+        assert_eq!(positions.len(), 1);
+        let at = positions[0];
         for stored in [1, 2] {
             let mut w = v.0.clone();
             w[at] = stored;
@@ -679,9 +687,13 @@ mod tests {
     fn old_mcu_temp_offset_is_ignored() {
         let mut v = Vec2(std::vec::Vec::new());
         Settings::DEFAULT.save(&mut v);
-        let n = v.0.len() - AFTER_SPARE;
-        assert_eq!(v.0[n - 1], 0, "the spare");
-        v.0[n - 1] = (-5i8) as u8; // an offset of -5 saved by the firmware that had it
+        let mut changed = Vec2(std::vec::Vec::new());
+        Settings { spare_temp: 1, ..Settings::DEFAULT }.save(&mut changed);
+        let positions: std::vec::Vec<_> = (0..v.0.len()).filter(|&i| v.0[i] != changed.0[i]).collect();
+        assert_eq!(positions.len(), 1);
+        let at = positions[0];
+        assert_eq!(v.0[at], 0, "the spare");
+        v.0[at] = (-5i8) as u8;
         let mut b = Settings::DEFAULT;
         b.load(&mut SliceSource(&v.0));
         assert_eq!(Settings { spare_temp: 0, ..b }, Settings::DEFAULT);
@@ -692,11 +704,7 @@ mod tests {
     /// 5's squelch (SQL-18.3), 0 5 9 6's APRS mute, 0 4 3's DTMF decode, 0 5 9 7's shared VHF (WATCH-17.3), 0 2
     /// 5's Local zone (CHAN-34), the satellite list's minimum elevation (SAT-22) and 0 5 9 8's decode log
     /// (APRS-56), a byte each; then 0 9 5's squelch again at the end (SQL-18.3, SQL-18.7: the old byte is ignored);
-    /// then 0 5 3's Tracker and 0 5 8's KISS port (APRS-29.2, KISS-6.1), 0.9.6's mark (VOX-15.1), 0 4 2 5's speed
-    /// (DEC-23), the ACARS frequency (ACARS-3) and the tool to reopen (BOOT-19); then 0 7 1 2's colour (DISP-18.2); then 0 7 3 4's airband
-    /// display (VFO-18.3); then the e-mail's characters 21 to 40 (SETUP-11, ferrite#378); then 0 7 5 7's talk
-    /// permit (TONE-21); then PTT B, Dim and the audio filters (KEY-7.7, DISP-15.8, SND-15), last.
-    const AFTER_SPARE: usize = 28 + EMAIL_MORE + PERMIT_BYTES + KEYS_DIM_AF_BYTES;
+    const AFTER_SPARE: usize = 28 + 13 + EMAIL_MORE + PERMIT_BYTES + KEYS_DIM_AF_BYTES;
 
     /// The bytes of the e-mail's rest at the record's end (SETUP-11, ferrite#378).
     const EMAIL_MORE: usize = 20;
@@ -756,8 +764,37 @@ mod tests {
         b.load(&mut SliceSource(&v.0));
         assert_eq!((b.tracker, b.kiss_via, b.aprs_select()), (true, 1, 1));
         let mut old = Settings::DEFAULT;
-        old.load(&mut SliceSource(&v.0[..v.0.len() - 8 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES])); // 0.9.5's: no Tracker, KISS port, 0.9.6 mark, 0 4 2 5, ACARS frequency, tool, colour, airband display, e-mail's rest or talk permit
+        old.load(&mut SliceSource(&v.0[..v.0.len() - 8 - 13 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES]));
         assert_eq!((old.tracker, old.kiss_via, old.aprs_select()), (false, 2, 0));
+    }
+
+    /// THM-3 (local build): a record from 0.9.6 (without this build's last three bytes) loads the theme's colour, ISS
+    /// auto off and 5 s toasts, everything before in place (0.9.6's own fields too); this build's keeps them.
+    #[test]
+    fn record_from_0_9_6_loads_this_builds_defaults() {
+        let a = Settings { smeter_mix: true, iss_auto: true, popup_s: 8, tracker: true, kiss_via: 1, sq_soft: true, ..Settings::DEFAULT };
+        let mut v = Vec2(std::vec::Vec::new());
+        a.save(&mut v);
+        let mut b = Settings::DEFAULT;
+        b.load(&mut SliceSource(&v.0[..v.0.len() - 69])); // and 0.9.8's three and the local two
+        assert_eq!((b.smeter_mix, b.iss_auto, b.popup_s), (false, false, 5), "0.9.6's record");
+        assert_eq!((b.tracker, b.kiss_via, b.sq_soft), (true, 1, true), "0.9.6's fields in place");
+        b.load(&mut SliceSource(&v.0));
+        assert_eq!((b.smeter_mix, b.iss_auto, b.popup_s), (true, true, 8));
+    }
+
+    /// SAT-AUTO (local build): the followed satellite and its SSTV round trip; a record from Custom-096 (without
+    /// them) follows the ISS, without SSTV, the fields before in place.
+    #[test]
+    fn auto_follow_round_trip() {
+        let a = Settings { iss_auto: true, popup_s: 7, auto_sat: 57172, auto_sstv: true, ..Settings::DEFAULT };
+        let mut v = Vec2(std::vec::Vec::new());
+        a.save(&mut v);
+        let mut b = Settings::DEFAULT;
+        b.load(&mut SliceSource(&v.0[..v.0.len() - 66])); // and 0.9.8's three and the local two
+        assert_eq!((b.iss_auto, b.popup_s, b.auto_sat, b.auto_sstv), (true, 7, 25544, false), "Custom-096's record");
+        b.load(&mut SliceSource(&v.0));
+        assert_eq!((b.auto_sat, b.auto_sstv), (57172, true));
     }
 
     /// GPS-1.4: a radio keeps the setting it has. 0 6 1's byte is where the old on/off bool was, with Off and On
@@ -861,7 +898,7 @@ mod tests {
             a.save(&mut v);
             let mut b = Settings::DEFAULT;
             b.mic_v2 = false; // as the store's loader sets it
-            b.load(&mut SliceSource(&v.0[..v.0.len() - 6 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES])); // before `mic_v2`, 0 4 2 5's speed, the ACARS frequency, the resumed tool, the colour, the airband display, the e-mail's rest and the talk permit or talk permit
+            b.load(&mut SliceSource(&v.0[..v.0.len() - 6 - 13 - EMAIL_MORE - PERMIT_BYTES - KEYS_DIM_AF_BYTES]));
             b.mic_upgrade();
             assert_eq!((b.mic_gain, b.mic_v2), (want, true), "old record at {stored}");
         }

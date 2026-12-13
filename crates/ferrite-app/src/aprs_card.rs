@@ -342,7 +342,28 @@ impl App {
     /// card adds the pages hidden (" · 12 hidden") where it fits; before any page shown, "Listening · 12 hidden".
     fn page_line(&self, data: &dyn Data, large: bool, line: &mut Buf<48>) {
         let hidden = if large { 0 } else { self.pages_hidden };
+
+        // VDP : affichage du message selectionne
+        let (cap, i, n) = self.page_pick;
+
+        if n > 0
+            && self.page_show_at.is_some_and(|t| {
+                self.now.wrapping_sub(t) < crate::PAGE_SHOW_MS
+            })
+        {
+            let _ = uwrite!(
+                line,
+                "{} {}/{}: {}",
+                cap,
+                i + 1,
+                n,
+                Txt(self.page_text.as_bytes())
+            );
+            return;
+        }
+
         if self.pages_boot == 0 {
+
             if hidden == 0 {
                 line.set(b"Listening for pages");
             } else {

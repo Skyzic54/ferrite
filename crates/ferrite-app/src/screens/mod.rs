@@ -52,6 +52,7 @@ pub mod advanced;
 pub mod alert;
 pub mod aprs;
 pub mod contacts;
+pub mod decode;
 pub mod browse;
 pub mod chedit;
 pub mod coming;
@@ -69,6 +70,7 @@ pub mod home;
 pub mod info;
 pub mod keytest;
 pub mod layouts;
+pub mod meterhome;
 pub mod link;
 pub(crate) mod lists;
 pub mod log;
@@ -181,6 +183,8 @@ pub enum Screen {
     Zones(zones::Zones),
     ScanLists(scanlists::ScanLists),
     Recall(recall::Recall),
+    /// DEC-20 (local build): the Decode screen (MENU 0 3 7).
+    Decode(decode::Decode),
     PosEntry(posentry::PosEntry),
     SameCodes(samecodes::SameCodes),
     AutoReply(autoreply::AutoReply),
@@ -251,6 +255,7 @@ macro_rules! each {
             Screen::Zones($s) => $e,
             Screen::ScanLists($s) => $e,
             Screen::Recall($s) => $e,
+            Screen::Decode($s) => $e,
             Screen::PosEntry($s) => $e,
             Screen::SameCodes($s) => $e,
             Screen::AutoReply($s) => $e,
@@ -459,10 +464,10 @@ impl App {
     }
 
     fn render_all(&mut self, lcd: &mut impl Panel, live: &LiveAll, dev: &Device, store: &impl ChannelStore) {
-        if ferrite_ui::theme::get() != self.set.theme || ferrite_ui::theme::color() != self.set.theme_color {
-            // 0 7 1 1 or 0 7 1 2 changed (or the settings were loaded): everything again, in the new colours.
+        if ferrite_ui::theme::get() != self.set.theme || ferrite_ui::theme::color() != self.set.theme_color || ferrite_ui::theme::mix() != self.set.smeter_mix {
             ferrite_ui::theme::set(self.set.theme);
             ferrite_ui::theme::set_color(self.set.theme_color);
+            ferrite_ui::theme::set_mix(self.set.smeter_mix);
             self.drawn.screen = None;
             self.drawn.sbar = None;
         }

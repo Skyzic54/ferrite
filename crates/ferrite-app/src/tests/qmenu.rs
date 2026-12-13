@@ -116,7 +116,7 @@ fn ptt_b_is_night_then_day() {
     open(&mut t);
     press(&mut t);
     assert_eq!(t.app.set.theme, NIGHT_RED);
-    assert_eq!((shown(&t, 1).as_str(), shown(&t, 4).as_str()), ("red", "3"));
+    assert_eq!((shown(&t, 1).as_str(), shown(&t, 4).as_str()), ("red", "3")); // local build: Marine in night red's place
     press(&mut t);
     assert_eq!(t.app.set.theme, crate::settings::DAYLIGHT);
     assert_eq!(shown(&t, 1).as_str(), "day");
@@ -131,8 +131,8 @@ fn ptt_b_is_night_then_day() {
     press(&mut t);
     assert_eq!((t.app.set.theme, shown(&t, 1).as_str()), (crate::settings::DAYLIGHT, "off"));
     // Night red already on (set at 0 7 1 from dark): PTT B steps to daylight, then dark.
-    t.app.set.theme = 0;
-    crate::screens::groups::change(&mut t.app, &[7, 1], 2);
+    t.app.day_theme = 0;
+    t.app.set.theme = NIGHT_RED;
     assert_eq!(t.app.set.theme, NIGHT_RED);
     press(&mut t);
     assert_eq!(t.app.set.theme, crate::settings::DAYLIGHT);

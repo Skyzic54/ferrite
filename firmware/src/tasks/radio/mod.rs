@@ -48,7 +48,7 @@ use bk4829::wire::ThreeWire;
 use bk4829::{int, AfOut, Bk4829};
 use embassy_futures::select::{select4, Either4};
 use embassy_time::{Instant, Timer};
-use ferrite_core::freq::{self, mhz, Freq10};
+use ferrite_core::freq::{self, Freq10};
 #[cfg(feature = "bench")]
 use ferrite_core::msg::{bk_write_refused, DebugAns, DebugReq};
 use ferrite_core::msg::{BroadcastCmd, LiveAll, ModeLive, Param, RadioCmd, SameDecoded, SiOpts, SLOTS};
@@ -89,6 +89,7 @@ mod tune;
 pub(crate) mod shadow;
 mod tick;
 mod same;
+mod sonde;
 mod pager;
 mod dtmf;
 mod bcast;
@@ -262,6 +263,10 @@ struct Radio {
     /// APRS-55 (decision 309): each chip's REG_28 noise gate and REG_73 AFC as last set (true: off, the APRS slot's
     /// data set-up); None after a sleep, so the next tune writes them.
     data_rx: [Option<bool>; 2],
+    /// SSB-18 (local build): each chip's REG_3D before SSB set it to zero, written back when SSB ends.
+    if_saved: [Option<u16>; 2],
+    /// SSB-21: each chip's REG_7E (AGC) while HF mode's SSB holds it, to put back after.
+    agc_saved: [Option<u16>; 2],
     /// When the battery was last read (PWR-20).
     bat_at: Option<u32>,
     si: Si4732<SiBus>,
@@ -292,6 +297,8 @@ struct Radio {
     active: u8,
     /// The watch set from the UI, a bit per slot.
     watch_set: u8,
+    /// GRP-1: the group watch runs (RadioCmd::KeepFirst).
+    keep_first: bool,
     watcher: Watch,
     hop: Hop,
     scans: [Scan; SLOTS],
@@ -380,8 +387,13 @@ struct Radio {
     same_on: bool,
     /// DEC-6: the DTMF detector wanted, and each slot's digits.
     dtmf_on: bool,
+    tone_id: bool,
     dtmf: [ferrite_core::dtmfrx::Track; SLOTS],
     same: SameRx,
+    /// SONDE-1 (local build): the Sondes page wants the modem, and its state.
+    sonde_on: bool,
+    sonde_variant: u8,
+    sonde: sonde::SondeRx,
     /// DEC-23: POCSAG on slot C's chip.
     pager: pager::PagerState,
     /// TX-49.2 (decision 492): who has each chip's tone register, modem and mode now.
@@ -952,6 +964,8 @@ pub async fn task() {
         tone_hold: [ferrite_core::softsq::ToneHold::DEFAULT; 2],
         open_fast: [None; 2],
         data_rx: [None; 2],
+        if_saved: [None; 2],
+        agc_saved: [None; 2],
         path: Path::new(),
         muted: false,
         si_used: false,
@@ -963,6 +977,7 @@ pub async fn task() {
         slots: [SlotRx::DEFAULT; SLOTS],
         active: 0,
         watch_set: 0,
+        keep_first: false,
         watcher: Watch::new(),
         hop: Hop::new(),
         scans: [Scan::new(); SLOTS],
@@ -1008,8 +1023,12 @@ pub async fn task() {
         scope_cfg: (60, 100, false),
         same_on: false,
         dtmf_on: false,
+        tone_id: false,
         dtmf: [ferrite_core::dtmfrx::Track::NEW; SLOTS],
         same: SameRx { chip: None, at: None, asm: Assembler::new(), repeats: Repeats::new() },
+        sonde_on: false,
+        sonde_variant: 0,
+        sonde: sonde::SondeRx::new(),
         pager: pager::PagerState::new(),
         own: Owners::new(),
         #[cfg(feature = "bench")]

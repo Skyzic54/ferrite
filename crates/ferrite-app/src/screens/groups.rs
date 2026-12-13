@@ -160,6 +160,7 @@ const G3: Items = items!(
     "Satellites||", txtc!("Passes, pointing and Doppler for FM satellites."),
     "SSTV||", txtc!("Receive and send pictures."),
     "ACARS||", txtc!("Aircraft data messages (on trial)."),
+    "Sondes||", txtc!("RS41 radiosondes: frames, position, altitude."),
 );
 const G4: Items = items!(
     "Event log||", txtc!("Every decode and alert."),
@@ -229,7 +230,7 @@ pub(crate) const GROUP_ITEMS: [Items; 9] = [G1, G2, G3, G4, G5, G6, G7, G8, G9];
 const SHORT: [&str; 9] = ["Scan", "Channels", "Tools", "Decoders", "APRS", "GPS", "Display", "Transmit", "System"];
 
 /// The third-level lists, by group and item.
-pub(crate) const SUBS: [((u8, u8), Items); 23] = [
+pub(crate) const SUBS: [((u8, u8), Items); 24] = [
     ((1, 6), items!(
         "Pause time|1 min|", txtc!("# on home pauses watch this long."),
         "Direction|Up|", txtc!("Scan up or down."),
@@ -257,6 +258,11 @@ pub(crate) const SUBS: [((u8, u8), Items); 23] = [
         "Capcode filter|None|", txtc!("Only this capcode: OK types it, # clears it."),
         "Speed|1200|", txtc!("The channel's baud: ham paging is 1200."),
         "Named only|Off|", txtc!("Only pages from capcodes with a name."),
+        "Auto-delete|30 min|", txtc!("Pages older than this are removed automatically."),
+    )),
+    ((4, 4), items!(
+        "Popups|On|", txtc!("Show decode notifications."),
+        "Duration|5 s|", txtc!("Notification duration: 3 to 8 seconds."),
     )),
     ((4, 5), items!(
         "SAME|On|", txtc!("Decode weather alerts."),
@@ -306,6 +312,9 @@ pub(crate) const SUBS: [((u8, u8), Items); 23] = [
         "Boot screen|Logo|", txtc!("Logo, or the owner card."),
         // VFO-18.3: at the group's end, so the numbers above keep theirs
         "Airband 8.33|ICAO name|", txtc!("At 8.33 kHz on the airband: ICAO channel names (118.010) or the frequency (118.008 33)."),
+        "S-meter colour|Theme|", txtc!("Theme or Mix colours."),
+        "Meter style|Cream|", txtc!("S-meter face and bars."),
+        "TX view|Full|", txtc!("Full, Mic or Classic."),
     )),
     ((7, 4), items!(
         "Timeout|1 min|", txtc!("Backlight off after this."),
@@ -385,10 +394,8 @@ pub(crate) const SUBS: [((u8, u8), Items); 23] = [
         ; cable_log!()
     )),
 ];
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Group {
-    /// MENU 0 g, and m for a third-level list (0: the group itself).
     pub g: u8,
     pub sub: u8,
     pub row: u8,
@@ -627,7 +634,7 @@ pub(crate) fn all_values() -> std::vec::Vec<([u8; 3], std::vec::Vec<std::string:
 /// that change only on the radio: PIN, region, Extend TX), and for most of them all the menu needs. A new
 /// setting is one row here (and its field, default and place in `persist.rs`).
 #[cfg_attr(target_os = "none", link_section = ".slow_rodata")]
-static SETTINGS: [Setting; 110 + cfg!(feature = "bench") as usize] = [
+static SETTINGS: [Setting; 115 + cfg!(feature = "bench") as usize] = [
     field!([1, 1, 0], special),
     field!([1, 2, 0], special),
     field!([1, 3, 0], scan_prio: u8, Kind::Round(SCAN_PRIOS, prio_text), Nothing),
@@ -649,10 +656,12 @@ static SETTINGS: [Setting; 110 + cfg!(feature = "bench") as usize] = [
     field!([4, 2, 2], special), // DEC-20: Decode is Pager mode
     field!([4, 2, 3], special),
     field!([4, 2, 4], special),
-    field!([4, 2, 5], pocsag_fast: u8, pick!(crate::settings::PAGER_SPEEDS), Nothing), // DEC-23
-    field!([4, 2, 6], pocsag_named: bool, Kind::Flip(&ON_OFF), Nothing), // DEC-24.2
+    field!([4, 2, 5], pocsag_fast: u8, pick!(crate::settings::PAGER_SPEEDS), Nothing),
+    field!([4, 2, 6], pocsag_named: bool, Kind::Flip(&ON_OFF), Nothing),
+    field!([4, 2, 7], page_ttl: u8, Kind::Pick(&crate::settings::PAGE_TTLS), Nothing),
     field!([4, 3, 0], dtmf_rx: bool, Kind::Flip(&ON_OFF), Nothing), // DEC-6
-    field!([4, 4, 0], popups: bool, Kind::Flip(&ON_OFF), Nothing),
+    field!([4, 4, 1], popups: bool, Kind::Flip(&ON_OFF), Nothing),
+    field!([4, 4, 2], popup_s: u8, Kind::Level(3, 8, 1, popup_text), Nothing), // local build: 3 to 8 s
     field!([4, 5, 1], same: bool, Kind::Flip(&ON_OFF), Nothing),
     field!([5, 3, 0], special),
     field!([5, 4, 0], special), // MENU-31: typed as a frequency
@@ -693,8 +702,11 @@ static SETTINGS: [Setting; 110 + cfg!(feature = "bench") as usize] = [
     field!([7, 2, 0], layout: u8, pick!(LAYOUTS), Nothing),
     field!([7, 3, 1], smeter_dbm: bool, Kind::Flip(&["Bars", "dBm"]), Nothing),
     field!([7, 3, 2], pon: u8, pick!(POWER_ON), Nothing),
-    field!([7, 3, 3], boot_card: bool, Kind::Flip(&BOOT_SCREENS), Nothing),
-    field!([7, 3, 4], air_freq: bool, Kind::Flip(&AIR_833), Nothing), // VFO-18.3
+    field!([7, 3, 3], boot_card: bool, Kind::Flip(&["Logo", "Owner card"]), Nothing),
+ field!([7, 3, 4], air_freq: bool, Kind::Flip(&AIR_833), Nothing), // VFO-18.3
+  field!([7, 3, 5], smeter_mix: bool, Kind::Flip(&["Theme", "Mix"]), Nothing),
+    field!([7, 3, 6], meter_style: u8, Kind::Pick(&METER_STYLES), Nothing),
+    field!([7, 3, 7], tx_view: u8, Kind::Pick(&TX_VIEWS), Nothing),
     field!([7, 4, 1], backlight: u8, Kind::Round(BACKLIGHT_TIMES.len() as u8, backlight_text), Nothing),
     field!([7, 4, 2], special),
     field!([7, 4, 3], tx_light: bool, Kind::Flip(&ON_OFF), Nothing),
@@ -819,6 +831,10 @@ fn bars_text(v: u8, b: &mut Buf<24>) {
 
 fn scope_step_text(v: u8, b: &mut Buf<24>) {
     b.set(crate::slot::STEPS[v as usize % crate::slot::STEPS.len()].1.as_bytes());
+}
+
+fn popup_text(v: u8, b: &mut Buf<24>) {
+    let _ = uwrite!(b, "{} s", v);
 }
 
 fn zone_text(v: u8, b: &mut Buf<24>) {
@@ -1122,6 +1138,15 @@ pub(crate) fn wired(app: &App, dev: &Device, p: &[u8], b: &mut Buf<24>) -> Optio
             s.auto_lock != 0
         }
         // 0 4 2 (DEC-4, DEC-18): the row in the group shows the frequency while decoding, else Off.
+        // 0 4 4 (local build): the row in the group shows the toast's time, or Off
+        [4, 4] => {
+            if s.popups {
+                let _ = uwrite!(b, "{} s", s.popup_s);
+            } else {
+                b.set(b"Off");
+            }
+            !s.popups || s.popup_s != Settings::DEFAULT.popup_s
+        }
         [4, 2] => {
             if s.pocsag_on {
                 b.set(crate::slot::mhz3(s.pocsag_freq).as_bytes());

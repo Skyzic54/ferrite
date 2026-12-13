@@ -275,7 +275,7 @@ mod tests {
             assert!(text4_width(k.as_bytes(), &UI_12B) <= NAME_X - KEY_X - 4, "{k}");
             assert!(text4_width(n.as_bytes(), &UI_12) <= VAL_R - VAL_W - NAME_X - 4, "{n}");
         }
-        for v in ["off", "on", "red", "day", "10"] {
+        for v in ["off", "on", "mar", "day", "10"] {
             assert!(text4_width(v.as_bytes(), &UI_12B) <= 24, "{v}");
         }
         assert!(BOX.0 >= 16 && BOX.0 + BOX.2 <= 240 - 16, "inside the screen with room either side");

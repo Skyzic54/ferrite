@@ -111,12 +111,13 @@ pub const AGC_MAX: u8 = 10;
 /// 0 1 3's choices: Off, then every 1 to 5 s (the priority check's period, SCAN).
 pub const SCAN_PRIOS: u8 = 6;
 pub const UNITS: ferrite_core::strtab::List = ferrite_core::strtab::List("Metric\0Imperial\0Nautical\0");
-pub const LAYOUTS: ferrite_core::strtab::List = ferrite_core::strtab::List("Watch\0Single + scope\0Watch + activity\0");
-pub const THEMES: ferrite_core::strtab::List = ferrite_core::strtab::List("Dark\0Daylight\0Night red\0Cyberpunk\0Colour\0");
+pub const LAYOUTS: ferrite_core::strtab::List = ferrite_core::strtab::List("Watch\0Single + scope\0Watch + activity\0Single + meter\0");
+pub const THEMES: ferrite_core::strtab::List = ferrite_core::strtab::List("Dark\0Daylight\0Marine\0Cyberpunk\0Yaesu\0Kenwood\0Yellow/black\0Orange\0Green LCD\0Orange LCD\0Sky LCD\0Graphite\0Emerald\0Colour\0");
 const _: () = assert!(THEMES.len() as u8 == ferrite_ui::theme::COLOR + 1);
-/// 0 7 1 2's choices (DISP-18.2): the Colour theme's colours, in [`ferrite_ui::theme::COLORS`]' order.
 pub const COLORS: ferrite_core::strtab::List = ferrite_core::strtab::List("Phosphor\0Amber\0Aurora\0Ice\0Plasma\0Neon\0Xenon\0Sodium\0Radium\0Ultraviolet\0");
 const _: () = assert!(COLORS.len() == ferrite_ui::theme::COLORS.len());
+pub const TX_VIEWS: ferrite_core::strtab::List = ferrite_core::strtab::List("Full\0Mic\0Classic\0");
+pub const METER_STYLES: ferrite_core::strtab::List = ferrite_core::strtab::List("Cream\0Black\0Blue bars\0Yellow\0Theme\0Theme bars\0VU white\0VU blue\0VU black\0Bar light\0Bar dark\0CB LED\0");
 pub const PIN_MODES: [&str; 3] = ["Off", "At power on", "Power on + unlock"];
 pub const ON_OFF: [&str; 2] = ["Off", "On"];
 /// Power-on message (0 7 3 2): what the logo screen shows under the version (BOOT-9).
@@ -133,6 +134,8 @@ pub const KISS_PORTS: [&str; 3] = ["Off", "Cable", "Bluetooth"];
 /// for an app, on 0 5 8's port).
 /// 0 4 2 5 (DEC-23): the speeds the chip's modem receives.
 pub const PAGER_SPEEDS: ferrite_core::strtab::List = ferrite_core::strtab::List("1200\x002400\x00512\0");
+pub const PAGE_TTLS: ferrite_core::strtab::List = ferrite_core::strtab::List("Off\01 min\05 min\015 min\030 min\0");
+pub const PAGE_TTL_MIN: [u32; 5] = [0, 1, 5, 15, 30];
 pub const APRS_MODES: [&str; 5] = ["Off", "Tracker", "On", "KISS", "Pager"];
 /// DEC-20: 0 5 3's values as Pager's toast names what it turned off.
 pub const APRS_WAS: [&str; 5] = ["", "Tracker", "APRS", "KISS", ""];
@@ -362,6 +365,27 @@ pub struct Settings {
     /// VOX-15.1 (decision 436): the record was written by 0.9.6 or later. False after loading an older one, whose
     /// Mic gain at the old default (5) then goes to the new one (8): those radios were the quiet ones.
     pub mic_v2: bool,
+    /// 0 7 3 4 (THM-3, local build): the S-meter in green, yellow and red ("Mix") instead of the theme's colour.
+    /// Stored after 0.9.6's mic_v2, the record's end: a record without it reads false, the theme's colour.
+    pub smeter_mix: bool,
+    /// ISS-1 (local build, the satellite options' "ISS auto"): the ISS's next pass watched in the background, its
+    /// downlink page opened by itself when it rises (home only) and home again when it sets. After smeter_mix.
+    pub iss_auto: bool,
+    /// 0 4 4 2 (local build): how long a decode's toast stays, 3 to 8 s. After iss_auto: a record without it reads 5.
+    pub popup_s: u8,
+    /// SAT-AUTO (local build): the satellite "Auto follow" watches, by NORAD number (hold * on the satellite list or
+    /// its pass page picks it); 25544, the ISS, by default. After popup_s: a record without it follows the ISS.
+    pub auto_sat: u32,
+    /// SAT-AUTO: the followed satellite's pass opens the SSTV screen over its pass page (Doppler kept). After
+    /// auto_sat: a record without it reads false.
+    pub auto_sstv: bool,
+    /// 0 7 3 5 (local build, the owner, Nov 25, 2026): the Single + meter home's S-meter face: Cream, Black, Blue
+    /// bars, Yellow, or in the theme's colours (Theme, Theme bars). After auto_sstv: a record without it reads Cream.
+    pub meter_style: u8,
+    /// 0 7 3 6 (local build, the owner, Nov 25, 2026): keyed from Single + meter, the same page with the pointer at
+    /// full scale (0) or following the mic (1, a voice meter), or the Transmit screen as it was (2, its Mic row).
+    /// After meter_style: a record without it reads 0.
+    pub tx_view: u8,
     /// ACARS-3 (on trial): the ACARS frequency, an index into [`crate::acars::FREQS`] (◀▶ on the ACARS screen), or
     /// [`crate::acars::SLOT`] for the active slot's frequency (ACARS-3.1), or one of your own (ACARS-3.2: from
     /// [`crate::acars::OWN_BASE`], the store's list). Stored at the record's end: an older record reads the default,
@@ -397,6 +421,8 @@ pub struct Settings {
     /// (home). Set only as the radio turns off, so it costs no write of its own. Stored at the record's end: an
     /// older record reads 0, home.
     pub resume_tool: u8,
+    pub page_ttl: u8,
+    pub pager_name: bool,
     /// 0 7 1 2 (DISP-18.2): the Colour theme's colour, an index into [`COLORS`]. Stored at the record's end: an
     /// older record reads 0, Terminal.
     pub theme_color: u8,
@@ -476,7 +502,8 @@ pub const WAKE_ON: ferrite_core::strtab::List = ferrite_core::strtab::List("Keys
 /// The daylight theme's index in [`THEMES`] (HOME-17: the quick menu's PTT B steps to it after night red).
 pub const DAYLIGHT: u8 = 1;
 /// The night red theme's index in [`THEMES`] (DISP-23: its own brightness).
-pub const NIGHT_RED: u8 = 2;
+/// THM-4 (local build): Marine is in night red's place: the quick menu's PTT B and the own brightness go to it.
+pub const NIGHT_RED: u8 = ferrite_ui::theme::NIGHT_RED;
 /// 0 7 4 5's values.
 /// 0 6 1 (GPS-1): the stored values. Off and On are the old on/off byte's 0 and 1 (GPS-1.4: a radio keeps its
 /// setting); Auto (GPS-1.5) is new.
@@ -679,6 +706,13 @@ impl Settings {
         mcu_fixed: false,
         sq_soft: false,
         mic_v2: true,
+        smeter_mix: false,
+        iss_auto: false,
+        popup_s: 5,
+        auto_sat: 25544,
+        auto_sstv: false,
+        meter_style: 0,
+        tx_view: 0,
         acars_freq: 0,
         acars_text: false,
         pocsag_named: false,
@@ -692,6 +726,8 @@ impl Settings {
         tracker: false,
         kiss_via: 2,
         resume_tool: 0,
+        page_ttl: 4,
+        pager_name: true,
         theme_color: 0,
         air_freq: false,
         email_more: Text::EMPTY,
@@ -736,6 +772,12 @@ impl Settings {
         if self.scan_prio >= SCAN_PRIOS {
             self.scan_prio = Self::DEFAULT.scan_prio;
         }
+        if !(13_600_000..=52_000_000).contains(&self.pocsag_freq) {
+            self.pocsag_freq = Self::DEFAULT.pocsag_freq;
+        }
+        if self.page_ttl as usize >= PAGE_TTLS.len() {
+            self.page_ttl = Self::DEFAULT.page_ttl;
+        }
         if self.acars_freq > crate::acars::OWN_END {
             self.acars_freq = Self::DEFAULT.acars_freq;
         }
@@ -776,6 +818,18 @@ impl Settings {
         }
         if !LPM_BELOW.contains(&self.lpm_below) {
             self.lpm_below = Self::DEFAULT.lpm_below; // PWR-24.1: an older record's zero
+        }
+        if !(3..=8).contains(&self.popup_s) {
+            self.popup_s = Self::DEFAULT.popup_s;
+        }
+        if self.layout as usize >= LAYOUTS.len() {
+            self.layout = Self::DEFAULT.layout;
+        }
+        if self.meter_style as usize >= METER_STYLES.len() {
+            self.meter_style = Self::DEFAULT.meter_style;
+        }
+        if self.tx_view as usize >= TX_VIEWS.len() {
+            self.tx_view = Self::DEFAULT.tx_view;
         }
         if self.theme_color as usize >= COLORS.len() {
             self.theme_color = Self::DEFAULT.theme_color; // DISP-18.2

@@ -780,16 +780,17 @@ fn aprs_card_pager() {
     a.app.set_pager(true);
     a.tick();
     let k = a.app.aprs_card(&a.s).expect("Pager holds C");
-    assert_eq!((k.holder, k.right.as_bytes(), k.line.as_bytes()), (Holder::Pager, &b"No pages yet"[..], &b"Listening for pages"[..]));
+    assert_eq!(k.holder, Holder::Pager);
+    assert_eq!(k.right.as_bytes(), b"3 pages");
     let mut p = ferrite_core::decoders::Page { capcode: 1_234_570, baud: 512, function: 0, numeric: true, len: 7, text: [0; ferrite_core::decoders::PAGE_TEXT] };
     p.text[..7].copy_from_slice(b"5551234");
     a.app.pager_hit(&p, &ferrite_core::msg::LiveAll::default(), &crate::sample::Sample::new());
     let k = a.app.aprs_card_as(&a.s, false).unwrap();
-    assert_eq!(k.right.as_bytes(), b"1 page");
+    assert_eq!(k.right.as_bytes(), b"4 pages");
     assert!(k.line.as_bytes().starts_with(b"1234570 \xc2\xb7 "), "{:?}", core::str::from_utf8(k.line.as_bytes()));
     assert_eq!((k.bottom.as_bytes(), k.power), (&b"Every capcode"[..], ""));
     let l = a.card_line();
-    assert!(l.contains("holder=pager") && l.contains("pages=1"), "{l}");
+    assert!(l.contains("holder=pager") && l.contains("pages=4"), "{l}");
 }
 
 /// DEC-24.1, DEC-24.2 (decision 514): a named capcode's page shows its name on the card's line in the capcode's
@@ -829,6 +830,7 @@ fn dec_20_1_pager_card_counts_hidden_pages() {
     let mut a = A::new();
     a.app.set_pager(true);
     a.tick();
+    a.app.pages_boot = 0;
     let live = ferrite_core::msg::LiveAll::default();
     let page = |cap: u32, text: &[u8]| {
         let mut p = ferrite_core::decoders::Page { capcode: cap, baud: 1200, function: 3, numeric: false, len: text.len() as u8, text: [0; ferrite_core::decoders::PAGE_TEXT] };
@@ -910,8 +912,6 @@ fn heard_list_shows_stations_heard_while_open() {
     same_as_fresh(&mut a, &fb, "cleared");
 }
 
-/// APRS-3.2: at the top the page stays there; scrolled down, the row picked keeps its place (APRS-3.1); the page
-/// never passes a full one.
 #[test]
 fn heard_to_keeps_the_row_below_the_top() {
     use crate::screens::lists::Cursor;

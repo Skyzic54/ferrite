@@ -712,10 +712,11 @@ fn owner_card_from_setup_to_boot() {
     let o = t.app.settings().owner;
     assert_eq!((o[0].as_bytes(), o[1].as_bytes(), o[2].as_bytes()), (&b"ab"[..], &b"555"[..], &b"@"[..]));
     assert!(t.app.settings().boot_owner().is_none(), "the logo until 0 7 3 3 says otherwise");
-    t.tap(Key::Menu); // on to the time page: # is the letters' mode where you type (KEY-12)
-    t.tap(Key::Hash); // skip the rest of setup
-    t.tap(Key::Menu);
-
+// Quitter la page Owner card avec Menu,
+// puis terminer le Setup depuis une page non textuelle.
+t.tap(Key::Menu);
+t.tap(Key::Hash);
+t.tap(Key::Menu);
     // 0 7 3 3 toggles the boot screen; the boot screen follows.
     menu0(&mut t, &[7, 3]);
     t.tap(Key::Down);
@@ -737,7 +738,8 @@ fn owner_card_from_setup_to_boot() {
     assert!(!t.app.settings().boot_card, "# resets to the logo");
     let fb = draw(t.app.settings());
     assert_eq!(count_px(&fb, 22, 34, |c| c != BG), 0, "the logo screen: nothing at the top");
-    assert!(count_px(&fb, 40, 120, |c| c != BG) > 2000, "the logo");
+    // local build: no Ferrite logo (TRADEMARKS.md), the VDP-950 name
+    assert!(count_px(&fb, 160, 200, |c| c != BG) > 300, "the name");
 }
 
 /// D13: the owner card is user data. Fields as long as Settings holds, in characters the fonts lack, stay in

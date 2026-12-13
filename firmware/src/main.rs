@@ -264,6 +264,7 @@ fn run_thread_executor(init: impl FnOnce(Spawner)) -> ! {
     THREAD_EXECUTOR.store(executor as *const raw::Executor as *mut raw::Executor, Relaxed);
     // SAFE-8 (decision 364): the watchdog from here, fed after every poll; SAFE-8.1's count cleared after a minute.
     hal::wdt::start();
+    hal::sentinel::start();
     loop {
         ferrite_core::threadloop::turn(&mut Main(executor), |_| store_work());
     }
@@ -307,6 +308,7 @@ impl ferrite_core::threadloop::Thread for Main {
         restart::mark_task(ferrite_core::hangmark::task::NONE, 0); // SAFE-8.4: between polls
         THREAD_CYCLES.fetch_add(hal::time::cycles().wrapping_sub(c0), Relaxed); // SELF-9.4 (interrupts in it too)
         hal::wdt::feed();
+        hal::sentinel::fed();
         // SAFE-8.3 (ferrite#73): the stack reached its floor, over the statics or nearly: a fault, recorded as such,
         // rather than running on with what it may have overwritten.
         if hal::sys::stack_at_floor() {

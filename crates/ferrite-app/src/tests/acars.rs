@@ -613,3 +613,40 @@ fn acars_3_1_slot_named_and_warned_outside_the_airband() {
     a.render();
     assert!(!a.line().contains("warn="), "in the airband: no warning: {}", a.line());
 }
+
+/// Local build (the owner, Nov 27, 2026): on a message # once asks, # again deletes it (the next takes its place);
+/// on the list hold * once asks, again deletes every message; another key in between disarms.
+#[test]
+fn messages_delete_one_and_all() {
+    let mut a = A::new();
+    a.app.open(Dest::Acars);
+    a.wait(100);
+    let n = a.s.acars().unwrap().len();
+    assert!(n >= 3, "the sample's messages");
+    let reg = |a: &A, i: u16| a.s.acars().unwrap().get(i, &mut []).unwrap().0.reg().to_vec();
+    let second = reg(&a, 1);
+    a.tap(Key::Menu);
+    assert!(a.acars().detail);
+    a.tap(Key::Hash);
+    assert_eq!(a.s.acars().unwrap().len(), n, "once: asks");
+    a.tap(Key::Hash);
+    assert_eq!(a.s.acars().unwrap().len(), n - 1, "twice: deleted");
+    assert!(a.acars().detail, "the next message in its place");
+    assert_eq!(reg(&a, 0), second);
+    a.tap(Key::Hash);
+    a.tap(Key::Down); // disarms
+    a.tap(Key::Hash);
+    assert_eq!(a.s.acars().unwrap().len(), n - 1, "disarmed: asks again");
+    a.tap(Key::Exit);
+    let hold = |a: &mut A| {
+        a.app.key_down(Key::Star, a.t, &a.s);
+        a.wait(900);
+        a.app.key_up(Key::Star, a.t, &a.s);
+        a.wait(100);
+    };
+    hold(&mut a);
+    assert_eq!(a.s.acars().unwrap().len(), n - 1, "hold once: asks");
+    hold(&mut a);
+    assert_eq!(a.s.acars().unwrap().len(), 0, "hold twice: all");
+    a.render();
+}

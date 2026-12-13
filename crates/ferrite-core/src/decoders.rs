@@ -23,6 +23,8 @@ pub enum Decoder {
     Sstv(usstv::Decoder),
     /// ACARS (ACARS-11), while the ACARS screen is open and the radio tuned for it.
     Acars(crate::acarsrx::Demod),
+    /// SONDE-7 (local build): RS41 radiosondes, 4800 baud GFSK on FM.
+    Sonde(crate::sonde::Audio),
 }
 
 /// A screen that takes the slot while it's open, the other decoders waiting (SSTV-1, ACARS-11).
@@ -48,6 +50,8 @@ pub enum Found<'a> {
     SstvEnd(bool),
     /// ACARS-11: a frame's bytes after SOH, up to its CRC.
     Acars(&'a [u8]),
+    /// SONDE-7 (local build): an RS41 frame's bytes (the modem's order) and whether its sync came inverted.
+    Sonde(&'a [u8; crate::sonde::LEN], bool),
 }
 
 /// The SSTV decoder's lines, to the slot's caller.
@@ -105,6 +109,7 @@ impl Decoder {
             (Claim::None, DecoderKind::Off) => {}
             (Claim::None, DecoderKind::Afsk) => set_afsk(self),
             (Claim::None, DecoderKind::Dsc) => set_dsc(self),
+            (Claim::None, DecoderKind::Sonde) => set_sonde(self),
         }
     }
 
@@ -135,6 +140,7 @@ impl Decoder {
             Decoder::Dsc(d) => push_dsc(d, block, &mut found),
             Decoder::Sstv(d) => push_sstv(d, block, &mut found),
             Decoder::Acars(d) => push_acars(d, block, &mut found),
+            Decoder::Sonde(d) => push_sonde(d, block, &mut found),
         }
     }
 }
@@ -186,6 +192,16 @@ fn push_sstv<F: FnMut(Found)>(d: &mut usstv::Decoder, block: &[i16], found: &mut
 #[inline(never)]
 fn push_acars<F: FnMut(Found)>(d: &mut crate::acarsrx::Demod, block: &[i16], found: &mut F) {
     d.feed(block, |f| found(Found::Acars(f)));
+}
+
+#[inline(never)]
+fn set_sonde(d: &mut Decoder) {
+    *d = Decoder::Sonde(crate::sonde::Audio::new(RATE_HZ));
+}
+
+#[inline(never)]
+fn push_sonde<F: FnMut(Found)>(d: &mut crate::sonde::Audio, block: &[i16], found: &mut F) {
+    block.iter().for_each(|&x| d.push(x, |r, inv| found(Found::Sonde(r, inv))));
 }
 
 const _: () = assert!(core::mem::size_of::<Decoder>() <= BUDGET);

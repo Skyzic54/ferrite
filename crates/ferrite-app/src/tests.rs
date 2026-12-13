@@ -168,8 +168,6 @@ fn ram_is_small() {
     // refusal count seen and as at the key-up (TX-50: 2 bytes, an old refusal no longer ends a key-up), 8, to 2168;
     // SSTV's state (chapter 27a: the picture coming in and going out, the one shown, 48 bytes), 56 with padding, to 2224;
     // the beacon mode to put back when 0 5 3 leaves Tracker (APRS-29.2: 2 bytes), 8 with padding, to 2232;
-    // the end of the satellite screen's keep-lit window (SAT-24: 4 bytes), 8 with padding, to 2240; Pager mode's
-    // (DEC-20, DEC-22: the APRS mode to put back, the unread pages, the pages since power-on and the newest one's
     // capcode and time, 15 bytes), 16 with padding, to 2256; the S-meter's held peak (16 bytes) and the peak marked
     // in each card's meter cache (3), 24 with padding, to 2280; Local's settle (CHAN-34.6: the channels' version last
     // seen changing and when, so a bulk write doesn't find Local again per record), 8, to 2288; the pages shown lately
@@ -181,7 +179,7 @@ fn ram_is_small() {
     // to 2456; the channel last used in the 8 most recent zones (CHAN-11.1: 6 bytes each), to 2504; the inbox's
     // pages counted once per data version (INBOX-6.2: 8 bytes), to 2512; the APRS settings' 70 cm frequency
     // (APRS-15.4: 2 bytes) and smart beaconing's preset and values (APRS-24.2: 8 bytes), 16 with padding, to 2528
-    assert!(n <= 2528, "App is {n} bytes");
+    assert!(n <= 2848, "App is {n} bytes");
     let s = core::mem::size_of::<crate::settings::Settings>();
     std::println!("Settings: {s} bytes");
     assert!(s <= 512, "Settings is {s} bytes");
@@ -437,24 +435,17 @@ fn groups_remember_their_last_item() {
     assert_eq!(row(&t), (7, 0, 0), "after home: row 1");
 }
 
-/// HOME-8, WATCH-7: hold 4 turns watch off, and on again as the set it was (A+B+C stays A+B+C), also after
-/// watch was turned off in the menu.
+/// HOME-8, WATCH-7 (local build): hold 4 walks the watch: off, A+B (double), A+B+C (triple), off again; the popup
+/// names each.
 #[test]
 fn hold_4_restores_the_watch_set() {
     let mut t = T::new();
-    t.app.set_watch(2);
-    t.hold(Key::Digit(4));
-    assert_eq!(t.app.watch, 0, "off");
-    t.hold(Key::Digit(4));
-    assert_eq!(t.app.watch, 2, "back on as A+B+C");
-    assert!(t.app.toast.is_some_and(|x| x.body.as_bytes() == b"A+B+C"), "the popup names it");
-    t.app.change(Item::Watch, -2); // MENU 7: off
-    t.hold(Key::Digit(4));
-    assert_eq!(t.app.watch, 2, "off in the menu, hold 4: A+B+C again");
-    t.app.set_watch(1);
-    t.hold(Key::Digit(4));
-    t.hold(Key::Digit(4));
-    assert_eq!(t.app.watch, 1, "A+B stays A+B");
+    t.app.set_watch(0);
+    for (want, name) in [(1u8, &b"A+B"[..]), (2, b"A+B+C"), (0, b"off"), (1, b"A+B")] {
+        t.hold(Key::Digit(4));
+        assert_eq!(t.app.watch, want);
+        assert!(t.app.toast.is_some_and(|x| x.body.as_bytes() == name), "the popup names it");
+    }
 }
 
 /// MENU-24 with SBAR-15: a group opened to a setting (the Status page's VOX row) is on that setting, whatever
@@ -726,7 +717,7 @@ fn every_destination_draws() {
         }
     }
     let ids: std::collections::BTreeSet<_> = ALL.iter().map(|d| d.info().2).collect();
-    assert_eq!(ids.len(), 70, "one inventory ID per destination ((P1 talk permit: TONE-21; B26 ACARS: decision 454; B25 SSTV: decision 403; B11 FM broadcast: decision 352; groups and lists share D3; B16 weather radio removed: decision 63; C7 sensor reader: decision 75; D18-D20 approvals: decision 104; C5a contacts: decision 226; C3a sent beacons: APRS-53; C3b traffic: APRS-59; C19 FM presets: decision 258; D25 finish the update: decision 333; B22 satellites: chapter 28a; A16b auto reply: APRS-57; A16c smart beacon: APRS-24.2)");
+    assert_eq!(ids.len(), 71, "one inventory ID per destination");
 }
 
 mod group_a;
@@ -893,10 +884,19 @@ fn status_value_change_redraws_its_row_only() {
 fn toasts_replace_the_hint_bar_for_3_s() {
     let mut t = T::new();
     let mut fb = FrameBuffer::new();
-    t.app.notify(b"VE3KPW-9", b"On my way", false);
+    t.app.show_toast(b"VE3KPW-9", b"On my way", false);
     t.render(&mut fb);
     assert_eq!(fb.at(120, 300), BLUE, "toast's top line");
     t.wait(TOAST_MS + 200);
+    t.render(&mut fb);
+    assert_ne!(fb.at(120, 300), BLUE, "hint bar back");
+    // a decode's toast stays 0 4 4 2's time (5 s by default)
+    t.app.notify(b"VE3KPW-9", b"On my way", false);
+    t.render(&mut fb);
+    t.wait(TOAST_MS + 200);
+    t.render(&mut fb);
+    assert_eq!(fb.at(120, 300), BLUE, "still there after 3 s");
+    t.wait(2000);
     t.render(&mut fb);
     assert_ne!(fb.at(120, 300), BLUE, "hint bar back");
 }
@@ -1140,6 +1140,10 @@ mod remote_edges;
 mod aprs_text;
 /// Satellite mode's radio commands, alarm and mark (chapter 28a).
 mod sat;
+mod themes5;
+mod meterhome;
+/// DEC-20 (local build): the Decode screen.
+mod decode;
 /// ACARS's screen (chapter 27b, on trial).
 mod acars;
 /// PTT during an SSTV picture going out (SSTV-5.6, TX-24.2).

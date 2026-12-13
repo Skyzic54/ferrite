@@ -142,6 +142,7 @@ const STEP_NAMES: &str = "1 kHz\x005 kHz\x009 kHz\x0010 kHz\0\
 const BW_NAMES: &str = "6 kHz\x004 kHz\x003 kHz\x002 kHz\0\
     3 kHz\x002.2 kHz\x001.2 kHz\x000.5 kHz\0\
     Wide\0Narrow\0";
+const BW_C1_SSB: [&str; 4] = ["3 kHz", "2.5 kHz", "2 kHz", "1.7 kHz"];
 /// Fine tune (BFO) steps, Hz (SSB, not built yet: HF-35).
 const BFO_STEP: i16 = 25;
 
@@ -375,7 +376,9 @@ impl HfMem {
     /// 0 SI4732 AM, 1 SI4732 SSB/CW, 2 chip 1 (HF-10: AM and FM from 18 MHz; HF-10.1: SSB and CW on the SI4732 to
     /// 30 MHz; as the Radio task tunes it).
     fn rx(&self) -> usize {
-        if self.ssb() && self.freq < SSB_TOP {
+        if !ferrite_core::ssb::on_si(self.freq, self.ssb()) {
+            2 // SSB-22: USB, LSB and CW stay on the SI4732 to 30 MHz
+        } else if self.ssb() {
             1
         } else if self.freq >= CHIP1_FROM {
             2
@@ -394,7 +397,12 @@ impl HfMem {
     }
 
     fn step(&self) -> u32 {
-        [STEPS_AM, STEPS_SSB, STEPS_FM][self.rx()][self.step as usize % 4] as u32
+        let t = if self.rx() == 2 && self.ssb() { 1 } else { self.rx() };
+        [STEPS_AM, STEPS_SSB, STEPS_FM][t][self.step as usize % 4] as u32
+    }
+
+    fn bw_count(&self) -> i32 {
+        if self.rx() == 2 && !self.ssb() { 2 } else { 4 }
     }
 
     /// HF-35: the SI4732's AM_CHANNEL_FILTER for the bandwidth ([`BW_NAMES`]' first four are in its order: 6, 4, 3, 2 kHz).
@@ -404,6 +412,7 @@ impl HfMem {
 
     fn bw_text(&self) -> &'static str {
         let rx = self.rx();
+        if rx == 2 && self.ssb() { return BW_C1_SSB[self.bw as usize % 4]; }
         let i = if rx < 2 { rx * 4 + self.bw as usize % 4 } else { 8 + self.bw as usize % 2 };
         ferrite_core::strtab::nth(BW_NAMES, i).unwrap_or("")
     }
@@ -462,13 +471,12 @@ impl HfMem {
     pub(crate) fn allowed(&self, m: u8, patch: bool) -> bool {
         match m {
             FM => self.freq >= CHIP1_FROM,
-            USB | LSB | CW => patch && self.freq < SSB_TOP,
+            USB | LSB | CW => !ferrite_core::ssb::on_si(self.freq, true) || patch,
             _ => true,
         }
     }
 
-    /// Transmit allowed here: chip 1, FM or AM, 18-64 MHz (HF-22, HF-24). Region and Extend TX are the
-    /// Radio task's checks (chapter 15).
+    /// Transmit allowed on chip 1 in FM or AM.
     fn can_tx(&self) -> bool {
         self.freq >= CHIP1_FROM && matches!(self.mode, FM | AM)
     }
@@ -714,7 +722,7 @@ impl Hf {
         let cyc = |v: u8, n: i32| (v as i32 + d).rem_euclid(n) as u8;
         match self.row {
             0 => h.step = cyc(h.step, 4),
-            1 => h.bw = cyc(h.bw, if h.rx() == 2 { 2 } else { 4 }),
+            1 => h.bw = cyc(h.bw, h.bw_count()),
             2 => h.agc = cyc(h.agc, crate::settings::AGC_MAX as i32 + 1),
             _ => {}
         }
@@ -926,7 +934,7 @@ impl View for Hf {
             }
             // HF-12: * a narrower filter, # a wider one, stopping at either end
             (Key::Star | Key::Hash, Short) => {
-                let n = if h.rx() == 2 { 2 } else { 4 };
+                let n = h.bw_count();
                 let bw = app.set.hf.bw as i32 + if e.key == Key::Star { 1 } else { -1 };
                 app.set.hf.bw = bw.clamp(0, n - 1) as u8;
                 app.send_si_opts(); // HF-35
@@ -1277,8 +1285,8 @@ mod band_list_tests {
 mod rx_tests {
     use super::*;
 
-    /// HF-10 (decision 322, as stock and nicFW): below 18 MHz the SI4732 in every mode; from 18 MHz chip 1 in AM and
-    /// FM. HF-10.1 (decision 446): USB, LSB and CW stay on the SI4732 up to 30 MHz, never past it.
+    /// HF-10 (decision 322, as stock and nicFW): below 18 MHz the SI4732 in every mode; from 18 MHz chip 1 in
+    /// every mode, USB, LSB and CW included, receive only (SSB-18, local build).
     #[test]
     fn chip_1_from_18_mhz() {
         let mem = |freq, mode| HfMem { freq, mode, ..HfMem::DEFAULT };
@@ -1286,18 +1294,28 @@ mod rx_tests {
         assert!(!mem(mhz(18) - 1, USB).chip1(), "17.99 MHz USB: the SI4732");
         assert!(mem(mhz(18), AM).chip1(), "18 MHz AM: chip 1");
         assert!(mem(2_718_500, AM).chip1(), "CB AM: chip 1");
+        assert!(!mem(1_810_000, USB).chip1(), "SSB-22: 17 m USB on the SI4732 (its patch, to 30 MHz)");
         assert!(mem(1_810_000, AM).chip1(), "17 m AM: chip 1");
-        // HF-10.1: SSB and CW stay on the SI4732 to 30 MHz
-        assert!(!mem(1_810_000, USB).chip1() && !mem(2_807_400, USB).chip1() && !mem(mhz(30) - 1, CW).chip1(), "SSB to 30 MHz: the SI4732");
-        assert!(mem(mhz(30), USB).chip1(), "30 MHz and up: chip 1 (and USB not offered there)");
+        assert!(mem(5_020_000, USB).chip1(), "6 m USB: chip 1");
         let h = mem(1_420_000, AM);
         assert!(h.allowed(USB, true) && !h.allowed(USB, false), "20 m USB with the patch");
         let h = mem(2_107_400, AM);
-        assert!(h.allowed(USB, true) && h.allowed(LSB, true) && h.allowed(CW, true), "15 m: SSB on the SI4732 (HF-10.1)");
-        assert!(!h.allowed(USB, false), "still only with the patch");
+        // SSB-22 (local build): 15 m SSB on the SI4732, with its patch; 6 m SSB on chip 1, with or without it.
+        assert!(h.allowed(USB, true) && !h.allowed(LSB, false), "15 m: SSB with the patch");
+        assert!(mem(5_020_000, AM).allowed(CW, false), "6 m: SSB on chip 1");
         assert!(h.allowed(FM, true) && h.allowed(AM, true));
-        assert!(!mem(mhz(30), AM).allowed(USB, true) && !mem(mhz(50), AM).allowed(LSB, true), "no SSB from 30 MHz");
+        assert!(mem(mhz(50), AM).allowed(USB, false), "6 m SSB on chip 1 without SI4732 patch");
         assert!(channel_mode_ok(1_420_000, USB) && channel_mode_ok(2_107_400, USB) && !channel_mode_ok(mhz(50), USB));
+
+        assert_eq!(HfMem { mode: USB, step: 0, ..h }.step(), 1, "15 m USB: the SSB steps, 10 Hz first");
+        let h = mem(5_020_000, AM);
+        assert_eq!(HfMem { mode: FM, step: 0, ..h }.step(), 500, "6 m FM: the FM steps");
+        assert!(!HfMem { mode: USB, ..h }.can_tx(), "6 m USB: receive only");
+        assert_eq!((HfMem { mode: USB, ..h }.bw_count(), HfMem { mode: FM, ..h }.bw_count()), (4, 2));
+        assert_eq!(HfMem { mode: USB, bw: 3, ..h }.bw_text(), "1.7 kHz");
+        assert_eq!(HfMem { mode: USB, bw: 0, ..h }.bw_text(), "3 kHz");
+        assert_eq!(HfMem { mode: FM, bw: 1, ..h }.bw_text(), "Narrow");
         assert!(BANDS.iter().all(|b| b.lo() < CHIP1_FROM || matches!(b.mode, AM | FM)), "every band from 18 MHz starts in AM or FM");
+
     }
 }

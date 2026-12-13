@@ -177,7 +177,7 @@ fn quick_menu_on_hold_star() {
     assert_eq!(rows(&mut r), ["9", "on", "off", "off", "on"]);
     // PTT B: night red, then daylight, then back (HOME-17).
     r.down(Key::Ptt(ferrite_core::keys::PTT_B)).wait(300);
-    assert_eq!(r.sim.app().settings().theme, 2, "night red");
+    assert_eq!(r.sim.app().settings().theme, ferrite_ui::theme::NIGHT_RED, "night red");
     r.up(Key::Ptt(ferrite_core::keys::PTT_B)).press(Key::Ptt(ferrite_core::keys::PTT_B)).wait(300);
     assert_eq!(r.sim.app().settings().theme, 1, "daylight");
     r.press(Key::Ptt(ferrite_core::keys::PTT_B)).wait(300);

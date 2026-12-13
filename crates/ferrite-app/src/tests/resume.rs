@@ -151,8 +151,17 @@ fn closed_tool_clears_and_old_record_reads_home() {
     s.resume_tool = 1;
     let mut v = V(Vec::new());
     s.save(&mut v);
+    let mut zero = crate::settings::Settings::DEFAULT;
+    zero.resume_tool = 0;
+    let mut vz = V(Vec::new());
+    zero.save(&mut vz);
+    for i in 0..v.0.len() {
+        if v.0[i] != vz.0[i] {
+        }
+    }
     let mut old = crate::settings::Settings::DEFAULT;
-    old.load(&mut SliceSource(&v.0[..v.0.len() - 3 - 20 - crate::persist::PERMIT_BYTES - crate::persist::KEYS_DIM_AF_BYTES])); // before the tool, 0 7 1 2's colour, 0 7 3 4, the e-mail's rest (20) and the talk permit
+    let resume_at = v.0.iter().zip(&vz.0).position(|(a, b)| a != b).expect("resume_tool differs");
+    old.load(&mut SliceSource(&v.0[..resume_at]));
     assert_eq!(old.resume_tool, 0);
 }
 

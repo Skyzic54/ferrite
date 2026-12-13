@@ -375,10 +375,12 @@ impl Radio {
             sq[n as usize] = open;
             heard[n as usize] = true;
             // TSRCH-12: while the tone hint probes, the detectors scan: their reading, not a match, so the audio
-            // stays shut this tick.
+            // stays shut this tick. TONE-ID: an open slot's audio never waited on them, and stays open (the tail
+            // bit means nothing while they scan).
             let probing = self.hints[s as usize].probing();
-            let matched = self.slots[s as usize].toned(open, &st);
-            toned[n as usize] = !probing && self.tone_hold[n as usize].step(matched, open, dt); // SQL-18.8
+            let open_probe = probing && self.slots[s as usize].rx_tone == 0;
+            let matched = if open_probe { open } else { self.slots[s as usize].toned(open, &st) };
+            toned[n as usize] = (!probing || open_probe) && self.tone_hold[n as usize].step(matched, open, dt); // SQL-18.8
             let sl = &mut self.live.slots[s as usize];
             // SQL-12.4: home's and the watch's meters show the level while the squelch is open or the slot is
             // monitored, else empty (as stock); the squelch screen reads `rssi_raw`, the level as read (SQL-12.1).
@@ -410,6 +412,10 @@ impl Radio {
         if aprs_open != self.aprs_open_sent && crate::chan::DSP.try_send(ferrite_core::msg::DspCmd::Squelch(aprs_open)).is_ok() {
             self.aprs_open_sent = aprs_open;
         }
+        self.same_tick(now);
+        self.sonde_tick();
+        self.pager_tick(now);
+        self.dtmf_tick(now, &sq);
         Heard { listening, sq, heard, toned, rise, scan_open }
     }
 
@@ -429,6 +435,14 @@ impl Radio {
             let deferred = self.deferred & 1 << i != 0;
             if !self.scans[i].running() || !deferred && !self.tuned.iter().any(|t| t.is_some_and(|(s, _)| s as usize == i)) {
                 continue;
+            }
+            // VDP GRP-3 : suspendre le scan pendant le changement de reception.
+            if self.keep_first {
+                let heard = listening.is_some_and(|n| self.tuned[n as usize].is_some_and(|(s, _)| s as usize == i));
+                if !heard || self.hop.held_ms(now) < watch::REACQUIRE_MS {
+                    self.scans[i].hold(now);
+                    continue;
+                }
             }
             let open = scan_open[i] && !deferred;
             let o = if self.chans.is_on(i) {
@@ -463,7 +477,7 @@ impl Radio {
         crate::restart::mark_radio(ferrite_core::hangmark::radio::WATCH);
         // 3. The watch turn, on the frequencies the scans just stepped to.
         let asleep = if self.save.asleep() { !self.kept() } else { 0 };
-        let cfg = watch::Cfg { set: self.watch_set, active: self.active, freq: self.slots.map(|s| s.freq), muted: self.user_mute, off: self.bcast_off() | asleep | self.user_off, held: self.monitor, prio: self.kept(), aprs: self.aprs_slots, scan: self.range_scans(), first: watch::aprs_first(), swap: self.swap };
+        let cfg = watch::Cfg { set: self.watch_set, active: self.active, freq: self.slots.map(|s| s.freq), muted: self.user_mute, off: self.bcast_off() | asleep | self.user_off, held: self.monitor, prio: self.kept(), aprs: self.aprs_slots, scan: self.range_scans(), first: watch::aprs_first(), swap: self.swap, keep_first: self.keep_first };
         let keyed = self.path.keyed().is_some();
         // WATCH-17.5: a chip whose own squelch bit reads open with stock's count running keeps its turn
         self.watcher.rising(rise);
@@ -597,7 +611,10 @@ impl Radio {
         let Some((s, _)) = self.tuned[n as usize].filter(|&(s, _)| (s as usize) < SLOTS) else { return };
         let i = s as usize;
         let sl = self.slots[i];
-        let eligible = audio == Some(s) && !self.scans[i].running() && self.monitor & 1 << s == 0;
+        // TONE-ID: an open slot's scan stopped on a carrier (the group watch's, a channel scan's) is measured too
+        let scan_ok = !self.scans[i].running() || self.scans[i].on_hit() && sl.rx_tone == 0;
+        let eligible = audio == Some(s) && scan_ok && self.monitor & 1 << s == 0;
+        self.hints[i].set_ident(self.tone_id && !sl.am); // TONE-ID: FM only (no sub-tones on airband)
         match self.hints[i].tick(now, sl.freq, sl.rx_tone, sq[n as usize], toned[n as usize], eligible) {
             HintAct::Start => radio_chip::tone_probe(&mut self.chip(n)),
             HintAct::Restore => radio_chip::subtone(&mut self.chip(n), sl.rx_tone, sl.rx_tail),

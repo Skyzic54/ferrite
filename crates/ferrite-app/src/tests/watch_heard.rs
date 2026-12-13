@@ -55,7 +55,7 @@ impl Radio {
             }
         }
         let freq = [0, 1, 2].map(|s| t.app.slot(s).freq());
-        let cfg = watch::Cfg { set: self.set, active: self.active, freq, muted: self.mute, off: 0, held: 0, prio: 0, aprs: 0, scan: 0, first: false, swap: 0 };
+        let cfg = watch::Cfg { set: self.set, active: self.active, freq, muted: self.mute, off: 0, held: 0, prio: 0, aprs: 0, scan: 0, first: false, swap: 0, keep_first: false };
         let sq = self.on_chip.map(|o| o.is_some_and(|s| heard & 1 << s != 0));
         let out = self.w.tick(t.t, &cfg, sq, false);
         self.on_chip = out.chip;
@@ -210,11 +210,19 @@ fn squelch_setting_from_a_0_9_4_record_is_chip() {
         let a = crate::settings::Settings { sq_chip_old: old_chip, sq_soft: true, sat_min_el: 23, decode_log: true, ..crate::settings::Settings::DEFAULT };
         let mut v = V(Vec::new());
         a.save(&mut v);
+        let mut z = a;
+        z.sq_soft = false;
+        let mut vz = V(Vec::new());
+        z.save(&mut vz);
+        for i in 0..v.0.len() {
+            if v.0[i] != vz.0[i] {
+            }
+        }
         let mut full = crate::settings::Settings::DEFAULT;
         full.load(&mut SliceSource(&v.0));
         assert!(full.sq_soft, "this build's record keeps Software");
         let mut b = crate::settings::Settings::DEFAULT;
-        b.load(&mut SliceSource(&v.0[..v.0.len() - 9 - 20 - crate::persist::PERMIT_BYTES - crate::persist::KEYS_DIM_AF_BYTES])); // 0.9.4's ended before 0 9 5's byte, 0.9.6's Tracker and KISS port, its mark, 0 4 2 5, ACARS's frequency, the tool, 0 7 1 2, 0 7 3 4, the e-mail's rest (20) and the talk permit
+        b.load(&mut SliceSource(&v.0[..v.0.iter().zip(&vz.0).position(|(a, b)| a != b).expect("sq_soft differs")]));
         assert!(!b.sq_soft, "0.9.4 with {}: Chip", if old_chip { "Chip" } else { "Software" });
         assert_eq!((b.sat_min_el, b.decode_log), (23, true), "the fields before it in place");
     }

@@ -187,16 +187,25 @@ impl Radio {
             // ACARS-11: narrow AM (ACARS's 25 kHz channels; the bench decoded through NAM).
             acars::ACARS_TUNED => SlotRx { freq: f, am: true, narrow: true, ..SlotRx::DEFAULT },
             // HF mode on chip 1 (18-64 MHz): AM is the mode's own (Param::Mode 2); FM otherwise.
-            _ => SlotRx { freq: f, am: self.hf.is_some_and(|h| h.mode == 2), ..SlotRx::DEFAULT },
+            // SSB-18: USB, LSB and CW on the narrow filter.
+            _ => SlotRx { freq: f, am: self.hf.is_some_and(|h| h.mode == 2), narrow: self.hf.as_ref().is_some_and(|h| hf::is_ssb(h.mode)), ..SlotRx::DEFAULT },
         };
         // Stock's modes 6 and 7, the sub-tone detector, muted until the audio decision (`ferrite_radio::chip`).
         // CAL-12: the chip tunes the word with the factory crystal trim; everything else keeps `f`.
         // APRS-55: the APRS slot's FM receive gets the data set-up; any other tune puts the voice one back.
-        let data = (s as usize) < SLOTS && self.aprs_slots & 1 << s != 0 && !slot.am;
-        // SND-15: a slot's voice FM takes 0 8 8 8 and 0 8 8 9 (the chip keeps the high-pass in with a receive tone,
-        // `radio_chip::rx_af`)
+        // SONDE-7 : reception RS41 avec le chemin audio data.
+        let sonde = self.sonde_on && s == self.active && ferrite_core::sonde::BAND.contains(&f);
+        let data = (s as usize) < SLOTS && (self.aprs_slots & (1 << s) != 0 || sonde) && !slot.am;
         let voice_off = self.voice_rx_off(s);
-        let setup = RxSetup { freq: self.sqcal.rx_word(f), narrow: slot.narrow, am: slot.am, rx_tone: slot.rx_tone, rx_tail: slot.rx_tail, data, voice_off };
+        let setup = RxSetup {
+            freq: self.sqcal.rx_word(f),
+            narrow: slot.narrow,
+            am: slot.am,
+            rx_tone: slot.rx_tone,
+            rx_tail: slot.rx_tail,
+            data,
+            voice_off,
+        };
         // SQL-1: stock's thresholds for this frequency and the slot's level (stock writes them at each receive
         // setup); only when they differ from what the chip has; before receive on (SQL-18.9).
         let regs = self.sqcal.regs(f, slot.sq);
@@ -211,9 +220,38 @@ impl Radio {
         let order = radio_chip::rx_order(light, receiving, was.as_ref(), &setup, open);
         radio_chip::rx_retune(&mut self.chip(n), order, was.as_ref(), &setup, sq);
         self.rx_set[n as usize] = Some(setup);
-        if self.data_rx[n as usize] != Some(data) {
-            radio_chip::rx_data(&mut self.chip(n), data);
-            self.data_rx[n as usize] = Some(data);
+        // SSB-18 (local build): HF mode's USB, LSB and CW on chip 1 (18-64 MHz), receive only: the speech filters
+        // and the zero IF over the FM tune, the chip's own IF kept to put back after.
+        let ssb = s == HF_SLOT && self.hf.as_ref().is_some_and(|h| !h.si && hf::is_ssb(h.mode));
+        if ssb {
+            if self.if_saved[n as usize].is_none() {
+                let v = self.chip(n).read(radio_chip::REG_IF);
+                self.if_saved[n as usize] = Some(v);
+            }
+            if self.agc_saved[n as usize].is_none() {
+                let v = self.chip(n).read(radio_chip::REG_AGC);
+                self.agc_saved[n as usize] = Some(v);
+            }
+            let filter = self.si_opts.am_filter;
+            radio_chip::ssb_rx(&mut self.chip(n), filter);
+            // SSB-21: HF mode's AGC setting on the chip's own gain table
+            if let Some(was) = self.agc_saved[n as usize] {
+                let agc = radio_chip::ssb_agc(was, self.si_opts.am_agc);
+                self.chip(n).write(radio_chip::REG_AGC, agc);
+            }
+        } else {
+            if let Some(v) = self.if_saved[n as usize].take() {
+                self.chip(n).write(radio_chip::REG_IF, v);
+            }
+            if let Some(v) = self.agc_saved[n as usize].take() {
+                self.chip(n).write(radio_chip::REG_AGC, v); // SSB-21: the AGC as it was
+            }
+        }
+        // APRS-55's AFC off and noise gate off, for SSB too (the AFC would pull a voice off its tone).
+        let quiet = data || ssb;
+        if self.data_rx[n as usize] != Some(quiet) {
+            radio_chip::rx_data(&mut self.chip(n), quiet);
+            self.data_rx[n as usize] = Some(quiet);
         }
         // TERM-42: the bench's receive AF filter override over the FM tune's REG_2B (APRS-55's bits too: it wins).
         #[cfg(feature = "bench")]
@@ -320,7 +358,8 @@ impl Radio {
     /// The kept slots that are listened to (decision 111): their chip stays awake beside the hop's, and through
     /// Battery Save's sleep.
     pub(super) fn kept(&self) -> u8 {
-        self.keep & (self.watch_set | 1 << self.active) & !self.bcast_off()
+        // SONDE-1: the Sondes page's slot awake (its modem listens)
+        (self.keep | (self.sonde_on as u8) << self.active) & (self.watch_set | 1 << self.active) & !self.bcast_off()
     }
 
     /// SCAN-21: the soonest end of a fast scan step on a slot with a chip (`now_ms` time), for the main loop to
@@ -376,7 +415,7 @@ impl Radio {
         let xb = xb || self.fsk.is_some();
         // APRS-56.5: the APRS slot's squelch read every tick (10 ms), not every poll (50 ms): a packet's flags may last
         // only 100 ms
-        set.count_ones() > 1 || self.aprs_slots != 0 || self.scans.iter().any(|s| s.running()) || self.path.keyed().is_some() || self.counter.is_some() || self.scope.is_some() || self.seek.is_some() || xb
+        set.count_ones() > 1 || self.aprs_slots != 0 || self.sonde.chip.is_some() || self.scans.iter().any(|s| s.running()) || self.path.keyed().is_some() || self.counter.is_some() || self.scope.is_some() || self.seek.is_some() || xb
     }
 
     /// A slot's setting from the UI; the chip it is on retunes on the next tick.
